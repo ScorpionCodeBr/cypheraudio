@@ -3,10 +3,9 @@
 *Conhecimento que ninguém pode calar.*
 
 Este manual leva você do nada até estar ouvindo, passo a passo, sem
-pressupor conhecimento técnico. O VOX é um software em construção,
-caminhando para a v1.0, então algumas telas e comandos ainda podem
-mudar; se o que você vê for diferente deste manual, o software está
-mais novo que a página — avise o projeto para o manual acompanhar.
+pressupor conhecimento técnico. Este manual descreve o VOX v1.0; se
+o que você vê for diferente deste manual, o software está mais novo
+que a página — avise o projeto para o manual acompanhar.
 
 Você não precisa de conta. Não precisa estar online para ouvir. Nada
 neste manual envia os seus dados para lugar nenhum.
@@ -256,9 +255,9 @@ avisa claramente que o áudio não foi conferido.
   chave de assinatura é a sua identidade como curador. Quem copiá-la
   pode publicar como você. Nunca compartilhe, e mantenha uma cópia de
   segurança num lugar que só você controla.
-- **Software em construção.** O VOX está caminhando para a v1.0 e ainda
-  não teve uma revisão externa independente de segurança. Não dependa
-  dele onde uma falha colocaria você em perigo.
+- **Sem revisão independente ainda.** O VOX v1.0 ainda não teve uma
+  revisão externa independente de segurança. Não dependa dele onde
+  uma falha colocaria você em perigo.
 
 ## Solução de problemas
 

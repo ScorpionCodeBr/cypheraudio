@@ -1,8 +1,7 @@
 # Rascunho de anúncio — VOX v1.0 (pronto para postar, ainda não publicado)
 
 Destino: GitHub Discussions, categoria Announcements. English version:
-[`announcement-v1.0.md`](announcement-v1.0.md). Postar só depois que o
-coordenador fechar os portões de aceitação e clientes ocultos.
+[`announcement-v1.0.md`](announcement-v1.0.md). Portões de aceitação e clientes ocultos fechados em 2026-12-16.
 
 ---
 
@@ -24,7 +23,8 @@ Experimente em um minuto:
   brasileiros, cada gravação em domínio público pleno ou CC0 — tocando
   dentro da própria página.
 - **Windows:** baixe o zip de lançamento, descompacte e clique duas
-  vezes em `packaging/VOX-Windows.bat`.
+  vezes em `packaging/VOX-Windows.bat` (precisa de Python 3.10+; o
+  lançador avisa com clareza se faltar).
 - **Sem instalar nada:** abra `packaging/VOX.html`, o tocador offline
   completo em um arquivo único.
 - **Confira:** o `SHA256SUMS.txt` vai junto dos arquivos, e a geração

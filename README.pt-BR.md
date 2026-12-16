@@ -13,14 +13,13 @@ que ele não seja calado — aulas, leituras, cursos e explicações que você
 pode ouvir enquanto suas mãos e seus olhos estão ocupados com o resto
 da vida.
 
-> **Estado: software em construção, caminhando para a v1.0.** Os módulos
-> centrais estão chegando agora; as fatias de verificação (passe
-> adversarial, aceitação de uso humano, clientes rigorosos ocultos,
-> empacotamento de lançamento) ainda estão por vir. O denominador
-> completo da v1.0 está listado abaixo e em
-> [`docs/spec-v1.md`](docs/spec-v1.md), que é a fonte da verdade sobre o
-> que este projeto afirma. Nada aqui deve ser lido como um sistema
-> pronto, auditado ou amplamente adotado.
+> **Estado: v1.0 completa.** As 20 fatias do denominador estão
+> construídas e verificadas, incluindo passe adversarial, aceitação
+> de uso humano, clientes rigorosos ocultos e empacotamento de
+> lançamento. O denominador está listado abaixo e em
+> [`docs/spec-v1.md`](docs/spec-v1.md). É software completo, não um
+> sistema auditado ou amplamente adotado: rede viva de voluntários e
+> revisão externa independente são limites honestos pós-1.0.
 
 ## Por que o VOX existe
 
@@ -129,10 +128,11 @@ reprodutível e limites honestos: [`docs/release.pt-BR.md`](docs/release.pt-BR.m
 
 A v1.0 significa software completo, construível e testável sem adoção —
 20 fatias, 5% cada, definidas em [`docs/spec-v1.md`](docs/spec-v1.md).
-Estado honesto atual: as fatias 1-17 estão construídas e cobertas pela
-suíte de testes (85% do denominador), incluindo o passe adversarial e
-suas correções; as fatias de aceitação, de clientes ocultos e de
-lançamento (18-20) ainda não aconteceram, então isto ainda não é a v1.0. Dias ruins e orçamentos de
+Estado honesto atual: as 20 fatias estão prontas (100% do
+denominador), verificadas pela suíte de testes, pelo passe
+adversarial, pela aceitação de uso humano (instalar do zero, segundo
+nó, origem desligada), pelos clientes rigorosos ocultos nas três
+personas e pelo empacotamento reprodutível. Dias ruins e orçamentos de
 acesso estão documentados em
 [`docs/bad-days-and-access.md`](docs/bad-days-and-access.md).
 
@@ -155,9 +155,9 @@ acesso estão documentados em
 | 15 | Suíte de dias ruins (corrupção, nó offline, downloads parciais, pressão de armazenamento, desvio de relógio — emulado, rotulado como emulação) | pronto |
 | 16 | Orçamentos de acessibilidade e aparelhos fracos verificados por testes | pronto |
 | 17 | Passe adversarial e correções | pronto |
-| 18 | Aceitação final de uso humano (instalar do zero só pelo manual, segundo nó, origem desligada, obra acessível e verificável por hash, estética visível) | pendente |
-| 19 | Clientes rigorosos ocultos (três personas) e correções | pendente |
-| 20 | Empacotamento de lançamento, site e verificação final | pendente |
+| 18 | Aceitação final de uso humano (instalar do zero só pelo manual, segundo nó, origem desligada, obra acessível e verificável por hash, estética visível) | pronto |
+| 19 | Clientes rigorosos ocultos (três personas) e correções | pronto |
+| 20 | Empacotamento de lançamento, site e verificação final | pronto |
 
 ## Limites honestos
 

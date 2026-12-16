@@ -12,13 +12,13 @@ spoken knowledge so it cannot be silenced — lectures, readings, courses,
 and explanations you can listen to while your hands and eyes are busy
 with the rest of life.
 
-> **Status: early software, building toward v1.0.** The core modules are
-> built and tested; the verification slices (adversarial pass, human-use
-> acceptance, hidden rigorous clients, release packaging) are still
-> ahead. The full v1.0 denominator is listed below and in
-> [`docs/spec-v1.md`](docs/spec-v1.md), which is the source of truth for
-> what this project claims. Nothing here should be read as a finished,
-> audited, or widely deployed system.
+> **Status: v1.0 complete.** All 20 denominator slices are built and
+> verified, including the adversarial pass, human-use acceptance,
+> hidden rigorous clients, and release packaging. The denominator is
+> listed below and in [`docs/spec-v1.md`](docs/spec-v1.md). This is
+> complete software, not an audited or widely deployed system: a
+> living volunteer network and independent external review are
+> post-1.0 honest limits.
 
 ## Why VOX exists
 
@@ -118,10 +118,11 @@ builds, and honest limits: [`docs/release.md`](docs/release.md).
 
 v1.0 means complete software, buildable and testable without adoption —
 20 slices, 5% each, defined in [`docs/spec-v1.md`](docs/spec-v1.md).
-Current honest state: slices 1-17 are built and covered by the test
-suite (85% of the denominator below), including the adversarial pass
-and its fixes; the acceptance, hidden-client and release slices
-(18-20) have not happened yet, so this is not v1.0. Bad days and access budgets are documented in
+Current honest state: all 20 slices are done (100% of the
+denominator below), verified by the test suite, the adversarial pass,
+human-use acceptance (install from zero, second node, origin off),
+hidden rigorous clients in three personas, and reproducible release
+packaging. Bad days and access budgets are documented in
 [`docs/bad-days-and-access.md`](docs/bad-days-and-access.md).
 
 | # | Slice | State |
@@ -143,9 +144,9 @@ and its fixes; the acceptance, hidden-client and release slices
 | 15 | Bad-days behaviour suite (corruption, offline node, partial downloads, storage pressure, clock skew — emulated, labelled as emulation) | done |
 | 16 | Accessibility and low-end budgets verified by tests | done |
 | 17 | Adversarial pass and fixes | done |
-| 18 | Human-use final acceptance (install from zero by the manual only, second node, origin off, work accessible and hash-verifiable, visible aesthetics) | pending |
-| 19 | Hidden rigorous clients (three personas) and fixes | pending |
-| 20 | Release packaging, site, and final verification | pending |
+| 18 | Human-use final acceptance (install from zero by the manual only, second node, origin off, work accessible and hash-verifiable, visible aesthetics) | done |
+| 19 | Hidden rigorous clients (three personas) and fixes | done |
+| 20 | Release packaging, site, and final verification | done |
 
 ## Honest limits
 

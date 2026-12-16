@@ -3,8 +3,8 @@
 *Knowledge no one can silence.*
 
 This manual takes you from nothing to listening, step by step, assuming
-no technical background. VOX is early software building toward v1.0, so
-some screens and commands may still change; if what you see differs
+no technical background. This manual describes VOX v1.0; if what you
+see differs
 from this manual, the software is newer than the page — please tell the
 project so the manual can catch up.
 
@@ -92,7 +92,7 @@ your device, not on a server.
 
 ### The music shelf
 
-The `site` folder carries a shelf of public-domain or freely licensed
+The `site` folder carries a shelf of full-public-domain or CC0
 music (Bach, Beethoven, Mozart, Vivaldi, and others), with the source
 and license shown on each track, to hear right on the page. Do not
 double-click `site/index.html`: most browsers block reading the track
@@ -250,9 +250,9 @@ manifest — the command says plainly that the audio was not checked.
 - **Keep your keys private.** If you publish a catalog, your signing
   key is your identity as a curator. Anyone who copies it can publish
   as you. Never share it, and keep a backup somewhere only you control.
-- **Early software.** VOX is building toward v1.0 and has not had an
-  independent external security review yet. Do not rely on it where a
-  failure would put you in danger.
+- **No independent review yet.** VOX v1.0 has not had an independent
+  external security review. Do not rely on it where a failure would
+  put you in danger.
 
 ## Troubleshooting
 

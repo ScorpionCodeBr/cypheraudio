@@ -1,8 +1,8 @@
 # Announcement draft — VOX v1.0 (ready to post, not yet published)
 
 Target: GitHub Discussions, Announcements category. Portuguese version:
-[`announcement-v1.0.pt-BR.md`](announcement-v1.0.pt-BR.md). Post only
-after the coordinator closes the acceptance and hidden-client gates.
+[`announcement-v1.0.pt-BR.md`](announcement-v1.0.pt-BR.md). Acceptance
+and hidden-client gates closed on 2026-12-16.
 
 ---
 

@@ -6,10 +6,10 @@ document names who might try, what VOX does about it, and — just as
 importantly — what remains possible anyway. A threat model that only
 lists victories is marketing; this one lists residual risks on purpose.
 
-**Status honesty.** VOX is early software building toward v1.0. The
-adversarial pass, human-use acceptance, and hidden rigorous clients
-(denominator slices 17–19 in [`spec-v1.md`](spec-v1.md)) have not
-happened yet, and an independent external review is post-1.0. The
+**Status honesty.** VOX v1.0 is complete software. The adversarial
+pass, human-use acceptance, and hidden rigorous clients (denominator
+slices 17–19 in [`spec-v1.md`](spec-v1.md)) are done, and an
+independent external review is post-1.0. The
 mitigations below are design commitments to be verified against code
 and tests, not established facts about a deployed system. There is no
 living volunteer network yet; availability claims are about what the
@@ -151,11 +151,9 @@ says so plainly.
 - **Audio is heavy.** Per-chapter replication and 256 KiB chunks keep
   costs survivable on cheap phones and weak links, but storage and
   bandwidth costs are real and shape who can participate.
-- **Early software.** Denominator slices 15–20 (bad-days suite,
-  low-end budgets, adversarial pass, human-use acceptance, hidden
-  rigorous clients, release packaging) are pending. Claims in this
-  document must be re-checked against their results, and this document
-  updated where reality disagrees.
+- **Complete software, young network.** All denominator slices are
+  done; what remains unproven is adoption, field behaviour on real
+  cheap phones, and independent external review.
 
 ## Emulation honesty
 

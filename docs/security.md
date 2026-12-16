@@ -5,12 +5,12 @@ reader — can see exactly what VOX claims to protect, how, and where the
 protection stops. It is part of the v1.0 denominator (slice 14:
 manuals and security-review package) in [`spec-v1.md`](spec-v1.md).
 
-**Status honesty.** VOX is early software building toward v1.0. An
-independent external review is a post-1.0 honest limit: it has not
-happened yet, and nothing in this document should be read as "audited"
-or "proven safe." The adversarial pass, human-use acceptance, and
-hidden rigorous clients (denominator slices 17–19) are also still
-ahead. Where this document says "VOX does X," it means "the design and
+**Status honesty.** VOX v1.0 is complete software: the adversarial
+pass, human-use acceptance, and hidden rigorous clients (denominator
+slices 17–19) are done. An independent external review is a post-1.0
+honest limit: it has not happened yet, and nothing in this document
+should be read as "audited" or "proven safe." Where this document
+says "VOX does X," it means "the design and
 the code under review intend X, and the test suite is where that claim
 must be checked" — not "X has been established by outside experts."
 
