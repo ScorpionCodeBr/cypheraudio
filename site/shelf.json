@@ -1,0 +1,441 @@
+[
+ {
+  "id": "bach-goldberg-aria",
+  "title_pt": "Variações Goldberg, BWV 988 — Ária",
+  "title_en": "Goldberg Variations, BWV 988 — Aria",
+  "composer": "Johann Sebastian Bach",
+  "composer_death_year": 1750,
+  "performer": "Kimiko Ishizaka",
+  "source_page": "https://commons.wikimedia.org/wiki/File:Goldberg_Variations_01_Aria.ogg",
+  "source_file_url": "https://upload.wikimedia.org/wikipedia/commons/4/42/Goldberg_Variations_01_Aria.ogg",
+  "license": "CC0",
+  "license_short_name_api": "Public domain",
+  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "attribution_pt": "Johann Sebastian Bach, interpretado por Kimiko Ishizaka. Composição em domínio público; gravação em CC0. Fonte: Wikimedia Commons.",
+  "attribution_en": "Johann Sebastian Bach, performed by Kimiko Ishizaka. Composition in the public domain; recording under CC0. Source: Wikimedia Commons.",
+  "file": "audio/bach-goldberg-aria.ogg",
+  "bytes": 4331366,
+  "sha256": "58062bc685697fe7a1e4af1307759d91a1eade19db7430a3b8b9e01751c064e8",
+  "duration_seconds": 299.553,
+  "format": "ogg-opus",
+  "transcoded": true,
+  "original_bytes": 9064070,
+  "chapters": [
+   {
+    "title_pt": "Variações Goldberg, BWV 988 — Ária",
+    "title_en": "Goldberg Variations, BWV 988 — Aria",
+    "start_seconds": 0
+   }
+  ],
+  "notes_pt": "Ária de abertura das Variações Goldberg, ao piano.",
+  "notes_en": "Opening Aria of the Goldberg Variations, on piano.",
+  "license_detail": "Public domain (composition) / CC0 (performance)"
+ },
+ {
+  "id": "bach-prelude-bwv-846",
+  "title_pt": "O Cravo Bem Temperado, Livro 1 — Prelúdio nº 1 em Dó maior, BWV 846",
+  "title_en": "The Well-Tempered Clavier, Book 1 — Prelude No. 1 in C major, BWV 846",
+  "composer": "Johann Sebastian Bach",
+  "composer_death_year": 1750,
+  "performer": "Kimiko Ishizaka",
+  "source_page": "https://commons.wikimedia.org/wiki/File:Kimiko_Ishizaka_-_Bach_-_Well-Tempered_Clavier,_Book_1_-_01_Prelude_No._1_in_C_major,_BWV_846.ogg",
+  "source_file_url": "https://upload.wikimedia.org/wikipedia/commons/b/b6/Kimiko_Ishizaka_-_Bach_-_Well-Tempered_Clavier%2C_Book_1_-_01_Prelude_No._1_in_C_major%2C_BWV_846.ogg",
+  "license": "CC0",
+  "license_short_name_api": "CC0",
+  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "attribution_pt": "Johann Sebastian Bach, interpretado por Kimiko Ishizaka. Gravação em CC0. Fonte: Wikimedia Commons.",
+  "attribution_en": "Johann Sebastian Bach, performed by Kimiko Ishizaka. Recording under CC0. Source: Wikimedia Commons.",
+  "file": "audio/bach-prelude-bwv-846.ogg",
+  "bytes": 3574637,
+  "sha256": "abce13d492fbc909db3a00b27c66774220441bb31903f93cf2aef2d4084d93d2",
+  "duration_seconds": 162.92,
+  "format": "ogg-vorbis",
+  "transcoded": false,
+  "original_bytes": 3574637,
+  "chapters": [
+   {
+    "title_pt": "O Cravo Bem Temperado, Livro 1 — Prelúdio nº 1 em Dó maior, BWV 846",
+    "title_en": "The Well-Tempered Clavier, Book 1 — Prelude No. 1 in C major, BWV 846",
+    "start_seconds": 0
+   }
+  ],
+  "notes_pt": "O prelúdio de arpejos que abre O Cravo Bem Temperado.",
+  "notes_en": "The arpeggiated prelude that opens The Well-Tempered Clavier."
+ },
+ {
+  "id": "bach-italian-concerto-bwv-971-1",
+  "title_pt": "Concerto Italiano em Fá maior, BWV 971 — I. (sem indicação de andamento)",
+  "title_en": "Italian Concerto in F major, BWV 971 — I. (no tempo indication)",
+  "composer": "Johann Sebastian Bach",
+  "composer_death_year": 1750,
+  "performer": "Radek Materka",
+  "source_page": "https://commons.wikimedia.org/wiki/File:J._S._Bach_-_Italian_Concerto,_BWV._971_-_1._Without_tempo_indication.ogg",
+  "source_file_url": "https://upload.wikimedia.org/wikipedia/commons/a/a8/J._S._Bach_-_Italian_Concerto%2C_BWV._971_-_1._Without_tempo_indication.ogg",
+  "license": "CC0",
+  "license_short_name_api": "CC0",
+  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "attribution_pt": "Johann Sebastian Bach, interpretado por Radek Materka. Gravação em CC0. Fonte: Wikimedia Commons.",
+  "attribution_en": "Johann Sebastian Bach, performed by Radek Materka. Recording under CC0. Source: Wikimedia Commons.",
+  "file": "audio/bach-italian-concerto-bwv-971-1.ogg",
+  "bytes": 4370834,
+  "sha256": "acb8f931c90cbf631c1ecf1391d257c83a560ce917bd36ecafe3d600b0649392",
+  "duration_seconds": 222.877,
+  "format": "ogg-vorbis",
+  "transcoded": false,
+  "original_bytes": 4370834,
+  "chapters": [
+   {
+    "title_pt": "Concerto Italiano em Fá maior, BWV 971 — I. (sem indicação de andamento)",
+    "title_en": "Italian Concerto in F major, BWV 971 — I. (no tempo indication)",
+    "start_seconds": 0
+   }
+  ],
+  "notes_pt": "Primeiro movimento do Concerto Italiano, ao piano.",
+  "notes_en": "First movement of the Italian Concerto, on piano."
+ },
+ {
+  "id": "beethoven-fur-elise",
+  "title_pt": "Para Elisa (Bagatela em Lá menor, WoO 59)",
+  "title_en": "Für Elise (Bagatelle in A minor, WoO 59)",
+  "composer": "Ludwig van Beethoven",
+  "composer_death_year": 1827,
+  "performer": "Gaodifan",
+  "source_page": "https://commons.wikimedia.org/wiki/File:FurElise.ogg",
+  "source_file_url": "https://upload.wikimedia.org/wikipedia/commons/7/7b/FurElise.ogg",
+  "license": "CC0",
+  "license_short_name_api": "Public domain",
+  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "attribution_pt": "Ludwig van Beethoven, interpretado por Gaodifan. Gravação em domínio público/CC0. Fonte: Wikimedia Commons.",
+  "attribution_en": "Ludwig van Beethoven, performed by Gaodifan. Recording in the public domain/CC0. Source: Wikimedia Commons.",
+  "file": "audio/beethoven-fur-elise.ogg",
+  "bytes": 2144088,
+  "sha256": "8deefb57df989a2b53a6bdd3e59813b6c34d61dca666caa39e53fa9597b378e3",
+  "duration_seconds": 176.587,
+  "format": "ogg-vorbis",
+  "transcoded": false,
+  "original_bytes": 2144088,
+  "chapters": [
+   {
+    "title_pt": "Para Elisa (Bagatela em Lá menor, WoO 59)",
+    "title_en": "Für Elise (Bagatelle in A minor, WoO 59)",
+    "start_seconds": 0
+   }
+  ],
+  "notes_pt": "A bagatela mais conhecida de Beethoven, ao piano.",
+  "notes_en": "Beethoven's best-known bagatelle, on piano.",
+  "license_detail": "Public domain / CC0"
+ },
+ {
+  "id": "beethoven-pathetique-adagio",
+  "title_pt": "Sonata para piano nº 8 em Dó menor, Op. 13 “Patética” — II. Adagio cantabile",
+  "title_en": "Piano Sonata No. 8 in C minor, Op. 13 “Pathétique” — II. Adagio cantabile",
+  "composer": "Ludwig van Beethoven",
+  "composer_death_year": 1827,
+  "performer": "Paul Pitman",
+  "source_page": "https://commons.wikimedia.org/wiki/File:Beethoven,_Sonata_No._8_in_C_Minor_Pathetique,_Op._13_-_II._Adagio_cantabile.ogg",
+  "source_file_url": "https://upload.wikimedia.org/wikipedia/commons/6/63/Beethoven%2C_Sonata_No._8_in_C_Minor_Pathetique%2C_Op._13_-_II._Adagio_cantabile.ogg",
+  "license": "CC0",
+  "license_short_name_api": "CC0",
+  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "attribution_pt": "Ludwig van Beethoven, interpretado por Paul Pitman. Gravação em CC0. Fonte: Wikimedia Commons.",
+  "attribution_en": "Ludwig van Beethoven, performed by Paul Pitman. Recording under CC0. Source: Wikimedia Commons.",
+  "file": "audio/beethoven-pathetique-adagio.ogg",
+  "bytes": 7450009,
+  "sha256": "96868eb250651f50522de6277528625172c8af78e238ff3b59dfc31004eb466a",
+  "duration_seconds": 298.21,
+  "format": "ogg-vorbis",
+  "transcoded": false,
+  "original_bytes": 7450009,
+  "chapters": [
+   {
+    "title_pt": "Sonata para piano nº 8 em Dó menor, Op. 13 “Patética” — II. Adagio cantabile",
+    "title_en": "Piano Sonata No. 8 in C minor, Op. 13 “Pathétique” — II. Adagio cantabile",
+    "start_seconds": 0
+   }
+  ],
+  "notes_pt": "O movimento lento e cantável da Sonata Patética.",
+  "notes_en": "The slow, songlike movement of the Pathétique Sonata."
+ },
+ {
+  "id": "beethoven-32-variations-woo-80",
+  "title_pt": "32 Variações em Dó menor, WoO 80",
+  "title_en": "32 Variations in C minor, WoO 80",
+  "composer": "Ludwig van Beethoven",
+  "composer_death_year": 1827,
+  "performer": "La Pianista",
+  "source_page": "https://commons.wikimedia.org/wiki/File:Beethoven_-_32_Variations_in_C_Minor,_WoO_80.ogg",
+  "source_file_url": "https://upload.wikimedia.org/wikipedia/commons/b/b2/Beethoven_-_32_Variations_in_C_Minor%2C_WoO_80.ogg",
+  "license": "CC0",
+  "license_short_name_api": "Public domain",
+  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "attribution_pt": "Ludwig van Beethoven, interpretado por La Pianista. Composição em domínio público; gravação em CC0. Fonte: Wikimedia Commons.",
+  "attribution_en": "Ludwig van Beethoven, performed by La Pianista. Composition in the public domain; recording under CC0. Source: Wikimedia Commons.",
+  "file": "audio/beethoven-32-variations-woo-80.ogg",
+  "bytes": 9582203,
+  "sha256": "eb9ef4c276ff5e037020f42f7d3e36e6b2412dbf7bd6ebb3a607881a64e1f5fa",
+  "duration_seconds": 728.374,
+  "format": "ogg-opus",
+  "transcoded": true,
+  "original_bytes": 12270034,
+  "chapters": [
+   {
+    "title_pt": "32 Variações em Dó menor, WoO 80",
+    "title_en": "32 Variations in C minor, WoO 80",
+    "start_seconds": 0
+   }
+  ],
+  "notes_pt": "Tema curto e 32 variações dramáticas em Dó menor.",
+  "notes_en": "A short theme and 32 dramatic variations in C minor.",
+  "license_detail": "Public domain (composition) / CC0 (performance)"
+ },
+ {
+  "id": "chopin-nocturne-op15-no1",
+  "title_pt": "Noturno em Fá maior, Op. 15 nº 1",
+  "title_en": "Nocturne in F major, Op. 15 No. 1",
+  "composer": "Frédéric Chopin",
+  "composer_death_year": 1849,
+  "performer": "Luke Faulkner",
+  "source_page": "https://commons.wikimedia.org/wiki/File:Chopin_-_Nocturne_Op._15_no._1_in_F_major.ogg",
+  "source_file_url": "https://upload.wikimedia.org/wikipedia/commons/5/56/Chopin_-_Nocturne_Op._15_no._1_in_F_major.ogg",
+  "license": "CC0",
+  "license_short_name_api": "CC0",
+  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "attribution_pt": "Frédéric Chopin, interpretado por Luke Faulkner. Gravação em CC0. Fonte: Wikimedia Commons.",
+  "attribution_en": "Frédéric Chopin, performed by Luke Faulkner. Recording under CC0. Source: Wikimedia Commons.",
+  "file": "audio/chopin-nocturne-op15-no1.ogg",
+  "bytes": 3512797,
+  "sha256": "8102e39f17629e0e9ffcfc3bb674e7b2e9da7bff2b447e2668421997d3d5cd4a",
+  "duration_seconds": 305.528,
+  "format": "ogg-vorbis",
+  "transcoded": false,
+  "original_bytes": 3512797,
+  "chapters": [
+   {
+    "title_pt": "Noturno em Fá maior, Op. 15 nº 1",
+    "title_en": "Nocturne in F major, Op. 15 No. 1",
+    "start_seconds": 0
+   }
+  ],
+  "notes_pt": "Noturno lírico com seção central agitada.",
+  "notes_en": "A lyrical nocturne with an agitated middle section."
+ },
+ {
+  "id": "chopin-ballade-no1-op23",
+  "title_pt": "Balada nº 1 em Sol menor, Op. 23",
+  "title_en": "Ballade No. 1 in G minor, Op. 23",
+  "composer": "Frédéric Chopin",
+  "composer_death_year": 1849,
+  "performer": "Intérprete não creditado na fonte",
+  "source_page": "https://commons.wikimedia.org/wiki/File:Frederic_Chopin_-_ballade_no._1_in_g_minor,_op._23.ogg",
+  "source_file_url": "https://upload.wikimedia.org/wikipedia/commons/3/33/Frederic_Chopin_-_ballade_no._1_in_g_minor%2C_op._23.ogg",
+  "license": "Public domain",
+  "license_short_name_api": "Public domain",
+  "license_url": null,
+  "attribution_pt": "Frédéric Chopin. Gravação em domínio público; intérprete não creditado na página do arquivo. Fonte: Wikimedia Commons.",
+  "attribution_en": "Frédéric Chopin. Public-domain recording; performer not credited on the file page. Source: Wikimedia Commons.",
+  "file": "audio/chopin-ballade-no1-op23.ogg",
+  "bytes": 9027485,
+  "sha256": "c549c49187b8f3a921765cc0910b0f8028ff68726420f2602f6dc21df617ca55",
+  "duration_seconds": 678.943,
+  "format": "ogg-opus",
+  "transcoded": true,
+  "original_bytes": 12906323,
+  "chapters": [
+   {
+    "title_pt": "Balada nº 1 em Sol menor, Op. 23",
+    "title_en": "Ballade No. 1 in G minor, Op. 23",
+    "start_seconds": 0
+   }
+  ],
+  "notes_pt": "A primeira balada de Chopin, do sussurro ao clímax final.",
+  "notes_en": "Chopin's first ballade, from a whisper to the final climax.",
+  "performer_en": "Performer not credited at the source"
+ },
+ {
+  "id": "satie-gymnopedie-no1",
+  "title_pt": "Gymnopédie nº 1 (Lent et douloureux)",
+  "title_en": "Gymnopédie No. 1 (Lent et douloureux)",
+  "composer": "Erik Satie",
+  "composer_death_year": 1925,
+  "performer": "Robin Alciatore",
+  "source_page": "https://commons.wikimedia.org/wiki/File:Erik_Satie_-_gymnopedies_-_la_1_ere._lent_et_douloureux.ogg",
+  "source_file_url": "https://upload.wikimedia.org/wikipedia/commons/9/90/Erik_Satie_-_gymnopedies_-_la_1_ere._lent_et_douloureux.ogg",
+  "license": "Public domain",
+  "license_short_name_api": "Public domain",
+  "license_url": null,
+  "attribution_pt": "Erik Satie, interpretado por Robin Alciatore. Gravação em domínio público. Fonte: Wikimedia Commons.",
+  "attribution_en": "Erik Satie, performed by Robin Alciatore. Public-domain recording. Source: Wikimedia Commons.",
+  "file": "audio/satie-gymnopedie-no1.ogg",
+  "bytes": 3696351,
+  "sha256": "419e37656856224227086df32d6d481a00a738961e08fca9f6147e472beea53e",
+  "duration_seconds": 183.589,
+  "format": "ogg-vorbis",
+  "transcoded": false,
+  "original_bytes": 3696351,
+  "chapters": [
+   {
+    "title_pt": "Gymnopédie nº 1 (Lent et douloureux)",
+    "title_en": "Gymnopédie No. 1 (Lent et douloureux)",
+    "start_seconds": 0
+   }
+  ],
+  "notes_pt": "A melodia lenta e flutuante mais famosa de Satie.",
+  "notes_en": "Satie's famous slow, floating melody."
+ },
+ {
+  "id": "pachelbel-canon-in-d",
+  "title_pt": "Cânone em Ré maior, P. 37",
+  "title_en": "Canon in D major, P. 37",
+  "composer": "Johann Pachelbel",
+  "composer_death_year": 1706,
+  "performer": "Kevin MacLeod",
+  "source_page": "https://commons.wikimedia.org/wiki/File:Kevin_MacLeod_-_Canon_in_D_Major.ogg",
+  "source_file_url": "https://upload.wikimedia.org/wikipedia/commons/5/59/Kevin_MacLeod_-_Canon_in_D_Major.ogg",
+  "license": "CC BY 3.0",
+  "license_short_name_api": "CC BY 3.0",
+  "license_url": "https://creativecommons.org/licenses/by/3.0/",
+  "attribution_pt": "Johann Pachelbel, gravação de Kevin MacLeod, licenciada em CC BY 3.0. Fonte: Wikimedia Commons.",
+  "attribution_en": "Johann Pachelbel, recording by Kevin MacLeod, licensed under CC BY 3.0. Source: Wikimedia Commons.",
+  "file": "audio/pachelbel-canon-in-d.ogg",
+  "bytes": 5592927,
+  "sha256": "e69936e8cdb1b3e115e4d6a0501b03b732dcf55619b427e9813336200969afb0",
+  "duration_seconds": 355.628,
+  "format": "ogg-vorbis",
+  "transcoded": false,
+  "original_bytes": 5592927,
+  "chapters": [
+   {
+    "title_pt": "Cânone em Ré maior, P. 37",
+    "title_en": "Canon in D major, P. 37",
+    "start_seconds": 0
+   }
+  ],
+  "notes_pt": "O cânone barroco presente em cerimônias no mundo todo.",
+  "notes_en": "The Baroque canon heard at ceremonies worldwide."
+ },
+ {
+  "id": "grieg-in-the-hall-of-the-mountain-king",
+  "title_pt": "Peer Gynt, Op. 46 — Na caverna do rei da montanha",
+  "title_en": "Peer Gynt, Op. 46 — In the Hall of the Mountain King",
+  "composer": "Edvard Grieg",
+  "composer_death_year": 1907,
+  "performer": "Czech National Symphony Orchestra",
+  "source_page": "https://commons.wikimedia.org/wiki/File:Musopen_-_In_the_Hall_Of_The_Mountain_King.ogg",
+  "source_file_url": "https://upload.wikimedia.org/wikipedia/commons/b/bb/Musopen_-_In_the_Hall_Of_The_Mountain_King.ogg",
+  "license": "Public domain",
+  "license_short_name_api": "Public domain",
+  "license_url": null,
+  "attribution_pt": "Edvard Grieg, interpretado pela Czech National Symphony Orchestra. Gravação em domínio público. Fonte: Wikimedia Commons.",
+  "attribution_en": "Edvard Grieg, performed by the Czech National Symphony Orchestra. Public-domain recording. Source: Wikimedia Commons.",
+  "file": "audio/grieg-in-the-hall-of-the-mountain-king.ogg",
+  "bytes": 2155317,
+  "sha256": "3bfa7424d3a148f1482a44688b77eb9138a7cea6cff7474799f1329181ab3342",
+  "duration_seconds": 154.091,
+  "format": "ogg-vorbis",
+  "transcoded": false,
+  "original_bytes": 2155317,
+  "chapters": [
+   {
+    "title_pt": "Peer Gynt, Op. 46 — Na caverna do rei da montanha",
+    "title_en": "Peer Gynt, Op. 46 — In the Hall of the Mountain King",
+    "start_seconds": 0
+   }
+  ],
+  "notes_pt": "O tema que acelera até a fuga de Peer Gynt.",
+  "notes_en": "The theme that accelerates through Peer Gynt's escape."
+ },
+ {
+  "id": "debussy-clair-de-lune",
+  "title_pt": "Suite bergamasque — Clair de lune (Luar)",
+  "title_en": "Suite bergamasque — Clair de lune (Moonlight)",
+  "composer": "Claude Debussy",
+  "composer_death_year": 1918,
+  "performer": "Laurens Goedhart",
+  "source_page": "https://commons.wikimedia.org/wiki/File:Clair_de_lune_(Claude_Debussy)_Suite_bergamasque.ogg",
+  "source_file_url": "https://upload.wikimedia.org/wikipedia/commons/b/be/Clair_de_lune_%28Claude_Debussy%29_Suite_bergamasque.ogg",
+  "license": "CC BY 3.0",
+  "license_short_name_api": "Public domain",
+  "license_url": "https://creativecommons.org/licenses/by/3.0/",
+  "attribution_pt": "Claude Debussy, interpretado por Laurens Goedhart, gravação licenciada em CC BY 3.0; arquivo transcodificado para Ogg Opus. Fonte: Wikimedia Commons.",
+  "attribution_en": "Claude Debussy, performed by Laurens Goedhart, recording licensed under CC BY 3.0; file transcoded to Ogg Opus. Source: Wikimedia Commons.",
+  "file": "audio/debussy-clair-de-lune.ogg",
+  "bytes": 4406992,
+  "sha256": "1b0f4bf94e5505821aa338f35d42d71de4dd59c267f52630321fa530f8005852",
+  "duration_seconds": 304.095,
+  "format": "ogg-opus",
+  "transcoded": true,
+  "original_bytes": 15740765,
+  "chapters": [
+   {
+    "title_pt": "Suite bergamasque — Clair de lune (Luar)",
+    "title_en": "Suite bergamasque — Clair de lune (Moonlight)",
+    "start_seconds": 0
+   }
+  ],
+  "notes_pt": "O luar impressionista de Debussy, ao piano.",
+  "notes_en": "Debussy's impressionist moonlight, on piano.",
+  "license_detail": "CC BY 3.0 (recording) / Public domain (composition)"
+ },
+ {
+  "id": "nazareth-odeon-1913",
+  "title_pt": "Odeon",
+  "title_en": "Odeon",
+  "composer": "Ernesto Nazareth",
+  "composer_death_year": 1934,
+  "performer": "Ernesto Nazareth (piano), Pedro de Alcântara (piccolo)",
+  "source_page": "https://commons.wikimedia.org/wiki/File:Odeon.ogg",
+  "source_file_url": "https://upload.wikimedia.org/wikipedia/commons/5/52/Odeon.ogg",
+  "license": "Public domain",
+  "license_short_name_api": "Public domain",
+  "license_url": null,
+  "attribution_pt": "Ernesto Nazareth ao piano, com Pedro de Alcântara ao flautim. Gravação de 1913 em domínio público. Fonte: Wikimedia Commons.",
+  "attribution_en": "Ernesto Nazareth on piano, with Pedro de Alcântara on piccolo. 1913 recording in the public domain. Source: Wikimedia Commons.",
+  "file": "audio/nazareth-odeon-1913.ogg",
+  "bytes": 979757,
+  "sha256": "698b1c98546726182985ced26837f24e60ef66c5b1b3593dc4b65c7e1e310821",
+  "duration_seconds": 208.64,
+  "format": "ogg-vorbis",
+  "transcoded": false,
+  "original_bytes": 979757,
+  "chapters": [
+   {
+    "title_pt": "Odeon",
+    "title_en": "Odeon",
+    "start_seconds": 0
+   }
+  ],
+  "notes_pt": "Choro gravado em 1913 pelo próprio compositor.",
+  "notes_en": "Choro recorded in 1913 by the composer himself."
+ },
+ {
+  "id": "chiquinha-gonzaga-corta-jaca",
+  "title_pt": "Corta-jaca (maxixe)",
+  "title_en": "Corta-jaca (maxixe)",
+  "composer": "Chiquinha Gonzaga",
+  "composer_death_year": 1935,
+  "performer": "Grupo Chiquinha Gonzaga",
+  "source_page": "https://commons.wikimedia.org/wiki/File:Corta_jaca_1912.ogg",
+  "source_file_url": "https://upload.wikimedia.org/wikipedia/commons/c/cf/Corta_jaca_1912.ogg",
+  "license": "Public domain",
+  "license_short_name_api": "Public domain",
+  "license_url": null,
+  "attribution_pt": "Chiquinha Gonzaga, interpretado pelo Grupo Chiquinha Gonzaga (Antonio Passos, flauta; Tute, violão; Nelson Alves, cavaquinho). Gravação de 1910–1912 em domínio público. Fonte: Wikimedia Commons.",
+  "attribution_en": "Chiquinha Gonzaga, performed by Grupo Chiquinha Gonzaga (Antonio Passos, flute; Tute, guitar; Nelson Alves, cavaquinho). 1910–1912 recording in the public domain. Source: Wikimedia Commons.",
+  "file": "audio/chiquinha-gonzaga-corta-jaca.ogg",
+  "bytes": 798208,
+  "sha256": "c3fb2e92712b31c213e33076f593f41c79fbc439f11ec329c6ea9164b5db1858",
+  "duration_seconds": 177.768,
+  "format": "ogg-vorbis",
+  "transcoded": false,
+  "original_bytes": 798208,
+  "chapters": [
+   {
+    "title_pt": "Corta-jaca (maxixe)",
+    "title_en": "Corta-jaca (maxixe)",
+    "start_seconds": 0
+   }
+  ],
+  "notes_pt": "Maxixe de 1895 em gravação mecânica de 1910–1912.",
+  "notes_en": "An 1895 maxixe in a 1910–1912 acoustic recording."
+ }
+]

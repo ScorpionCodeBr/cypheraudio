@@ -1,0 +1,9 @@
+{
+ "shelf": "vox-music-shelf-v1",
+ "algorithm": "Ed25519",
+ "public_key": "1d25a3e87e989033c89fad973d791703be9ce5c2cbab7c2dc94f1027cc76dc65",
+ "signature": "a7b4ae4e72def790ed7a36e258246880694d51d2eacb5b0d6a86ce8818aa0784ca184c193512b8b346be20cc70a2cbfcee1b228c5a545ad9cf93d199a5df7808",
+ "payload_sha256": "15686c1608be96b6db590c394a9abd76ca539d4dabe1ec27cd94a1d777efd94d",
+ "track_count": 14,
+ "note": "Signature over canonical JSON of {shelf, tracks:[{id,sha256,bytes}]} from data/music_shelf.json. Verify with cypheraudio.signing.verify."
+}
