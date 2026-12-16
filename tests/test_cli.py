@@ -84,6 +84,12 @@ class TestDemo(CliTestCase):
         wanted = {
             h for chapter in manifest["chapters"] for h in chapter["chunk_hashes"]
         }
+        # Transcripts replicate as chunks under their transcript_hash.
+        wanted |= {
+            chapter["transcript_hash"]
+            for chapter in manifest["chapters"]
+            if chapter.get("transcript_hash")
+        }
         self.assertEqual(wanted, {p.name for p in chunk_files})
         self.assertTrue(list((node / "manifests").glob("*.json")))
 

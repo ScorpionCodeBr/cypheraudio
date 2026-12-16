@@ -41,6 +41,9 @@ class TestWebStatic(unittest.TestCase):
     def test_no_external_assets_referenced(self):
         # Only the player's own relative files may be linked/loaded.
         for ref in re.findall(r"(?:src|href)=\"([^\"]+)\"", self.html):
+            if ref.startswith("#"):  # in-page fragment (skip link)
+                self.assertIn(f'id="{ref[1:]}"', self.html, ref)
+                continue
             self.assertIn(ref, {"style.css", "app.js", "manifest.webmanifest",
                                 "icon-192.png"}, ref)
 
@@ -115,6 +118,99 @@ class TestWebStatic(unittest.TestCase):
         self.assertIn("@media (max-width:380px)", self.css)  # 320px phones
         self.assertIn("Georgia", self.css)  # serif display, system fonts only
         self.assertNotIn("@font-face", self.css)
+
+    def test_resume_never_saved_before_it_is_applied(self):
+        # Regression: initial demo@0 state overwrote the saved demo
+        # resume (position+speed) on every reload. saveResume must stay
+        # inert until a work is loaded and its resume applied.
+        self.assertIn(
+            "if (!state.loaded || state.resumePending || "
+            "state.applyingResume) return;", self.js)
+        load_demo = self.js[self.js.index("function loadDemo"):]
+        self.assertLess(load_demo.index("state.loaded = true;"),
+                        load_demo.index("applyResume()"))
+        load_file = self.js[self.js.index("function loadAudioFile"):]
+        self.assertIn("state.resumePending = true;", load_file)
+        apply_resume = self.js[self.js.index("function applyResume"):]
+        self.assertLess(apply_resume.index("state.applyingResume = true;"),
+                        apply_resume.index("setSpeed(nearest)"))
+        self.assertLess(apply_resume.index("state.applyingResume = false;"),
+                        apply_resume.index("saveResume(true);"))
+
+    def test_demo_button_actually_plays(self):
+        handler = self.js[self.js.index('els.demoBtn.addEventListener'):]
+        self.assertLess(handler.index("loadDemo(false)"),
+                        handler.index("play();"))
+
+    def test_oversized_transcript_clears_input(self):
+        # Otherwise reselecting the same file fires no change event.
+        block = self.js[self.js.index("file.size > MAX_TRANSCRIPT_BYTES"):]
+        self.assertLess(block.index('els.transcriptFile.value = "";'),
+                        block.index("return;"))
+
+    def test_skip_link_footer_and_time_labels(self):
+        self.assertIn('<a class="skip-link" href="#player" '
+                      'data-i18n="skip">', self.html)
+        self.assertIn('id="player"', self.html)
+        self.assertLess(self.html.index("</main>"),
+                        self.html.index("<footer>"))
+        self.assertEqual(self.js.count("skip:"), 2)  # pt + en
+        self.assertEqual(self.js.count("demoPlaying:"), 2)
+        self.assertIn('aria-label="Tempo atual: 0:00"', self.html)
+        self.assertIn('aria-label="Duração total: 0:00"', self.html)
+        self.assertIn('els.currentTime.setAttribute("aria-label", '
+                      't("currentTime")', self.js)
+        self.assertIn('els.totalTime.setAttribute("aria-label", '
+                      't("totalTime")', self.js)
+
+    def test_controls_row_fits_cheap_phones(self):
+        # One nowrap row (big play stays centered) whose fixed widths
+        # fit the card content box at 300/320/360/400px, targets >=48.
+        self.assertIn(".controls{", self.css)
+        self.assertRegex(self.css, r"\.controls\{[^}]*flex-wrap:nowrap")
+
+        def px(pattern, text):
+            m = re.search(pattern, text)
+            return int(m.group(1)) if m else None
+
+        # Cascade: base rules, then each max-width block that applies.
+        blocks = [(10**9, self.css.split("@media")[0])]
+        for m in re.finditer(r"@media \(max-width:(\d+)px\)\{(.*?)\n\}",
+                             self.css, re.S):
+            blocks.append((int(m.group(1)), m.group(2)))
+
+        def value(selector, prop, width, pattern):
+            found = None
+            for max_w, text in blocks:
+                if width > max_w:
+                    continue
+                for rule in re.finditer(
+                        re.escape(selector) + r"\{([^}]*)\}", text):
+                    v = px(pattern, rule.group(1))
+                    if v is not None:
+                        found = v
+            return found
+
+        for width in (300, 320, 360, 400):
+            # A later main,.hero media rule overrides the base padding.
+            main_pad = value("main,.hero", "padding-left", width,
+                             r"padding-left:(\d+)px")
+            if main_pad is None:
+                main_pad = value("main", "padding", width,
+                                 r"padding:0 (\d+)px")
+            card_pad = value(".card", "padding", width, r"padding:(\d+)px")
+            play = value(".play", "width", width, r"width:(\d+)px")
+            ctl = value(".ctl", "width", width, r"width:(\d+)px")
+            gap = value(".controls", "gap", width, r"gap:(\d+)px")
+            self.assertTrue(all(v is not None for v in
+                                (main_pad, card_pad, play, ctl, gap)),
+                            (width, main_pad, card_pad, play, ctl, gap))
+            content = width - 2 * main_pad - 2 * card_pad - 2  # borders
+            row = 4 * ctl + play + 4 * gap
+            self.assertLessEqual(row, content,
+                                 f"{width}px: row {row} > content {content}")
+            self.assertGreaterEqual(ctl, 48, width)
+            self.assertGreaterEqual(play, 48, width)
 
     def test_manifest_valid_and_installable_shape(self):
         manifest = json.loads(self.text["manifest.webmanifest"])

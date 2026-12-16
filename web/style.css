@@ -12,7 +12,13 @@ body{
   font-family:system-ui,sans-serif;
   font-size:18px; line-height:1.55;
 }
-main{max-width:760px;margin:0 auto;padding:0 16px 40px}
+.skip-link{
+  position:absolute;left:12px;top:-64px;z-index:10;display:inline-flex;align-items:center;
+  min-height:48px;padding:10px 18px;border-radius:999px;font-weight:700;
+  background:var(--amber);color:var(--amber-ink);text-decoration:none;
+}
+.skip-link:focus{top:12px}
+main{max-width:760px;margin:0 auto;padding:0 16px 8px}
 .hero{max-width:760px;margin:0 auto;padding:28px 16px 8px;text-align:left}
 .hero-top{display:flex;align-items:center;justify-content:space-between;gap:16px}
 .brand{
@@ -53,7 +59,7 @@ p{margin:8px 0}
 .seek-row{display:flex;align-items:center;gap:10px;margin:18px 0 6px}
 .time{font-variant-numeric:tabular-nums;color:var(--muted);min-width:44px;text-align:center}
 input[type="range"]{flex:1 1 auto;min-width:0;height:48px;accent-color:var(--amber);cursor:pointer}
-.controls{display:flex;align-items:center;justify-content:center;gap:10px;margin:10px 0 16px;flex-wrap:wrap}
+.controls{display:flex;align-items:center;justify-content:center;gap:10px;margin:10px 0 16px;flex-wrap:nowrap}
 .ctl,.play,.btn,select,.file-btn{font:inherit}
 .ctl{
   min-width:52px;min-height:52px;padding:10px;border-radius:999px;cursor:pointer;
@@ -119,17 +125,31 @@ input[type="search"]::placeholder{color:var(--muted)}
 .cue .at{flex:none;color:var(--amber-2);font-weight:700;font-variant-numeric:tabular-nums;padding-top:1px}
 .cue.is-current{background:#2e2110;border-color:var(--amber)}
 .cue mark{background:var(--amber);color:var(--amber-ink);border-radius:3px;padding:0 2px}
-footer{color:var(--muted);text-align:center;padding:6px 10px 0}
+footer{max-width:760px;margin:0 auto;color:var(--muted);text-align:center;padding:6px 16px 40px}
 :focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 input.visually-hidden:focus-visible + .file-btn{outline:3px solid var(--focus);outline-offset:2px}
+@media (max-width:460px){
+  .play{width:76px;height:76px;font-size:32px}
+  .ctl{width:48px;min-width:48px;min-height:48px;padding:0;flex:none}
+  .ctl-text{font-size:14px}
+  .controls{gap:6px}
+}
 @media (max-width:380px){
   body{font-size:17px}
   .brand{font-size:44px}
-  .card{padding:16px}
-  .play{width:84px;height:84px}
-  .ctl{min-width:48px;min-height:48px;padding:8px}
-  .controls{gap:6px}
+  main,.hero{padding-left:10px;padding-right:10px}
+  .card{padding:14px}
   .time{min-width:38px;font-size:15px}
+}
+@media (max-width:340px){
+  main,.hero{padding-left:8px;padding-right:8px}
+  .card{padding:12px}
+  .play{width:64px;height:64px;font-size:28px}
+  .controls{gap:4px}
+}
+@media (max-width:300px){
+  .play{width:56px;height:56px;font-size:24px}
+  .controls{gap:2px}
 }
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}

@@ -13,13 +13,17 @@ que ele não seja calado — aulas, leituras, cursos e explicações que você
 pode ouvir enquanto suas mãos e seus olhos estão ocupados com o resto
 da vida.
 
-> **Estado: v1.0 completa.** As 20 fatias do denominador estão
-> construídas e verificadas, incluindo passe adversarial, aceitação
-> de uso humano, clientes rigorosos ocultos e empacotamento de
-> lançamento. O denominador está listado abaixo e em
-> [`docs/spec-v1.md`](docs/spec-v1.md). É software completo, não um
-> sistema auditado ou amplamente adotado: rede viva de voluntários e
-> revisão externa independente são limites honestos pós-1.0.
+> **Estado: denominador da v1.0 completo; endurecimento pós-1.0 em
+> andamento.** As 20 fatias do denominador estão construídas,
+> incluindo passe adversarial, aceitação de uso humano, clientes
+> rigorosos ocultos e empacotamento de lançamento. Depois, uma
+> verificação independente pós-aceitação achou falhas, e as
+> correções estão em andamento — trate isto como software de
+> denominador completo ainda sendo endurecido, não como software sem
+> falhas. O denominador está listado abaixo e em
+> [`docs/spec-v1.md`](docs/spec-v1.md). Não é um sistema auditado ou
+> amplamente adotado: rede viva de voluntários e revisão externa
+> independente são limites honestos pós-1.0.
 
 ## Por que o VOX existe
 
@@ -103,10 +107,22 @@ python3 -m cypheraudio ingest minha-gravacao.wav --title "Minha aula" \
 ```
 
 Rode um nó voluntário para outras pessoas buscarem blocos verificados
-de você:
+de você (o `--host 0.0.0.0` é o que permite a outros aparelhos da sua
+rede se conectarem; sem ele, o nó só responde no próprio aparelho):
 
 ```sh
-python3 -m cypheraudio serve --root node-data --port 8765
+python3 -m cypheraudio serve --root node-data --port 8765 --host 0.0.0.0
+```
+
+Em outro aparelho, busque uma obra desse nó — manifesto, blocos e
+transcrições, tudo verificado por hash — e depois verifique e exporte
+o áudio tocável; depois da busca, o nó de origem pode sair do ar:
+
+```sh
+python3 -m cypheraudio fetch http://<node-address>:8765 <work-id> --root node-data
+python3 -m cypheraudio verify node-data/manifest.json --root node-data
+python3 -m cypheraudio export-audio node-data/manifest.json \
+    --root node-data --out-dir work-audio
 ```
 
 Outros comandos cuidam de verificar obras, exportar e importar pacotes
@@ -129,10 +145,13 @@ reprodutível e limites honestos: [`docs/release.pt-BR.md`](docs/release.pt-BR.m
 A v1.0 significa software completo, construível e testável sem adoção —
 20 fatias, 5% cada, definidas em [`docs/spec-v1.md`](docs/spec-v1.md).
 Estado honesto atual: as 20 fatias estão prontas (100% do
-denominador), verificadas pela suíte de testes, pelo passe
+denominador), conferidas pela suíte de testes, pelo passe
 adversarial, pela aceitação de uso humano (instalar do zero, segundo
 nó, origem desligada), pelos clientes rigorosos ocultos nas três
-personas e pelo empacotamento reprodutível. Dias ruins e orçamentos de
+personas e pelo empacotamento reprodutível. Uma verificação
+independente pós-aceitação achou falhas depois de a v1.0 ser
+declarada; corrigi-las é o endurecimento pós-1.0 em andamento, e
+nenhuma afirmação além dessa evidência é feita aqui. Dias ruins e orçamentos de
 acesso estão documentados em
 [`docs/bad-days-and-access.md`](docs/bad-days-and-access.md).
 
@@ -148,7 +167,7 @@ acesso estão documentados em
 | 8 | Núcleo do tocador (capítulos/marcadores, retomada de posição, velocidade, marcadores pessoais) | pronto |
 | 9 | Transcrição pesquisável com pulo para o minuto (WebVTT/SRT) | pronto |
 | 10 | Pacotes de aparelho para aparelho (exportar/importar, totalmente verificados por hash) | pronto |
-| 11 | Linha de comando (demo, ingest, serve, verify, bundle, busca em transcrição) | pronto |
+| 11 | Linha de comando (demo, ingest, serve, fetch, verify, bundle, busca em transcrição) | pronto |
 | 12 | Tocador web offline instalável (sem conta, sem requisições externas) | pronto |
 | 13 | Catálogo inicial de bens comuns com proveniência (nada com direitos autorais embutido) | pronto |
 | 14 | Manuais (inglês e português) e pacote de revisão de segurança | pronto |
@@ -177,9 +196,9 @@ acesso estão documentados em
   barato moldam cada decisão de desenho aqui.
 - **Direitos autorais de gravação exigem cuidado.** Uma gravação pode
   ser protegida mesmo quando o texto original é de domínio público. O
-  VOX nunca embute áudio com direitos autorais; o conteúdo inicial é de
-  domínio público ou de licença aberta, com proveniência registrada por
-  obra. Ao ingerir ou compartilhar áudio, compartilhe só o que você tem
+  VOX nunca embute áudio com direitos autorais; as gravações da
+  prateleira embutida são domínio público pleno ou CC0, com
+  proveniência registrada por obra. Ao ingerir ou compartilhar áudio, compartilhe só o que você tem
   o direito de compartilhar.
 - **Sem afirmações sobre hardware físico.** O comportamento em
   celulares baratos reais, redes fracas reais e rádios reais de aparelho

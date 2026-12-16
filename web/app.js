@@ -6,6 +6,7 @@
 
 var STRINGS = {
   pt: {
+    skip: "Ir direto ao tocador",
     slogan: "conhecimento que ninguém pode calar",
     sister: "LIV guarda os livros; VOX fala — para você aprender ouvindo, mesmo sem internet.",
     nowPlaying: "Tocando agora", speed: "Velocidade", bookmark: "Marcar ponto",
@@ -29,6 +30,7 @@ var STRINGS = {
     resumed: "Continuando de onde você parou: ",
     saved: "Ponto marcado em ", removed: "Ponto removido.",
     demoReady: "Demonstração pronta: toque no botão grande para ouvir os capítulos de tons.",
+    demoPlaying: "Tocando a demonstração.",
     fileReady: "Arquivo pronto: ", transcriptReady: "Transcrição carregada com ",
     cuesWord: " trechos.", transcriptTooLarge: "Transcrição grande demais para este aparelho; escolha um arquivo menor.",
     pendingTranscript: " Ela será usada no próximo áudio que você escolher.", noCues: "Nenhum trecho encontrado para essa busca.",
@@ -40,6 +42,7 @@ var STRINGS = {
     audioError: "Não consegui tocar esse arquivo. Escolha um áudio válido (MP3, Ogg, WAV, FLAC ou M4A)."
   },
   en: {
+    skip: "Skip to the player",
     slogan: "knowledge no one can silence",
     sister: "LIV keeps the books; VOX speaks them — so you can learn by listening, even offline.",
     nowPlaying: "Now playing", speed: "Speed", bookmark: "Bookmark",
@@ -63,6 +66,7 @@ var STRINGS = {
     resumed: "Resuming where you left off: ",
     saved: "Bookmarked at ", removed: "Bookmark removed.",
     demoReady: "Demo ready: tap the big button to hear the tone chapters.",
+    demoPlaying: "Playing the demo.",
     fileReady: "File ready: ", transcriptReady: "Transcript loaded with ",
     cuesWord: " passages.", transcriptTooLarge: "That transcript is too large for this device; choose a smaller file.",
     pendingTranscript: " It will be used with the next audio file you choose.", noCues: "No passage matches that search.",
@@ -127,7 +131,8 @@ var state = {
   chapters: [], cues: [], playing: false, speed: 1,
   demoPosition: 0, demoLastTick: 0, rafId: 0, seeking: false,
   audioCtx: null, osc: null, oscGain: null, oscFreq: 0,
-  fileUrl: "", bookmarks: [], lastSave: 0
+  fileUrl: "", bookmarks: [], lastSave: 0,
+  loaded: false, resumePending: false, applyingResume: false
 };
 
 function t(key) { return STRINGS[state.lang][key] || key; }
@@ -170,6 +175,7 @@ function clampPosition(p) {
 function resumeKey() { return "vox:resume:" + state.workId; }
 function bookmarkKey() { return "vox:bookmarks:" + state.workId; }
 function saveResume(force) {
+  if (!state.loaded || state.resumePending || state.applyingResume) return;
   var now = Date.now();
   if (!force && now - state.lastSave < 2000) return;
   state.lastSave = now;
@@ -331,6 +337,8 @@ function renderProgress() {
   var pos = getPosition(), total = totalDuration();
   els.currentTime.textContent = fmt(pos);
   els.totalTime.textContent = fmt(total);
+  els.currentTime.setAttribute("aria-label", t("currentTime") + ": " + fmt(pos));
+  els.totalTime.setAttribute("aria-label", t("totalTime") + ": " + fmt(total));
   els.seekBar.setAttribute("aria-valuetext", fmt(pos) + " / " + fmt(total));
   if (!state.seeking && total > 0) {
     els.seekBar.value = String(Math.round((pos / total) * 1000));
@@ -499,6 +507,7 @@ function parseTranscript(text) {
 
 /* ---------- loading works ---------- */
 function applyResume() {
+  state.applyingResume = true;
   var saved = loadResume();
   if (!saved || typeof saved !== "object") saved = null;
   if (saved && typeof saved.speed === "number" && Number.isFinite(saved.speed)) {
@@ -510,14 +519,19 @@ function applyResume() {
     });
     setSpeed(nearest);
   }
+  var resumed = false;
   if (saved && Number.isFinite(saved.position) &&
       saved.position > 5 && saved.position < totalDuration() - 2) {
     setPosition(saved.position);
     setStatus(t("resumed") + fmt(saved.position) + ".");
-    return true;
+    resumed = true;
+  } else {
+    setPosition(0);
   }
-  setPosition(0);
-  return false;
+  state.applyingResume = false;
+  state.resumePending = false;
+  saveResume(true);
+  return resumed;
 }
 function loadDemo(announce) {
   pause();
@@ -528,9 +542,11 @@ function loadDemo(announce) {
   els.workTitle.textContent = t("demoTitle");
   loadBookmarks();
   renderChapters(); renderBookmarks(); renderTranscript();
+  state.loaded = true;
   var resumed = applyResume();
   if (announce && !resumed) setStatus(t("demoReady"));
   renderProgress();
+  return resumed;
 }
 function fileWorkId(file) {
   return "file:" + file.name + ":" + file.size + ":" + (file.lastModified || 0);
@@ -547,6 +563,8 @@ function loadAudioFile(file) {
   state.cues = state.pendingCues || [];
   state.pendingCues = null;
   els.workTitle.textContent = file.name.replace(/\.[^.]+$/, "");
+  state.loaded = true;
+  state.resumePending = true;
   els.audioEl.src = state.fileUrl;
   loadBookmarks();
   renderChapters(); renderBookmarks(); renderTranscript();
@@ -639,6 +657,7 @@ els.transcriptFile.addEventListener("change", function () {
   var file = els.transcriptFile.files && els.transcriptFile.files[0];
   if (!file) return;
   if (file.size > MAX_TRANSCRIPT_BYTES) {
+    els.transcriptFile.value = "";
     setStatus(t("transcriptTooLarge"));
     return;
   }
@@ -653,7 +672,11 @@ els.transcriptFile.addEventListener("change", function () {
   reader.readAsText(file);
   els.transcriptFile.value = "";
 });
-els.demoBtn.addEventListener("click", function () { loadDemo(true); });
+els.demoBtn.addEventListener("click", function () {
+  var resumed = loadDemo(false);
+  play();
+  if (!resumed) setStatus(t("demoPlaying"));
+});
 els.langPt.addEventListener("click", function () { applyLanguage("pt"); });
 els.langEn.addEventListener("click", function () { applyLanguage("en"); });
 document.addEventListener("keydown", function (event) {

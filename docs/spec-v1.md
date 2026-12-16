@@ -15,6 +15,12 @@ Complete software, buildable and testable without adoption. A living
 volunteer network and an independent external review are post-1.0 honest
 limits, never gates.
 
+Status: all 20 slices below are done (100% of this denominator), as
+stated in the README table. Independent post-acceptance checking found
+flaws after v1.0 was declared; fixing them is ongoing post-1.0
+hardening. The slice states therefore mean "denominator slice built",
+not "flawless", and no claim beyond that evidence is made.
+
 1. Hash-identified works and chapters (manifest, canonical JSON, validation)
 2. Verifiable chunks (splitting, hashes, Merkle proofs, chunk store)
 3. Signing (Ed25519, pure standard library, RFC 8032 vectors)
@@ -25,7 +31,7 @@ limits, never gates.
 8. Player core (chapters/markers, resume position, speed, bookmarks)
 9. Searchable transcript with jump-to-minute (WebVTT/SRT)
 10. Device-to-device bundles (export/import, fully hash-verified)
-11. Command line (demo, ingest, serve, verify, bundle, transcript search)
+11. Command line (demo, ingest, serve, fetch, verify, bundle, transcript search)
 12. Installable offline web player (no account, no external requests)
 13. Starter commons catalog with provenance (nothing copyrighted bundled)
 14. Manuals (English and Portuguese) and security-review package
@@ -59,8 +65,9 @@ limits, never gates.
 - Invalid input raises `ValueError` with a plain-language message.
 - American English in code and docs; `README.pt-BR.md` kept in sync.
 - No personal data and no company names anywhere in the repository.
-- Never bundle copyrighted audio; starter content is public-domain or
-  openly licensed, with provenance recorded per work.
+- Never bundle copyrighted audio; bundled shelf recordings are full
+  public domain or CC0 only (no CC BY), with provenance recorded per
+  work.
 
 ## Module contracts (parallel fronts, disjoint files)
 

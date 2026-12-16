@@ -20,6 +20,7 @@ import inspect
 import json
 import math
 import os
+import re
 import shlex
 import sys
 import tempfile
@@ -256,6 +257,7 @@ def store_work(manifest, chunks: dict[str, bytes], out_dir: str | Path) -> Path:
     # Check before storing anything: a planted manifest.json symlink
     # must not turn the demo/ingest/import into a write elsewhere.
     _refuse_symlink(manifest_path, "manifest.json")
+    _warn_manifest_pointer_replace(manifest_path, manifest.work_id)
     store = NodeStore(out)
     for chunk_hash, data in sorted(chunks.items()):
         store.put_chunk(chunk_hash, data)
@@ -266,6 +268,41 @@ def store_work(manifest, chunks: dict[str, bytes], out_dir: str | Path) -> Path:
         "manifest.json",
     )
     return manifest_path
+
+
+def _warn_manifest_pointer_replace(manifest_path: Path, new_work_id: str) -> None:
+    """Warn before manifest.json starts pointing at a different work.
+
+    The old work's chunks and manifest stay in the node (nothing is
+    deleted), but manifest.json is the pointer verify/export/bundle
+    commands follow by default, so silently repointing it makes the
+    previous work look lost. Name the previous work id so it can be
+    found again under manifests/<work_id>.json.
+    """
+    if not manifest_path.is_file():
+        return
+    previous_id = None
+    try:
+        previous, _declared = load_manifest(manifest_path)
+        previous_id = previous.work_id
+    except (ValueError, OSError):
+        previous_id = None
+    if previous_id == new_work_id:
+        return
+    if previous_id is not None:
+        print(
+            f"warning: {manifest_path} pointed at work {previous_id}; "
+            f"it will now point at work {new_work_id}. The previous "
+            "work is not deleted: its manifest stays under "
+            f"manifests/{previous_id}.json and its chunks stay in chunks/.",
+            file=sys.stderr,
+        )
+    else:
+        print(
+            f"warning: replacing unreadable {manifest_path} with work "
+            f"{new_work_id}.",
+            file=sys.stderr,
+        )
 
 
 def _chunk_map(raw: Any) -> dict[str, bytes]:
@@ -445,7 +482,8 @@ def cmd_demo(args: argparse.Namespace) -> int:
         _require_demo_chunks(manifest, chunks)
         _check_transcript_targets(transcripts, out)
         store_work(manifest, chunks, out)
-    written = _write_transcripts(transcripts, out)
+    written, missing_t = _sync_transcripts(manifest, transcripts, out)
+    _warn_missing_transcripts(missing_t, out)
 
     # Suggested commands are copy-pasted into a shell, so every path in
     # them is shell-quoted: a directory name must never become code.
@@ -547,6 +585,127 @@ def _write_transcripts(transcripts: dict[str, str], root: Path) -> list[Path]:
         _write_text_safely(path, text, "transcript file")
         written.append(path)
     return written
+
+
+
+# ---------------------------------------------------------------------------
+# Transcripts as content-addressed chunks
+#
+# A chapter's transcript_hash is the SHA-256 of its WebVTT bytes, so the
+# transcript is stored twice: as the loose transcripts/<chapter-id>.vtt
+# file people can open and search, and as a chunk under that hash in
+# chunks/. The chunk copy is what makes transcripts replicate: a
+# volunteer node serves /chunks/<transcript_hash> exactly like audio,
+# and fetch/verify/export/bundle-export accept either copy (always
+# hash-checked) and heal the missing one. Without the chunk copy a
+# second node could fetch every audio chunk and still fail verify
+# with the origin off, because the declared transcript never travelled.
+# ---------------------------------------------------------------------------
+
+
+def _store_transcript_chunk(root: Path, transcript_hash: str, data: bytes) -> None:
+    """Store transcript bytes under their hash in the chunk store."""
+    from .node import MAX_CHUNK_BYTES, NodeStore
+
+    if len(data) > MAX_CHUNK_BYTES:
+        raise ValueError(
+            f"transcript is {len(data)} bytes, over the "
+            f"{MAX_CHUNK_BYTES}-byte chunk limit; it cannot replicate "
+            "as one chunk yet"
+        )
+    NodeStore(root).put_chunk(transcript_hash, data)  # hash-verified
+
+
+def _sync_transcripts(manifest, transcripts: dict[str, str], root: Path):
+    """Write loose transcripts and their chunk copies; report gaps.
+
+    Returns ``(written_paths, missing_chapter_ids)`` where missing are
+    chapters whose manifest declares a transcript_hash but no
+    transcript text was supplied or found loose on disk. A supplied
+    transcript that does not hash to the manifest is refused, never
+    stored under a hash it does not have.
+    """
+    from .manifest import sha256_hex
+
+    written = _write_transcripts(transcripts, root)
+    missing = []
+    for chapter in manifest.chapters:
+        if chapter.transcript_hash is None:
+            continue
+        text = transcripts.get(chapter.id)
+        if text is None and _safe_chapter_id(chapter.id):
+            candidate = root / "transcripts" / f"{chapter.id}.vtt"
+            if candidate.is_file() and not candidate.is_symlink():
+                text = candidate.read_text(encoding="utf-8")
+        if text is None:
+            missing.append(chapter.id)
+            continue
+        data = text.encode("utf-8")
+        if sha256_hex(data) != chapter.transcript_hash:
+            raise ValueError(
+                f"transcript for chapter {chapter.id!r} does not match "
+                "the manifest transcript_hash; refusing to store it"
+            )
+        _store_transcript_chunk(root, chapter.transcript_hash, data)
+    return written, missing
+
+
+def _warn_missing_transcripts(missing: list[str], root: Path) -> None:
+    if missing:
+        print(
+            "warning: this work declares transcript(s) for chapter(s) "
+            + ", ".join(clean_terminal(c) for c in missing)
+            + f" but none arrived in {root}; the work is incomplete "
+            "until they are fetched or imported (verify will say so).",
+            file=sys.stderr,
+        )
+
+
+def _read_transcript(chapter, root: Path, store, materialize: bool = True):
+    """Hash-checked transcript text for a chapter, or None if absent.
+
+    Accepts the loose transcripts/<id>.vtt file or the chunk stored
+    under transcript_hash, whichever is present, and heals the other
+    copy (best effort for the chunk copy, so a read-only node still
+    verifies). A present-but-wrong loose file and a corrupted chunk
+    are errors, never silently replaced or returned.
+    """
+    from .manifest import sha256_hex
+
+    if chapter.transcript_hash is None:
+        return None
+    if not _safe_chapter_id(chapter.id):
+        raise ValueError(
+            f"chapter id {chapter.id!r} is not safe to look up "
+            "a transcript file by"
+        )
+    candidate = root / "transcripts" / f"{chapter.id}.vtt"
+    if candidate.is_symlink():
+        raise ValueError(
+            f"refusing to read transcript through a symlink: {candidate}"
+        )
+    if candidate.is_file():
+        data = candidate.read_bytes()
+        if sha256_hex(data) != chapter.transcript_hash:
+            raise ValueError(
+                f"transcript for chapter {chapter.id!r} does not "
+                "match the manifest transcript_hash"
+            )
+        # A stored chunk copy that exists must itself verify: healing
+        # over a corrupted chunk would hide corruption from verify.
+        if store.get_chunk(chapter.transcript_hash) is None:
+            try:
+                _store_transcript_chunk(root, chapter.transcript_hash, data)
+            except (ValueError, OSError):
+                pass  # healing is best effort; the loose copy verified
+        return data.decode("utf-8")
+    data = store.get_chunk(chapter.transcript_hash)  # raises if corrupted
+    if data is None:
+        return None
+    text = data.decode("utf-8")  # hash already checked by get_chunk
+    if materialize:
+        _write_transcripts({chapter.id: text}, root)
+    return text
 
 
 # VOX carries public-domain and openly licensed audio only. The
@@ -683,8 +842,10 @@ def _node_root_for_manifest(manifest_path: Path) -> Path | None:
     return None
 
 
-def _check_stored_chunks(manifest, root: Path) -> int:
-    """Hash every stored chunk the manifest names; return the count.
+def _check_stored_chunks(manifest, root: Path) -> tuple[int, int]:
+    """Hash every stored chunk the manifest names.
+
+    Returns ``(audio_chunk_count, transcript_count)``.
 
     Missing or corrupted audio is an error, never a quiet OK: the
     manual sends people to ``verify`` precisely to learn whether the
@@ -730,7 +891,24 @@ def _check_stored_chunks(manifest, root: Path) -> int:
                 f"chapter {chapter.id!r} declares {chapter.size_bytes} "
                 f"bytes but its stored chunks add up to {actual}"
             )
-    return len(wanted)
+    # Declared transcripts are part of completeness too: accept the
+    # loose file or the chunk under transcript_hash, hash-checked.
+    from .node import NodeStore
+
+    store = NodeStore(root)
+    transcript_count = 0
+    for chapter in manifest.chapters:
+        if chapter.transcript_hash is None:
+            continue
+        if _read_transcript(chapter, root, store) is None:
+            raise ValueError(
+                f"transcript for chapter {chapter.id!r} is missing "
+                f"from {root} (neither transcripts/{chapter.id}.vtt "
+                "nor its chunk); the work is incomplete -- fetch it "
+                "from a node that has it"
+            )
+        transcript_count += 1
+    return len(wanted), transcript_count
 def _audio_extension(data: bytes) -> str:
     """File extension from the audio bytes themselves, never the name."""
     if data[:4] == b"RIFF" and data[8:12] == b"WAVE":
@@ -755,7 +933,6 @@ def _read_verified_work(manifest, root: Path):
     Nothing is written by this helper, so callers can check the whole
     work before producing any output file.
     """
-    from .manifest import sha256_hex
     from .node import NodeStore
 
     store = NodeStore(root)
@@ -780,22 +957,16 @@ def _read_verified_work(manifest, root: Path):
             )
         transcript = None
         if chapter.transcript_hash is not None:
-            if not _safe_chapter_id(chapter.id):
-                raise ValueError(
-                    f"chapter id {chapter.id!r} is not safe to look up "
-                    "a transcript file by"
-                )
-            candidate = root / "transcripts" / f"{chapter.id}.vtt"
-            if candidate.is_symlink() or not candidate.is_file():
+            # Loose file or chunk under transcript_hash, hash-checked;
+            # the missing copy is healed so this node can serve and
+            # export the transcript onwards.
+            transcript = _read_transcript(chapter, root, store)
+            if transcript is None:
                 raise ValueError(
                     f"transcript for chapter {chapter.id!r} is missing "
-                    f"from {root}/transcripts; the work is incomplete"
-                )
-            transcript = candidate.read_text(encoding="utf-8")
-            if sha256_hex(transcript.encode("utf-8")) != chapter.transcript_hash:
-                raise ValueError(
-                    f"transcript for chapter {chapter.id!r} does not "
-                    "match the manifest transcript_hash"
+                    f"from {root} (neither transcripts/{chapter.id}.vtt "
+                    "nor its chunk); the work is incomplete -- fetch "
+                    "it from a node that has it"
                 )
         chapters.append((chapter, audio, transcript))
     if missing:
@@ -816,13 +987,17 @@ def cmd_verify(args: argparse.Namespace) -> int:
         )
     chapters = None
     checked = None
+    transcripts_checked = 0
     if getattr(args, "root", None):
         chapters = _read_verified_work(manifest, Path(args.root))
         checked = sum(len(c.chunk_hashes) for c, _a, _t in chapters)
+        transcripts_checked = sum(1 for _c, _a, t in chapters if t is not None)
     else:
         inferred = _node_root_for_manifest(Path(args.manifest))
         if inferred is not None:
-            checked = _check_stored_chunks(manifest, inferred)
+            checked, transcripts_checked = _check_stored_chunks(
+                manifest, inferred
+            )
     print("OK: manifest is valid.")
     print(f"  title:    {clean_terminal(manifest.title)}")
     print(f"  author:   {clean_terminal(manifest.author)}")
@@ -835,6 +1010,9 @@ def cmd_verify(args: argparse.Namespace) -> int:
     if checked is not None:
         print(f"  audio:    {checked} chunk(s) present, every byte "
               "hash-verified against the manifest; the work is complete.")
+        if transcripts_checked:
+            print(f"  transcripts: {transcripts_checked} present, "
+                  "hash-verified against the manifest.")
     else:
         print("  audio:    was not checked (manifest only, no chunks/ "
               "beside it); add --root node-data to verify it too.")
@@ -856,7 +1034,16 @@ def cmd_export_audio(args: argparse.Namespace) -> int:
     chapters = _read_verified_work(manifest, root)
     planned: list[tuple[Path, bytes]] = []
     for index, (chapter, audio, transcript) in enumerate(chapters, 1):
-        stem = chapter.id if _safe_chapter_id(chapter.id) else f"chapter-{index:02d}"
+        # Consistent zero-padded stems: an ingested "chapter-1" and a
+        # demo "chapter-01" must not produce two naming schemes (or a
+        # stale chapter-1.wav beside a fresh chapter-01.wav).
+        numbered = re.fullmatch(r"chapter-(\d+)", chapter.id or "")
+        if numbered:
+            stem = f"chapter-{int(numbered.group(1)):02d}"
+        elif _safe_chapter_id(chapter.id):
+            stem = chapter.id
+        else:
+            stem = f"chapter-{index:02d}"
         planned.append((out_dir / f"{stem}{_audio_extension(audio)}", audio))
         if transcript is not None:
             planned.append(
@@ -865,6 +1052,25 @@ def cmd_export_audio(args: argparse.Namespace) -> int:
     names = [path.name for path, _data in planned]
     if len(set(names)) != len(names):
         raise ValueError("chapter ids would produce duplicate file names")
+    if out_dir.is_dir():
+        # Stale chapter files from another work/export: warn loudly,
+        # never delete user files, never silently mix them in.
+        stale = sorted(
+            entry.name
+            for entry in out_dir.iterdir()
+            if entry.is_file()
+            and re.fullmatch(r"chapter-.*\.(wav|vtt)", entry.name)
+            and entry.name not in names
+        )
+        if stale:
+            print(
+                f"warning: {out_dir} already contains chapter file(s) "
+                "that are not part of this export: "
+                + ", ".join(stale)
+                + ". They were left untouched; do not mistake them "
+                "for chapters of this work.",
+                file=sys.stderr,
+            )
     for path, _data in planned:
         _refuse_symlink(path, "audio file")
         if path.exists():
@@ -892,6 +1098,171 @@ def cmd_export_audio(args: argparse.Namespace) -> int:
 # it independently; both names stay so manuals and habits keep working).
 cmd_extract_audio = cmd_export_audio
 
+
+def cmd_fetch(args: argparse.Namespace) -> int:
+    """Fetch a whole work from a volunteer node into this node.
+
+    Manifest first (its identity is its hash), then every audio chunk
+    and every declared transcript chunk, each hash-verified before it
+    is stored. Chunks already held are skipped, so re-running after a
+    dropped connection resumes instead of starting over -- the cheap
+    phone on a bad network is the design case. manifest.json only
+    starts pointing at the work once everything is here and verified,
+    so an interrupted fetch never leaves a pointer to an incomplete
+    work; the chunks fetched so far stay for the resume.
+    """
+    import urllib.error
+
+    from .node import MAX_CHUNK_BYTES, NodeStore, fetch_chunk, fetch_manifest
+
+    if not math.isfinite(args.timeout) or args.timeout <= 0:
+        raise ValueError("--timeout must be a positive number of seconds")
+    root = Path(args.root)
+    _refuse_symlink(root / "manifest.json", "manifest.json")
+    _check_transcript_targets({}, root)
+    try:
+        manifest_dict = fetch_manifest(
+            args.base_url, args.work_id, timeout=args.timeout
+        )
+    except urllib.error.HTTPError as exc:
+        if exc.code == 404:
+            raise ValueError(
+                f"the node at {clean_terminal(args.base_url)} does not "
+                f"have work {clean_terminal(args.work_id)}; check the "
+                "work id, or ask another node"
+            ) from None
+        raise ValueError(
+            f"the node at {clean_terminal(args.base_url)} answered "
+            f"HTTP {exc.code}; try again or ask another node"
+        ) from None
+    manifest = _as_manifest(manifest_dict)
+    if manifest.work_id != args.work_id:
+        raise ValueError(
+            f"manifest hashes to {manifest.work_id}, not "
+            f"{clean_terminal(args.work_id)}; discarding it"
+        )
+
+    store = NodeStore(root)
+    audio_hashes = list(dict.fromkeys(
+        h for chapter in manifest.chapters for h in chapter.chunk_hashes
+    ))
+    transcript_hashes = {
+        chapter.id: chapter.transcript_hash
+        for chapter in manifest.chapters
+        if chapter.transcript_hash is not None
+    }
+    wanted = list(dict.fromkeys(
+        audio_hashes + list(transcript_hashes.values())
+    ))
+    # Refuse planted transcript symlinks before fetching anything.
+    _check_transcript_targets(
+        {chapter_id: "" for chapter_id in transcript_hashes}, root
+    )
+    fetched = already = 0
+    for chunk_hash in wanted:
+        try:
+            existing = store.get_chunk(chunk_hash)
+        except ValueError:
+            existing = None  # corrupted local copy: refetch replaces it
+        if existing is not None:
+            already += 1
+            continue
+        kind = (
+            "transcript" if chunk_hash in transcript_hashes.values()
+            else "audio chunk"
+        )
+        try:
+            data = fetch_chunk(args.base_url, chunk_hash, timeout=args.timeout)
+        except urllib.error.HTTPError as exc:
+            if exc.code == 404:
+                raise ValueError(
+                    f"the node at {clean_terminal(args.base_url)} is "
+                    f"missing the {kind} {chunk_hash} of this work, so "
+                    "it cannot give you the complete work (an old node "
+                    "may not carry transcripts as chunks yet). Nothing "
+                    "was pointed at the incomplete work; chunks already "
+                    "fetched stay in "
+                    f"{quoted_path(root)} so re-running fetch resumes. "
+                    "Try another node, or a bundle file."
+                ) from None
+            raise ValueError(
+                f"the node at {clean_terminal(args.base_url)} answered "
+                f"HTTP {exc.code} for the {kind} {chunk_hash}; "
+                "re-running fetch resumes where it stopped"
+            ) from None
+        if len(data) > MAX_CHUNK_BYTES:
+            raise ValueError(
+                f"{kind} {chunk_hash} is {len(data)} bytes, over the "
+                f"{MAX_CHUNK_BYTES}-byte chunk limit; refusing it"
+            )
+        store.put_chunk(chunk_hash, data)  # hash re-verified on store
+        fetched += 1
+
+    transcripts = {
+        chapter_id: store.get_chunk(transcript_hash).decode("utf-8")
+        for chapter_id, transcript_hash in transcript_hashes.items()
+    }
+    # Pointer last: only a complete, verified work becomes manifest.json.
+    store_work(manifest, {}, root)
+    written = _write_transcripts(transcripts, root)
+    chapters = _read_verified_work(manifest, root)
+
+    print(f"Fetched: {clean_terminal(manifest.title)} "
+          f"by {clean_terminal(manifest.author)}")
+    print(f"  work id:  {manifest.work_id}")
+    print(f"  chunks:   {fetched} fetched, {already} already here, "
+          f"{len(audio_hashes)} audio + {len(transcript_hashes)} "
+          "transcript, every byte hash-verified")
+    if written:
+        print(f"  transcripts: {len(written)} file(s) in "
+              f"{quoted_path(root)}/transcripts/")
+    print(f"  stored in: {quoted_path(root)}; the work is complete "
+          f"({len(chapters)} chapter(s)) and no longer needs the "
+          "node it came from.")
+    print("Check it any time:")
+    print("  python3 -m cypheraudio verify "
+          f"{quoted_path(root)}/manifest.json --root {quoted_path(root)}")
+    print("Play it:")
+    print("  python3 -m cypheraudio export-audio "
+          f"{quoted_path(root)}/manifest.json --root {quoted_path(root)} "
+          "--out-dir work-audio")
+    print("Pass it on (volunteer node):")
+    print(f"  python3 -m cypheraudio serve --root {quoted_path(root)} "
+          "--port 8765")
+    return 0
+
+
+
+def _heal_transcript_chunks(root: Path, store) -> int:
+    """Store loose transcripts as chunks for every work this node holds.
+
+    Nodes created before transcripts replicated hold them only as
+    loose files; serving such a node would hand out audio whose
+    declared transcripts 404. Hash-checked and best effort per work:
+    a corrupted manifest must not stop the node from serving the rest.
+    """
+    healed = 0
+    for work_id in store.manifest_ids():
+        try:
+            manifest = _as_manifest(store.get_manifest(work_id))
+        except (ValueError, OSError):
+            continue
+        for chapter in manifest.chapters:
+            if chapter.transcript_hash is None:
+                continue
+            try:
+                if store.get_chunk(chapter.transcript_hash) is not None:
+                    continue
+            except ValueError:
+                pass  # corrupted chunk copy: replace from the loose file
+            try:
+                if _read_transcript(chapter, root, store) is not None:
+                    healed += 1
+            except (ValueError, OSError):
+                continue
+    return healed
+
+
 def cmd_serve(args: argparse.Namespace) -> int:
     from .node import NodeStore, make_server
 
@@ -905,6 +1276,11 @@ def cmd_serve(args: argparse.Namespace) -> int:
     if args.max_store_mib <= 0:
         raise ValueError("--max-store-mib must be a positive number")
     store = NodeStore(args.root)
+    healed = _heal_transcript_chunks(Path(args.root), store)
+    if healed:
+        print(f"  note: stored {healed} transcript(s) as chunks so "
+              "they replicate to other nodes like the audio does.",
+              flush=True)
     server = make_server(
         store, args.host, args.port,
         max_store_bytes=args.max_store_mib * 1024 * 1024,
@@ -977,16 +1353,22 @@ def cmd_bundle_export(args: argparse.Namespace) -> int:
             "fetch or ingest them before exporting a bundle"
         )
     transcripts = {}
-    transcript_dir = root / "transcripts"
-    if transcript_dir.is_dir() and not transcript_dir.is_symlink():
-        for chapter in manifest.chapters:
-            if not _safe_chapter_id(chapter.id):
-                continue  # A traversal id must not read outside root.
-            candidate = transcript_dir / f"{chapter.id}.vtt"
-            if candidate.is_file() and not candidate.is_symlink():
-                transcripts[chapter.id] = candidate.read_text(
-                    encoding="utf-8"
-                )
+    for chapter in manifest.chapters:
+        if chapter.transcript_hash is None:
+            continue
+        # Loose file or chunk under transcript_hash, hash-checked.
+        # An incomplete bundle must not silently propagate: whoever
+        # imports it would get a work that fails verify, so refuse
+        # here, where the gap can still be named and fixed.
+        text = _read_transcript(chapter, root, store, materialize=False)
+        if text is None:
+            raise ValueError(
+                f"refusing to export an incomplete bundle: transcript "
+                f"for chapter {chapter.id!r} is missing from {root} "
+                f"(neither transcripts/{chapter.id}.vtt nor its "
+                "chunk); fetch or import it first, then export again"
+            )
+        transcripts[chapter.id] = text
     parent = out.parent if str(out.parent) not in ("", ".") else Path(".")
     fd, tmp_name = tempfile.mkstemp(
         dir=str(parent), prefix=".cypheraudio-export-", suffix=".tmp"
@@ -1133,7 +1515,8 @@ def cmd_bundle_import(args: argparse.Namespace) -> int:
         _check_transcript_targets(transcripts, root)
         store = NodeStore(root)
         store_work(manifest, chunks, root)
-        written = _write_transcripts(transcripts, root)
+        written, missing_t = _sync_transcripts(manifest, transcripts, root)
+        _warn_missing_transcripts(missing_t, root)
         if isinstance(result.get("catalog"), dict):
             _write_text_safely(
                 root / "catalog.json",
@@ -1386,6 +1769,18 @@ def build_parser() -> argparse.ArgumentParser:
                    help="cap on total stored MiB remote uploads may "
                         "grow the node to (default: 1024)")
     p.set_defaults(func=cmd_serve)
+
+    p = sub.add_parser(
+        "fetch",
+        help="fetch a whole work (audio + transcripts) from a node",
+    )
+    p.add_argument("base_url", help="node address, e.g. http://192.168.0.10:8765")
+    p.add_argument("work_id", help="work id (64 lowercase hex characters)")
+    p.add_argument("--root", required=True,
+                   help="node directory to fetch into")
+    p.add_argument("--timeout", type=float, default=10.0,
+                   help="seconds to wait for the node (default: 10)")
+    p.set_defaults(func=cmd_fetch)
 
     p = sub.add_parser("bundle-export",
                        help="pack a work into one file to hand to a friend")

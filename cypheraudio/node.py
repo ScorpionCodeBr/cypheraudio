@@ -16,6 +16,13 @@ Storage layout under the node root::
     chunks/<64 lowercase hex chars>
     manifests/<64 lowercase hex chars>.json
 
+Chapter transcripts replicate through the same chunk store: a
+transcript's bytes are stored as a chunk under the manifest's
+``transcript_hash`` (which is their SHA-256), so ``GET
+/chunks/<transcript_hash>`` serves them with the same hash check as
+audio and a fetched work is complete -- audio and searchable text --
+with the origin switched off.
+
 Identifiers are accepted only in that exact form. Anything else -- path
 separators, ``..``, uppercase, other lengths -- raises ``ValueError``
 before it ever touches the filesystem, which makes directory traversal

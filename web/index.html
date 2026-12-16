@@ -12,6 +12,7 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<a class="skip-link" href="#player" data-i18n="skip">Ir direto ao tocador</a>
 <header class="hero">
   <div class="hero-top">
     <p class="brand"><span class="visually-hidden">CypherAudio </span>VOX</p>
@@ -26,16 +27,16 @@
 </header>
 
 <main>
-  <section class="card player-card" aria-labelledby="workTitle">
+  <section id="player" class="card player-card" aria-labelledby="workTitle" tabindex="-1">
     <p class="eyebrow" data-i18n="nowPlaying">Tocando agora</p>
     <h2 id="workTitle">Demonstração VOX</h2>
     <p id="chapterTitle" class="chapter-now"></p>
 
     <div class="seek-row">
-      <span id="currentTime" class="time">0:00</span>
+      <span id="currentTime" class="time" role="timer" aria-label="Tempo atual: 0:00">0:00</span>
       <input id="seekBar" type="range" min="0" max="1000" value="0" step="1"
              aria-label="Posição na obra" aria-valuetext="0:00 / 0:00">
-      <span id="totalTime" class="time">0:00</span>
+      <span id="totalTime" class="time" role="timer" aria-label="Duração total: 0:00">0:00</span>
     </div>
 
     <div class="controls">
@@ -99,10 +100,11 @@
     <ol id="transcriptList" class="transcript-list"></ol>
   </section>
 
-  <footer>
-    <p data-i18n="footer">VOX funciona offline e guarda sua posição só neste aparelho. LIV guarda, VOX fala.</p>
-  </footer>
 </main>
+
+<footer>
+  <p data-i18n="footer">VOX funciona offline e guarda sua posição só neste aparelho. LIV guarda, VOX fala.</p>
+</footer>
 <script src="app.js"></script>
 </body>
 </html>

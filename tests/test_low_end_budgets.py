@@ -156,8 +156,12 @@ class WebPayloadBudgetTests(unittest.TestCase):
         self.assertTrue(references, "index.html references nothing at all")
         for reference in references:
             with self.subTest(reference=reference):
-                self.assertFalse(reference.startswith(("/", "#", "data:")))
+                self.assertFalse(reference.startswith(("/", "data:")))
                 self.assertNotIn("://", reference)
+                if reference.startswith("#"):
+                    # In-page fragment (skip link): target id must exist.
+                    self.assertIn(f'id="{reference[1:]}"', html)
+                    continue
                 self.assertTrue(
                     (WEB_DIR / reference).is_file(),
                     f"index.html references missing local file {reference}",

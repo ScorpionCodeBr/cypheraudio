@@ -12,13 +12,16 @@ spoken knowledge so it cannot be silenced — lectures, readings, courses,
 and explanations you can listen to while your hands and eyes are busy
 with the rest of life.
 
-> **Status: v1.0 complete.** All 20 denominator slices are built and
-> verified, including the adversarial pass, human-use acceptance,
-> hidden rigorous clients, and release packaging. The denominator is
-> listed below and in [`docs/spec-v1.md`](docs/spec-v1.md). This is
-> complete software, not an audited or widely deployed system: a
-> living volunteer network and independent external review are
-> post-1.0 honest limits.
+> **Status: v1.0 denominator complete; post-1.0 hardening ongoing.**
+> All 20 denominator slices are built, including the adversarial pass,
+> human-use acceptance, hidden rigorous clients, and release
+> packaging. Independent post-acceptance checking then found flaws,
+> and fixes for them are ongoing — so treat this as complete
+> denominator software still being hardened, not as flawless. The
+> denominator is listed below and in [`docs/spec-v1.md`](docs/spec-v1.md).
+> This is not an audited or widely deployed system: a living
+> volunteer network and independent external review are post-1.0
+> honest limits.
 
 ## Why VOX exists
 
@@ -93,10 +96,23 @@ python3 -m cypheraudio ingest my-recording.wav --title "My lesson" \
     --author "Your name" --license CC0 --out node-data
 ```
 
-Run a volunteer node so others can fetch verified chunks from you:
+Run a volunteer node so others can fetch verified chunks from you
+(`--host 0.0.0.0` is what lets other devices on your network connect;
+without it the node answers only on this device):
 
 ```sh
-python3 -m cypheraudio serve --root node-data --port 8765
+python3 -m cypheraudio serve --root node-data --port 8765 --host 0.0.0.0
+```
+
+On another device, fetch a work from that node — manifest, chunks,
+and transcripts, all hash-verified — then verify and export playable
+audio; after the fetch, the origin node can go offline:
+
+```sh
+python3 -m cypheraudio fetch http://<node-address>:8765 <work-id> --root node-data
+python3 -m cypheraudio verify node-data/manifest.json --root node-data
+python3 -m cypheraudio export-audio node-data/manifest.json \
+    --root node-data --out-dir work-audio
 ```
 
 Other commands cover verifying works, exporting and importing bundles,
@@ -119,10 +135,12 @@ builds, and honest limits: [`docs/release.md`](docs/release.md).
 v1.0 means complete software, buildable and testable without adoption —
 20 slices, 5% each, defined in [`docs/spec-v1.md`](docs/spec-v1.md).
 Current honest state: all 20 slices are done (100% of the
-denominator below), verified by the test suite, the adversarial pass,
+denominator below), checked by the test suite, the adversarial pass,
 human-use acceptance (install from zero, second node, origin off),
 hidden rigorous clients in three personas, and reproducible release
-packaging. Bad days and access budgets are documented in
+packaging. Independent post-acceptance checking found flaws after
+v1.0 was declared; fixing them is ongoing post-1.0 hardening, and no
+claim beyond that evidence is made here. Bad days and access budgets are documented in
 [`docs/bad-days-and-access.md`](docs/bad-days-and-access.md).
 
 | # | Slice | State |
@@ -137,7 +155,7 @@ packaging. Bad days and access budgets are documented in
 | 8 | Player core (chapters/markers, resume position, speed, bookmarks) | done |
 | 9 | Searchable transcript with jump-to-minute (WebVTT/SRT) | done |
 | 10 | Device-to-device bundles (export/import, fully hash-verified) | done |
-| 11 | Command line (demo, ingest, serve, verify, bundle, transcript search) | done |
+| 11 | Command line (demo, ingest, serve, fetch, verify, bundle, transcript search) | done |
 | 12 | Installable offline web player (no account, no external requests) | done |
 | 13 | Starter commons catalog with provenance (nothing copyrighted bundled) | done |
 | 14 | Manuals (English and Portuguese) and security-review package | done |
@@ -165,8 +183,8 @@ packaging. Bad days and access budgets are documented in
   every design choice here.
 - **Recording copyright needs care.** A recording can be protected even
   when the underlying text is public domain. VOX never bundles
-  copyrighted audio; starter content is public-domain or openly
-  licensed, with provenance recorded per work. When you ingest or share
+  copyrighted audio; bundled shelf recordings are full public domain
+  or CC0, with provenance recorded per work. When you ingest or share
   audio, share only what you have the right to share.
 - **No physical-hardware claims.** Behaviour on real cheap phones,
   real weak networks, and real device-to-device radios is emulated and

@@ -41,14 +41,24 @@ folder or your documents. You should end up with a folder containing,
 among other things, a `cypheraudio` folder, a `web` folder, and a
 `README.md` file.
 
-In your terminal, move into that folder. For example, if it is in your
-home folder:
+In your terminal, move into that folder. The release zip unpacks to a
+folder named `cypheraudio-vox-<version>` (for example
+`cypheraudio-vox-1.0.0`); a copy of the project folder may simply be
+named `cypheraudio-vox`. Use the name you actually see — for example,
+if the release folder is in your home folder:
 
 ```sh
-cd ~/cypheraudio-vox
+cd ~/cypheraudio-vox-<version>
 ```
 
-Every command below is typed from inside this folder.
+Every command below is typed from inside this folder. Command output
+is currently in English only, even when you follow the Portuguese
+manual; the commands themselves are identical in both languages. This
+manual uses one set of example names throughout (`work-audio` for
+exported audio, `my-work.bundle.zip` for a bundle); the program may
+suggest demo-flavoured names (such as `demo-audio` or `demo.zip`) in
+its output — either name works, as long as you use the same name in
+the next step.
 
 ## 3. Make the demo work and hear it
 
@@ -80,7 +90,9 @@ python3 -m cypheraudio export-audio node-data/manifest.json \
 ```
 
 This creates a `work-audio` folder with one audio file per chapter
-(for example `chapter-01.wav`) plus each chapter's transcript. Every
+plus each chapter's transcript. Chapter files are always zero-padded
+to two digits — `chapter-01.wav`, `chapter-02.wav`, and so on, never
+`chapter-1.wav` — so the matching transcript is `chapter-01.vtt`. Every
 byte is checked against its hash before being written. In the player,
 use "Choose audio" and pick one of those files; for the synchronized
 transcript, also pick the `.vtt` file with the same name. To hear a real audio file,
@@ -120,6 +132,22 @@ recording — into a VOX work:
 python3 -m cypheraudio ingest my-recording.wav --title "My lesson" \
     --author "Your name" --license CC0 --out node-data
 ```
+
+**One folder, one "current work" — read this before reusing
+`node-data`.** Inside a node folder, `manifest.json` is only a pointer
+to the *current* work: each `demo`, `ingest`, `bundle-import`, or
+`fetch` into the same `--out`/`--root` folder silently replaces that
+pointer with the newest work. Nothing is deleted — every work keeps
+its own manifest at `manifests/<work-id>.json`, and its chunks stay in
+the store — but commands that read `node-data/manifest.json` (such as
+`verify`, `bundle-export`, and `export-audio`) now act on the newest
+work, not the demo. Stale files from earlier works, such as the demo
+transcripts under `node-data/transcripts/`, also remain in place, so
+a transcript search there can still match the old demo even after you
+ingest something else. To avoid confusion, use a separate folder per
+work (for example `--out node-data-my-lesson`), or expect the pointer
+to swap and point commands at `manifests/<work-id>.json` for older
+works.
 
 Replace `my-recording.wav` with your file's name and location. VOX
 reads the audio, stores it as one chapter of small verified chunks, and
@@ -197,6 +225,33 @@ audio: every chunk a listener fetches is checked against its hash, so
 a faulty or dishonest node is detected, not obeyed. Press Ctrl+C to
 stop the node.
 
+### Fetch a work from another node
+
+On the receiving device, inside its VOX folder, fetch a work from a
+node that is serving it. You need the node's address and the work's
+identity (`<work-id>`, the hash the ingesting command printed):
+
+```sh
+python3 -m cypheraudio fetch http://<node-address>:8765 <work-id> --root node-data
+```
+
+`fetch` downloads the work's manifest, its audio chunks, and its
+transcripts, checking every piece against its hash before accepting
+it; wrong or altered bytes are refused, not played. The fetched work
+becomes the current work in `node-data` (the `manifest.json` pointer
+described in step 4). Then verify it and turn it into playable audio
+files:
+
+```sh
+python3 -m cypheraudio verify node-data/manifest.json --root node-data
+python3 -m cypheraudio export-audio node-data/manifest.json \
+    --root node-data --out-dir work-audio
+```
+
+After a successful fetch, the origin node can go offline: everything
+needed is already on your device, hash-verified, and listening needs
+no connection.
+
 Running a node means other devices connect to yours. Only run one on a
 network where that is acceptable to you, and remember that a node
 reveals that your device holds the works it serves. If that is a
@@ -207,11 +262,19 @@ it. See [`security.md`](security.md) and
 ## 7. Find a moment in a transcript
 
 Where a work has a transcript (a WebVTT or SRT text file with
-timestamps), you can search the words and jump to that minute:
+timestamps), you can search the words and jump to that minute. If you
+created the demo in step 3, its Portuguese transcript is already on
+disk, and this search really matches it (note: if you later ingested
+another work into the same `node-data`, the demo transcript file is
+still there, as step 4 explains — this searches the demo, not your
+new work):
 
 ```sh
-python3 -m cypheraudio transcript-search node-data/transcripts/chapter-01.vtt "the words you remember"
+python3 -m cypheraudio transcript-search node-data/transcripts/chapter-01.vtt "conhecimento"
 ```
+
+For your own work, search its transcript file instead, with a word
+that is actually spoken in it.
 
 In the player, searching the transcript shows matching lines; choosing
 one moves playback to that point in the audio. This is the fastest way

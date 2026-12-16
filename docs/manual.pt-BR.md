@@ -40,14 +40,25 @@ sua pasta pessoal ou os seus documentos. Você deve terminar com uma
 pasta contendo, entre outras coisas, uma pasta `cypheraudio`, uma pasta
 `web` e um arquivo `README.md`.
 
-No terminal, entre nessa pasta. Por exemplo, se ela está na sua pasta
-pessoal:
+No terminal, entre nessa pasta. O zip de lançamento descompacta numa
+pasta chamada `cypheraudio-vox-<versão>` (por exemplo
+`cypheraudio-vox-1.0.0`); uma cópia da pasta do projeto pode se chamar
+simplesmente `cypheraudio-vox`. Use o nome que você realmente vê —
+por exemplo, se a pasta de lançamento está na sua pasta pessoal:
 
 ```sh
-cd ~/cypheraudio-vox
+cd ~/cypheraudio-vox-<versão>
 ```
 
 Todos os comandos abaixo são digitados de dentro dessa pasta.
+**Atenção: as mensagens dos comandos saem só em inglês**, mesmo você
+seguindo este manual em português; os comandos em si são idênticos nos
+dois idiomas. Este manual usa um único conjunto de nomes de exemplo
+do começo ao fim (`work-audio` para o áudio exportado,
+`my-work.bundle.zip` para um pacote); o programa pode sugerir nomes
+de demonstração (como `demo-audio` ou `demo.zip`) nas mensagens dele
+— qualquer nome serve, desde que você use o mesmo nome no passo
+seguinte.
 
 ## 3. Crie a obra de demonstração e ouça
 
@@ -76,11 +87,14 @@ tocáveis e abra um deles no seletor de arquivos do tocador:
 
 ```sh
 python3 -m cypheraudio export-audio node-data/manifest.json \
-    --root node-data --out-dir obra-audio
+    --root node-data --out-dir work-audio
 ```
 
-Isso cria a pasta `obra-audio` com um arquivo de áudio por capítulo
-(por exemplo `chapter-01.wav`) e a transcrição de cada capítulo.
+Isso cria a pasta `work-audio` com um arquivo de áudio por capítulo
+e a transcrição de cada capítulo. Os arquivos de capítulo sempre têm
+dois dígitos com zero à esquerda — `chapter-01.wav`, `chapter-02.wav`
+e assim por diante, nunca `chapter-1.wav` — então a transcrição
+correspondente é `chapter-01.vtt`.
 Cada byte é conferido contra o hash antes de ser escrito. No tocador,
 use “Escolher áudio” e selecione um desses arquivos; se quiser a
 transcrição sincronizada, selecione também o arquivo `.vtt` de mesmo
@@ -94,8 +108,8 @@ retomada é sua, guardada no seu aparelho, não num servidor.
 
 ### A prateleira de música
 
-A pasta `site` traz uma prateleira de músicas de domínio público ou
-licença livre (Bach, Beethoven, Mozart, Vivaldi e outros), com fonte
+A pasta `site` traz uma prateleira de músicas de domínio público
+pleno ou CC0 (Bach, Beethoven, Mozart, Vivaldi e outros), com fonte
 e licença mostradas em cada faixa, para ouvir direto na página. Não
 dê dois cliques em `site/index.html`: a maioria dos navegadores
 bloqueia a leitura da lista de faixas quando a página é aberta como
@@ -123,6 +137,24 @@ python3 -m cypheraudio ingest minha-gravacao.wav --title "Minha aula" \
     --author "Seu nome" --license CC0 --out node-data
 ```
 
+**Uma pasta, uma "obra atual" — leia isto antes de reutilizar o
+`node-data`.** Dentro da pasta de um nó, o `manifest.json` é só um
+ponteiro para a obra *atual*: cada `demo`, `ingest`, `bundle-import`
+ou `fetch` na mesma pasta `--out`/`--root` troca esse ponteiro em
+silêncio pela obra mais nova. Nada é apagado — cada obra mantém o seu
+próprio manifesto em `manifests/<work-id>.json`, e os blocos dela
+continuam no armazenamento — mas os comandos que leem
+`node-data/manifest.json` (como `verify`, `bundle-export` e
+`export-audio`) passam a agir sobre a obra mais nova, não sobre a
+demonstração. Arquivos antigos de obras anteriores, como as
+transcrições da demonstração em `node-data/transcripts/`, também
+continuam no lugar, então uma busca de transcrição ali pode continuar
+achando a demonstração antiga mesmo depois de você ingerir outra
+coisa. Para não se confundir, use uma pasta separada por obra (por
+exemplo `--out node-data-minha-aula`), ou conte com a troca do
+ponteiro e aponte os comandos para `manifests/<work-id>.json` nas
+obras mais antigas.
+
 Troque `minha-gravacao.wav` pelo nome e pelo lugar do seu arquivo. O
 VOX lê o áudio, guarda como um capítulo de blocos pequenos verificáveis, e
 cria um manifesto que identifica a obra pelo hash dela. O comando
@@ -145,14 +177,14 @@ Exporte uma obra como pacote:
 
 ```sh
 python3 -m cypheraudio bundle-export node-data/manifest.json \
-    --root node-data --out minha-obra.bundle.zip
+    --root node-data --out my-work.bundle.zip
 ```
 
-Copie `minha-obra.bundle.zip` para o outro aparelho do jeito que você
+Copie `my-work.bundle.zip` para o outro aparelho do jeito que você
 preferir. Naquele aparelho, dentro da pasta do VOX dele:
 
 ```sh
-python3 -m cypheraudio bundle-import minha-obra.bundle.zip --root node-data
+python3 -m cypheraudio bundle-import my-work.bundle.zip --root node-data
 ```
 
 A importação confere cada bloco contra o hash dele antes de aceitar
@@ -166,13 +198,13 @@ ouvir, transforme os pedaços de volta em arquivos de áudio tocáveis:
 
 ```sh
 python3 -m cypheraudio export-audio node-data/manifest.json \
-    --root node-data --out-dir obra-audio
+    --root node-data --out-dir work-audio
 ```
 
-Isso cria a pasta `obra-audio` com um arquivo por capítulo (e a
+Isso cria a pasta `work-audio` com um arquivo por capítulo (e a
 transcrição `.vtt` de cada um, quando houver), conferindo cada byte
 contra o hash antes de escrever. Abra o tocador (`web/index.html`),
-use “Escolher áudio”, selecione um arquivo de `obra-audio` e dê play.
+use “Escolher áudio”, selecione um arquivo de `work-audio` e dê play.
 Isso funciona com o aparelho de origem desligado: depois da
 importação, nada mais é buscado fora.
 
@@ -200,6 +232,34 @@ errado: cada bloco que um ouvinte busca é conferido contra o hash
 dele, então um nó defeituoso ou desonesto é detectado, não obedecido.
 Aperte Ctrl+C para parar o nó.
 
+### Busque uma obra de outro nó
+
+No aparelho que vai receber, dentro da pasta do VOX dele, busque uma
+obra de um nó que esteja servindo ela. Você precisa do endereço do nó
+e da identidade da obra (`<work-id>`, o hash que o comando de ingestão
+mostrou):
+
+```sh
+python3 -m cypheraudio fetch http://<node-address>:8765 <work-id> --root node-data
+```
+
+O `fetch` baixa o manifesto da obra, os blocos de áudio e as
+transcrições dela, conferindo cada pedaço contra o hash antes de
+aceitar; bytes errados ou alterados são recusados, não tocados. A
+obra buscada vira a obra atual do `node-data` (o ponteiro
+`manifest.json` explicado no passo 4). Depois verifique a obra e
+transforme ela em arquivos de áudio tocáveis:
+
+```sh
+python3 -m cypheraudio verify node-data/manifest.json --root node-data
+python3 -m cypheraudio export-audio node-data/manifest.json \
+    --root node-data --out-dir work-audio
+```
+
+Depois de uma busca com sucesso, o nó de origem pode sair do ar: tudo
+o que você precisa já está no seu aparelho, verificado por hash, e
+ouvir não precisa de conexão.
+
 Rodar um nó significa que outros aparelhos se conectam ao seu. Rode um
 só numa rede onde isso é aceitável para você, e lembre que um nó revela
 que o seu aparelho guarda as obras que ele serve. Se isso for uma
@@ -210,11 +270,19 @@ sem isso. Veja [`security.md`](security.md) e
 ## 7. Ache um momento numa transcrição
 
 Onde uma obra tem transcrição (um arquivo de texto WebVTT ou SRT com
-tempos), você pode pesquisar as palavras e pular para aquele minuto:
+tempos), você pode pesquisar as palavras e pular para aquele minuto.
+Se você criou a demonstração no passo 3, a transcrição em português
+dela já está no disco, e esta busca realmente encontra resultado nela
+(atenção: se depois você ingeriu outra obra no mesmo `node-data`, o
+arquivo de transcrição da demonstração continua lá, como o passo 4
+explica — esta busca é na demonstração, não na sua obra nova):
 
 ```sh
-python3 -m cypheraudio transcript-search node-data/transcripts/chapter-01.vtt "as palavras que você lembra"
+python3 -m cypheraudio transcript-search node-data/transcripts/chapter-01.vtt "conhecimento"
 ```
+
+Para a sua própria obra, pesquise no arquivo de transcrição dela, com
+uma palavra que realmente é falada nela.
 
 No tocador, pesquisar a transcrição mostra as linhas que combinam;
 escolher uma leva a reprodução para aquele ponto do áudio. É o jeito
@@ -278,7 +346,7 @@ pasta precisa conter a subpasta `cypheraudio`.
 **A página do tocador abre, mas não mostra a minha obra** — O tocador
 não lê a pasta `node-data` sozinho; ele toca a demonstração embutida
 ou um arquivo que você escolhe. Rode o `export-audio` (passo 3 ou 5)
-para criar os arquivos tocáveis em `obra-audio` e selecione um deles
+para criar os arquivos tocáveis em `work-audio` e selecione um deles
 em “Escolher áudio”.
 
 **A prateleira de música abre vazia ou com erro** — Você provavelmente

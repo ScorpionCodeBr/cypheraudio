@@ -22,7 +22,13 @@ body{
   font-family:system-ui,sans-serif;
   font-size:18px; line-height:1.55;
 }
-main{max-width:760px;margin:0 auto;padding:0 16px 40px}
+.skip-link{
+  position:absolute;left:12px;top:-64px;z-index:10;display:inline-flex;align-items:center;
+  min-height:48px;padding:10px 18px;border-radius:999px;font-weight:700;
+  background:var(--amber);color:var(--amber-ink);text-decoration:none;
+}
+.skip-link:focus{top:12px}
+main{max-width:760px;margin:0 auto;padding:0 16px 8px}
 .hero{max-width:760px;margin:0 auto;padding:28px 16px 8px;text-align:left}
 .hero-top{display:flex;align-items:center;justify-content:space-between;gap:16px}
 .brand{
@@ -63,7 +69,7 @@ p{margin:8px 0}
 .seek-row{display:flex;align-items:center;gap:10px;margin:18px 0 6px}
 .time{font-variant-numeric:tabular-nums;color:var(--muted);min-width:44px;text-align:center}
 input[type="range"]{flex:1 1 auto;min-width:0;height:48px;accent-color:var(--amber);cursor:pointer}
-.controls{display:flex;align-items:center;justify-content:center;gap:10px;margin:10px 0 16px;flex-wrap:wrap}
+.controls{display:flex;align-items:center;justify-content:center;gap:10px;margin:10px 0 16px;flex-wrap:nowrap}
 .ctl,.play,.btn,select,.file-btn{font:inherit}
 .ctl{
   min-width:52px;min-height:52px;padding:10px;border-radius:999px;cursor:pointer;
@@ -129,17 +135,31 @@ input[type="search"]::placeholder{color:var(--muted)}
 .cue .at{flex:none;color:var(--amber-2);font-weight:700;font-variant-numeric:tabular-nums;padding-top:1px}
 .cue.is-current{background:#2e2110;border-color:var(--amber)}
 .cue mark{background:var(--amber);color:var(--amber-ink);border-radius:3px;padding:0 2px}
-footer{color:var(--muted);text-align:center;padding:6px 10px 0}
+footer{max-width:760px;margin:0 auto;color:var(--muted);text-align:center;padding:6px 16px 40px}
 :focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 input.visually-hidden:focus-visible + .file-btn{outline:3px solid var(--focus);outline-offset:2px}
+@media (max-width:460px){
+  .play{width:76px;height:76px;font-size:32px}
+  .ctl{width:48px;min-width:48px;min-height:48px;padding:0;flex:none}
+  .ctl-text{font-size:14px}
+  .controls{gap:6px}
+}
 @media (max-width:380px){
   body{font-size:17px}
   .brand{font-size:44px}
-  .card{padding:16px}
-  .play{width:84px;height:84px}
-  .ctl{min-width:48px;min-height:48px;padding:8px}
-  .controls{gap:6px}
+  main,.hero{padding-left:10px;padding-right:10px}
+  .card{padding:14px}
   .time{min-width:38px;font-size:15px}
+}
+@media (max-width:340px){
+  main,.hero{padding-left:8px;padding-right:8px}
+  .card{padding:12px}
+  .play{width:64px;height:64px;font-size:28px}
+  .controls{gap:4px}
+}
+@media (max-width:300px){
+  .play{width:56px;height:56px;font-size:24px}
+  .controls{gap:2px}
 }
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
@@ -149,6 +169,7 @@ input.visually-hidden:focus-visible + .file-btn{outline:3px solid var(--focus);o
 </style>
 </head>
 <body>
+<a class="skip-link" href="#player" data-i18n="skip">Ir direto ao tocador</a>
 <header class="hero">
   <div class="hero-top">
     <p class="brand"><span class="visually-hidden">CypherAudio </span>VOX</p>
@@ -163,16 +184,16 @@ input.visually-hidden:focus-visible + .file-btn{outline:3px solid var(--focus);o
 </header>
 
 <main>
-  <section class="card player-card" aria-labelledby="workTitle">
+  <section id="player" class="card player-card" aria-labelledby="workTitle" tabindex="-1">
     <p class="eyebrow" data-i18n="nowPlaying">Tocando agora</p>
     <h2 id="workTitle">Demonstração VOX</h2>
     <p id="chapterTitle" class="chapter-now"></p>
 
     <div class="seek-row">
-      <span id="currentTime" class="time">0:00</span>
+      <span id="currentTime" class="time" role="timer" aria-label="Tempo atual: 0:00">0:00</span>
       <input id="seekBar" type="range" min="0" max="1000" value="0" step="1"
              aria-label="Posição na obra" aria-valuetext="0:00 / 0:00">
-      <span id="totalTime" class="time">0:00</span>
+      <span id="totalTime" class="time" role="timer" aria-label="Duração total: 0:00">0:00</span>
     </div>
 
     <div class="controls">
@@ -236,10 +257,11 @@ input.visually-hidden:focus-visible + .file-btn{outline:3px solid var(--focus);o
     <ol id="transcriptList" class="transcript-list"></ol>
   </section>
 
-  <footer>
-    <p data-i18n="footer">VOX funciona offline e guarda sua posição só neste aparelho. LIV guarda, VOX fala.</p>
-  </footer>
 </main>
+
+<footer>
+  <p data-i18n="footer">VOX funciona offline e guarda sua posição só neste aparelho. LIV guarda, VOX fala.</p>
+</footer>
 <script>
 "use strict";
 /* CypherAudio VOX — offline player. Vanilla JS, no dependencies, no network.
@@ -249,6 +271,7 @@ input.visually-hidden:focus-visible + .file-btn{outline:3px solid var(--focus);o
 
 var STRINGS = {
   pt: {
+    skip: "Ir direto ao tocador",
     slogan: "conhecimento que ninguém pode calar",
     sister: "LIV guarda os livros; VOX fala — para você aprender ouvindo, mesmo sem internet.",
     nowPlaying: "Tocando agora", speed: "Velocidade", bookmark: "Marcar ponto",
@@ -272,6 +295,7 @@ var STRINGS = {
     resumed: "Continuando de onde você parou: ",
     saved: "Ponto marcado em ", removed: "Ponto removido.",
     demoReady: "Demonstração pronta: toque no botão grande para ouvir os capítulos de tons.",
+    demoPlaying: "Tocando a demonstração.",
     fileReady: "Arquivo pronto: ", transcriptReady: "Transcrição carregada com ",
     cuesWord: " trechos.", transcriptTooLarge: "Transcrição grande demais para este aparelho; escolha um arquivo menor.",
     pendingTranscript: " Ela será usada no próximo áudio que você escolher.", noCues: "Nenhum trecho encontrado para essa busca.",
@@ -283,6 +307,7 @@ var STRINGS = {
     audioError: "Não consegui tocar esse arquivo. Escolha um áudio válido (MP3, Ogg, WAV, FLAC ou M4A)."
   },
   en: {
+    skip: "Skip to the player",
     slogan: "knowledge no one can silence",
     sister: "LIV keeps the books; VOX speaks them — so you can learn by listening, even offline.",
     nowPlaying: "Now playing", speed: "Speed", bookmark: "Bookmark",
@@ -306,6 +331,7 @@ var STRINGS = {
     resumed: "Resuming where you left off: ",
     saved: "Bookmarked at ", removed: "Bookmark removed.",
     demoReady: "Demo ready: tap the big button to hear the tone chapters.",
+    demoPlaying: "Playing the demo.",
     fileReady: "File ready: ", transcriptReady: "Transcript loaded with ",
     cuesWord: " passages.", transcriptTooLarge: "That transcript is too large for this device; choose a smaller file.",
     pendingTranscript: " It will be used with the next audio file you choose.", noCues: "No passage matches that search.",
@@ -370,7 +396,8 @@ var state = {
   chapters: [], cues: [], playing: false, speed: 1,
   demoPosition: 0, demoLastTick: 0, rafId: 0, seeking: false,
   audioCtx: null, osc: null, oscGain: null, oscFreq: 0,
-  fileUrl: "", bookmarks: [], lastSave: 0
+  fileUrl: "", bookmarks: [], lastSave: 0,
+  loaded: false, resumePending: false, applyingResume: false
 };
 
 function t(key) { return STRINGS[state.lang][key] || key; }
@@ -413,6 +440,7 @@ function clampPosition(p) {
 function resumeKey() { return "vox:resume:" + state.workId; }
 function bookmarkKey() { return "vox:bookmarks:" + state.workId; }
 function saveResume(force) {
+  if (!state.loaded || state.resumePending || state.applyingResume) return;
   var now = Date.now();
   if (!force && now - state.lastSave < 2000) return;
   state.lastSave = now;
@@ -574,6 +602,8 @@ function renderProgress() {
   var pos = getPosition(), total = totalDuration();
   els.currentTime.textContent = fmt(pos);
   els.totalTime.textContent = fmt(total);
+  els.currentTime.setAttribute("aria-label", t("currentTime") + ": " + fmt(pos));
+  els.totalTime.setAttribute("aria-label", t("totalTime") + ": " + fmt(total));
   els.seekBar.setAttribute("aria-valuetext", fmt(pos) + " / " + fmt(total));
   if (!state.seeking && total > 0) {
     els.seekBar.value = String(Math.round((pos / total) * 1000));
@@ -742,6 +772,7 @@ function parseTranscript(text) {
 
 /* ---------- loading works ---------- */
 function applyResume() {
+  state.applyingResume = true;
   var saved = loadResume();
   if (!saved || typeof saved !== "object") saved = null;
   if (saved && typeof saved.speed === "number" && Number.isFinite(saved.speed)) {
@@ -753,14 +784,19 @@ function applyResume() {
     });
     setSpeed(nearest);
   }
+  var resumed = false;
   if (saved && Number.isFinite(saved.position) &&
       saved.position > 5 && saved.position < totalDuration() - 2) {
     setPosition(saved.position);
     setStatus(t("resumed") + fmt(saved.position) + ".");
-    return true;
+    resumed = true;
+  } else {
+    setPosition(0);
   }
-  setPosition(0);
-  return false;
+  state.applyingResume = false;
+  state.resumePending = false;
+  saveResume(true);
+  return resumed;
 }
 function loadDemo(announce) {
   pause();
@@ -771,9 +807,11 @@ function loadDemo(announce) {
   els.workTitle.textContent = t("demoTitle");
   loadBookmarks();
   renderChapters(); renderBookmarks(); renderTranscript();
+  state.loaded = true;
   var resumed = applyResume();
   if (announce && !resumed) setStatus(t("demoReady"));
   renderProgress();
+  return resumed;
 }
 function fileWorkId(file) {
   return "file:" + file.name + ":" + file.size + ":" + (file.lastModified || 0);
@@ -790,6 +828,8 @@ function loadAudioFile(file) {
   state.cues = state.pendingCues || [];
   state.pendingCues = null;
   els.workTitle.textContent = file.name.replace(/\.[^.]+$/, "");
+  state.loaded = true;
+  state.resumePending = true;
   els.audioEl.src = state.fileUrl;
   loadBookmarks();
   renderChapters(); renderBookmarks(); renderTranscript();
@@ -882,6 +922,7 @@ els.transcriptFile.addEventListener("change", function () {
   var file = els.transcriptFile.files && els.transcriptFile.files[0];
   if (!file) return;
   if (file.size > MAX_TRANSCRIPT_BYTES) {
+    els.transcriptFile.value = "";
     setStatus(t("transcriptTooLarge"));
     return;
   }
@@ -896,7 +937,11 @@ els.transcriptFile.addEventListener("change", function () {
   reader.readAsText(file);
   els.transcriptFile.value = "";
 });
-els.demoBtn.addEventListener("click", function () { loadDemo(true); });
+els.demoBtn.addEventListener("click", function () {
+  var resumed = loadDemo(false);
+  play();
+  if (!resumed) setStatus(t("demoPlaying"));
+});
 els.langPt.addEventListener("click", function () { applyLanguage("pt"); });
 els.langEn.addEventListener("click", function () { applyLanguage("en"); });
 document.addEventListener("keydown", function (event) {
