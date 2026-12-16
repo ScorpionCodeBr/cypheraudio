@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#12101d">
+<meta name="description" content="CypherAudio VOX — conhecimento que ninguém pode calar. Ouça músicas de domínio público direto nesta página, sem conta e sem baixar nada.">
+<title>VOX — conhecimento que ninguém pode calar</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="hero">
+  <nav class="topbar" aria-label="VOX">
+    <p class="brand"><svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="12" width="3.4" height="8" rx="1.7"/><rect x="9.5" y="7" width="3.4" height="18" rx="1.7"/><rect x="16" y="10" width="3.4" height="12" rx="1.7"/><rect x="22.5" y="4" width="3.4" height="24" rx="1.7"/></svg><span>CypherAudio <strong>VOX</strong></span></p>
+    <div class="lang" role="group" aria-label="Idioma / Language">
+      <button id="langPt" type="button" class="lang-btn is-active" aria-pressed="true">PT</button>
+      <button id="langEn" type="button" class="lang-btn" aria-pressed="false">EN</button>
+    </div>
+  </nav>
+  <div class="hero-text">
+    <p class="eyebrow" data-i18n="eyebrow">Prateleira livre de música</p>
+    <h1 data-i18n="slogan">conhecimento que ninguém pode calar</h1>
+    <p class="lede" data-i18n="lede">A LIV guarda os livros. O VOX fala — e agora também toca. Aperte o play e ouça aqui mesmo, nesta página: sem baixar arquivo, sem abrir outro aplicativo, sem conta.</p>
+    <p class="hero-note" data-i18n="heroNote">Cada gravação desta prateleira é domínio público ou licença livre, com fonte e licença mostradas na própria faixa.</p>
+  </div>
+  <div class="hero-wave" aria-hidden="true"></div>
+</header>
+
+<main>
+  <section aria-labelledby="shelfTitle" class="shelf-wrap">
+    <div class="shelf-head">
+      <h2 id="shelfTitle" data-i18n="shelf">Na prateleira</h2>
+      <p id="shelfCount" class="muted" role="status"></p>
+    </div>
+    <p id="shelfError" class="error" role="alert" hidden></p>
+    <div id="shelf" class="shelf"></div>
+  </section>
+
+  <section class="how" aria-labelledby="howTitle">
+    <h2 id="howTitle" data-i18n="howTitle">Guardar e passar adiante, sem servidor</h2>
+    <div class="how-grid">
+      <article>
+        <h3 data-i18n="how1t">Ouça aqui</h3>
+        <p data-i18n="how1">O play toca dentro desta página. Pausa, progresso, velocidade e capítulos ficam no tocador abaixo.</p>
+      </article>
+      <article>
+        <h3 data-i18n="how2t">Guarde no aparelho</h3>
+        <p data-i18n="how2">Baixe a faixa que quiser guardar. O arquivo é seu, livre, e o código de verificação (hash) está em cada card.</p>
+      </article>
+      <article>
+        <h3 data-i18n="how3t">Passe de aparelho em aparelho</h3>
+        <p data-i18n="how3">Com o VOX instalado, obras viajam em pacotes verificados de um aparelho para outro — sem conta, sem servidor no meio, mesmo sem internet.</p>
+      </article>
+    </div>
+  </section>
+
+  <footer>
+    <p data-i18n="footer">LIV guarda, VOX fala. Nenhuma conta, nenhum rastreio: esta página não chama nenhum serviço de fora.</p>
+  </footer>
+</main>
+
+<div class="player" id="player" aria-label="Tocador">
+  <div class="player-info">
+    <div class="player-cover" id="playerCover" aria-hidden="true"><span id="playerInitials">♪</span></div>
+    <div class="player-meta">
+      <p id="nowTitle" class="now-title" data-i18n="choose">Escolha uma música na prateleira</p>
+      <p id="nowSub" class="now-sub"></p>
+    </div>
+  </div>
+  <div class="player-center">
+    <div class="controls">
+      <button id="prevBtn" type="button" class="ctl" aria-label="Faixa anterior"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2v14H6zM20 5v14L9.5 12z"/></svg></button>
+      <button id="playBtn" type="button" class="play" aria-label="Tocar" aria-pressed="false">
+        <svg id="iconPlay" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+        <svg id="iconPause" viewBox="0 0 24 24" aria-hidden="true" hidden><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>
+      </button>
+      <button id="nextBtn" type="button" class="ctl" aria-label="Próxima faixa"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5v14l10.5-7z"/></svg></button>
+    </div>
+    <div class="seek-row">
+      <span id="curTime" class="time">0:00</span>
+      <input id="seek" type="range" min="0" max="1000" value="0" step="1" aria-label="Posição na música">
+      <span id="totTime" class="time">0:00</span>
+    </div>
+  </div>
+  <div class="player-side">
+    <label class="speed"><span data-i18n="speed">Velocidade</span>
+      <select id="speed" aria-label="Velocidade de reprodução">
+        <option value="0.75">0.75×</option>
+        <option value="1" selected>1×</option>
+        <option value="1.25">1.25×</option>
+        <option value="1.5">1.5×</option>
+        <option value="2">2×</option>
+      </select>
+    </label>
+    <a id="downloadNow" class="btn-ghost" href="#" download hidden data-i18n="download">Baixar</a>
+  </div>
+  <audio id="audio" preload="metadata"></audio>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
