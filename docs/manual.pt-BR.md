@@ -69,13 +69,49 @@ continua funcionando.
 
 A demonstração já vem carregada no tocador: é só dar play. Ela toca capítulos
 de sons gerados com transcrição sincronizada, para você experimentar
-todos os controles sem nenhum arquivo. Para ouvir um arquivo de áudio
+todos os controles sem nenhum arquivo. Atenção: esse botão é uma
+demonstração embutida no tocador; ele não abre a obra que o comando
+acima guardou em `node-data`. Para ouvir exatamente aquela obra,
+transforme os pedaços verificados dela de volta em arquivos de áudio
+tocáveis e abra um deles no seletor de arquivos do tocador:
+
+```sh
+python3 -m cypheraudio export-audio node-data/manifest.json \
+    --root node-data --out-dir obra-audio
+```
+
+Isso cria a pasta `obra-audio` com um arquivo de áudio por capítulo
+(por exemplo `chapter-01.wav`) e a transcrição de cada capítulo.
+Cada byte é conferido contra o hash antes de ser escrito. No tocador,
+use “Escolher áudio” e selecione um desses arquivos; se quiser a
+transcrição sincronizada, selecione também o arquivo `.vtt` de mesmo
+nome. Para ouvir um arquivo de áudio
 de verdade, use o seletor de arquivos do tocador (áudio e, se quiser,
 transcrição). Experimente
 os controles: pausar e continuar, passar de capítulo, mudar a
 velocidade da reprodução e marcar um marcador. Feche o tocador, abra
 de novo e confira que ele lembra onde você parou — essa posição de
 retomada é sua, guardada no seu aparelho, não num servidor.
+
+### A prateleira de música
+
+A pasta `site` traz uma prateleira de músicas de domínio público ou
+licença livre (Bach, Beethoven, Mozart, Vivaldi e outros), com fonte
+e licença mostradas em cada faixa, para ouvir direto na página. Não
+dê dois cliques em `site/index.html`: a maioria dos navegadores
+bloqueia a leitura da lista de faixas quando a página é aberta como
+arquivo solto, e a prateleira aparece vazia ou com erro. Sirva a
+pasta só para a sua própria máquina, assim:
+
+```sh
+python3 -m http.server 8000 --directory site
+```
+
+Depois abra `http://127.0.0.1:8000/` no navegador e aperte o play
+numa faixa. Esse endereço só existe dentro do seu aparelho; nada é
+publicado. Aperte Ctrl+C no terminal para parar. Se alguém lhe passar
+o endereço da prateleira já publicada na web, basta abrir esse
+endereço — nenhum comando é necessário.
 
 ## 4. Adicione uma gravação sua
 
@@ -125,18 +161,23 @@ qualquer coisa. Se o arquivo foi danificado ou alterado no caminho, a
 importação recusa os pedaços ruins em vez de tocar áudio errado em
 silêncio. Depois de uma importação com sucesso, a obra fica guardada
 na pasta do nó, pronta para servir a outras pessoas ou exportar de
-novo. Para ouvir, extraia os capítulos como arquivos de áudio tocáveis
-(os blocos guardados, sozinhos, nenhum tocador abre):
+novo. Ela ainda não é um arquivo que o tocador abra: dentro de
+`node-data` ela vive em pedaços verificáveis, sem extensão. Para
+ouvir, transforme os pedaços de volta em arquivos de áudio tocáveis:
 
 ```sh
-python3 -m cypheraudio extract-audio node-data/manifest.json \
-    --root node-data --out-dir audio
+python3 -m cypheraudio export-audio node-data/manifest.json \
+    --root node-data --out-dir obra-audio
 ```
 
-Isso cria um arquivo de áudio por capítulo na pasta `audio`, conferido
-por hash; abra um deles no tocador pelo seletor de arquivos, ou em
-qualquer tocador de áudio.
+Isso cria a pasta `obra-audio` com um arquivo por capítulo (e a
+transcrição `.vtt` de cada um, quando houver), conferindo cada byte
+contra o hash antes de escrever. Abra o tocador (`web/index.html`),
+use “Escolher áudio”, selecione um arquivo de `obra-audio` e dê play.
+Isso funciona com o aparelho de origem desligado: depois da
+importação, nada mais é buscado fora.
 
+(`extract-audio` é o mesmo comando com outro nome.)
 ## 6. Rode um nó voluntário
 
 Se você tem uma máquina que pode ficar ligada, pode ajudar outras
@@ -152,6 +193,9 @@ da rede também podem enviar obras ao seu nó, mas só até o limite de
 armazenamento (1 GiB por padrão; ajuste com `--max-store-mib`).
 
 O nó serve manifestos e blocos das obras no seu armazenamento local.
+O endereço que ele mostra é para outros aparelhos VOX buscarem obras,
+não é uma página para você abrir e ouvir — abrir esse endereço no
+navegador não mostra tocador nenhum, e isso é o comportamento certo.
 Ele não precisa de conta, e não consegue fazer ninguém aceitar áudio
 errado: cada bloco que um ouvinte busca é conferido contra o hash
 dele, então um nó defeituoso ou desonesto é detectado, não obedecido.
@@ -183,17 +227,17 @@ Para conferir se uma obra no seu aparelho está completa e sem
 alteração:
 
 ```sh
-python3 -m cypheraudio verify node-data/manifest.json
+python3 -m cypheraudio verify node-data/manifest.json --root node-data
 ```
 
-A verificação valida o manifesto, recalcula a identidade da obra a
-partir dele e — quando o manifesto está na pasta do nó, como acima —
-confere cada bloco guardado contra o hash dele: se faltar áudio ou
-algum bloco estiver corrompido, ela falha dizendo quantos, em vez de
-dizer que está tudo bem. Se você verificar um manifesto copiado
-sozinho, sem a pasta `chunks/` ao lado, ela avisa que o áudio não foi
-conferido.
-
+Com `--root node-data`, a verificação valida o manifesto, recalcula a
+identidade da obra e confere cada byte do áudio guardado contra o
+hash dele (transcrições incluídas): bloco faltando ou corrompido faz a
+verificação falhar, dizendo o que falta. A mesma conferência do áudio
+roda quando o manifesto está dentro da pasta do nó, mesmo sem o
+`--root`. Verificar um manifesto copiado sozinho, sem a pasta
+`chunks/` ao lado e sem `--root`, confere só o manifesto — o comando
+avisa claramente que o áudio não foi conferido.
 ## Notas de segurança
 
 - **Sem conta, sem telemetria.** Se algo que diz ser o VOX pedir
@@ -232,10 +276,16 @@ a versão antiga.
 da pasta do VOX. Entre nela com `cd` (passo 2) e repita o comando. A
 pasta precisa conter a subpasta `cypheraudio`.
 
-**A página do tocador abre, mas não mostra obra nenhuma** — Rode a
-demonstração primeiro (passo 3) para existir uma obra para mostrar, e
-confira que você abriu o `web/index.html` da mesma pasta do VOX onde
-rodou os comandos.
+**A página do tocador abre, mas não mostra a minha obra** — O tocador
+não lê a pasta `node-data` sozinho; ele toca a demonstração embutida
+ou um arquivo que você escolhe. Rode o `export-audio` (passo 3 ou 5)
+para criar os arquivos tocáveis em `obra-audio` e selecione um deles
+em “Escolher áudio”.
+
+**A prateleira de música abre vazia ou com erro** — Você provavelmente
+abriu `site/index.html` com dois cliques, e o navegador bloqueou a
+lista de faixas. Sirva a pasta para a sua própria máquina como no
+passo 3 (“A prateleira de música”) e abra `http://127.0.0.1:8000/`.
 
 **A reprodução para ou um capítulo não começa** — O capítulo pode não
 ter terminado de baixar; o VOX toca o que está presente e continua
@@ -248,7 +298,7 @@ dele: o arquivo foi danificado ou alterado no transporte. Pegue uma
 cópia nova do pacote e importe de novo. Não tente forçar; a recusa é a
 proteção funcionando.
 
-**A ingestão rejeita meu arquivo** — O VOX lê áudio WAV, MP3 e Ogg. Se
+**A ingestão rejeita meu arquivo** — O VOX lê áudio WAV, MP3, Ogg e FLAC. Se
 a sua gravação está em outro formato, converta para um desses antes.
 Se o erro menciona direitos ou proveniência, é um lembrete para
 compartilhar só o que você tem o direito de compartilhar (passo 4).

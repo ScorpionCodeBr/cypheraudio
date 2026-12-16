@@ -122,6 +122,31 @@ def _write_bytes_safely(
         pass
 
 
+def _write_bytes_new(path: Path, data: bytes, what: str) -> None:
+    """Write ``data`` to a brand-new file, refusing to overwrite anything.
+
+    The file is created with O_EXCL and never follows a symlink, so a
+    planted link or a file appearing mid-write cannot be clobbered.
+    """
+    _refuse_symlink(path, what)
+    if path.exists():
+        raise ValueError(
+            f"refusing to overwrite existing file: {path}; "
+            "choose a new output directory"
+        )
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(data)
+    except BaseException:
+        try:
+            path.unlink()
+        except OSError:
+            pass
+        raise
+
+
 # ---------------------------------------------------------------------------
 # Small helpers (testable without network)
 # ---------------------------------------------------------------------------
@@ -444,15 +469,16 @@ def cmd_demo(args: argparse.Namespace) -> int:
     print("Check it any time:")
     print("  python3 -m cypheraudio verify "
           f"{quoted_path(out)}/manifest.json")
-    print("Play it: open the offline web player (web/index.html) and press")
-    print("play for the built-in demo, or extract this work's chapters as")
-    print("playable audio files and open one in the player:")
+    print("Play it: hear this exact work by turning its verified chunks")
+    print("back into playable audio files, then open one in the offline")
+    print("player (web/index.html, \u201cChoose audio\u201d):")
     print(
-        "  python3 -m cypheraudio extract-audio "
+        "  python3 -m cypheraudio export-audio "
         f"{quoted_path(out)}/manifest.json "
         f"--root {quoted_path(out)} --out-dir demo-audio"
     )
-    print("Or hand a friend a bundle file:")
+    print("  (extract-audio is the same command under its other name.)")
+    print("Hand a friend a bundle file:")
     print(
         "  python3 -m cypheraudio bundle-export "
         f"{quoted_path(out)}/manifest.json "
@@ -705,6 +731,79 @@ def _check_stored_chunks(manifest, root: Path) -> int:
                 f"bytes but its stored chunks add up to {actual}"
             )
     return len(wanted)
+def _audio_extension(data: bytes) -> str:
+    """File extension from the audio bytes themselves, never the name."""
+    if data[:4] == b"RIFF" and data[8:12] == b"WAVE":
+        return ".wav"
+    if data[:4] == b"OggS":
+        return ".ogg"
+    if data[:4] == b"fLaC":
+        return ".flac"
+    if data[:3] == b"ID3" or (
+        len(data) >= 2 and data[0] == 0xFF and data[1] & 0xE0 == 0xE0
+    ):
+        return ".mp3"
+    return ".bin"
+
+
+def _read_verified_work(manifest, root: Path):
+    """Return [(chapter, audio_bytes, transcript_text_or_None), ...].
+
+    Every chunk is read through NodeStore, which re-hashes the bytes
+    on disk, and each chapter must add up to its declared size. A
+    declared transcript must be present and hash to the manifest.
+    Nothing is written by this helper, so callers can check the whole
+    work before producing any output file.
+    """
+    from .manifest import sha256_hex
+    from .node import NodeStore
+
+    store = NodeStore(root)
+    chapters = []
+    missing = []
+    for chapter in manifest.chapters:
+        pieces = []
+        for chunk_hash in chapter.chunk_hashes:
+            data = store.get_chunk(chunk_hash)  # raises if corrupted
+            if data is None:
+                missing.append(chunk_hash)
+            else:
+                pieces.append(data)
+        if missing:
+            continue
+        audio = b"".join(pieces)
+        if len(audio) != chapter.size_bytes:
+            raise ValueError(
+                f"chapter {chapter.id!r} declares {chapter.size_bytes} "
+                f"bytes but its chunks add up to {len(audio)}; "
+                "the stored work does not match its manifest"
+            )
+        transcript = None
+        if chapter.transcript_hash is not None:
+            if not _safe_chapter_id(chapter.id):
+                raise ValueError(
+                    f"chapter id {chapter.id!r} is not safe to look up "
+                    "a transcript file by"
+                )
+            candidate = root / "transcripts" / f"{chapter.id}.vtt"
+            if candidate.is_symlink() or not candidate.is_file():
+                raise ValueError(
+                    f"transcript for chapter {chapter.id!r} is missing "
+                    f"from {root}/transcripts; the work is incomplete"
+                )
+            transcript = candidate.read_text(encoding="utf-8")
+            if sha256_hex(transcript.encode("utf-8")) != chapter.transcript_hash:
+                raise ValueError(
+                    f"transcript for chapter {chapter.id!r} does not "
+                    "match the manifest transcript_hash"
+                )
+        chapters.append((chapter, audio, transcript))
+    if missing:
+        raise ValueError(
+            f"node {root} is missing {len(missing)} chunk(s) of this "
+            "work; fetch or import them before listening or verifying"
+        )
+    return chapters
 
 
 def cmd_verify(args: argparse.Namespace) -> int:
@@ -715,16 +814,16 @@ def cmd_verify(args: argparse.Namespace) -> int:
             f"work id mismatch: file declares {clean_terminal(declared)}, "
             f"but the manifest itself hashes to {work_id}"
         )
-    root = _node_root_for_manifest(Path(args.manifest))
-    checked = _check_stored_chunks(manifest, root) if root else None
-    print("OK: manifest is valid.")
-    if checked is None:
-        print("  note: no chunks/ directory next to this manifest, so "
-              "the audio itself was not checked; verify the manifest "
-              "inside its node directory to check completeness.")
+    chapters = None
+    checked = None
+    if getattr(args, "root", None):
+        chapters = _read_verified_work(manifest, Path(args.root))
+        checked = sum(len(c.chunk_hashes) for c, _a, _t in chapters)
     else:
-        print(f"  audio:    {checked} chunk(s) present and "
-              "hash-verified; the work is complete.")
+        inferred = _node_root_for_manifest(Path(args.manifest))
+        if inferred is not None:
+            checked = _check_stored_chunks(manifest, inferred)
+    print("OK: manifest is valid.")
     print(f"  title:    {clean_terminal(manifest.title)}")
     print(f"  author:   {clean_terminal(manifest.author)}")
     print(f"  language: {clean_terminal(manifest.language)}")
@@ -733,86 +832,65 @@ def cmd_verify(args: argparse.Namespace) -> int:
     print(f"  size:     {format_bytes(manifest.total_size_bytes)}")
     print(f"  duration: {format_duration(manifest.total_duration_seconds)}")
     print(f"  work id:  {work_id}")
+    if checked is not None:
+        print(f"  audio:    {checked} chunk(s) present, every byte "
+              "hash-verified against the manifest; the work is complete.")
+    else:
+        print("  audio:    was not checked (manifest only, no chunks/ "
+              "beside it); add --root node-data to verify it too.")
     return 0
 
 
-def _audio_extension(data: bytes) -> str:
-    """Playable-file extension from the audio magic, never the name."""
-    if data[:4] == b"RIFF" and data[8:12] == b"WAVE":
-        return ".wav"
-    if data[:4] == b"OggS":
-        return ".ogg"
-    if data[:4] == b"fLaC":
-        return ".flac"
-    if data[:3] == b"ID3" or data[:2] in (b"\xff\xfb", b"\xff\xf3", b"\xff\xf2"):
-        return ".mp3"
-    return ".audio"
+def cmd_export_audio(args: argparse.Namespace) -> int:
+    """Rebuild playable chapter files from a node's verified chunks.
 
-
-def cmd_extract_audio(args: argparse.Namespace) -> int:
-    """Reassemble a stored work into playable chapter files.
-
-    Importing a bundle (or ingesting) stores verified chunks, which no
-    player can open directly. This is the missing last step to the
-    ears: each chapter's chunks are hash-verified on read, joined in
-    manifest order, checked against the declared chapter size, and
-    written as one audio file per chapter for the web player or any
-    other player. Nothing is written until every chapter verifies,
-    and existing files are never overwritten.
+    A node stores extensionless chunks, which no player can open.
+    This is the bridge a listener needs after importing a bundle:
+    hash-verified chunks in, ordinary audio files (plus transcripts)
+    out, ready for the offline player's file picker.
     """
-    from .node import NodeStore
-
     manifest, _ = load_manifest(args.manifest)
     root = Path(args.root)
-    if not root.is_dir():
-        raise ValueError(f"node directory not found: {root}")
-    store = NodeStore(root)
-    chapters: list[tuple[str, bytes]] = []
-    for index, chapter in enumerate(manifest.chapters, start=1):
-        pieces, missing = [], []
-        for chunk_hash in chapter.chunk_hashes:
-            data = store.get_chunk(chunk_hash)  # hash-verified on read
-            if data is None:
-                missing.append(chunk_hash)
-            else:
-                pieces.append(data)
-        if missing:
-            raise ValueError(
-                f"node {root} is missing {len(missing)} chunk(s) of "
-                f"chapter {chapter.id!r}; fetch or import them before "
-                "extracting playable audio"
-            )
-        audio = b"".join(pieces)
-        if len(audio) != chapter.size_bytes:
-            raise ValueError(
-                f"chapter {chapter.id!r} declares {chapter.size_bytes} "
-                f"bytes but its chunks add up to {len(audio)}"
-            )
-        stem = chapter.id if _safe_chapter_id(chapter.id) else f"chapter-{index:02d}"
-        chapters.append((stem + _audio_extension(audio), audio))
     out_dir = Path(args.out_dir)
     _refuse_symlink(out_dir, "output directory")
-    if out_dir.exists() and not out_dir.is_dir():
-        raise ValueError(f"output path is not a directory: {out_dir}")
-    for name, _audio in chapters:
-        target = out_dir / name
-        if target.is_symlink() or target.exists():
-            raise ValueError(
-                f"refusing to overwrite existing file: {target}; "
-                "choose a new output directory"
+    chapters = _read_verified_work(manifest, root)
+    planned: list[tuple[Path, bytes]] = []
+    for index, (chapter, audio, transcript) in enumerate(chapters, 1):
+        stem = chapter.id if _safe_chapter_id(chapter.id) else f"chapter-{index:02d}"
+        planned.append((out_dir / f"{stem}{_audio_extension(audio)}", audio))
+        if transcript is not None:
+            planned.append(
+                (out_dir / f"{stem}.vtt", transcript.encode("utf-8"))
             )
-    for name, audio in chapters:
-        _write_bytes_safely(
-            out_dir / name, audio, "audio file", refuse_overwrite=True
-        )
-    print(f"Playable audio for {clean_terminal(manifest.title)} "
-          f"written to {quoted_path(out_dir)}:")
-    for name, audio in chapters:
-        print(f"  {quoted_path(out_dir / name)} ({format_bytes(len(audio))})")
-    print("Open a chapter file in the offline web player "
-          "(web/index.html) or any audio player.")
+    names = [path.name for path, _data in planned]
+    if len(set(names)) != len(names):
+        raise ValueError("chapter ids would produce duplicate file names")
+    for path, _data in planned:
+        _refuse_symlink(path, "audio file")
+        if path.exists():
+            raise ValueError(
+                f"refusing to overwrite existing file: {path}; "
+                "choose a new --out-dir"
+            )
+    for path, data in planned:
+        _write_bytes_new(path, data, "audio file")
+    print(f"Playable audio written to {quoted_path(out_dir)}:")
+    for (chapter, audio, transcript), (path, _data) in zip(
+        chapters, [p for p in planned if p[0].suffix != ".vtt"]
+    ):
+        print(f"  {quoted_path(path)}  "
+              f"({clean_terminal(chapter.title)}, {format_bytes(len(audio))})")
+    print("Open the offline player (web/index.html), choose one of")
+    print("these files with \u201cChoose audio\u201d, and press play. "
+          "Every byte was")
+    print("hash-verified against the manifest before writing.")
     return 0
 
+
+
+# extract-audio is the same command as export-audio (two fronts named
+# it independently; both names stay so manuals and habits keep working).
+cmd_extract_audio = cmd_export_audio
 
 def cmd_serve(args: argparse.Namespace) -> int:
     from .node import NodeStore, make_server
@@ -1076,12 +1154,14 @@ def cmd_bundle_import(args: argparse.Namespace) -> int:
         print(f"Bundle imported into {quoted_path(root)}.")
         for line in _summary_lines(result):
             print(line)
-    print("  To listen, extract playable chapter files: "
-          "python3 -m cypheraudio extract-audio "
-          f"{quoted_path(root)}/manifest.json --root {quoted_path(root)} "
-          "--out-dir audio")
-    print(f"  node now holds {len(store.manifest_ids())} manifest(s) and "
-          f"{len(store.chunk_hashes())} chunk(s).")
+    print("  To listen, rebuild playable chapter files:")
+    print(
+        "  python3 -m cypheraudio export-audio "
+        f"{quoted_path(root)}/manifest.json --root {quoted_path(root)} "
+        "--out-dir work-audio"
+    )
+    print("  (extract-audio is the same command under its other name; "
+          "open a file in web/index.html, \u201cChoose audio\u201d.)")
     return 0
 
 
@@ -1281,7 +1361,21 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("verify", help="check a manifest file and recompute its work id")
     p.add_argument("manifest", help="manifest JSON file")
+    p.add_argument("--root", default=None,
+                   help="node directory; also verify every stored "
+                        "audio chunk byte against the manifest")
     p.set_defaults(func=cmd_verify)
+
+    p = sub.add_parser(
+        "export-audio",
+        help="rebuild playable chapter audio files from verified chunks",
+    )
+    p.add_argument("manifest", help="manifest JSON file")
+    p.add_argument("--root", required=True,
+                   help="node directory holding the chunks")
+    p.add_argument("--out-dir", required=True,
+                   help="new directory to write chapter audio files into")
+    p.set_defaults(func=cmd_export_audio)
 
     p = sub.add_parser("serve", help="serve a node directory to other people")
     p.add_argument("--root", required=True, help="node directory to serve")
