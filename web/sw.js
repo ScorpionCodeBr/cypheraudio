@@ -2,12 +2,14 @@
 /* CypherAudio VOX service worker: cache-first for the player's own five
    files, so it keeps working fully offline after the first visit.
    Bump the version in CACHE_NAME whenever any of those files changes. */
-var CACHE_NAME = "cypheraudio-vox-v1";
+var CACHE_NAME = "cypheraudio-vox-v2";
 var FILES = [
   "index.html",
   "app.js",
   "style.css",
   "manifest.webmanifest",
+  "icon-192.png",
+  "icon-512.png",
   "sw.js"
 ];
 

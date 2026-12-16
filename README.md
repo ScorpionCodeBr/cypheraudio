@@ -109,9 +109,11 @@ current list. A step-by-step guide for non-technical readers is in
 
 v1.0 means complete software, buildable and testable without adoption —
 20 slices, 5% each, defined in [`docs/spec-v1.md`](docs/spec-v1.md).
-Current honest state: slices 1-14 are built and covered by the test
-suite; the bad-days, accessibility, adversarial, acceptance, hidden-client
-and release slices (15-20) have not happened yet, so this is not v1.0.
+Current honest state: slices 1-16 are built and covered by the test
+suite (80% of the denominator below); the adversarial, acceptance,
+hidden-client and release slices (17-20) have not happened yet, so this
+is not v1.0. Bad days and access budgets are documented in
+[`docs/bad-days-and-access.md`](docs/bad-days-and-access.md).
 
 | # | Slice | State |
 |---|-------|-------|
@@ -129,8 +131,8 @@ and release slices (15-20) have not happened yet, so this is not v1.0.
 | 12 | Installable offline web player (no account, no external requests) | done |
 | 13 | Starter commons catalog with provenance (nothing copyrighted bundled) | done |
 | 14 | Manuals (English and Portuguese) and security-review package | done |
-| 15 | Bad-days behaviour suite (corruption, offline node, partial downloads, storage pressure, clock skew — emulated, labelled as emulation) | pending |
-| 16 | Accessibility and low-end budgets verified by tests | pending |
+| 15 | Bad-days behaviour suite (corruption, offline node, partial downloads, storage pressure, clock skew — emulated, labelled as emulation) | done |
+| 16 | Accessibility and low-end budgets verified by tests | done |
 | 17 | Adversarial pass and fixes | pending |
 | 18 | Human-use final acceptance (install from zero by the manual only, second node, origin off, work accessible and hash-verifiable, visible aesthetics) | pending |
 | 19 | Hidden rigorous clients (three personas) and fixes | pending |

@@ -565,9 +565,16 @@ class PlayerState:
         place. Other I/O errors (permissions and the like) propagate.
         """
         try:
-            text = Path(path).read_text(encoding="utf-8")
+            with Path(path).open("rb") as handle:
+                raw = handle.read(1024 * 1024 + 1)
         except FileNotFoundError:
             return None
+        if len(raw) > 1024 * 1024:
+            raise ValueError(
+                "saved player state is larger than 1 MiB; refusing to load it"
+            )
+        try:
+            text = raw.decode("utf-8")
         except UnicodeDecodeError as error:
             raise ValueError(f"saved player state is not valid UTF-8: {error}") from error
         try:

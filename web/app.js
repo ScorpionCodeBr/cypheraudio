@@ -313,6 +313,7 @@ function renderProgress() {
   var pos = getPosition(), total = totalDuration();
   els.currentTime.textContent = fmt(pos);
   els.totalTime.textContent = fmt(total);
+  els.seekBar.setAttribute("aria-valuetext", fmt(pos) + " / " + fmt(total));
   if (!state.seeking && total > 0) {
     els.seekBar.value = String(Math.round((pos / total) * 1000));
   }
@@ -324,7 +325,11 @@ function renderProgress() {
   var items = els.chapterList.children;
   for (var i = 0; i < items.length; i++) {
     var btn = items[i].firstChild;
-    if (btn) btn.classList.toggle("is-current", i === idx);
+    if (btn) {
+      btn.classList.toggle("is-current", i === idx);
+      if (i === idx) btn.setAttribute("aria-current", "true");
+      else btn.removeAttribute("aria-current");
+    }
   }
   markCurrentCue(pos);
 }
@@ -428,7 +433,10 @@ function markCurrentCue(pos) {
   state.cues.forEach(function (cue, i) { if (pos >= cue.start) current = i; });
   var nodes = els.transcriptList.querySelectorAll(".cue");
   nodes.forEach(function (node) {
-    node.classList.toggle("is-current", Number(node.dataset.cueIndex) === current);
+    var isCurrent = Number(node.dataset.cueIndex) === current;
+    node.classList.toggle("is-current", isCurrent);
+    if (isCurrent) node.setAttribute("aria-current", "true");
+    else node.removeAttribute("aria-current");
   });
 }
 
@@ -543,8 +551,6 @@ function applyLanguage(lang) {
   els.transcriptSearch.placeholder = t("searchPlaceholder");
   els.audioFile.setAttribute("aria-label", t("audioLabel"));
   els.transcriptFile.setAttribute("aria-label", t("transcriptLabel"));
-  els.currentTime.setAttribute("aria-label", t("currentTime"));
-  els.totalTime.setAttribute("aria-label", t("totalTime"));
   if (state.mode === "demo") els.workTitle.textContent = t("demoTitle");
   try { localStorage.setItem("vox:lang", state.lang); } catch (e) {}
   renderPlay(); renderChapters(); renderBookmarks(); renderTranscript();

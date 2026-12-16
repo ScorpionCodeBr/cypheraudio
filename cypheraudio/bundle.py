@@ -41,7 +41,7 @@ __all__ = ["export_bundle", "import_bundle", "bundle_info", "BUNDLE_FORMAT"]
 
 BUNDLE_FORMAT = "cypheraudio-bundle/1"
 
-_DEFAULT_MAX_TOTAL_BYTES = 2_000_000_000
+_DEFAULT_MAX_TOTAL_BYTES = 512_000_000
 # bundle.json holds only a manifest and an optional catalog; anything
 # larger than this is not a plausible bundle description and is
 # rejected before it is read into memory.

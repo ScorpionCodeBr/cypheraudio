@@ -23,6 +23,7 @@ from pathlib import Path
 
 __all__ = [
     "DEFAULT_CHUNK_SIZE",
+    "MAX_CHUNK_BYTES",
     "split_bytes",
     "chunk_hashes",
     "hash_bytes",
@@ -38,6 +39,10 @@ __all__ = [
 #: 256 KiB: small enough that a cheap phone on a weak link resumes quickly.
 DEFAULT_CHUNK_SIZE = 262144
 
+#: Hard cap for one stored chunk (matches the node upload cap): a hostile
+#: or buggy peer cannot fill a cheap phone with one giant "chunk".
+MAX_CHUNK_BYTES = 4 * 1024 * 1024
+
 _HEX_DIGITS = frozenset("0123456789abcdef")
 
 
@@ -52,7 +57,13 @@ def is_valid_hash(value: object) -> bool:
 
 def _as_bytes(data: object, what: str = "data") -> bytes:
     if isinstance(data, (bytes, bytearray, memoryview)):
-        return bytes(data)
+        raw = bytes(data)
+        if len(raw) > MAX_CHUNK_BYTES:
+            raise ValueError(
+                f"chunk is {len(raw)} bytes; the limit is "
+                f"{MAX_CHUNK_BYTES} bytes per chunk"
+            )
+        return raw
     raise ValueError(f"{what} must be bytes, not {type(data).__name__}")
 
 

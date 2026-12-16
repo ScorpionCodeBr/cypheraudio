@@ -218,8 +218,9 @@ class ResumableDownloader:
 
     Failure handling: a failed attempt (``OSError`` from the fetch, or
     ``ValueError`` from verification) increments the chunk's attempt count
-    and moves it to the end of the queue, so one bad chunk never blocks
-    the rest.  After ``MAX_ATTEMPTS`` (3) failed attempts the chunk is
+    and moves it a couple of places back in the queue, so one bad chunk
+    never blocks the rest, yet the chunk the playhead needs is retried
+    soon instead of after chapters the listener already heard.  After ``MAX_ATTEMPTS`` (3) failed attempts the chunk is
     marked failed and leaves the queue.  Explicitly enqueueing a failed
     chunk again requeues it with its attempt count reset.
     """
@@ -335,7 +336,7 @@ class ResumableDownloader:
         if attempts >= MAX_ATTEMPTS:
             self._failed.append(chunk)
         else:
-            self._pending.append(chunk)
+            self._pending.insert(min(2, len(self._pending)), chunk)
 
     def _persist(self) -> None:
         state = {

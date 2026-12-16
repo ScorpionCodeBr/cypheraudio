@@ -121,6 +121,7 @@ input[type="search"]::placeholder{color:var(--muted)}
 .cue mark{background:var(--amber);color:var(--amber-ink);border-radius:3px;padding:0 2px}
 footer{color:var(--muted);text-align:center;padding:6px 10px 0}
 :focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+input.visually-hidden:focus-visible + .file-btn{outline:3px solid var(--focus);outline-offset:2px}
 @media (max-width:380px){
   body{font-size:17px}
   .brand{font-size:44px}

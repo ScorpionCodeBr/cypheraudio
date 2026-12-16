@@ -41,7 +41,8 @@ class TestWebStatic(unittest.TestCase):
     def test_no_external_assets_referenced(self):
         # Only the player's own relative files may be linked/loaded.
         for ref in re.findall(r"(?:src|href)=\"([^\"]+)\"", self.html):
-            self.assertIn(ref, {"style.css", "app.js", "manifest.webmanifest"}, ref)
+            self.assertIn(ref, {"style.css", "app.js", "manifest.webmanifest",
+                                "icon-192.png"}, ref)
 
     def test_required_element_ids(self):
         for element_id in [
@@ -123,8 +124,11 @@ class TestWebStatic(unittest.TestCase):
         self.assertIn("theme_color", manifest)
         self.assertIn("background_color", manifest)
         self.assertEqual(manifest["start_url"], "index.html")
-        # Icons intentionally omitted: an inline SVG data URI would need a
-        # namespace URL, breaking the zero-external-URL rule above.
+        icons = {icon["sizes"]: icon["src"] for icon in manifest["icons"]}
+        self.assertEqual(icons, {"192x192": "icon-192.png",
+                                 "512x512": "icon-512.png"})
+        for src in icons.values():
+            self.assertTrue((WEB / src).is_file(), src)
 
     def test_service_worker_cache_first_versioned(self):
         sw = self.text["sw.js"]
@@ -136,6 +140,8 @@ class TestWebStatic(unittest.TestCase):
 
     def test_total_payload_under_cheap_phone_budget(self):
         total = sum((WEB / name).stat().st_size for name in FILES)
+        total += sum((WEB / f"icon-{s}.png").stat().st_size
+                     for s in (192, 512))
         self.assertLess(total, PAYLOAD_BUDGET, f"web payload is {total} bytes")
 
 

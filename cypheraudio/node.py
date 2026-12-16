@@ -33,6 +33,8 @@ import os
 import re
 import tempfile
 import threading
+import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -125,6 +127,11 @@ class NodeStore:
         if not isinstance(data, (bytes, bytearray, memoryview)):
             raise ValueError("chunk data must be bytes")
         data = bytes(data)
+        if len(data) > MAX_CHUNK_BYTES:
+            raise ValueError(
+                f"chunk is {len(data)} bytes; the limit is "
+                f"{MAX_CHUNK_BYTES} bytes per chunk"
+            )
         actual = hashlib.sha256(data).hexdigest()
         if actual != hash:
             raise ValueError(
@@ -439,11 +446,38 @@ def make_server(
 def _get(base_url: str, path: str, timeout: float, cap: int) -> bytes:
     url = base_url.rstrip("/") + path
     request = urllib.request.Request(url, headers={"Accept": "*/*"})
-    with urllib.request.urlopen(request, timeout=timeout) as response:
-        body = response.read(cap + 1)
-    if len(body) > cap:
-        raise ValueError(f"response from {url} exceeds {cap} bytes")
-    return body
+    # Total deadline, not just per-read: a peer dripping one byte at a
+    # time must not hold the (single-threaded) download queue forever.
+    # Four socket timeouts still leaves a slow legitimate link room.
+    deadline = time.monotonic() + max(4.0 * timeout, timeout)
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            parts = []
+            total = 0
+            read_chunk = getattr(response, "read1", response.read)
+            while True:
+                piece = read_chunk(65536)
+                if not piece:
+                    break
+                parts.append(piece)
+                total += len(piece)
+                if total > cap:
+                    raise ValueError(
+                        f"response from {url} exceeds {cap} bytes"
+                    )
+                if time.monotonic() > deadline:
+                    raise OSError(
+                        f"node at {base_url} is answering too slowly; "
+                        "giving up for now"
+                    )
+            return b"".join(parts)
+    except urllib.error.HTTPError:
+        raise
+    except urllib.error.URLError:
+        raise OSError(
+            f"could not reach the node at {base_url}; "
+            "it may be offline or switched off"
+        ) from None
 
 
 def fetch_chunk(base_url: str, hash: str, timeout: float = 10) -> bytes:  # noqa: A002

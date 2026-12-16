@@ -120,10 +120,12 @@ lista atual. Um guia passo a passo para leitores não técnicos está em
 
 A v1.0 significa software completo, construível e testável sem adoção —
 20 fatias, 5% cada, definidas em [`docs/spec-v1.md`](docs/spec-v1.md).
-Estado honesto atual: as fatias 1-14 estão construídas e cobertas pela
-suíte de testes; as fatias de dias ruins, acessibilidade, adversarial,
-aceitação, clientes ocultos e lançamento (15-20) ainda não aconteceram,
-então isto ainda não é a v1.0.
+Estado honesto atual: as fatias 1-16 estão construídas e cobertas pela
+suíte de testes (80% do denominador); as fatias adversarial, de
+aceitação, de clientes ocultos e de lançamento (17-20) ainda não
+aconteceram, então isto ainda não é a v1.0. Dias ruins e orçamentos de
+acesso estão documentados em
+[`docs/bad-days-and-access.md`](docs/bad-days-and-access.md).
 
 | # | Fatia | Estado |
 |---|-------|--------|
@@ -141,8 +143,8 @@ então isto ainda não é a v1.0.
 | 12 | Tocador web offline instalável (sem conta, sem requisições externas) | pronto |
 | 13 | Catálogo inicial de bens comuns com proveniência (nada com direitos autorais embutido) | pronto |
 | 14 | Manuais (inglês e português) e pacote de revisão de segurança | pronto |
-| 15 | Suíte de dias ruins (corrupção, nó offline, downloads parciais, pressão de armazenamento, desvio de relógio — emulado, rotulado como emulação) | pendente |
-| 16 | Orçamentos de acessibilidade e aparelhos fracos verificados por testes | pendente |
+| 15 | Suíte de dias ruins (corrupção, nó offline, downloads parciais, pressão de armazenamento, desvio de relógio — emulado, rotulado como emulação) | pronto |
+| 16 | Orçamentos de acessibilidade e aparelhos fracos verificados por testes | pronto |
 | 17 | Passe adversarial e correções | pendente |
 | 18 | Aceitação final de uso humano (instalar do zero só pelo manual, segundo nó, origem desligada, obra acessível e verificável por hash, estética visível) | pendente |
 | 19 | Clientes rigorosos ocultos (três personas) e correções | pendente |

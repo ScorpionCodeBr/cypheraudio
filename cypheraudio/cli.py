@@ -524,6 +524,42 @@ def cmd_bundle_export(args: argparse.Namespace) -> int:
     return 0
 
 
+def _validate_imported_bundle(manifest, chunks, transcripts, catalog) -> None:
+    """Reject a bundle whose parts do not agree with each other.
+
+    Runs before anything is written: a tampered signed catalog, a
+    transcript that does not hash to the manifest's transcript_hash, or
+    a chapter whose declared size_bytes is not the sum of its chunk
+    lengths must never reach the node, not even partially.
+    """
+    from .manifest import sha256_hex
+
+    for chapter in manifest.chapters:
+        actual = sum(len(chunks[h]) for h in chapter.chunk_hashes)
+        if actual != chapter.size_bytes:
+            raise ValueError(
+                f"chapter {chapter.id!r} declares {chapter.size_bytes} "
+                f"bytes but its chunks add up to {actual}; refusing bundle"
+            )
+        text = transcripts.get(chapter.id)
+        if text is not None and chapter.transcript_hash is not None:
+            if sha256_hex(text.encode("utf-8")) != chapter.transcript_hash:
+                raise ValueError(
+                    f"transcript for chapter {chapter.id!r} does not match "
+                    "the manifest transcript_hash; refusing bundle"
+                )
+    if catalog is not None:
+        from .catalog import SignedCatalog
+
+        if not isinstance(catalog, dict):
+            raise ValueError("bundle catalog is not a signed catalog object")
+        signed = SignedCatalog.from_dict(catalog)
+        if not signed.verify():
+            raise ValueError(
+                "bundle catalog signature does not verify; refusing bundle"
+            )
+
+
 def cmd_bundle_import(args: argparse.Namespace) -> int:
     from .node import NodeStore
 
@@ -532,8 +568,7 @@ def cmd_bundle_import(args: argparse.Namespace) -> int:
     if not source.is_file():
         raise ValueError(f"bundle file not found: {source}")
     root = Path(args.root)
-    root.mkdir(parents=True, exist_ok=True)
-    store = NodeStore(root)
+    # Nothing is created or written until the bundle is fully verified.
     result = _call_with_named_args(
         bundle.import_bundle,
         {
@@ -543,9 +578,9 @@ def cmd_bundle_import(args: argparse.Namespace) -> int:
             "file": source,
             "source": source,
             "zip_path": source,
-            "store": store,
-            "chunk_store": store,
-            "node_store": store,
+            "store": None,
+            "chunk_store": None,
+            "node_store": None,
             "root": root,
             "root_dir": root,
             "store_root": root,
@@ -563,8 +598,13 @@ def cmd_bundle_import(args: argparse.Namespace) -> int:
         manifest = _as_manifest(result["manifest"])
         chunks = _chunk_map(result.get("chunks"))
         _require_demo_chunks(manifest, chunks)
+        transcripts = _transcripts_of(result)
+        _validate_imported_bundle(
+            manifest, chunks, transcripts, result.get("catalog")
+        )
+        store = NodeStore(root)
         store_work(manifest, chunks, root)
-        written = _write_transcripts(_transcripts_of(result), root)
+        written = _write_transcripts(transcripts, root)
         if isinstance(result.get("catalog"), dict):
             (root / "catalog.json").write_text(
                 json.dumps(result["catalog"], ensure_ascii=False, indent=2) + "\n",
@@ -577,6 +617,7 @@ def cmd_bundle_import(args: argparse.Namespace) -> int:
         if written:
             print(f"  transcripts: {len(written)} file(s) in transcripts/")
     else:
+        store = NodeStore(root)
         for line in _summary_lines(result):
             print(line)
     print(f"  node now holds {len(store.manifest_ids())} manifest(s) and "
