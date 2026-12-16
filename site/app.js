@@ -1,13 +1,23 @@
 "use strict";
 /* VOX shelf player: play happens inside this page. No external requests
-   beyond this site's own shelf.json and audio files. */
+   beyond this site's own shelf.json and audio files.
+   Navigation: category -> author card (alphabetical) -> that author's
+   tracks only, with a clear way back. */
 const STR = {
   pt: {
     eyebrow: "Prateleira livre de música",
     slogan: "conhecimento que ninguém pode calar",
-    lede: "A LIV guarda os livros. O VOX fala — e agora também toca. Aperte o play e ouça aqui mesmo, nesta página: sem baixar arquivo, sem abrir outro aplicativo, sem conta.",
+    lede: "Escolha um autor, aperte o play e ouça aqui mesmo, nesta página — sem baixar arquivo, sem abrir outro aplicativo, sem conta.",
     heroNote: "Cada gravação desta prateleira é domínio público pleno ou CC0 — sem direito de intérprete nem de orquestra —, com fonte e licença mostradas na própria faixa.",
     shelf: "Na prateleira",
+    classical: "Música clássica",
+    classicalNote: "Os grandes mestres, em gravações livres de qualquer direito.",
+    brazilian: "Música brasileira antiga",
+    brazilianNote: "Choro e maxixe nas gravações mecânicas do início do século XX.",
+    authors: "autores",
+    tracksWord: (n) => (n === 1 ? "1 música" : n + " músicas"),
+    seeTracks: "Ver as músicas",
+    back: "Voltar para os autores",
     howTitle: "Guardar e passar adiante, sem servidor",
     how1t: "Ouça aqui",
     how1: "O play toca dentro desta página. Pausa, progresso, velocidade e capítulos ficam no tocador abaixo.",
@@ -15,7 +25,6 @@ const STR = {
     how2: "Baixe a faixa que quiser guardar. O arquivo é seu, livre, e o código de verificação (hash) está em cada card.",
     how3t: "Passe de aparelho em aparelho",
     how3: "Com o VOX instalado, obras viajam em pacotes verificados de um aparelho para outro — sem conta, sem servidor no meio, mesmo sem internet.",
-    footer: "LIV guarda, VOX fala. Nenhuma conta, nenhum rastreio: esta página não chama nenhum serviço de fora.",
     choose: "Escolha uma música na prateleira",
     speed: "Velocidade",
     download: "Baixar",
@@ -24,7 +33,6 @@ const STR = {
     play: "Tocar",
     count: (n, mins) => n + " músicas livres · " + mins + " min no total",
     loadError: "Não consegui carregar a prateleira agora. Confira a conexão e recarregue a página.",
-    by: "com",
     license: "Licença da gravação",
     source: "fonte",
     hash: "verificação",
@@ -35,9 +43,17 @@ const STR = {
   en: {
     eyebrow: "A free music shelf",
     slogan: "knowledge no one can silence",
-    lede: "LIV keeps the books. VOX speaks — and now it plays, too. Press play and listen right here, on this page: no file to download, no other app to open, no account.",
+    lede: "Choose a composer, press play, and listen right here, on this page — no file to download, no other app to open, no account.",
     heroNote: "Every recording on this shelf is full public domain or CC0 — no performer or orchestra rights — with its source and license shown on the track itself.",
     shelf: "On the shelf",
+    classical: "Classical music",
+    classicalNote: "The great masters, in recordings free of any rights.",
+    brazilian: "Early Brazilian music",
+    brazilianNote: "Choro and maxixe in acoustic recordings from the early twentieth century.",
+    authors: "composers",
+    tracksWord: (n) => (n === 1 ? "1 track" : n + " tracks"),
+    seeTracks: "See the tracks",
+    back: "Back to the composers",
     howTitle: "Keep it and pass it on, with no server",
     how1t: "Listen here",
     how1: "Play happens inside this page. Pause, progress, speed, and chapters live in the player below.",
@@ -45,7 +61,6 @@ const STR = {
     how2: "Download any track you want to keep. The file is yours, free, and its verification code (hash) is on every card.",
     how3t: "Pass it device to device",
     how3: "With VOX installed, works travel in verified bundles from one device to another — no account, no server in between, even offline.",
-    footer: "LIV keeps, VOX speaks. No account, no tracking: this page calls no outside service.",
     choose: "Choose a track from the shelf",
     speed: "Speed",
     download: "Download",
@@ -54,7 +69,6 @@ const STR = {
     play: "Play",
     count: (n, mins) => n + " free tracks · " + mins + " min in total",
     loadError: "I could not load the shelf right now. Check your connection and reload the page.",
-    by: "with",
     license: "Recording license",
     source: "source",
     hash: "verification",
@@ -64,9 +78,21 @@ const STR = {
   },
 };
 
+/* The two shelf sections. Brazilian pioneers get their own section;
+   everyone else on this shelf is classical. */
+const BRAZILIAN = new Set(["Chiquinha Gonzaga", "Ernesto Nazareth"]);
+const CATEGORIES = [
+  { id: "classical", title: "classical", note: "classicalNote",
+    match: (t) => !BRAZILIAN.has(t.composer) },
+  { id: "brazilian", title: "brazilian", note: "brazilianNote",
+    match: (t) => BRAZILIAN.has(t.composer) },
+];
+
 let lang = "pt";
 let tracks = [];
 let current = -1;
+let queue = []; /* global track indexes, in the order next/prev walks */
+let view = { type: "home" }; /* or { type: "author", composer } */
 const audio = document.getElementById("audio");
 const $ = (id) => document.getElementById(id);
 
@@ -76,9 +102,22 @@ function fmt(s) {
   const r = Math.floor(s % 60);
   return m + ":" + String(r).padStart(2, "0");
 }
+function fmtLong(s) {
+  const mins = Math.round((s || 0) / 60);
+  return mins + " min";
+}
 function title(t) { return lang === "pt" ? (t.title_pt || t.title_en) : (t.title_en || t.title_pt); }
 function notes(t) { return lang === "pt" ? (t.notes_pt || "") : (t.notes_en || ""); }
 function attribution(t) { return lang === "pt" ? (t.attribution_pt || "") : (t.attribution_en || ""); }
+function performer(t) {
+  return lang === "en" ? (t.performer_en || t.performer || "") : (t.performer || "");
+}
+/* Short author name for the card and for alphabetical order:
+   "Ludwig van Beethoven" -> "Beethoven", "Chiquinha Gonzaga" -> "Gonzaga". */
+function shortName(composer) {
+  const parts = String(composer || "?").trim().split(/\s+/);
+  return parts[parts.length - 1];
+}
 function initials(name) {
   return (name || "?").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
 }
@@ -86,6 +125,24 @@ function esc(s) {
   return String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
   }[c]));
+}
+
+/* Authors of one category, alphabetical by short name, each with the
+   global indexes of their tracks in shelf order. */
+function authorsOf(cat) {
+  const byComposer = new Map();
+  tracks.forEach((t, i) => {
+    if (!cat.match(t)) return;
+    if (!byComposer.has(t.composer)) byComposer.set(t.composer, []);
+    byComposer.get(t.composer).push(i);
+  });
+  return [...byComposer.entries()]
+    .map(([composer, indexes]) => ({
+      composer,
+      indexes,
+      seconds: indexes.reduce((a, i) => a + (tracks[i].duration_seconds || 0), 0),
+    }))
+    .sort((a, b) => shortName(a.composer).localeCompare(shortName(b.composer), "pt-BR"));
 }
 
 function applyLang() {
@@ -104,6 +161,7 @@ function applyLang() {
   $("seek").setAttribute("aria-label", d.seek);
   renderShelf();
   updateNow();
+  setPlayingUI(!audio.paused && current >= 0);
 }
 
 function renderShelf() {
@@ -112,33 +170,107 @@ function renderShelf() {
   box.innerHTML = "";
   const totalMin = Math.round(tracks.reduce((a, t) => a + (t.duration_seconds || 0), 0) / 60);
   $("shelfCount").textContent = tracks.length ? d.count(tracks.length, totalMin) : "";
-  tracks.forEach((t, i) => {
-    const card = document.createElement("article");
-    card.className = "card" + (i === current ? " is-playing" : "");
-    card.id = "card-" + t.id;
-    const chapters = (t.chapters || []).filter((c) => (c.start_seconds || 0) > 0);
-    card.innerHTML =
-      '<div class="card-top"><div class="cover" aria-hidden="true">' + esc(initials(t.composer)) + "</div>" +
-      "<div><h3>" + esc(title(t)) + "</h3>" +
-      '<p class="composer">' + esc(t.composer) + "</p>" +
-      '<p class="performer">' + esc(t.performer || "") + " · " + fmt(t.duration_seconds) + "</p></div></div>" +
-      (notes(t) ? '<p class="notes">' + esc(notes(t)) + "</p>" : "") +
-      (chapters.length
-        ? '<div class="chapters">' + chapters.map((c) =>
-            '<button type="button" class="chip" data-chapter="' + i + ":" + c.start_seconds + '">' +
-            esc(lang === "pt" ? c.title_pt : c.title_en) + " · " + fmt(c.start_seconds) + "</button>").join("") + "</div>"
-        : "") +
-      '<p class="meta">' + esc(d.license) + ": " + esc(t.license) +
-      (t.source_page ? ' · <a href="' + esc(t.source_page) + '" rel="noopener">' + esc(d.source) + "</a>" : "") +
-      "<br>" + esc(attribution(t)) +
-      "<br>" + esc(d.hash) + ": " + esc((t.sha256 || "").slice(0, 16)) + "…</p>" +
-      '<div class="card-actions">' +
-      '<button type="button" class="btn-play" data-play="' + i + '" aria-label="' + esc(d.listen) + ": " + esc(title(t)) + '">' +
-      '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>' +
-      "<span>" + esc(d.listen) + '</span><span class="eq" aria-hidden="true"><span></span><span></span><span></span><span></span></span></button>' +
-      '<a class="btn-dl" href="' + esc(t.file) + '" download>' + esc(d.download) + "</a></div>";
-    box.appendChild(card);
+  if (!tracks.length) return;
+  if (view.type === "author") renderAuthor(box, d);
+  else renderHome(box, d);
+}
+
+function renderHome(box, d) {
+  CATEGORIES.forEach((cat) => {
+    const authors = authorsOf(cat);
+    if (!authors.length) return;
+    const section = document.createElement("section");
+    section.className = "category";
+    section.setAttribute("aria-label", d[cat.title]);
+    const trackCount = authors.reduce((a, x) => a + x.indexes.length, 0);
+    section.innerHTML =
+      '<div class="category-head"><h3>' + esc(d[cat.title]) + "</h3>" +
+      '<p class="category-meta">' + authors.length + " " + esc(d.authors) +
+      " · " + esc(d.tracksWord(trackCount)) + "</p></div>" +
+      '<p class="category-note">' + esc(d[cat.note]) + "</p>";
+    const grid = document.createElement("div");
+    grid.className = "author-grid";
+    authors.forEach((a) => {
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className = "author-card";
+      card.setAttribute("data-author", a.composer);
+      card.setAttribute("aria-label", a.composer + " — " + d.tracksWord(a.indexes.length));
+      card.innerHTML =
+        '<span class="author-monogram" aria-hidden="true">' + esc(initials(a.composer)) + "</span>" +
+        '<span class="author-name">' + esc(shortName(a.composer)) + "</span>" +
+        '<span class="author-full">' + esc(a.composer) + "</span>" +
+        '<span class="author-meta">' + esc(d.tracksWord(a.indexes.length)) +
+        " · " + fmtLong(a.seconds) + "</span>" +
+        '<span class="author-go">' + esc(d.seeTracks) +
+        ' <span aria-hidden="true">→</span></span>';
+      grid.appendChild(card);
+    });
+    section.appendChild(grid);
+    box.appendChild(section);
   });
+  box.querySelectorAll("[data-author]").forEach((b) =>
+    b.addEventListener("click", () => openAuthor(b.getAttribute("data-author"))));
+}
+
+function renderAuthor(box, d) {
+  const cat = CATEGORIES.find((c) =>
+    tracks.some((t) => t.composer === view.composer && c.match(t))) || CATEGORIES[0];
+  const indexes = tracks
+    .map((t, i) => (t.composer === view.composer ? i : -1))
+    .filter((i) => i >= 0);
+  const seconds = indexes.reduce((a, i) => a + (tracks[i].duration_seconds || 0), 0);
+
+  const head = document.createElement("div");
+  head.className = "author-head";
+  head.innerHTML =
+    '<button type="button" class="back-btn" data-back="1">' +
+    '<span aria-hidden="true">←</span> ' + esc(d.back) + "</button>" +
+    '<p class="author-crumb">' + esc(d[cat.title]) + "</p>" +
+    "<h3>" + esc(view.composer) + "</h3>" +
+    '<p class="category-meta">' + esc(d.tracksWord(indexes.length)) +
+    " · " + fmtLong(seconds) + "</p>";
+  box.appendChild(head);
+
+  const list = document.createElement("div");
+  list.className = "shelf";
+  indexes.forEach((i) => list.appendChild(trackCard(tracks[i], i, d)));
+  box.appendChild(list);
+
+  box.querySelectorAll("[data-back]").forEach((b) =>
+    b.addEventListener("click", goHome));
+  wireTrackButtons(box);
+}
+
+function trackCard(t, i, d) {
+  const card = document.createElement("article");
+  card.className = "card" + (i === current && !audio.paused ? " is-playing" : "");
+  card.id = "card-" + t.id;
+  card.setAttribute("data-index", String(i));
+  const chapters = (t.chapters || []).filter((c) => (c.start_seconds || 0) > 0);
+  card.innerHTML =
+    '<div class="card-top"><div class="cover" aria-hidden="true">' + esc(initials(t.composer)) + "</div>" +
+    "<div><h4>" + esc(title(t)) + "</h4>" +
+    '<p class="performer">' + esc(performer(t)) + " · " + fmt(t.duration_seconds) + "</p></div></div>" +
+    (notes(t) ? '<p class="notes">' + esc(notes(t)) + "</p>" : "") +
+    (chapters.length
+      ? '<div class="chapters">' + chapters.map((c) =>
+          '<button type="button" class="chip" data-chapter="' + i + ":" + c.start_seconds + '">' +
+          esc(lang === "pt" ? c.title_pt : c.title_en) + " · " + fmt(c.start_seconds) + "</button>").join("") + "</div>"
+      : "") +
+    '<p class="meta">' + esc(d.license) + ": " + esc(t.license) +
+    (t.source_page ? ' · <a href="' + esc(t.source_page) + '" rel="noopener">' + esc(d.source) + "</a>" : "") +
+    "<br>" + esc(attribution(t)) +
+    "<br>" + esc(d.hash) + ": " + esc((t.sha256 || "").slice(0, 16)) + "…</p>" +
+    '<div class="card-actions">' +
+    '<button type="button" class="btn-play" data-play="' + i + '" aria-label="' + esc(d.listen) + ": " + esc(title(t)) + '">' +
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>' +
+    "<span>" + esc(d.listen) + '</span><span class="eq" aria-hidden="true"><span></span><span></span><span></span><span></span></span></button>' +
+    '<a class="btn-dl" href="' + esc(t.file) + '" download>' + esc(d.download) + "</a></div>";
+  return card;
+}
+
+function wireTrackButtons(box) {
   box.querySelectorAll("[data-play]").forEach((b) =>
     b.addEventListener("click", () => playTrack(Number(b.getAttribute("data-play")))));
   box.querySelectorAll("[data-chapter]").forEach((b) =>
@@ -146,6 +278,25 @@ function renderShelf() {
       const [i, s] = b.getAttribute("data-chapter").split(":");
       playTrack(Number(i), Number(s));
     }));
+}
+
+function scrollToShelf() {
+  if (typeof window !== "undefined" && window.scrollTo) {
+    const el = $("shelfTitle");
+    if (el && el.getBoundingClientRect) {
+      window.scrollTo({ top: window.scrollY + el.getBoundingClientRect().top - 16, behavior: "smooth" });
+    }
+  }
+}
+function openAuthor(composer) {
+  view = { type: "author", composer };
+  renderShelf();
+  scrollToShelf();
+}
+function goHome() {
+  view = { type: "home" };
+  renderShelf();
+  scrollToShelf();
 }
 
 function updateNow() {
@@ -157,7 +308,7 @@ function updateNow() {
   }
   const t = tracks[current];
   $("nowTitle").textContent = title(t);
-  $("nowSub").textContent = t.composer + (t.performer ? " · " + t.performer : "");
+  $("nowSub").textContent = t.composer + (performer(t) ? " · " + performer(t) : "");
   $("playerInitials").textContent = initials(t.composer);
   const dl = $("downloadNow");
   dl.href = t.file;
@@ -165,18 +316,28 @@ function updateNow() {
 }
 
 function setPlayingUI(playing) {
+  /* Exactly one icon visible: the [hidden] rule in style.css wins over
+     the button's own display, so play and pause never stack. */
   $("iconPlay").hidden = playing;
   $("iconPause").hidden = !playing;
   $("playBtn").setAttribute("aria-pressed", String(playing));
   $("playBtn").setAttribute("aria-label", playing ? STR[lang].pause : STR[lang].play);
-  document.querySelectorAll(".card").forEach((c, i) =>
-    c.classList.toggle("is-playing", i === current && playing));
+  document.querySelectorAll(".card").forEach((c) =>
+    c.classList.toggle("is-playing",
+      Number(c.getAttribute("data-index")) === current && playing));
 }
 
-/* Play inside this page: same <audio> element, no download, no new tab. */
+/* Play inside this page: same <audio> element, no download, no new tab.
+   The queue follows the author being browsed, so next/previous walk
+   that author's tracks. */
 function playTrack(i, startAt) {
   const t = tracks[i];
   if (!t) return;
+  if (view.type === "author" && t.composer === view.composer) {
+    queue = tracks.map((x, j) => (x.composer === view.composer ? j : -1)).filter((j) => j >= 0);
+  } else if (!queue.includes(i)) {
+    queue = tracks.map((_, j) => j);
+  }
   if (i !== current) {
     current = i;
     audio.src = t.file;
@@ -192,19 +353,23 @@ function playTrack(i, startAt) {
   audio.play().catch(() => setPlayingUI(false));
 }
 
+function stepQueue(delta) {
+  if (!tracks.length) return;
+  if (!queue.length) queue = tracks.map((_, j) => j);
+  const pos = queue.indexOf(current);
+  const next = pos < 0
+    ? queue[0]
+    : queue[(pos + delta + queue.length) % queue.length];
+  playTrack(next);
+}
+
 $("playBtn").addEventListener("click", () => {
-  if (current < 0) { if (tracks.length) playTrack(0); return; }
+  if (current < 0) { if (tracks.length) playTrack(queue[0] != null ? queue[0] : 0); return; }
   if (audio.paused) audio.play().catch(() => setPlayingUI(false));
   else audio.pause();
 });
-$("prevBtn").addEventListener("click", () => {
-  if (!tracks.length) return;
-  playTrack(current <= 0 ? tracks.length - 1 : current - 1);
-});
-$("nextBtn").addEventListener("click", () => {
-  if (!tracks.length) return;
-  playTrack(current < 0 || current >= tracks.length - 1 ? 0 : current + 1);
-});
+$("prevBtn").addEventListener("click", () => stepQueue(-1));
+$("nextBtn").addEventListener("click", () => stepQueue(1));
 $("speed").addEventListener("change", (e) => { audio.playbackRate = Number(e.target.value); });
 $("seek").addEventListener("input", (e) => {
   if (isFinite(audio.duration) && audio.duration > 0) {
@@ -214,7 +379,8 @@ $("seek").addEventListener("input", (e) => {
 audio.addEventListener("play", () => setPlayingUI(true));
 audio.addEventListener("pause", () => setPlayingUI(false));
 audio.addEventListener("ended", () => {
-  if (current >= 0 && current < tracks.length - 1) playTrack(current + 1);
+  const pos = queue.indexOf(current);
+  if (pos >= 0 && pos < queue.length - 1) playTrack(queue[pos + 1]);
   else setPlayingUI(false);
 });
 audio.addEventListener("loadedmetadata", () => { $("totTime").textContent = fmt(audio.duration); });

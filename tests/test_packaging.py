@@ -144,6 +144,10 @@ class TestSiteShelf(unittest.TestCase):
         self.assertTrue(result["ok"])
         self.assertEqual(result["fetches"], ["shelf.json"])
         self.assertEqual(result["playCalls"], 2)
+        self.assertEqual(result["authors"], 11)
+        self.assertEqual(result["vivaldiTracks"], 4)
+        self.assertEqual(result["categories"],
+                         ["Música clássica", "Música brasileira antiga"])
 
 
 if __name__ == "__main__":
