@@ -447,6 +447,21 @@ class NodeStore:
                     ids.append(stem)
         return sorted(ids)
 
+    def stored_bytes(self) -> int:
+        """Total bytes of stored chunks and manifests (foreign ignored)."""
+        total = 0
+        for chunk_hash in self.chunk_hashes():
+            try:
+                total += self._chunk_path(chunk_hash).stat().st_size
+            except OSError:
+                pass
+        for work_id in self.manifest_ids():
+            try:
+                total += self._manifest_path(work_id).stat().st_size
+            except OSError:
+                pass
+        return total
+
 
 # ---------------------------------------------------------------------------
 # Deadline-enforcing socket reads (shared by server headers and client)
@@ -572,7 +587,10 @@ class _DeadlineSocket:
 
 
 def make_server(
-    store: NodeStore, host: str = "127.0.0.1", port: int = 0
+    store: NodeStore,
+    host: str = "127.0.0.1",
+    port: int = 0,
+    max_store_bytes: int | None = None,
 ) -> http.server.ThreadingHTTPServer:
     """Build (but do not start) an HTTP server serving ``store``.
 
@@ -589,6 +607,14 @@ def make_server(
       hash is the work id, cap 1 MiB; 201 if new, 200 if already held;
       400 on invalid JSON/id/identity; 413 over cap
 
+    ``max_store_bytes`` bounds what unauthenticated remote uploads may
+    add: a new chunk/manifest that would grow the store past the cap
+    is refused with 507 (re-uploading what is already held still
+    works). Without a cap, anyone who can reach the node could fill
+    the volunteer's disk with distinct valid chunks, one 4 MiB PUT at
+    a time. Local ingest is never capped by this; it is the operator's
+    own choice.
+
     A stored chunk/manifest found corrupted on read is reported as a
     JSON 500, never served. Request framing is strict: duplicate or
     non-canonical Content-Length and chunked bodies are refused, and a
@@ -596,6 +622,26 @@ def make_server(
     never be reparsed as the next request. Call ``serve_forever()``
     (usually in a thread) to run.
     """
+    if max_store_bytes is not None and max_store_bytes <= 0:
+        raise ValueError("max_store_bytes must be positive or None")
+    _budget_lock = threading.Lock()
+    _budget_used = [store.stored_bytes() if max_store_bytes else 0]
+
+    def _reserve_store_bytes(amount: int) -> bool:
+        """Claim ``amount`` of the remote-upload budget, if it fits."""
+        if max_store_bytes is None:
+            return True
+        with _budget_lock:
+            if _budget_used[0] + amount > max_store_bytes:
+                return False
+            _budget_used[0] += amount
+            return True
+
+    def _release_store_bytes(amount: int) -> None:
+        if max_store_bytes is None:
+            return
+        with _budget_lock:
+            _budget_used[0] = max(0, _budget_used[0] - amount)
 
     class NodeHandler(http.server.BaseHTTPRequestHandler):
         # No version numbers: the Server header must not leak the
@@ -880,13 +926,21 @@ def make_server(
                 body = self._read_body(MAX_CHUNK_BYTES)
                 if body is None:
                     return
+                existed = store.has_chunk(ident)  # type: ignore[arg-type]
+                reserved = 0 if existed else len(body)
+                if reserved and not _reserve_store_bytes(reserved):
+                    self._send_json(
+                        507, {"error": "node storage budget is full"}
+                    )
+                    return
                 try:
-                    existed = store.has_chunk(ident)  # type: ignore[arg-type]
                     store.put_chunk(ident, body)  # type: ignore[arg-type]
                 except ValueError:
+                    _release_store_bytes(reserved)
                     self._send_json(400, {"error": "chunk hash mismatch"})
                     return
                 except OSError:
+                    _release_store_bytes(reserved)
                     self._send_json(500, {"error": "node store is unavailable"})
                     return
                 self._send_json(
@@ -908,13 +962,20 @@ def make_server(
                 if not isinstance(manifest, dict):
                     self._send_json(400, {"error": "manifest must be a JSON object"})
                     return
+                existed = ident in store.manifest_ids()
+                reserved = 0 if existed else len(body)
+                if reserved and not _reserve_store_bytes(reserved):
+                    self._send_json(
+                        507, {"error": "node storage budget is full"}
+                    )
+                    return
                 try:
-                    existed = ident in store.manifest_ids()
                     # Identity is verified inside put_manifest: content
                     # that does not hash to the work id is a 400 and
                     # never overwrites the work already held.
                     store.put_manifest(ident, manifest)  # type: ignore[arg-type]
                 except ValueError:
+                    _release_store_bytes(reserved)
                     self._send_json(
                         400,
                         {
@@ -924,6 +985,7 @@ def make_server(
                     )
                     return
                 except OSError:
+                    _release_store_bytes(reserved)
                     self._send_json(500, {"error": "node store is unavailable"})
                     return
                 self._send_json(

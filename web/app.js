@@ -36,7 +36,8 @@ var STRINGS = {
     noTranscript: "Sem transcrição para esta obra. Você pode escolher um arquivo .vtt acima.",
     ended: "Fim da obra. Obrigado por ouvir.",
     deleteBookmark: "Remover ponto marcado em ", goTo: "Ir para ",
-    chapterOf: " de "
+    chapterOf: " de ",
+    audioError: "Não consegui tocar esse arquivo. Escolha um áudio válido (MP3, Ogg, WAV, FLAC ou M4A)."
   },
   en: {
     slogan: "knowledge no one can silence",
@@ -69,7 +70,8 @@ var STRINGS = {
     noTranscript: "No transcript for this work. You can choose a .vtt file above.",
     ended: "End of the work. Thanks for listening.",
     deleteBookmark: "Remove bookmark at ", goTo: "Go to ",
-    chapterOf: " of "
+    chapterOf: " of ",
+    audioError: "I could not play that file. Choose a valid audio file (MP3, Ogg, WAV, FLAC, or M4A)."
   }
 };
 
@@ -272,7 +274,9 @@ function play() {
   if (state.mode === "file") {
     els.audioEl.playbackRate = state.speed;
     var p = els.audioEl.play();
-    if (p && p.catch) p.catch(function () { state.playing = false; renderPlay(); });
+    if (p && p.catch) p.catch(function () {
+      state.playing = false; renderPlay(); setStatus(t("audioError"));
+    });
   } else {
     var ch = state.chapters[chapterAt(state.demoPosition)];
     if (ch) startTone(ch.freq);
@@ -405,8 +409,13 @@ function escapeHtml(s) {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
+function foldText(s) {
+  /* Portuguese search must not demand accents: "onibus" finds "ônibus",
+     exactly as the command-line transcript search already behaves. */
+  return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+}
 function renderTranscript() {
-  var query = els.transcriptSearch.value.trim().toLowerCase();
+  var query = foldText(els.transcriptSearch.value.trim());
   els.transcriptList.innerHTML = "";
   if (!state.cues.length) {
     els.transcriptCount.textContent = t("noTranscript");
@@ -415,7 +424,7 @@ function renderTranscript() {
   var shown = 0;
   state.cues.forEach(function (cue, i) {
     var text = cueText(cue);
-    if (query && text.toLowerCase().indexOf(query) === -1) return;
+    if (query && foldText(text).indexOf(query) === -1) return;
     shown++;
     var li = document.createElement("li");
     var btn = document.createElement("button");
@@ -424,10 +433,14 @@ function renderTranscript() {
     var at = document.createElement("span"); at.className = "at"; at.textContent = fmt(cue.start);
     var body = document.createElement("span");
     if (query) {
-      var lower = text.toLowerCase(), atIdx = lower.indexOf(query);
-      body.innerHTML = escapeHtml(text.slice(0, atIdx)) + "<mark>" +
-        escapeHtml(text.slice(atIdx, atIdx + query.length)) + "</mark>" +
-        escapeHtml(text.slice(atIdx + query.length));
+      var folded = foldText(text), atIdx = folded.indexOf(query);
+      if (atIdx !== -1 && folded.length === text.length) {
+        body.innerHTML = escapeHtml(text.slice(0, atIdx)) + "<mark>" +
+          escapeHtml(text.slice(atIdx, atIdx + query.length)) + "</mark>" +
+          escapeHtml(text.slice(atIdx + query.length));
+      } else {
+        body.textContent = text;
+      }
     } else {
       body.textContent = text;
     }
@@ -551,6 +564,10 @@ els.audioEl.addEventListener("timeupdate", function () {
   renderProgress();
   saveResume(false);
 });
+els.audioEl.addEventListener("error", function () {
+  if (state.mode !== "file") return;
+  state.playing = false; renderPlay(); setStatus(t("audioError"));
+});
 els.audioEl.addEventListener("ended", function () {
   state.playing = false; renderPlay(); setStatus(t("ended")); saveResume(true);
 });
@@ -608,13 +625,15 @@ els.seekBar.addEventListener("change", function () {
 });
 els.bookmarkBtn.addEventListener("click", function () {
   var pos = Math.round(getPosition() * 10) / 10;
-  if (state.bookmarks.indexOf(pos) === -1) state.bookmarks.push(pos);
+  if (state.bookmarks.indexOf(pos) === -1 &&
+      state.bookmarks.length < MAX_BOOKMARKS) state.bookmarks.push(pos);
   saveBookmarks(); renderBookmarks();
   setStatus(t("saved") + fmt(pos) + ".");
 });
 els.transcriptSearch.addEventListener("input", renderTranscript);
 els.audioFile.addEventListener("change", function () {
   loadAudioFile(els.audioFile.files && els.audioFile.files[0]);
+  els.audioFile.value = "";
 });
 els.transcriptFile.addEventListener("change", function () {
   var file = els.transcriptFile.files && els.transcriptFile.files[0];
@@ -632,6 +651,7 @@ els.transcriptFile.addEventListener("change", function () {
       (state.mode === "file" ? "" : t("pendingTranscript")));
   };
   reader.readAsText(file);
+  els.transcriptFile.value = "";
 });
 els.demoBtn.addEventListener("click", function () { loadDemo(true); });
 els.langPt.addEventListener("click", function () { applyLanguage("pt"); });

@@ -67,7 +67,7 @@ página do tocador funciona offline e não faz nenhuma requisição
 externa; depois de aberta, você pode desconectar da rede que ela
 continua funcionando.
 
-Aperte o botão de demonstração do tocador e dê play; ele toca capítulos
+A demonstração já vem carregada no tocador: é só dar play. Ela toca capítulos
 de sons gerados com transcrição sincronizada, para você experimentar
 todos os controles sem nenhum arquivo. Para ouvir um arquivo de áudio
 de verdade, use o seletor de arquivos do tocador (áudio e, se quiser,
@@ -125,8 +125,17 @@ qualquer coisa. Se o arquivo foi danificado ou alterado no caminho, a
 importação recusa os pedaços ruins em vez de tocar áudio errado em
 silêncio. Depois de uma importação com sucesso, a obra fica guardada
 na pasta do nó, pronta para servir a outras pessoas ou exportar de
-novo; os arquivos de áudio dela podem ser abertos no tocador pelo
-seletor de arquivos.
+novo. Para ouvir, extraia os capítulos como arquivos de áudio tocáveis
+(os blocos guardados, sozinhos, nenhum tocador abre):
+
+```sh
+python3 -m cypheraudio extract-audio node-data/manifest.json \
+    --root node-data --out-dir audio
+```
+
+Isso cria um arquivo de áudio por capítulo na pasta `audio`, conferido
+por hash; abra um deles no tocador pelo seletor de arquivos, ou em
+qualquer tocador de áudio.
 
 ## 6. Rode um nó voluntário
 
@@ -134,8 +143,13 @@ Se você tem uma máquina que pode ficar ligada, pode ajudar outras
 pessoas a buscar obras rodando um nó:
 
 ```sh
-python3 -m cypheraudio serve --root node-data --port 8765
+python3 -m cypheraudio serve --root node-data --port 8765 --host 0.0.0.0
 ```
+
+O `--host 0.0.0.0` é o que permite a outros aparelhos da sua rede se
+conectarem; sem ele, o nó só responde no próprio aparelho. Aparelhos
+da rede também podem enviar obras ao seu nó, mas só até o limite de
+armazenamento (1 GiB por padrão; ajuste com `--max-store-mib`).
 
 O nó serve manifestos e blocos das obras no seu armazenamento local.
 Ele não precisa de conta, e não consegue fazer ninguém aceitar áudio
@@ -172,10 +186,13 @@ alteração:
 python3 -m cypheraudio verify node-data/manifest.json
 ```
 
-A verificação valida o manifesto e recalcula a identidade da obra a
-partir dele. Os bytes de cada bloco são conferidos contra o hash
-sempre que são buscados, importados ou lidos do armazenamento de um
-nó, então áudio corrompido é recusado em vez de tocado.
+A verificação valida o manifesto, recalcula a identidade da obra a
+partir dele e — quando o manifesto está na pasta do nó, como acima —
+confere cada bloco guardado contra o hash dele: se faltar áudio ou
+algum bloco estiver corrompido, ela falha dizendo quantos, em vez de
+dizer que está tudo bem. Se você verificar um manifesto copiado
+sozinho, sem a pasta `chunks/` ao lado, ela avisa que o áudio não foi
+conferido.
 
 ## Notas de segurança
 
