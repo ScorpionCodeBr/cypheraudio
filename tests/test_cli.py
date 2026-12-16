@@ -186,11 +186,14 @@ class TestTranscriptSearch(CliTestCase):
 class TestCatalogSearch(CliTestCase):
     def test_catalog_search(self):
         from cypheraudio.catalog import CatalogEntry, SignedCatalog
+        from cypheraudio.signing import generate_keypair
 
         digest = "a" * 64
         catalog = SignedCatalog(
             curator_name="A Curator",
-            public_key="b" * 64,
+            # A real Ed25519 point; "b" * 64 is not one and a strict
+            # catalog rightly refuses it.
+            public_key=generate_keypair(bytes(range(32)))[1],
             entries=[
                 CatalogEntry(
                     work_id=digest,

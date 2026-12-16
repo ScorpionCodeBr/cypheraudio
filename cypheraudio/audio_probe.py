@@ -15,11 +15,16 @@ foreign file is a fact to report, not an exception. (``probe_file`` still
 raises ``OSError`` if the path itself cannot be read.)
 
 ``estimated`` is True when the duration was derived approximately (MP3,
-where duration is inferred from file size and the first frame's bitrate --
-exact for constant bitrate, approximate for variable bitrate). It is False
-when the duration comes from sample counts stored in the file (WAV data
-size over byte rate, Ogg granule position, FLAC total samples), and also
-False when no duration could be determined at all.
+where duration is summed from frame headers and an encoder delay
+recorded in a Xing/Info header is not subtracted). It is False when
+the duration comes from sample counts stored in the file (WAV frame
+geometry, Ogg granule position, FLAC total samples), and also False
+when no duration could be determined at all. Header claims that
+contradict the bytes -- a lying WAV byte_rate, an Ogg granule or FLAC
+sample count implying an impossibly low average bitrate, a lone MP3
+sync pattern with no second frame where the first frame's length
+requires one -- are rejected or reported without a duration, never
+catalogued at face value.
 
 This is probing, not decoding or integrity checking: Ogg page CRCs and
 FLAC frame data are not verified here. Integrity in VOX comes from the
@@ -108,6 +113,12 @@ def probe_bytes(data: bytes, filename: str = "") -> AudioInfo:
     Never raises on malformed or truncated audio data.
     """
     del filename  # Detection is by magic, never by extension.
+    if not isinstance(data, (bytes, bytearray, memoryview)):
+        # bytes(100) would silently invent 100 zero bytes; that is not
+        # probing, it is fabrication. Non-bytes input is a caller bug.
+        raise TypeError(
+            f"probe_bytes needs bytes, got {type(data).__name__}"
+        )
     data = bytes(data)
     size = len(data)
     try:
@@ -138,14 +149,30 @@ def probe_file(path: str | Path) -> AudioInfo:
 # ---------------------------------------------------------------------------
 
 
+# Plausible field ranges for a speech chapter. A header outside these
+# bounds is not a recording VOX can catalogue; it is a lie or corruption,
+# and reporting its numbers would poison the catalog and scheduler.
+_MAX_CHANNELS = 64
+_MIN_SAMPLE_RATE = 1000
+_MAX_SAMPLE_RATE = 768000
+
+
 def _probe_wav(data: bytes) -> AudioInfo | None:
-    """Parse RIFF/WAVE chunks; exact duration is data bytes / byte rate."""
+    """Parse RIFF/WAVE chunks; duration comes from frame geometry.
+
+    The frame geometry (channels x bytes per sample, at the sample
+    rate) is the ground truth: ``byte_rate`` in the header is only a
+    claim, and a lying byte_rate must not inflate or shrink the
+    duration the catalog trusts. The fmt chunk must come before the
+    single data chunk, exactly as the RIFF spec lays the file out;
+    a data chunk before fmt, or a second data chunk, is rejected
+    rather than reinterpreted after the fact.
+    """
     size = len(data)
     if size < 12:
         return None
-    channels = sample_rate = byte_rate = block_align = bits_per_sample = None
-    data_bytes = 0
-    saw_data = False
+    fmt: tuple[int, int, int, int, int, int] | None = None
+    data_bytes: int | None = None
 
     offset = 12  # Past "RIFF", the RIFF size (often wrong; ignored), "WAVE".
     while offset + 8 <= size:
@@ -159,19 +186,15 @@ def _probe_wav(data: bytes) -> AudioInfo | None:
         body_size = min(chunk_size, available)
 
         if chunk_id == b"fmt ":
+            if fmt is not None or data_bytes is not None:
+                return None  # Duplicate fmt, or fmt after data.
             if body_size < 16:
                 return None  # Truncated essential header.
-            (
-                _audio_format,
-                channels,
-                sample_rate,
-                byte_rate,
-                block_align,
-                bits_per_sample,
-            ) = struct.unpack_from("<HHIIHH", data, body_start)
+            fmt = struct.unpack_from("<HHIIHH", data, body_start)
         elif chunk_id == b"data":
-            saw_data = True
-            data_bytes += body_size
+            if fmt is None or data_bytes is not None:
+                return None  # Data before fmt, or a second data chunk.
+            data_bytes = body_size
 
         if chunk_size > available:
             break  # Truncated final chunk; nothing valid can follow it.
@@ -179,22 +202,32 @@ def _probe_wav(data: bytes) -> AudioInfo | None:
         # padding byte that is not part of its declared size.
         offset = body_start + chunk_size + (chunk_size & 1)
 
-    if not channels or not sample_rate or not saw_data:
+    if fmt is None or data_bytes is None:
         return None
-    if not byte_rate:
-        # Some writers leave byte_rate zero; derive it from the frame size.
-        if block_align:
-            byte_rate = sample_rate * block_align
-        elif bits_per_sample:
-            byte_rate = sample_rate * channels * ((bits_per_sample + 7) // 8)
-        else:
-            return None
+    audio_format, channels, sample_rate, _byte_rate, block_align, bits = fmt
+    # PCM (1), IEEE float (3), and WAVE_FORMAT_EXTENSIBLE (0xFFFE) are
+    # the uncompressed layouts whose frame geometry is channels x
+    # sample width. Anything else is not measured by guessing.
+    if audio_format not in (1, 3, 0xFFFE):
+        return None
+    if not 1 <= channels <= _MAX_CHANNELS:
+        return None
+    if not _MIN_SAMPLE_RATE <= sample_rate <= _MAX_SAMPLE_RATE:
+        return None
+    if bits not in (8, 16, 24, 32, 64):
+        return None
+    frame_bytes = channels * (bits // 8)
+    if block_align != frame_bytes:
+        return None  # Geometry contradicts itself; trust neither number.
+    frames = data_bytes // frame_bytes
+    if frames == 0:
+        return None
     return AudioInfo(
         format="wav",
-        duration_seconds=data_bytes / byte_rate,
+        duration_seconds=frames / sample_rate,
         sample_rate=sample_rate,
         channels=channels,
-        bitrate_kbps=byte_rate * 8 / 1000,
+        bitrate_kbps=sample_rate * frame_bytes * 8 / 1000,
         size_bytes=size,
         estimated=False,
     )
@@ -249,11 +282,15 @@ def _id3v2_length(data: bytes) -> int | None:
     return total
 
 
-def _parse_mp3_frame_header(data: bytes, offset: int) -> tuple[int, int, int] | None:
+def _parse_mp3_frame_header(data: bytes, offset: int):
     """Parse one MPEG audio frame header at ``offset``.
 
-    Returns ``(bitrate_kbps, sample_rate, channels)`` or None when the four
-    bytes are not a valid frame header.
+    Returns ``(bitrate_kbps, sample_rate, channels, frame_length,
+    samples_per_frame, stream_key)`` or None when the four bytes are
+    not a valid frame header. ``frame_length`` is where the next
+    frame must start if this header is telling the truth, which is
+    what lets the probe demand a second frame instead of trusting a
+    lone sync pattern buried in foreign bytes.
     """
     if offset + 4 > len(data):
         return None
@@ -274,10 +311,41 @@ def _parse_mp3_frame_header(data: bytes, offset: int) -> tuple[int, int, int] | 
     sample_rate = _MP3_SAMPLE_RATES[version_bits][sample_index]
     channel_mode = (b3 >> 6) & 0x03
     channels = 1 if channel_mode == 0b11 else 2  # Stereo/joint/dual vs mono.
-    return bitrate_kbps, sample_rate, channels
+    padding = (b2 >> 1) & 0x01
+    if layer == 1:
+        frame_length = (12 * bitrate_kbps * 1000 // sample_rate + padding) * 4
+        samples = 384
+    elif layer == 2:
+        frame_length = 144 * bitrate_kbps * 1000 // sample_rate + padding
+        samples = 1152
+    else:
+        coefficient = 144 if version_bits == 0b11 else 72
+        frame_length = coefficient * bitrate_kbps * 1000 // sample_rate + padding
+        samples = 1152 if version_bits == 0b11 else 576
+    if frame_length < 4:
+        return None
+    return (
+        bitrate_kbps,
+        sample_rate,
+        channels,
+        frame_length,
+        samples,
+        (version_bits, layer, sample_rate),
+    )
 
 
 def _probe_mp3(data: bytes) -> AudioInfo | None:
+    """Accept MP3 only as a chain of frames that reaches the end.
+
+    A single frame-sync pattern proves nothing: it occurs by chance
+    in foreign bytes and in polyglot files. The first frame must sit
+    right after the optional ID3v2 tag, every following frame must
+    start exactly where the previous frame's length says, with the
+    same version, layer, and sample rate (bitrate may vary: VBR),
+    and the chain must end at the end of the file or at an ID3v1
+    tag. Duration is summed from frame sample counts, so padding
+    glued to a header cannot inflate it.
+    """
     size = len(data)
     start = 0
     tag_length = _id3v2_length(data)
@@ -286,31 +354,66 @@ def _probe_mp3(data: bytes) -> AudioInfo | None:
             return None
         start = tag_length
 
-    # Find the first valid frame header. Scanning (rather than demanding a
-    # frame at the very first byte) tolerates small junk prefixes some
-    # encoders leave; strict header validation keeps garbage out.
-    for offset in range(start, size - 3):
-        if data[offset] != 0xFF:
-            continue
+    end = size
+    # An ID3v1 tag (128 bytes starting "TAG") is metadata, not audio.
+    if end - start > 128 and data[end - 128 : end - 125] == b"TAG":
+        end -= 128
+
+    offset = start
+    frames = 0
+    total_samples = 0
+    first = None
+    total_frame_bytes = 0
+    bitrates = set()
+    while offset < end:
         parsed = _parse_mp3_frame_header(data, offset)
         if parsed is None:
-            continue
-        bitrate_kbps, sample_rate, channels = parsed
-        audio_bytes = size - offset
-        # An ID3v1 tag (128 bytes starting "TAG") is metadata, not audio.
-        if audio_bytes > 128 and data[size - 128 : size - 125] == b"TAG":
-            audio_bytes -= 128
-        duration = audio_bytes * 8 / (bitrate_kbps * 1000)
-        return AudioInfo(
-            format="mp3",
-            duration_seconds=duration,
-            sample_rate=sample_rate,
-            channels=channels,
-            bitrate_kbps=float(bitrate_kbps),
-            size_bytes=size,
-            estimated=True,
-        )
-    return None
+            return None
+        bitrate_kbps, sample_rate, channels, frame_length, samples, key = parsed
+        if first is None:
+            first = parsed
+        elif key != first[5]:
+            return None  # Version/layer/rate changed mid-stream.
+        if offset + frame_length > end:
+            return None  # Truncated final frame.
+        frames += 1
+        total_samples += samples
+        total_frame_bytes += frame_length
+        bitrates.add(bitrate_kbps)
+        offset += frame_length
+    if frames == 0 or first is None or offset != end:
+        return None
+    _bitrate, sample_rate, channels = first[0], first[1], first[2]
+    duration = total_samples / sample_rate
+    return AudioInfo(
+        format="mp3",
+        duration_seconds=duration,
+        sample_rate=sample_rate,
+        channels=channels,
+        # Constant bitrate reports its nominal rate; variable bitrate
+        # reports the whole-stream average the frames actually used.
+        bitrate_kbps=(
+            float(first[0])
+            if len(bitrates) == 1
+            else total_frame_bytes * 8 / duration / 1000
+        ),
+        size_bytes=size,
+        estimated=True,
+    )
+
+
+# Lowest average bitrate a measured duration may imply. Lossless or
+# near-silent audio compresses hard, so the floor is low; below it a
+# claimed sample count cannot have come from these bytes at all.
+_MIN_PLAUSIBLE_BITRATE_BPS = 100
+
+
+def _plausible_duration(duration: float, size_bytes: int) -> bool:
+    return (
+        math.isfinite(duration)
+        and duration > 0
+        and duration <= size_bytes * 8 / _MIN_PLAUSIBLE_BITRATE_BPS
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -329,12 +432,31 @@ def _probe_ogg(data: bytes) -> AudioInfo | None:
     sample_rate: int | None = None
     granule_rate: int | None = None  # Rate the granule clock counts at.
     last_granule: int | None = None
+    stream_serial: int | None = None
     pages = 0
 
     while offset + 27 <= size and data[offset : offset + 4] == b"OggS":
         if data[offset + 4] != 0:
             break  # Unknown Ogg version; stop trusting the stream here.
         granule = struct.unpack_from("<q", data, offset + 6)[0]
+        serial = struct.unpack_from("<I", data, offset + 14)[0]
+        if stream_serial is None:
+            stream_serial = serial
+        elif serial != stream_serial:
+            # A chained stream restarts the granule clock. Summing or
+            # replacing durations across chains is guessing, so the
+            # file is not catalogued as one measured chapter.
+            return None
+        if granule < -1:
+            return None  # Only -1 ("no packet ends here") is defined.
+        if pages == 0 and granule != 0:
+            return None  # The identification page carries granule 0.
+        if (
+            granule >= 0
+            and last_granule is not None
+            and granule < last_granule
+        ):
+            return None  # The clock went backwards within one stream.
         segment_count = data[offset + 26]
         table_start = offset + 27
         if table_start + segment_count > size:
@@ -362,10 +484,15 @@ def _probe_ogg(data: bytes) -> AudioInfo | None:
     duration: float | None = None
     bitrate_kbps: float | None = None
     # A granule of 0 on the header page alone says nothing about length;
-    # only a positive final granule yields a duration.
+    # only a positive final granule yields a duration, and only when
+    # the implied average bitrate is physically plausible. Even
+    # near-silence does not compress a speech chapter below the floor
+    # in _plausible_duration; a granule claiming more is not reported.
     if last_granule and granule_rate:
-        duration = last_granule / granule_rate
-        bitrate_kbps = size * 8 / duration / 1000  # Whole-file average.
+        candidate = last_granule / granule_rate
+        if _plausible_duration(candidate, size):
+            duration = candidate
+            bitrate_kbps = size * 8 / duration / 1000  # Whole-file average.
     return AudioInfo(
         format="ogg",
         duration_seconds=duration,
@@ -386,20 +513,29 @@ def _parse_ogg_id_header(payload: bytes) -> tuple[int, int, int] | None:
     """
     if payload[:7] == b"\x01vorbis":
         # \x01vorbis, version u32, channels u8, sample rate u32, ...
-        if len(payload) < 16:
+        # The identification header is a fixed 30 bytes, version 0.
+        if len(payload) < 30:
+            return None
+        if struct.unpack_from("<I", payload, 7)[0] != 0:
             return None
         channels = payload[11]
         sample_rate = struct.unpack_from("<I", payload, 12)[0]
-        if not channels or not sample_rate:
+        if not 1 <= channels <= _MAX_CHANNELS:
+            return None
+        if not _MIN_SAMPLE_RATE <= sample_rate <= _MAX_SAMPLE_RATE:
             return None
         return channels, sample_rate, sample_rate
     if payload[:8] == b"OpusHead":
         # OpusHead, version u8, channels u8, pre-skip u16, input rate u32.
         if len(payload) < 16:
             return None
+        if not 1 <= payload[8] <= 15:
+            return None  # OpusHead version; 0 and 16+ are not Opus.
         channels = payload[9]
         sample_rate = struct.unpack_from("<I", payload, 12)[0]
-        if not channels or not sample_rate:
+        if not 1 <= channels <= _MAX_CHANNELS:
+            return None
+        if not _MIN_SAMPLE_RATE <= sample_rate <= _MAX_SAMPLE_RATE:
             return None
         return channels, sample_rate, _OPUS_GRANULE_RATE
     return None
@@ -410,6 +546,8 @@ def _parse_ogg_id_header(payload: bytes) -> tuple[int, int, int] | None:
 # ---------------------------------------------------------------------------
 
 
+
+
 def _probe_flac(data: bytes) -> AudioInfo | None:
     size = len(data)
     # "fLaC", then the first metadata block must be STREAMINFO (type 0),
@@ -418,19 +556,28 @@ def _probe_flac(data: bytes) -> AudioInfo | None:
         return None
     block_type = data[4] & 0x7F
     block_length = int.from_bytes(data[5:8], "big")
-    if block_type != 0 or block_length < 34:
+    # STREAMINFO is exactly 34 bytes; a different declared length, or
+    # one running past the end of the file, means truncation or a lie.
+    if block_type != 0 or block_length != 34:
+        return None
+    if 4 + 4 + block_length > size:
         return None
     packed = int.from_bytes(data[8 + 10 : 8 + 18], "big")
     sample_rate = packed >> 44  # 20 bits
     channels = ((packed >> 41) & 0x07) + 1  # 3 bits, stored minus one.
+    bits_per_sample = ((packed >> 36) & 0x1F) + 1  # 5 bits, minus one.
     total_samples = packed & ((1 << 36) - 1)  # 36 bits; 0 means unknown.
-    if not sample_rate:
+    if not _MIN_SAMPLE_RATE <= sample_rate <= _MAX_SAMPLE_RATE:
+        return None
+    if not 4 <= bits_per_sample <= 32:
         return None
     duration: float | None = None
     bitrate_kbps: float | None = None
     if total_samples:
-        duration = total_samples / sample_rate
-        bitrate_kbps = size * 8 / duration / 1000  # Whole-file average.
+        candidate = total_samples / sample_rate
+        if _plausible_duration(candidate, size):
+            duration = candidate
+            bitrate_kbps = size * 8 / duration / 1000  # Whole-file average.
     return AudioInfo(
         format="flac",
         duration_seconds=duration,
@@ -454,11 +601,16 @@ def estimate_bytes(duration_seconds: float, bitrate_kbps: float) -> int:
     fewer bytes than it will really take. Raises ``ValueError`` for a
     negative duration or a non-positive bitrate.
     """
+    _require_finite(duration_seconds, "duration_seconds")
+    _require_finite(bitrate_kbps, "bitrate_kbps")
     if duration_seconds < 0:
         raise ValueError("duration_seconds must not be negative")
     if bitrate_kbps <= 0:
         raise ValueError("bitrate_kbps must be positive")
-    return math.ceil(duration_seconds * bitrate_kbps * 1000 / 8)
+    result = duration_seconds * bitrate_kbps * 1000 / 8
+    if not math.isfinite(result):
+        raise ValueError("estimate overflows a finite byte count")
+    return math.ceil(result)
 
 
 def seconds_for_bytes(nbytes: int, bitrate_kbps: float) -> float:
@@ -467,8 +619,25 @@ def seconds_for_bytes(nbytes: int, bitrate_kbps: float) -> float:
     Raises ``ValueError`` for a negative byte count or a non-positive
     bitrate.
     """
+    _require_finite(nbytes, "nbytes")
+    _require_finite(bitrate_kbps, "bitrate_kbps")
     if nbytes < 0:
         raise ValueError("nbytes must not be negative")
     if bitrate_kbps <= 0:
         raise ValueError("bitrate_kbps must be positive")
-    return nbytes * 8 / (bitrate_kbps * 1000)
+    result = nbytes * 8 / (bitrate_kbps * 1000)
+    if not math.isfinite(result):
+        raise ValueError("estimate overflows a finite duration")
+    return result
+
+
+def _require_finite(value: float, name: str) -> None:
+    """Reject NaN, infinities, bools, and non-numbers with ValueError."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(f"{name} must be a finite number")
+    try:
+        finite = math.isfinite(value)
+    except OverflowError:  # An int too large to represent as a float.
+        finite = False
+    if not finite:
+        raise ValueError(f"{name} must be a finite number")

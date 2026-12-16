@@ -38,8 +38,16 @@ from __future__ import annotations
 import hashlib
 import hmac
 import secrets
+from functools import lru_cache
 
-__all__ = ["generate_keypair", "public_from_private", "sign", "verify"]
+__all__ = [
+    "generate_keypair",
+    "public_from_private",
+    "sign",
+    "verify",
+    "validate_public_key",
+    "validate_signature",
+]
 
 # Field prime p = 2**255 - 19 and prime subgroup order L (RFC 8032, 5.1).
 _P = 2**255 - 19
@@ -190,12 +198,16 @@ def _decode_point(data: bytes) -> _Point | None:
     return point
 
 
+@lru_cache(maxsize=256)
 def _in_prime_subgroup(point: _Point) -> bool:
     """True iff the point is a non-identity member of the order-L subgroup.
 
     This rejects the identity and every small-order point (orders
     dividing the cofactor 8), as well as mixed-order points that carry
-    a small-order component.
+    a small-order component.  Cached (bounded) because catalog
+    validation re-checks the same curator key and signature on every
+    ``validate``/``payload_dict``/``verify`` call, and each check is a
+    full scalar multiplication in pure Python.
     """
     if _points_equal(point, _IDENTITY):
         return False
@@ -269,6 +281,55 @@ def public_from_private(private_hex: str) -> str:
     """Return the public key hex for a private seed hex string."""
     _private, public = generate_keypair(_private_seed(private_hex))
     return public
+
+
+def validate_public_key(public_hex: str) -> str:
+    """Validate a public key; return it normalized to lowercase hex.
+
+    Raises ``ValueError`` unless *public_hex* is exactly 64 hex
+    characters encoding a canonical, non-identity point in the
+    prime-order subgroup -- the same bar :func:`verify` applies, so a
+    catalog carrying a malformed or small-order curator key is refused
+    at validation time instead of only failing verification later.
+    """
+    public = _parse_hex(public_hex, 64)
+    if public is None:
+        raise ValueError(
+            "public key must be 64 hex characters (a 32-byte encoded point)"
+        )
+    point = _decode_point(public)
+    if point is None or not _in_prime_subgroup(point):
+        raise ValueError(
+            "public key is not a valid Ed25519 point in the "
+            "prime-order subgroup"
+        )
+    return public.hex()
+
+
+def validate_signature(signature_hex: str) -> str:
+    """Validate a signature's shape; return it as lowercase hex.
+
+    Raises ``ValueError`` unless *signature_hex* is exactly 128 hex
+    characters whose ``S`` half is below the group order ``L`` and
+    whose ``R`` half is a canonical, non-identity point in the
+    prime-order subgroup.  This checks well-formedness only; whether
+    the signature actually signs a given message under a given key is
+    :func:`verify`'s job.
+    """
+    signature = _parse_hex(signature_hex, 128)
+    if signature is None:
+        raise ValueError(
+            "signature must be 128 hex characters (64 bytes, R || S)"
+        )
+    if int.from_bytes(signature[32:], "little") >= _L:
+        raise ValueError("signature S value is not below the group order")
+    r_point = _decode_point(signature[:32])
+    if r_point is None or not _in_prime_subgroup(r_point):
+        raise ValueError(
+            "signature R value is not a valid Ed25519 point in the "
+            "prime-order subgroup"
+        )
+    return signature.hex()
 
 
 def sign(private_hex: str, message: bytes) -> str:

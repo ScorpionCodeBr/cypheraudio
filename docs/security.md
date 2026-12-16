@@ -72,10 +72,17 @@ network VOX runs on. VOX cannot decide those, and does not claim to.
 ## What hashes prove — and do not prove
 
 Works and chapters are identified by SHA-256 hashes over canonical
-JSON manifests (`json.dumps(obj, sort_keys=True,
-separators=(",", ":"), ensure_ascii=False).encode("utf-8")`); audio is
-split into chunks (256 KiB by default), each hashed, with Merkle
-proofs tying chunks to their chapter.
+JSON manifests (strict JSON types, NFC-normalized text, integral
+floats spelled as ints, sorted keys, compact separators — one
+definition in `manifest.canonical_json`, delegated to by node and
+bundle code); audio is split into chunks (256 KiB by default), each
+hashed, with domain-separated Merkle proofs (leaf/internal/empty/
+padding prefixes, so an internal node can never pose as a leaf)
+tying chunks to their chapter. A volunteer node verifies manifest
+identity on store, serve, and fetch exactly as it verifies chunk
+hashes, and a bundle verifies manifest, signed catalog agreement,
+transcript binding, and true sizes before acceptance, in both
+directions.
 
 A matching hash proves:
 

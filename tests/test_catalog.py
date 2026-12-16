@@ -12,6 +12,11 @@ def _hash(label: str) -> str:
     return hashlib.sha256(label.encode("utf-8")).hexdigest()
 
 
+# A real Ed25519 public key: since slice 17 a catalog refuses
+# malformed/small-order public keys (such as "ab" * 32) at validation.
+_PUBLIC_KEY = generate_keypair(bytes(range(32)))[1]
+
+
 def _entry(**overrides) -> CatalogEntry:
     fields = {
         "work_id": _hash("work-coracao"),
@@ -93,21 +98,23 @@ def _signed_catalog(**overrides):
             private_hex = bytes(private_hex).hex()
         if isinstance(public_hex, (bytes, bytearray)):
             public_hex = bytes(public_hex).hex()
-        catalog = SignedCatalog(
-            curator_name=overrides.pop("curator_name", "Curadora Exemplo")
-            if "curator_name" in overrides
-            else "Curadora Exemplo",
-            public_key=public_hex,
-            entries=copy.deepcopy(entries),
-            collections=copy.deepcopy(collections),
-            issued_at=overrides.pop("issued_at", "2026-12-16T18:00:00-03:00")
-            if "issued_at" in overrides
-            else "2026-12-16T18:00:00-03:00",
-            **overrides,
-        )
         try:
+            catalog = SignedCatalog(
+                curator_name=overrides.pop("curator_name", "Curadora Exemplo")
+                if "curator_name" in overrides
+                else "Curadora Exemplo",
+                public_key=public_hex,
+                entries=copy.deepcopy(entries),
+                collections=copy.deepcopy(collections),
+                issued_at=overrides.pop("issued_at", "2026-12-16T18:00:00-03:00")
+                if "issued_at" in overrides
+                else "2026-12-16T18:00:00-03:00",
+                **overrides,
+            )
             catalog.sign(private_hex)
         except Exception:
+            # A swapped (public, private) candidate is now refused at
+            # construction/signing time; try the next candidate.
             continue
         if catalog.verify():
             return catalog, private_hex, public_hex
@@ -242,22 +249,27 @@ class SignedCatalogTests(unittest.TestCase):
         catalog.public_key = other_public
         self.assertFalse(catalog.verify())
 
-    def test_signed_with_wrong_private_key_does_not_verify(self):
+    def test_signing_with_wrong_private_key_is_refused(self):
+        # Since slice 17 sign() refuses a private key that does not
+        # match the catalog's public_key, leaving the signature intact.
         catalog, _private, _public = _signed_catalog()
         _other, other_private, _other_public = _signed_catalog()
-        catalog.sign(other_private)
-        self.assertFalse(catalog.verify())
+        signature_before = catalog.signature
+        with self.assertRaises(ValueError):
+            catalog.sign(other_private)
+        self.assertEqual(catalog.signature, signature_before)
+        self.assertTrue(catalog.verify())
 
     def test_duplicate_work_ids_rejected(self):
         entry = _entry()
         with self.assertRaises(ValueError):
-            SignedCatalog("Curadora", "ab" * 32, [entry, copy.deepcopy(entry)])
+            SignedCatalog("Curadora", _PUBLIC_KEY, [entry, copy.deepcopy(entry)])
 
     def test_collection_must_reference_known_works(self):
         with self.assertRaises(ValueError):
             SignedCatalog(
                 "Curadora",
-                "ab" * 32,
+                _PUBLIC_KEY,
                 [_entry()],
                 [Collection("Órfã", "", [_hash("missing")])],
             )
@@ -281,7 +293,7 @@ class SignedCatalogTests(unittest.TestCase):
                     SignedCatalog.from_dict(copy.deepcopy(mutated))
 
     def test_defaults(self):
-        catalog = SignedCatalog("Curadora", "ab" * 32, [_entry()])
+        catalog = SignedCatalog("Curadora", _PUBLIC_KEY, [_entry()])
         self.assertEqual(catalog.collections, [])
         self.assertEqual(catalog.issued_at, "")
         self.assertEqual(catalog.signature, "")

@@ -44,6 +44,43 @@ __all__ = [
     "coverage_seconds",
 ]
 
+# Hard caps for untrusted transcripts, far above real ones (a 30-day cue
+# horizon, a 10k-character cue, a 500k-cue transcript).  Crafted input must
+# raise ValueError, never overflow, exhaust memory, or smuggle terminal /
+# bidi control characters into printed cue text.
+MAX_CUE_SECONDS = 30 * 24 * 60 * 60.0
+MAX_CUE_TEXT_CHARS = 10_000
+MAX_SPEAKER_CHARS = 256
+MAX_QUERY_CHARS = 4_096
+MAX_QUERY_WORDS = 128
+MAX_TRANSCRIPT_CHARS = 64 * 1024 * 1024
+MAX_CUES = 500_000
+
+_BIDI_CONTROLS = frozenset(
+    "\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069"
+)
+
+
+def _reject_control_chars(value: str, name: str, *, allow_whitespace: bool) -> None:
+    for char in value:
+        code = ord(char)
+        if allow_whitespace and char in "\t\n\r":
+            continue
+        if code < 0x20 or 0x7F <= code <= 0x9F or char in _BIDI_CONTROLS:
+            raise ValueError(f"{name} must not contain control characters")
+
+
+def _finite_seconds(value, name: str) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(f"{name} must be a number of seconds")
+    try:
+        number = float(value)
+    except OverflowError:
+        raise ValueError(f"{name} must be a finite number of seconds") from None
+    if not math.isfinite(number):
+        raise ValueError(f"{name} must be a finite number of seconds")
+    return number
+
 
 @dataclass
 class Cue:
@@ -61,14 +98,12 @@ class Cue:
 
     def __post_init__(self) -> None:
         for name in ("start", "end"):
-            value = getattr(self, name)
-            if isinstance(value, bool) or not isinstance(value, (int, float)):
-                raise ValueError(f"cue {name} must be a number of seconds")
-            if not math.isfinite(value):
-                raise ValueError(f"cue {name} must be a finite number of seconds")
-            if value < 0:
-                raise ValueError(f"cue {name} must not be negative")
-            setattr(self, name, float(value))
+            value = _finite_seconds(getattr(self, name), f"cue {name}")
+            if value < 0 or value > MAX_CUE_SECONDS:
+                raise ValueError(
+                    f"cue {name} must be between 0 and {MAX_CUE_SECONDS} seconds"
+                )
+            setattr(self, name, value)
         if self.end < self.start:
             raise ValueError("cue end must not be before its start")
         if not isinstance(self.text, str):
@@ -77,6 +112,16 @@ class Cue:
             raise ValueError("cue speaker must be a string")
         self.text = self.text.strip()
         self.speaker = self.speaker.strip()
+        if len(self.text) > MAX_CUE_TEXT_CHARS:
+            raise ValueError(
+                f"cue text must be at most {MAX_CUE_TEXT_CHARS} characters"
+            )
+        if len(self.speaker) > MAX_SPEAKER_CHARS:
+            raise ValueError(
+                f"cue speaker must be at most {MAX_SPEAKER_CHARS} characters"
+            )
+        _reject_control_chars(self.text, "cue text", allow_whitespace=True)
+        _reject_control_chars(self.speaker, "cue speaker", allow_whitespace=False)
 
     def to_dict(self) -> dict:
         """Return the cue as a plain dict, ready for canonical JSON."""
@@ -111,13 +156,21 @@ def _timestamp_seconds(token: str, pattern: re.Pattern, line: str) -> float:
     match = pattern.fullmatch(token)
     if match is None:
         raise ValueError(f"malformed timestamp {token!r} in line: {line!r}")
-    hours = int(match.group("hours")) if match.group("hours") else 0
+    hours_text = match.group("hours") or ""
+    # Reject absurd fields before int()/float() can overflow on them: a
+    # jump target beyond the cue horizon is crafted, not a chapter.
+    if len(hours_text) > 6:
+        raise ValueError(f"timestamp out of range in line: {line!r}")
+    hours = int(hours_text) if hours_text else 0
     minutes = int(match.group("minutes"))
     seconds = int(match.group("seconds"))
     millis = int(match.group("millis"))
-    if seconds > 59 or (match.group("hours") and minutes > 59):
+    if seconds > 59 or (hours_text and minutes > 59):
         raise ValueError(f"malformed timestamp {token!r} in line: {line!r}")
-    return hours * 3600 + minutes * 60 + seconds + millis / 1000.0
+    total = hours * 3600 + minutes * 60 + seconds + millis / 1000.0
+    if total > MAX_CUE_SECONDS:
+        raise ValueError(f"timestamp out of range in line: {line!r}")
+    return total
 
 
 def _parse_timing_line(line: str, pattern: re.Pattern) -> tuple[float, float]:
@@ -181,6 +234,8 @@ def _blocks(text: str) -> list[list[str]]:
     """Split normalized text into blank-line-separated blocks of lines."""
     if not isinstance(text, str):
         raise ValueError("transcript input must be a string")
+    if len(text) > MAX_TRANSCRIPT_CHARS:
+        raise ValueError("transcript input is too large")
     normalized = text.lstrip("\ufeff").replace("\r\n", "\n").replace("\r", "\n")
     blocks: list[list[str]] = []
     current: list[str] = []
@@ -257,6 +312,8 @@ def parse_vtt(text: str) -> list[Cue]:
                 f"malformed cue block, no timestamp line: {lines[0]!r}"
             )
         cues.append(_cue_from_block(lines, timing_index, _VTT_TIME_RE))
+        if len(cues) > MAX_CUES:
+            raise ValueError("transcript has too many cues")
     cues.sort(key=lambda cue: (cue.start, cue.end))
     return cues
 
@@ -287,6 +344,8 @@ def parse_srt(text: str) -> list[Cue]:
                 f"malformed SRT block, no timestamp line: {lines[0]!r}"
             )
         cues.append(_cue_from_block(lines, timing_index, _SRT_TIME_RE))
+        if len(cues) > MAX_CUES:
+            raise ValueError("transcript has too many cues")
     cues.sort(key=lambda cue: (cue.start, cue.end))
     return cues
 
@@ -323,7 +382,12 @@ def search(cues: Iterable[Cue], query: str) -> list[dict]:
     """
     if not isinstance(query, str):
         raise ValueError("search query must be a string")
-    words = _WORD_RE.findall(_fold(query))
+    if len(query) > MAX_QUERY_CHARS:
+        raise ValueError(f"search query must be at most {MAX_QUERY_CHARS} characters")
+    _reject_control_chars(query, "search query", allow_whitespace=True)
+    words = list(dict.fromkeys(_WORD_RE.findall(_fold(query))))
+    if len(words) > MAX_QUERY_WORDS:
+        raise ValueError(f"search query must have at most {MAX_QUERY_WORDS} words")
     if not words:
         return []
     results: list[dict] = []
@@ -355,11 +419,15 @@ def cue_at(cues: list[Cue], t: float) -> Optional[Cue]:
     """
     if isinstance(t, bool) or not isinstance(t, (int, float)):
         raise ValueError("time must be a number of seconds")
-    if not math.isfinite(t) or t < 0 or not cues:
+    try:
+        moment = float(t)
+    except OverflowError:
+        raise ValueError("time must be a finite number of seconds") from None
+    if not math.isfinite(moment) or moment < 0 or not cues:
         return None
-    index = bisect.bisect_right(cues, t, key=lambda cue: cue.start) - 1
+    index = bisect.bisect_right(cues, moment, key=lambda cue: cue.start) - 1
     while index >= 0:
-        if cues[index].end > t:
+        if cues[index].end > moment:
             return cues[index]
         index -= 1
     return None
@@ -372,11 +440,12 @@ def format_timestamp(seconds: float) -> str:
     seconds is ``"1:05"`` -- the minute a listener jumps to, never a
     rounded-up minute that has not started yet.
     """
-    if isinstance(seconds, bool) or not isinstance(seconds, (int, float)):
-        raise ValueError("seconds must be a number")
-    if not math.isfinite(seconds) or seconds < 0:
-        raise ValueError("seconds must be a finite, non-negative number")
-    total = int(seconds)
+    value = _finite_seconds(seconds, "seconds")
+    if value < 0 or value > MAX_CUE_SECONDS:
+        raise ValueError(
+            f"seconds must be between 0 and {MAX_CUE_SECONDS}"
+        )
+    total = int(value)
     hours, remainder = divmod(total, 3600)
     minutes, secs = divmod(remainder, 60)
     if hours:

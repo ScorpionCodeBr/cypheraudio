@@ -33,6 +33,7 @@ from cypheraudio.audio_probe import estimate_bytes
 from cypheraudio.catalog import CatalogEntry, SignedCatalog
 from cypheraudio.chunks import DEFAULT_CHUNK_SIZE
 from cypheraudio.manifest import Chapter, WorkManifest, canonical_json
+from cypheraudio.signing import generate_keypair
 from cypheraudio.transcript import Cue, search
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -300,8 +301,11 @@ class MetadataCompactnessTests(unittest.TestCase):
             )
             for index in range(1000)
         ]
+        # A real curator key: catalog validation now refuses a fake
+        # 64-hex string that is not a valid Ed25519 point.
+        _private_hex, public_hex = generate_keypair(bytes(range(32)))
         catalog = SignedCatalog(
-            curator_name="Curador", public_key=_hash(1), entries=entries
+            curator_name="Curador", public_key=public_hex, entries=entries
         )
         encoded = canonical_json(catalog.payload_dict())
         self.assertLessEqual(

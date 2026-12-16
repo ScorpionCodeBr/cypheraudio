@@ -201,7 +201,10 @@ class ChapterTests(unittest.TestCase):
             with self.subTest(bad=bad):
                 with self.assertRaises(ValueError):
                     make_chapter(size_bytes=bad).validate()
-        make_chapter(size_bytes=0).validate()  # zero is allowed
+        # Zero is not allowed: a chapter carrying chunks but claiming
+        # zero bytes would lie about the download cost (slice 17).
+        with self.assertRaises(ValueError):
+            make_chapter(size_bytes=0).validate()
 
     def test_validate_rejects_bad_transcript_hash(self):
         for bad in ("abc", "A" * 64, 42, ""):
@@ -350,14 +353,17 @@ class WorkManifestTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             manifest.validate()
 
-    def test_validate_allows_equal_starts(self):
+    def test_validate_rejects_equal_starts_as_overlap(self):
+        # Equal starts mean both chapters claim the same playing time;
+        # overlapping chapters are refused (slice 17).
         manifest = make_manifest(
             chapters=[
                 make_chapter(start_seconds=100),
                 make_chapter(id="cap-2", start_seconds=100),
             ]
         )
-        manifest.validate()  # non-decreasing allows equal starts
+        with self.assertRaises(ValueError):
+            manifest.validate()
 
     def test_validate_checks_each_chapter(self):
         manifest = make_manifest(

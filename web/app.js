@@ -30,7 +30,8 @@ var STRINGS = {
     saved: "Ponto marcado em ", removed: "Ponto removido.",
     demoReady: "Demonstração pronta: toque no botão grande para ouvir os capítulos de tons.",
     fileReady: "Arquivo pronto: ", transcriptReady: "Transcrição carregada com ",
-    cuesWord: " trechos.", pendingTranscript: " Ela será usada no próximo áudio que você escolher.", noCues: "Nenhum trecho encontrado para essa busca.",
+    cuesWord: " trechos.", transcriptTooLarge: "Transcrição grande demais para este aparelho; escolha um arquivo menor.",
+    pendingTranscript: " Ela será usada no próximo áudio que você escolher.", noCues: "Nenhum trecho encontrado para essa busca.",
     cuesFound: " trecho(s) encontrado(s). Toque para ir ao minuto.",
     noTranscript: "Sem transcrição para esta obra. Você pode escolher um arquivo .vtt acima.",
     ended: "Fim da obra. Obrigado por ouvir.",
@@ -62,7 +63,8 @@ var STRINGS = {
     saved: "Bookmarked at ", removed: "Bookmark removed.",
     demoReady: "Demo ready: tap the big button to hear the tone chapters.",
     fileReady: "File ready: ", transcriptReady: "Transcript loaded with ",
-    cuesWord: " passages.", pendingTranscript: " It will be used with the next audio file you choose.", noCues: "No passage matches that search.",
+    cuesWord: " passages.", transcriptTooLarge: "That transcript is too large for this device; choose a smaller file.",
+    pendingTranscript: " It will be used with the next audio file you choose.", noCues: "No passage matches that search.",
     cuesFound: " passage(s) found. Tap to jump to that minute.",
     noTranscript: "No transcript for this work. You can choose a .vtt file above.",
     ended: "End of the work. Thanks for listening.",
@@ -101,6 +103,14 @@ var DEMO_CUES = [
   { start: 165, pt: "LIV guarda os livros. VOX fala. O conhecimento continua.",
                  en: "LIV keeps the books. VOX speaks. The knowledge goes on." }
 ];
+
+/* Caps for untrusted local files and stored state: a cheap phone
+   must not be asked to hold or render unbounded transcript DOM. */
+var MAX_TRANSCRIPT_BYTES = 5 * 1024 * 1024;
+var MAX_CUES = 5000;
+var MAX_CUE_CHARS = 500;
+var MAX_BOOKMARKS = 500;
+var SPEED_OPTIONS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3];
 
 function $(id) { return document.getElementById(id); }
 var els = {};
@@ -180,8 +190,12 @@ function saveBookmarks() {
 function loadBookmarks() {
   try {
     var raw = localStorage.getItem(bookmarkKey());
-    state.bookmarks = raw ? JSON.parse(raw) : [];
-    if (!Array.isArray(state.bookmarks)) state.bookmarks = [];
+    var parsed = raw ? JSON.parse(raw) : [];
+    if (!Array.isArray(parsed)) parsed = [];
+    /* Stored state is untrusted: keep only finite, sane positions. */
+    state.bookmarks = parsed.filter(function (b) {
+      return typeof b === "number" && Number.isFinite(b) && b >= 0;
+    }).slice(0, MAX_BOOKMARKS);
   } catch (e) { state.bookmarks = []; }
 }
 
@@ -388,7 +402,8 @@ function cueText(cue) {
   return cue.text || "";
 }
 function escapeHtml(s) {
-  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
 function renderTranscript() {
   var query = els.transcriptSearch.value.trim().toLowerCase();
@@ -461,18 +476,29 @@ function parseTranscript(text) {
     var end = range[1] ? parseTimestamp(range[1].trim().split(/\s+/)[0]) : start;
     var body = lines.slice(timeIdx + 1).join(" ")
       .replace(/<[^>]*>/g, "").trim();
-    if (body) cues.push({ start: start, end: end, text: body });
+    if (body && Number.isFinite(start)) {
+      cues.push({ start: start, end: end, text: body.slice(0, MAX_CUE_CHARS) });
+    }
   });
-  return cues.sort(function (a, b) { return a.start - b.start; });
+  return cues.sort(function (a, b) { return a.start - b.start; })
+    .slice(0, MAX_CUES);
 }
 
 /* ---------- loading works ---------- */
 function applyResume() {
   var saved = loadResume();
-  if (saved && typeof saved.speed === "number" && saved.speed > 0) {
-    setSpeed(saved.speed);
+  if (!saved || typeof saved !== "object") saved = null;
+  if (saved && typeof saved.speed === "number" && Number.isFinite(saved.speed)) {
+    /* Clamp poisoned stored speed to the offered options. */
+    var clamp = Math.min(3, Math.max(0.5, saved.speed));
+    var options = SPEED_OPTIONS, nearest = options[0];
+    options.forEach(function (o) {
+      if (Math.abs(o - clamp) < Math.abs(nearest - clamp)) nearest = o;
+    });
+    setSpeed(nearest);
   }
-  if (saved && saved.position > 5 && saved.position < totalDuration() - 2) {
+  if (saved && Number.isFinite(saved.position) &&
+      saved.position > 5 && saved.position < totalDuration() - 2) {
     setPosition(saved.position);
     setStatus(t("resumed") + fmt(saved.position) + ".");
     return true;
@@ -593,6 +619,10 @@ els.audioFile.addEventListener("change", function () {
 els.transcriptFile.addEventListener("change", function () {
   var file = els.transcriptFile.files && els.transcriptFile.files[0];
   if (!file) return;
+  if (file.size > MAX_TRANSCRIPT_BYTES) {
+    setStatus(t("transcriptTooLarge"));
+    return;
+  }
   var reader = new FileReader();
   reader.onload = function () {
     var cues = parseTranscript(String(reader.result || ""));
@@ -618,7 +648,7 @@ document.addEventListener("keydown", function (event) {
     event.preventDefault(); skip(event.shiftKey ? 30 : 10);
   } else if (event.key === "ArrowUp" || event.key === "ArrowDown") {
     event.preventDefault();
-    var options = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3];
+    var options = SPEED_OPTIONS;
     var i = options.indexOf(state.speed);
     i = event.key === "ArrowUp" ? Math.min(options.length - 1, i + 1) : Math.max(0, i - 1);
     setSpeed(options[i]);

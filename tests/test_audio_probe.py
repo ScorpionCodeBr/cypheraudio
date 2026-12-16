@@ -40,6 +40,17 @@ def make_mp3_frame_header():
     return bytes([0xFF, 0xFB, 0x90, 0x00])
 
 
+def make_mp3_frames(header, frame_length, count):
+    """A chain of whole frames: each header where the last frame ends.
+
+    One header glued to zero padding is not an MP3 (the adversarial
+    suite rejects it), so fixtures build real frame chains. Payload
+    bytes are zero; probing reads headers, not decoded audio.
+    """
+    frame = header + b"\x00" * (frame_length - len(header))
+    return frame * count
+
+
 def make_ogg_page(payload, granule, sequence=0, header_type=0):
     """One Ogg page. CRC is left zero: probing does not verify page CRCs."""
     segments = []
@@ -152,14 +163,16 @@ class WavTests(unittest.TestCase):
 
 class Mp3Tests(unittest.TestCase):
     def test_first_frame_header_and_estimated_duration(self):
-        # 16000 bytes at 128 kbps is exactly one second.
-        data = make_mp3_frame_header() + b"\x00" * (16000 - 4)
+        # MPEG-1 Layer III at 128 kbps / 44100 Hz: each frame is
+        # 144*128000//44100 = 417 bytes and carries 1152 samples, so
+        # 38 frames play 38*1152/44100 seconds.
+        data = make_mp3_frames(make_mp3_frame_header(), 417, 38)
         info = probe_bytes(data)
         self.assertEqual(info.format, "mp3")
         self.assertEqual(info.bitrate_kbps, 128.0)
         self.assertEqual(info.sample_rate, 44100)
         self.assertEqual(info.channels, 2)
-        self.assertAlmostEqual(info.duration_seconds, 1.0)
+        self.assertAlmostEqual(info.duration_seconds, 38 * 1152 / 44100)
         self.assertTrue(info.estimated)
 
     def test_id3v2_tag_is_skipped(self):
@@ -173,24 +186,26 @@ class Mp3Tests(unittest.TestCase):
             ]
         )
         tag = b"ID3" + bytes([3, 0, 0]) + synchsafe + tag_payload
-        audio = make_mp3_frame_header() + b"\x00" * (16000 - 4)
+        audio = make_mp3_frames(make_mp3_frame_header(), 417, 38)
         info = probe_bytes(tag + audio)
         self.assertEqual(info.format, "mp3")
         self.assertEqual(info.bitrate_kbps, 128.0)
-        # Tag bytes are not audio: duration counts audio bytes only.
-        self.assertAlmostEqual(info.duration_seconds, 1.0)
+        # Tag bytes are not audio: duration counts frames only.
+        self.assertAlmostEqual(info.duration_seconds, 38 * 1152 / 44100)
         self.assertEqual(info.size_bytes, len(tag) + len(audio))
 
     def test_mpeg2_mono_low_bitrate(self):
         # MPEG-2 Layer III, bitrate index 8 -> 64 kbps, 22050 Hz, mono.
+        # Each frame is 72*64000//22050 = 208 bytes, 576 samples, so
+        # 38 frames play 38*576/22050 seconds.
         header = bytes([0xFF, 0xF3, 0x80, 0xC0])
-        data = header + b"\x00" * (8000 - 4)  # 8000 bytes at 64 kbps = 1 s.
+        data = make_mp3_frames(header, 208, 38)
         info = probe_bytes(data)
         self.assertEqual(info.format, "mp3")
         self.assertEqual(info.bitrate_kbps, 64.0)
         self.assertEqual(info.sample_rate, 22050)
         self.assertEqual(info.channels, 1)
-        self.assertAlmostEqual(info.duration_seconds, 1.0)
+        self.assertAlmostEqual(info.duration_seconds, 38 * 576 / 22050)
         self.assertTrue(info.estimated)
 
     def test_invalid_frame_headers_are_not_mp3(self):

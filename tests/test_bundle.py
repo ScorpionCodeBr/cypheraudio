@@ -4,12 +4,15 @@ import hashlib
 import json
 import os
 import tempfile
+import unicodedata
 import unittest
 import warnings
 import zipfile
 from pathlib import Path
 
 from cypheraudio.bundle import bundle_info, export_bundle, import_bundle
+from cypheraudio.catalog import CatalogEntry, SignedCatalog
+from cypheraudio.signing import generate_keypair
 
 
 def sha(data: bytes) -> str:
@@ -40,7 +43,7 @@ def make_manifest():
                 "chunk_hashes": [HASH_A],
                 "size_bytes": len(CHUNK_A),
                 "language": "pt-BR",
-                "transcript_hash": None,
+                "transcript_hash": sha(TRANSCRIPT.encode("utf-8")),
             },
             {
                 "id": "chapter-2",
@@ -68,6 +71,59 @@ def make_bundle_dict(**overrides):
     return bundle
 
 
+def _normalize(obj):
+    """Declared canonical-identity spec, implemented independently of
+    production code: recursive NFC normalization of strings and dict
+    keys, integral floats collapse to ints (so 0.0 == 0 and -0.0 == 0)."""
+    if isinstance(obj, dict):
+        return {
+            unicodedata.normalize("NFC", key): _normalize(value)
+            for key, value in obj.items()
+        }
+    if isinstance(obj, (list, tuple)):
+        return [_normalize(item) for item in obj]
+    if isinstance(obj, str):
+        return unicodedata.normalize("NFC", obj)
+    if isinstance(obj, float) and obj.is_integer():
+        return int(obj)
+    return obj
+
+
+def canonical(obj) -> bytes:
+    return json.dumps(
+        _normalize(obj), sort_keys=True, separators=(",", ":"), ensure_ascii=False
+    ).encode("utf-8")
+
+
+def make_signed_catalog(manifest=None):
+    """An honestly signed catalog describing exactly *manifest*."""
+    manifest = manifest or make_manifest()
+    private_hex, public_hex = generate_keypair(bytes(range(32)))
+    work_id = sha(canonical(manifest))
+    catalog = SignedCatalog(
+        curator_name="Curator Example",
+        public_key=public_hex,
+        entries=[
+            CatalogEntry(
+                work_id=work_id,
+                title=manifest["title"],
+                author=manifest["author"],
+                language=manifest["language"],
+                license=manifest["license"],
+                total_size_bytes=sum(
+                    chapter["size_bytes"] for chapter in manifest["chapters"]
+                ),
+                chapter_count=len(manifest["chapters"]),
+                manifest_hash=work_id,
+            )
+        ],
+        collections=[],
+        issued_at="2026-01-01T00:00:00Z",
+    )
+    catalog.sign(private_hex)
+    return catalog.to_dict()
+
+
 class BundleTestCase(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -76,7 +132,8 @@ class BundleTestCase(unittest.TestCase):
         self.path = self.dir / "work.vox.zip"
 
     def export_default(self, **kwargs):
-        kwargs.setdefault("catalog_dict", {"entries": []})
+        self.catalog = make_signed_catalog()
+        kwargs.setdefault("catalog_dict", self.catalog)
         kwargs.setdefault("transcripts", {"chapter-1": TRANSCRIPT})
         return export_bundle(
             self.path,
@@ -114,7 +171,7 @@ class TestRoundTrip(BundleTestCase):
 
         result = import_bundle(self.path)
         self.assertEqual(result["manifest"], make_manifest())
-        self.assertEqual(result["catalog"], {"entries": []})
+        self.assertEqual(result["catalog"], self.catalog)
         self.assertEqual(
             result["chunks"], {HASH_A: CHUNK_A, HASH_B: CHUNK_B}
         )
@@ -139,7 +196,7 @@ class TestRoundTrip(BundleTestCase):
         self.assertEqual(bundle["format"], "cypheraudio-bundle/1")
         self.assertTrue(bundle["created_at"])
         self.assertEqual(bundle["manifest"], make_manifest())
-        self.assertEqual(bundle["catalog"], {"entries": []})
+        self.assertEqual(bundle["catalog"], self.catalog)
         self.assertEqual(sorted(bundle["chunk_hashes"]), sorted([HASH_A, HASH_B]))
         self.assertIn(f"chunks/{HASH_A}", names)
         self.assertIn("transcript/chapter-1.vtt", names)

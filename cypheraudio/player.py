@@ -62,6 +62,27 @@ MAX_SPEED = SPEED_STEPS[-1]
 #: instead of going back one chapter.
 PREVIOUS_RESTART_THRESHOLD_SECONDS = 3.0
 
+# Hard caps for untrusted/persisted state.  They are far above any real
+# work (a week-long chapter, ten thousand chapters or bookmarks) and exist
+# so crafted state cannot exhaust memory, overflow duration arithmetic, or
+# smuggle terminal/bidi control characters into printed identity fields.
+MAX_WORK_ID_CHARS = 512
+MAX_CHAPTERS = 10_000
+MAX_CHAPTER_SECONDS = 7 * 24 * 60 * 60.0
+MAX_BOOKMARKS = 10_000
+MAX_BOOKMARK_LABEL_CHARS = 1_000
+MAX_TIMESTAMP_CHARS = 256
+#: A persisted sleep timer longer than a week is crafted state, not a
+#: listener's timer.  ``set_sleep_timer`` itself stays permissive for a
+#: live session, but such a state refuses to validate/save (and therefore
+#: can never be written in a form ``load`` would refuse).
+MAX_SLEEP_TIMER_SECONDS = 7 * 24 * 60 * 60.0
+MAX_STATE_BYTES = 1024 * 1024
+
+_BIDI_CONTROLS = frozenset(
+    "\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069"
+)
+
 _BOOKMARK_FIELDS = frozenset({"chapter_index", "position_seconds", "label", "created_at"})
 _STATE_FIELDS = frozenset(
     {
@@ -84,9 +105,43 @@ def _is_number(value: Any) -> bool:
 
 
 def _require_finite_number(value: Any, name: str) -> float:
-    if not _is_number(value) or not math.isfinite(float(value)):
+    if not _is_number(value):
         raise ValueError(f"{name} must be a finite number, got {value!r}")
-    return float(value)
+    try:
+        number = float(value)
+    except OverflowError:
+        # An int beyond float range is invalid input, not a crash.
+        raise ValueError(f"{name} must be a finite number, got {value!r}") from None
+    if not math.isfinite(number):
+        raise ValueError(f"{name} must be a finite number, got {value!r}")
+    return number
+
+
+def _require_clean_text(value: Any, name: str, max_chars: int) -> str:
+    """A stored/printed string: bounded, no control or bidi-override chars."""
+    if not isinstance(value, str):
+        raise ValueError(f"{name} must be a string, got {value!r}")
+    if len(value) > max_chars:
+        raise ValueError(f"{name} must be at most {max_chars} characters")
+    for char in value:
+        code = ord(char)
+        if code < 0x20 or 0x7F <= code <= 0x9F or char in _BIDI_CONTROLS:
+            raise ValueError(f"{name} must not contain control characters")
+    return value
+
+
+def _object_without_duplicates(pairs: list) -> dict:
+    """JSON object hook: duplicate keys are ambiguous, so reject them."""
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"saved player state has duplicate key {key!r}")
+        result[key] = value
+    return result
+
+
+def _reject_json_constant(name: str) -> Any:
+    raise ValueError(f"saved player state contains non-JSON constant {name}")
 
 
 def _snap_speed(value: float) -> float:
@@ -119,21 +174,20 @@ class Bookmark:
             raise ValueError(
                 f"bookmark chapter_index must be an integer, got {self.chapter_index!r}"
             )
-        if self.chapter_index < 0:
+        if not 0 <= self.chapter_index < MAX_CHAPTERS:
             raise ValueError(
-                f"bookmark chapter_index must not be negative, got {self.chapter_index}"
+                f"bookmark chapter_index is out of range, got {self.chapter_index}"
             )
-        _require_finite_number(self.position_seconds, "bookmark position_seconds")
-        if self.position_seconds < 0:
+        position = _require_finite_number(
+            self.position_seconds, "bookmark position_seconds"
+        )
+        if position < 0 or position > MAX_CHAPTER_SECONDS:
             raise ValueError(
-                f"bookmark position_seconds must not be negative, got {self.position_seconds}"
+                "bookmark position_seconds is out of range, "
+                f"got {self.position_seconds}"
             )
-        if not isinstance(self.label, str):
-            raise ValueError(f"bookmark label must be a string, got {self.label!r}")
-        if not isinstance(self.created_at, str):
-            raise ValueError(
-                f"bookmark created_at must be a string, got {self.created_at!r}"
-            )
+        _require_clean_text(self.label, "bookmark label", MAX_BOOKMARK_LABEL_CHARS)
+        _require_clean_text(self.created_at, "bookmark created_at", MAX_TIMESTAMP_CHARS)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -192,6 +246,10 @@ class PlayerState:
         # Normalize container/number types before validating, so ints from
         # JSON or callers become floats and the caller's list is not shared.
         if isinstance(self.chapter_durations, (list, tuple)):
+            if len(self.chapter_durations) > MAX_CHAPTERS:
+                raise ValueError(
+                    f"a work may have at most {MAX_CHAPTERS} chapters"
+                )
             self.chapter_durations = [
                 _require_finite_number(duration, "chapter duration")
                 for duration in self.chapter_durations
@@ -206,6 +264,8 @@ class PlayerState:
             )
         self.speed = _snap_speed(speed)
         if isinstance(self.bookmarks, (list, tuple)):
+            if len(self.bookmarks) > MAX_BOOKMARKS:
+                raise ValueError(f"at most {MAX_BOOKMARKS} bookmarks are supported")
             self.bookmarks = list(self.bookmarks)
         if self.sleep_timer_seconds is not None:
             self.sleep_timer_seconds = _require_finite_number(
@@ -217,15 +277,19 @@ class PlayerState:
 
     def validate(self) -> None:
         """Raise ``ValueError`` if any field breaks the player invariants."""
-        if not isinstance(self.work_id, str) or not self.work_id.strip():
+        _require_clean_text(self.work_id, "work_id", MAX_WORK_ID_CHARS)
+        if not self.work_id.strip():
             raise ValueError(f"work_id must be a non-empty string, got {self.work_id!r}")
         if not isinstance(self.chapter_durations, list) or not self.chapter_durations:
             raise ValueError("chapter_durations must be a non-empty list of durations")
+        if len(self.chapter_durations) > MAX_CHAPTERS:
+            raise ValueError(f"a work may have at most {MAX_CHAPTERS} chapters")
         for duration in self.chapter_durations:
-            _require_finite_number(duration, "chapter duration")
-            if duration <= 0:
+            value = _require_finite_number(duration, "chapter duration")
+            if value <= 0 or value > MAX_CHAPTER_SECONDS:
                 raise ValueError(
-                    f"every chapter duration must be positive, got {duration}"
+                    "every chapter duration must be positive and at most "
+                    f"{MAX_CHAPTER_SECONDS} seconds, got {duration}"
                 )
         if isinstance(self.chapter_index, bool) or not isinstance(self.chapter_index, int):
             raise ValueError(
@@ -251,6 +315,8 @@ class PlayerState:
             )
         if not isinstance(self.bookmarks, list):
             raise ValueError("bookmarks must be a list of Bookmark")
+        if len(self.bookmarks) > MAX_BOOKMARKS:
+            raise ValueError(f"at most {MAX_BOOKMARKS} bookmarks are supported")
         for bookmark in self.bookmarks:
             if not isinstance(bookmark, Bookmark):
                 raise ValueError(f"bookmarks must hold Bookmark objects, got {bookmark!r}")
@@ -267,23 +333,28 @@ class PlayerState:
                     f"{bookmark.chapter_index}"
                 )
         if self.sleep_timer_seconds is not None:
-            _require_finite_number(self.sleep_timer_seconds, "sleep_timer_seconds")
-            if self.sleep_timer_seconds <= 0:
+            timer = _require_finite_number(
+                self.sleep_timer_seconds, "sleep_timer_seconds"
+            )
+            if timer <= 0 or timer > MAX_SLEEP_TIMER_SECONDS:
                 raise ValueError(
-                    "sleep_timer_seconds must be positive or None, "
+                    "sleep_timer_seconds must be positive, at most "
+                    f"{MAX_SLEEP_TIMER_SECONDS}, or None, "
                     f"got {self.sleep_timer_seconds}"
                 )
         if not isinstance(self.playing, bool):
             raise ValueError(f"playing must be True or False, got {self.playing!r}")
-        if not isinstance(self.updated_at, str):
-            raise ValueError(f"updated_at must be a string, got {self.updated_at!r}")
+        _require_clean_text(self.updated_at, "updated_at", MAX_TIMESTAMP_CHARS)
 
     # -- derived positions ----------------------------------------------
 
     @property
     def total_duration(self) -> float:
         """Whole-work duration in seconds (audio time, before speed)."""
-        return math.fsum(self.chapter_durations)
+        try:
+            return math.fsum(self.chapter_durations)
+        except (OverflowError, TypeError, ValueError) as error:
+            raise ValueError(f"chapter durations are not summable: {error}") from error
 
     @property
     def is_finished(self) -> bool:
@@ -295,7 +366,14 @@ class PlayerState:
 
     def global_position(self) -> float:
         """Offset from the start of the work, in audio seconds."""
-        return math.fsum(self.chapter_durations[: self.chapter_index]) + self.position_seconds
+        try:
+            before = math.fsum(self.chapter_durations[: self.chapter_index])
+            position = _require_finite_number(
+                self.position_seconds, "position_seconds"
+            )
+        except (OverflowError, TypeError) as error:
+            raise ValueError(f"chapter durations are not summable: {error}") from error
+        return before + position
 
     def remaining_seconds(self) -> float:
         """Real seconds left to listen at the current speed.
@@ -464,6 +542,8 @@ class PlayerState:
         ``created_at`` is left empty for the caller (the interface layer)
         to stamp; this core never reads the clock.
         """
+        if len(self.bookmarks) >= MAX_BOOKMARKS:
+            raise ValueError(f"at most {MAX_BOOKMARKS} bookmarks are supported")
         bookmark = Bookmark(
             chapter_index=self.chapter_index,
             position_seconds=self.position_seconds,
@@ -506,9 +586,13 @@ class PlayerState:
                 raise ValueError(f"player state is missing {required!r}")
         if not isinstance(data["chapter_durations"], list):
             raise ValueError("player state chapter_durations must be a list")
+        if len(data["chapter_durations"]) > MAX_CHAPTERS:
+            raise ValueError(f"a work may have at most {MAX_CHAPTERS} chapters")
         raw_bookmarks = data.get("bookmarks", [])
         if not isinstance(raw_bookmarks, list):
             raise ValueError("player state bookmarks must be a list")
+        if len(raw_bookmarks) > MAX_BOOKMARKS:
+            raise ValueError(f"at most {MAX_BOOKMARKS} bookmarks are supported")
         speed = _require_finite_number(data.get("speed", 1.0), "speed")
         speed = min(max(speed, MIN_SPEED), MAX_SPEED)
         return cls(
@@ -535,8 +619,14 @@ class PlayerState:
         self.validate()
         target = Path(path)
         parent = target.parent if str(target.parent) else Path(".")
-        parent.mkdir(parents=True, exist_ok=True)
         text = json.dumps(self.to_dict(), sort_keys=True, ensure_ascii=False, indent=2)
+        # Never write a file load() would refuse for size: that would
+        # silently destroy the resume position it was meant to keep.
+        if len(text.encode("utf-8")) + 1 > MAX_STATE_BYTES:
+            raise ValueError(
+                "saved player state would be larger than 1 MiB; refusing to save it"
+            )
+        parent.mkdir(parents=True, exist_ok=True)
         handle, temp_name = tempfile.mkstemp(
             dir=str(parent), prefix=target.name + ".", suffix=".tmp"
         )
@@ -566,10 +656,10 @@ class PlayerState:
         """
         try:
             with Path(path).open("rb") as handle:
-                raw = handle.read(1024 * 1024 + 1)
+                raw = handle.read(MAX_STATE_BYTES + 1)
         except FileNotFoundError:
             return None
-        if len(raw) > 1024 * 1024:
+        if len(raw) > MAX_STATE_BYTES:
             raise ValueError(
                 "saved player state is larger than 1 MiB; refusing to load it"
             )
@@ -578,7 +668,11 @@ class PlayerState:
         except UnicodeDecodeError as error:
             raise ValueError(f"saved player state is not valid UTF-8: {error}") from error
         try:
-            data = json.loads(text)
+            data = json.loads(
+                text,
+                object_pairs_hook=_object_without_duplicates,
+                parse_constant=_reject_json_constant,
+            )
         except json.JSONDecodeError as error:
             raise ValueError(f"saved player state is not valid JSON: {error}") from error
         return cls.from_dict(data)

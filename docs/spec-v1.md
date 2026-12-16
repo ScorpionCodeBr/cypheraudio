@@ -41,8 +41,19 @@ limits, never gates.
 ## Shared conventions
 
 - Python 3.10+, standard library only. No mandatory account, no telemetry.
-- Canonical JSON: `json.dumps(obj, sort_keys=True, separators=(",", ":"),
-  ensure_ascii=False).encode("utf-8")`.
+- Canonical JSON (single identity definition, `manifest.canonical_json`;
+  node and bundle delegate to it, never a local dumps): strict JSON types
+  only (no tuples/sets/bytes/non-string keys, no NaN/Infinity, numbers
+  within 2^53, bounded depth), strings and keys NFC-normalized, integral
+  floats spelled as ints (`60.0` is `60`, `-0.0` is `0`), then
+  `json.dumps(obj, sort_keys=True, separators=(",", ":"),
+  ensure_ascii=False).encode("utf-8")`. Same work, same identity,
+  regardless of spelling.
+- Merkle trees are domain-separated: leaf node `sha256(0x00 || leaf)`,
+  internal node `sha256(0x01 || left || right)`, empty tree
+  `sha256(0x02)`, odd levels padded with the fixed sentinel
+  `sha256(0x03)` (never by duplicating the last leaf). Proof depth is
+  capped; `verify_proof` optionally binds leaf count and index.
 - Hashes are SHA-256 hex (64 lowercase hex chars). Chunk size default
   256 KiB so a cheap phone on a weak link resumes quickly.
 - Invalid input raises `ValueError` with a plain-language message.

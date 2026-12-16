@@ -26,8 +26,13 @@ def sha(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-WORK_ID = sha(b"a work")
 MANIFEST = {"title": "Dom Casmurro", "chapters": [{"index": 0}], "lang": "pt-BR"}
+# A work id is the SHA-256 of the manifest's canonical JSON.
+WORK_ID = sha(
+    json.dumps(
+        MANIFEST, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+    ).encode("utf-8")
+)
 
 
 class StoreTest(unittest.TestCase):

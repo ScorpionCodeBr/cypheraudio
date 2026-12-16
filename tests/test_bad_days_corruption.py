@@ -7,9 +7,13 @@ catalogs and manifests that must be rejected.
 
 Oracles are independent of the code under test where it matters: chunk
 and work identities are recomputed here with hashlib over the canonical
-JSON formula from docs/spec-v1.md, and Merkle roots are recomputed here
-from the spec (parent = sha256(left_bytes + right_bytes), odd leaf
-duplicated). Nothing here asks a module to grade its own homework.
+JSON formula from docs/spec-v1.md (NFC-normalized strings and keys,
+integral floats encoded as ints, recursively), and Merkle roots are
+recomputed here from the domain-separated spec (leaf node
+sha256(0x00 || leaf), internal node sha256(0x01 || left || right),
+empty tree sha256(0x02), odd levels padded with the sha256(0x03)
+sentinel instead of duplicating the last node). Nothing here asks a
+module to grade its own homework.
 """
 
 import contextlib
@@ -20,6 +24,7 @@ import io
 import json
 import tempfile
 import threading
+import unicodedata
 import unittest
 import urllib.error
 import urllib.request
@@ -51,10 +56,38 @@ def sha(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def _canonicalize(obj):
+    """Declared canonical form, implemented here from the spec.
+
+    Recursively: strings and object keys are NFC-normalized, and
+    integral floats become ints (so 10.0 and 10 -- and -0.0 and 0 --
+    are the same identity, not two spellings of one work). Booleans
+    stay booleans even though bool subclasses int.
+    """
+    if obj is None or isinstance(obj, bool):
+        return obj
+    if isinstance(obj, float):
+        return int(obj) if obj.is_integer() else obj
+    if isinstance(obj, str):
+        return unicodedata.normalize("NFC", obj)
+    if isinstance(obj, list):
+        return [_canonicalize(item) for item in obj]
+    if isinstance(obj, dict):
+        return {
+            unicodedata.normalize("NFC", key): _canonicalize(value)
+            for key, value in obj.items()
+        }
+    return obj
+
+
 def canonical(obj) -> bytes:
     """Canonical JSON exactly as docs/spec-v1.md spells it."""
     return json.dumps(
-        obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+        _canonicalize(obj),
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=False,
+        allow_nan=False,
     ).encode("utf-8")
 
 
@@ -63,14 +96,20 @@ def work_id_oracle(manifest_dict: dict) -> str:
 
 
 def merkle_oracle(hashes: list) -> str:
-    level = list(hashes)
-    if not level:
-        return sha(b"")
+    """Domain-separated Merkle root, recomputed from the spec."""
+    if not hashes:
+        return sha(b"\x02")  # empty tree
+    level = [sha(b"\x00" + bytes.fromhex(leaf)) for leaf in hashes]
+    sentinel = sha(b"\x03")  # odd-level padding, never a duplicated node
     while len(level) > 1:
         if len(level) % 2 == 1:
-            level.append(level[-1])
+            level.append(sentinel)
         level = [
-            sha(bytes.fromhex(level[i]) + bytes.fromhex(level[i + 1]))
+            sha(
+                b"\x01"
+                + bytes.fromhex(level[i])
+                + bytes.fromhex(level[i + 1])
+            )
             for i in range(0, len(level), 2)
         ]
     return level[0]
@@ -189,6 +228,40 @@ class BadDaysTestCase(unittest.TestCase):
             if transcripts is None
             else transcripts,
         )
+        return path
+
+    def write_raw_bundle(self, name="work.vox.zip", manifest=None,
+                         chunks=None, catalog_dict=None,
+                         transcripts=None) -> Path:
+        """Write bundle zip entries directly, bypassing export_bundle.
+
+        Export now applies the same verification as import, so a
+        dishonest bundle (forged transcript, lying size, tampered
+        catalog, invalid manifest) can no longer be minted through it;
+        a hostile sender's file is exactly these raw entries, and the
+        import side is what must refuse them.
+        """
+        manifest = self.manifest if manifest is None else manifest
+        chunks = CHUNKS if chunks is None else chunks
+        transcripts = (
+            {"chapter-1": TRANSCRIPT_1} if transcripts is None else transcripts
+        )
+        bundle = {
+            "format": "cypheraudio-bundle/1",
+            "created_at": "2026-01-01T00:00:00Z",
+            "manifest": manifest,
+            "catalog": catalog_dict,
+            "chunk_hashes": list(chunks),
+        }
+        path = self.dir / name
+        with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_DEFLATED) as z:
+            z.writestr("bundle.json", json.dumps(bundle).encode("utf-8"))
+            for chunk_hash, data in chunks.items():
+                z.writestr(f"chunks/{chunk_hash}", data)
+            for chapter_id, text in transcripts.items():
+                z.writestr(
+                    f"transcript/{chapter_id}.vtt", text.encode("utf-8")
+                )
         return path
 
     def rewrite_bundle(self, path: Path, transform) -> Path:
@@ -311,6 +384,16 @@ class TestChunkCorruption(BadDaysTestCase):
         swapped = [HASH_B, HASH_A, HASH_C]
         self.assertEqual(merkle_root(swapped), merkle_oracle(swapped))
         self.assertNotEqual(merkle_root(swapped), merkle_root(hashes))
+        # Domain separation: the empty tree and a single leaf root to
+        # their own oracle values, and sentinel padding means
+        # appending a duplicate of the last leaf changes the root
+        # (duplication padding would have made them collide).
+        self.assertEqual(merkle_root([]), merkle_oracle([]))
+        self.assertEqual(merkle_root([HASH_A]), merkle_oracle([HASH_A]))
+        self.assertNotEqual(merkle_root([HASH_A]), HASH_A)
+        duplicated = hashes + [HASH_C]
+        self.assertEqual(merkle_root(duplicated), merkle_oracle(duplicated))
+        self.assertNotEqual(merkle_root(duplicated), merkle_root(hashes))
 
     def test_merkle_proof_tampering_rejected(self):
         hashes = [HASH_A, HASH_B, HASH_C]
@@ -578,7 +661,7 @@ class TestBundleCorruption(BadDaysTestCase):
             sha(forged.encode("utf-8")),
             self.manifest["chapters"][0]["transcript_hash"],
         )
-        path = self.write_bundle(transcripts={"chapter-1": forged})
+        path = self.write_raw_bundle(transcripts={"chapter-1": forged})
         code, _out, err = self.run_cli(
             "bundle-import", str(path), "--root", str(root)
         )
@@ -593,7 +676,7 @@ class TestBundleCorruption(BadDaysTestCase):
         before = snapshot_files(root)
         lying = copy.deepcopy(self.manifest)
         lying["chapters"][0]["size_bytes"] += 1000
-        path = self.write_bundle(manifest=lying)
+        path = self.write_raw_bundle(manifest=lying)
         code, _out, err = self.run_cli(
             "bundle-import", str(path), "--root", str(root)
         )
@@ -703,7 +786,7 @@ class TestCatalogTamper(BadDaysTestCase):
         tampered = copy.deepcopy(self.honest)
         tampered["entries"][0]["title"] = "Forged Title"
         self.assertFalse(SignedCatalog.from_dict(tampered).verify())
-        path = self.write_bundle(catalog_dict=tampered)
+        path = self.write_raw_bundle(catalog_dict=tampered)
         code, _out, err = self.run_cli(
             "bundle-import", str(path), "--root", str(root)
         )
@@ -733,6 +816,33 @@ class TestManifestTamper(BadDaysTestCase):
         manifest = WorkManifest.from_dict(copy.deepcopy(self.manifest))
         self.assertEqual(manifest.work_id, work_id_oracle(self.manifest))
 
+    def test_canonical_spellings_share_one_identity(self):
+        # The declared canonical form folds integral floats to ints
+        # and NFC-normalizes strings, so these respellings are the
+        # same work -- the oracle and the manifest must agree on that,
+        # not mint look-alike identities.
+        respelled = copy.deepcopy(self.manifest)
+        respelled["chapters"][0]["duration_seconds"] = 10  # was 10.0
+        respelled["chapters"][0]["start_seconds"] = 0  # was 0.0
+        self.assertEqual(
+            work_id_oracle(respelled), work_id_oracle(self.manifest)
+        )
+        self.assertEqual(
+            WorkManifest.from_dict(respelled).work_id,
+            work_id_oracle(self.manifest),
+        )
+
+        composed = copy.deepcopy(self.manifest)
+        composed["title"] = "Caf\u00e9 Livre"  # composed e-acute
+        decomposed = copy.deepcopy(self.manifest)
+        decomposed["title"] = "Cafe\u0301 Livre"  # e + combining acute
+        self.assertNotEqual(composed["title"], decomposed["title"])
+        self.assertEqual(work_id_oracle(composed), work_id_oracle(decomposed))
+        self.assertEqual(
+            WorkManifest.from_dict(composed).work_id,
+            WorkManifest.from_dict(decomposed).work_id,
+        )
+
     def test_any_tamper_changes_work_identity(self):
         original = work_id_oracle(self.manifest)
         mutations = {
@@ -743,8 +853,11 @@ class TestManifestTamper(BadDaysTestCase):
                 created_at="2030-01-01T00:00:00Z"
             ),
             "chapter title": lambda d: d["chapters"][0].update(title="Forged"),
+            # Genuinely different duration (10.0 -> 10 would be the
+            # same canonical identity; a value overlapping chapter-2
+            # would be malformed rather than a different work).
             "chapter duration": lambda d: d["chapters"][0].update(
-                duration_seconds=999.0
+                duration_seconds=9.5
             ),
             "chapter size": lambda d: d["chapters"][0].update(size_bytes=1),
             "chunk order swapped": lambda d: d["chapters"][0].update(
@@ -839,7 +952,7 @@ class TestManifestTamper(BadDaysTestCase):
         before = snapshot_files(root)
         invalid = copy.deepcopy(self.manifest)
         invalid["license"] = ""  # a work with no license must not land
-        path = self.write_bundle(manifest=invalid)
+        path = self.write_raw_bundle(manifest=invalid)
         code, _out, err = self.run_cli(
             "bundle-import", str(path), "--root", str(root)
         )

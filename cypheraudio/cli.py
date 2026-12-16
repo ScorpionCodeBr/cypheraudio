@@ -18,11 +18,78 @@ from __future__ import annotations
 import argparse
 import inspect
 import json
+import math
+import os
+import shlex
 import sys
+import tempfile
 from pathlib import Path
 from typing import Any, Optional, Sequence
 
 __all__ = ["main", "build_parser"]
+
+
+
+# ---------------------------------------------------------------------------
+# Terminal safety and output-path safety
+# ---------------------------------------------------------------------------
+
+# Titles, authors, curator names, and transcript lines come from files
+# other people made. Printed raw, an escape sequence in a title can
+# clear the screen, ring the bell, or forge a fresh "OK:" line, and a
+# bidi override can visually reorder text. Everything untrusted that
+# reaches the terminal passes through clean_terminal first.
+_FORBIDDEN_TERMINAL = frozenset(
+    list(range(0x00, 0x20))
+    + list(range(0x7F, 0xA0))
+    + list(range(0x202A, 0x202F))
+    + list(range(0x2066, 0x206A))
+    + [0xFEFF]
+)
+
+
+def clean_terminal(value: Any) -> str:
+    """Render untrusted text safe to print: no escapes, no new lines."""
+    return "".join(
+        " " if ord(char) in _FORBIDDEN_TERMINAL else char
+        for char in str(value)
+    )
+
+
+def quoted_path(path: Any) -> str:
+    """A path as a copy-paste-safe shell word, with no escapes in it."""
+    return clean_terminal(shlex.quote(str(path)))
+
+
+def _refuse_symlink(path: Path, what: str) -> None:
+    """Refuse to write through a symlink planted at an output path."""
+    if path.is_symlink():
+        raise ValueError(
+            f"refusing to write {what} through a symlink: {path}; "
+            "remove the symlink or choose another output"
+        )
+
+
+def _write_text_safely(path: Path, text: str, what: str) -> None:
+    """Write text atomically, never following a symlink at ``path``."""
+    _refuse_symlink(path, what)
+    if path.is_dir():
+        raise ValueError(f"{what} path is a directory: {path}")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(
+        dir=str(path.parent), prefix=".cypheraudio-", suffix=".tmp"
+    )
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(text)
+        os.chmod(tmp_name, 0o644)
+        os.replace(tmp_name, path)
+    except BaseException:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
 
 
 # ---------------------------------------------------------------------------
@@ -53,18 +120,50 @@ def format_duration(seconds: float) -> str:
     return f"{clock} ({seconds:.1f} seconds)"
 
 
+_MAX_JSON_BYTES = 64 * 1024 * 1024
+
+
 def load_json_file(path: str | Path, what: str) -> Any:
-    """Read a JSON file, with plain-language errors."""
+    """Read a JSON file, with plain-language errors.
+
+    Duplicate keys are rejected: two ``title`` keys where the parser
+    silently keeps the last is exactly how a file shows one thing to
+    a human reviewer and another to the program. Deeply nested JSON
+    is a clean error, never a RecursionError traceback.
+    """
+    target = Path(path)
     try:
-        text = Path(path).read_text(encoding="utf-8")
+        if target.stat().st_size > _MAX_JSON_BYTES:
+            raise ValueError(
+                f"{what} file {path} is too large to be a {what} "
+                f"(over {_MAX_JSON_BYTES // (1024 * 1024)} MiB)"
+            )
+        text = target.read_text(encoding="utf-8")
     except FileNotFoundError:
         raise ValueError(f"{what} file not found: {path}") from None
+    except UnicodeDecodeError:
+        raise ValueError(f"{what} file {path} is not UTF-8 text") from None
     except OSError as exc:
         raise ValueError(f"could not read {what} file {path}: {exc}") from exc
+
+    def _no_duplicate_keys(pairs):
+        obj = {}
+        for key, value in pairs:
+            if key in obj:
+                raise ValueError(
+                    f"{what} file {path} has a duplicate key: {key!r}"
+                )
+            obj[key] = value
+        return obj
+
     try:
-        return json.loads(text)
+        return json.loads(text, object_pairs_hook=_no_duplicate_keys)
     except json.JSONDecodeError as exc:
         raise ValueError(f"{what} file {path} is not valid JSON: {exc}") from exc
+    except RecursionError:
+        raise ValueError(
+            f"{what} file {path} is nested too deeply to be a {what}"
+        ) from None
 
 
 def load_manifest(path: str | Path):
@@ -98,14 +197,18 @@ def store_work(manifest, chunks: dict[str, bytes], out_dir: str | Path) -> Path:
 
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
+    manifest_path = out / "manifest.json"
+    # Check before storing anything: a planted manifest.json symlink
+    # must not turn the demo/ingest/import into a write elsewhere.
+    _refuse_symlink(manifest_path, "manifest.json")
     store = NodeStore(out)
     for chunk_hash, data in sorted(chunks.items()):
         store.put_chunk(chunk_hash, data)
     store.put_manifest(manifest.work_id, manifest.to_dict())
-    manifest_path = out / "manifest.json"
-    manifest_path.write_text(
+    _write_text_safely(
+        manifest_path,
         json.dumps(manifest.to_dict(), ensure_ascii=False, indent=2) + "\n",
-        encoding="utf-8",
+        "manifest.json",
     )
     return manifest_path
 
@@ -224,7 +327,10 @@ def _summary_lines(summary: Any) -> list[str]:
     if summary is None:
         return []
     if isinstance(summary, dict):
-        return [f"  {key}: {value}" for key, value in sorted(summary.items())]
+        return [
+            f"  {clean_terminal(key)}: {clean_terminal(value)}"
+            for key, value in sorted(summary.items())
+        ]
     if hasattr(summary, "to_dict"):
         try:
             return _summary_lines(summary.to_dict())
@@ -232,7 +338,7 @@ def _summary_lines(summary: Any) -> list[str]:
             pass
     if hasattr(summary, "__dict__") and vars(summary):
         return _summary_lines(vars(summary))
-    return [f"  {summary}"]
+    return [f"  {clean_terminal(summary)}"]
 
 
 # ---------------------------------------------------------------------------
@@ -282,31 +388,39 @@ def cmd_demo(args: argparse.Namespace) -> int:
         manifest, chunks = normalize_demo(result)
         transcripts = _transcripts_of(result)
         _require_demo_chunks(manifest, chunks)
+        _check_transcript_targets(transcripts, out)
         store_work(manifest, chunks, out)
     written = _write_transcripts(transcripts, out)
 
+    # Suggested commands are copy-pasted into a shell, so every path in
+    # them is shell-quoted: a directory name must never become code.
     print("Demo work created. It is generated audio, free of copyright.")
-    print(f"  title:   {manifest.title}")
-    print(f"  author:  {manifest.author}")
+    print(f"  title:   {clean_terminal(manifest.title)}")
+    print(f"  author:  {clean_terminal(manifest.author)}")
     print(f"  work id: {manifest.work_id}")
     print(f"  size:    {format_bytes(manifest.total_size_bytes)}")
     print(f"  length:  {format_duration(manifest.total_duration_seconds)}")
-    print(f"  stored in: {out} (manifest.json plus chunks/)")
+    print(f"  stored in: {quoted_path(out)} (manifest.json plus chunks/)")
     print()
     print("Serve it to other people (volunteer node):")
-    print(f"  python3 -m cypheraudio serve --root {out} --port 8765")
+    print(f"  python3 -m cypheraudio serve --root {quoted_path(out)} --port 8765")
     if written:
-        print(f"  transcripts: {written[0]} (searchable text, in Portuguese)")
+        transcript_ref = f"{quoted_path(out)}/transcripts/{written[0].name}"
+        print(f"  transcripts: {transcript_ref} "
+              "(searchable text, in Portuguese)")
         print("Search the transcript and jump to the minute:")
-        print(f'  python3 -m cypheraudio transcript-search {written[0]} "conhecimento"')
+        print("  python3 -m cypheraudio transcript-search "
+              f"{transcript_ref} conhecimento")
     print("Check it any time:")
-    print(f"  python3 -m cypheraudio verify {out / 'manifest.json'}")
+    print("  python3 -m cypheraudio verify "
+          f"{quoted_path(out)}/manifest.json")
     print("Play it: open the offline web player (web/index.html) and pick")
     print(f"the work id {manifest.work_id} from your node, or hand a friend")
     print("a bundle file:")
     print(
-        f"  python3 -m cypheraudio bundle-export {out / 'manifest.json'} "
-        f"--root {out} --out demo.zip"
+        "  python3 -m cypheraudio bundle-export "
+        f"{quoted_path(out)}/manifest.json "
+        f"--root {quoted_path(out)} --out demo.zip"
     )
     return 0
 
@@ -331,25 +445,76 @@ def _transcripts_of(result: Any) -> dict[str, str]:
     return {str(k): v for k, v in raw.items() if isinstance(v, str)}
 
 
+def _safe_chapter_id(chapter_id: str) -> bool:
+    return (
+        bool(chapter_id)
+        and "/" not in chapter_id
+        and "\\" not in chapter_id
+        and chapter_id not in (".", "..")
+        and not chapter_id.startswith(".")
+        and clean_terminal(chapter_id) == chapter_id
+    )
+
+
+def _check_transcript_targets(transcripts: dict[str, str], root: Path) -> None:
+    """Refuse planted symlinks where transcripts would be written."""
+    folder = root / "transcripts"
+    _refuse_symlink(folder, "transcripts directory")
+    for chapter_id in transcripts:
+        if _safe_chapter_id(chapter_id):
+            _refuse_symlink(
+                folder / f"{chapter_id}.vtt", "transcript file"
+            )
+
+
 def _write_transcripts(transcripts: dict[str, str], root: Path) -> list[Path]:
-    """Write transcripts/<chapter-id>.vtt under root; skip unsafe ids."""
+    """Write transcripts/<chapter-id>.vtt under root; skip unsafe ids.
+
+    A symlink planted at the folder or at a transcript file is
+    refused, never followed: importing a bundle or making a demo must
+    not write through it into some other file.
+    """
+    _check_transcript_targets(transcripts, root)
     written = []
     for chapter_id, text in sorted(transcripts.items()):
-        if not chapter_id or "/" in chapter_id or "\\" in chapter_id \
-                or chapter_id in (".", ".."):
+        if not _safe_chapter_id(chapter_id):
             continue
         folder = root / "transcripts"
         folder.mkdir(parents=True, exist_ok=True)
         path = folder / f"{chapter_id}.vtt"
-        path.write_text(text, encoding="utf-8")
+        _write_text_safely(path, text, "transcript file")
         written.append(path)
     return written
+
+
+# VOX carries public-domain and openly licensed audio only. The
+# ingest license must be one of these (case and spacing forgiven);
+# "all rights reserved", NC/ND variants, and invented labels are
+# refused before anything is stored, not catalogued on trust.
+_ALLOWED_INGEST_LICENSES = frozenset({
+    "public-domain",
+    "public domain",
+    "cc0",
+    "cc0-1.0",
+    "cc-by",
+    "cc-by-4.0",
+    "cc-by-sa",
+    "cc-by-sa-4.0",
+})
 
 
 def cmd_ingest(args: argparse.Namespace) -> int:
     from .audio_probe import probe_file
     from .chunks import split_bytes
     from .manifest import Chapter, WorkManifest, sha256_hex
+
+    license_value = " ".join(str(args.license).split())
+    if license_value.casefold() not in _ALLOWED_INGEST_LICENSES:
+        raise ValueError(
+            f"license {clean_terminal(license_value)!r} is not one VOX "
+            "carries; use public-domain, CC0, CC-BY, or CC-BY-SA for "
+            "audio you have the right to share"
+        )
 
     source = Path(args.file)
     if not source.is_file():
@@ -359,13 +524,35 @@ def cmd_ingest(args: argparse.Namespace) -> int:
         raise ValueError(f"audio file is empty: {source}")
 
     info = probe_file(source)
-    duration = args.duration_seconds
-    if duration is None:
-        duration = getattr(info, "duration_seconds", None)
-    if duration is None or duration <= 0:
+    detected = getattr(info, "format", "unknown")
+    if detected == "unknown":
+        # A duration override cannot turn foreign bytes into audio.
+        raise ValueError(
+            f"could not recognize {source} as WAV, MP3, Ogg, or FLAC "
+            "audio from its contents; convert it to one of those first"
+        )
+    probed = getattr(info, "duration_seconds", None)
+    override = args.duration_seconds
+    if override is not None and (
+        not math.isfinite(override) or override <= 0
+    ):
+        raise ValueError("--duration-seconds must be a positive number")
+    if probed is not None and probed > 0:
+        if override is not None:
+            tolerance = max(2.0, probed * 0.10)
+            if abs(override - probed) > tolerance:
+                raise ValueError(
+                    f"--duration-seconds {override:g} contradicts the "
+                    f"file itself, which plays {probed:.1f} seconds; "
+                    "the manifest must tell the truth about the audio"
+                )
+        duration = float(probed)
+    elif override is not None:
+        duration = float(override)
+    else:
         raise ValueError(
             f"could not tell how long {source} plays "
-            f"(detected format: {getattr(info, 'format', 'unknown')}); "
+            f"(detected format: {detected}); "
             "pass --duration-seconds with the length in seconds"
         )
 
@@ -384,7 +571,7 @@ def cmd_ingest(args: argparse.Namespace) -> int:
         title=args.title,
         author=args.author,
         language=args.language,
-        license=args.license,
+        license=license_value,
         chapters=[chapter],
         description=args.description or "",
         created_at=args.created_at or "",
@@ -392,14 +579,15 @@ def cmd_ingest(args: argparse.Namespace) -> int:
     manifest.validate()
     manifest_path = store_work(manifest, dict(zip(hashes, pieces)), args.out)
 
-    print(f"Added: {manifest.title} by {manifest.author}")
+    print(f"Added: {clean_terminal(manifest.title)} "
+          f"by {clean_terminal(manifest.author)}")
     print(f"  work id:  {manifest.work_id}")
     print(f"  size:     {format_bytes(len(data))} in {len(pieces)} chunk(s)")
     print(f"  duration: {format_duration(float(duration))}")
-    print(f"  format:   {getattr(info, 'format', 'unknown')}")
-    print(f"  manifest: {manifest_path}")
-    print(f"  stored in: {args.out} (serve it with: "
-          f"python3 -m cypheraudio serve --root {args.out})")
+    print(f"  format:   {detected}")
+    print(f"  manifest: {quoted_path(manifest_path)}")
+    print(f"  stored in: {quoted_path(args.out)} (serve it with: "
+          f"python3 -m cypheraudio serve --root {quoted_path(args.out)})")
     return 0
 
 
@@ -408,14 +596,14 @@ def cmd_verify(args: argparse.Namespace) -> int:
     work_id = manifest.work_id  # recomputed from the canonical JSON
     if declared is not None and declared != work_id:
         raise ValueError(
-            f"work id mismatch: file declares {declared}, "
+            f"work id mismatch: file declares {clean_terminal(declared)}, "
             f"but the manifest itself hashes to {work_id}"
         )
     print("OK: manifest is valid.")
-    print(f"  title:    {manifest.title}")
-    print(f"  author:   {manifest.author}")
-    print(f"  language: {manifest.language}")
-    print(f"  license:  {manifest.license}")
+    print(f"  title:    {clean_terminal(manifest.title)}")
+    print(f"  author:   {clean_terminal(manifest.author)}")
+    print(f"  language: {clean_terminal(manifest.language)}")
+    print(f"  license:  {clean_terminal(manifest.license)}")
     print(f"  chapters: {len(manifest.chapters)}")
     print(f"  size:     {format_bytes(manifest.total_size_bytes)}")
     print(f"  duration: {format_duration(manifest.total_duration_seconds)}")
@@ -426,10 +614,17 @@ def cmd_verify(args: argparse.Namespace) -> int:
 def cmd_serve(args: argparse.Namespace) -> int:
     from .node import NodeStore, make_server
 
+    if isinstance(args.port, bool) or not 1 <= args.port <= 65535:
+        raise ValueError(
+            f"port {clean_terminal(args.port)} is out of range; "
+            "use a port between 1 and 65535"
+        )
+    if not str(args.host).strip():
+        raise ValueError("host must not be empty")
     store = NodeStore(args.root)
     server = make_server(store, args.host, args.port)
     host, port = server.server_address[:2]
-    print(f"VOX node serving {args.root}")
+    print(f"VOX node serving {quoted_path(args.root)}")
     print(f"  address: http://{host}:{port}/")
     print(f"  works:   {len(store.manifest_ids())} manifest(s), "
           f"{len(store.chunk_hashes())} chunk(s)")
@@ -461,6 +656,15 @@ def cmd_bundle_export(args: argparse.Namespace) -> int:
     root = Path(args.root)
     store = NodeStore(root)
     out = Path(args.out)
+    # Refuse to overwrite anything already there -- a victim file, the
+    # manifest itself, or a symlink planted at the output path. The
+    # bundle is built beside the destination and hard-linked into
+    # place, so even a file appearing mid-export is not clobbered.
+    if out.is_symlink() or out.exists():
+        raise ValueError(
+            f"refusing to overwrite existing file: {out}; "
+            "choose a new bundle path"
+        )
     if out.parent and str(out.parent) not in ("", "."):
         out.parent.mkdir(parents=True, exist_ok=True)
     chunks: dict[str, bytes] = {}
@@ -479,42 +683,67 @@ def cmd_bundle_export(args: argparse.Namespace) -> int:
         )
     transcripts = {}
     transcript_dir = root / "transcripts"
-    if transcript_dir.is_dir():
+    if transcript_dir.is_dir() and not transcript_dir.is_symlink():
         for chapter in manifest.chapters:
+            if not _safe_chapter_id(chapter.id):
+                continue  # A traversal id must not read outside root.
             candidate = transcript_dir / f"{chapter.id}.vtt"
-            if candidate.is_file():
-                transcripts[chapter.id] = candidate.read_text(encoding="utf-8")
-    summary = _call_with_named_args(
-        bundle.export_bundle,
-        {
-            "chunks": chunks,
-            "transcripts": transcripts or None,
-            "catalog_dict": None,
-            "catalog": None,
-            "manifest": manifest,
-            "manifest_dict": manifest.to_dict(),
-            "manifest_path": Path(args.manifest),
-            "work_id": manifest.work_id,
-            "store": store,
-            "chunk_store": store,
-            "node_store": store,
-            "root": root,
-            "root_dir": root,
-            "store_root": root,
-            "out": out,
-            "out_path": out,
-            "output": out,
-            "output_path": out,
-            "destination": out,
-            "dest": out,
-            "path": out,
-            "bundle_path": out,
-            "zip_path": out,
-        },
-        "export_bundle",
+            if candidate.is_file() and not candidate.is_symlink():
+                transcripts[chapter.id] = candidate.read_text(
+                    encoding="utf-8"
+                )
+    parent = out.parent if str(out.parent) not in ("", ".") else Path(".")
+    fd, tmp_name = tempfile.mkstemp(
+        dir=str(parent), prefix=".cypheraudio-export-", suffix=".tmp"
     )
-    print(f"Bundle written: {out}")
-    print(f"  work:    {manifest.title} ({manifest.work_id})")
+    os.close(fd)
+    tmp_path = Path(tmp_name)
+    try:
+        summary = _call_with_named_args(
+            bundle.export_bundle,
+            {
+                "chunks": chunks,
+                "transcripts": transcripts or None,
+                "catalog_dict": None,
+                "catalog": None,
+                "manifest": manifest,
+                "manifest_dict": manifest.to_dict(),
+                "manifest_path": Path(args.manifest),
+                "work_id": manifest.work_id,
+                "store": store,
+                "chunk_store": store,
+                "node_store": store,
+                "root": root,
+                "root_dir": root,
+                "store_root": root,
+                "out": tmp_path,
+                "out_path": tmp_path,
+                "output": tmp_path,
+                "output_path": tmp_path,
+                "destination": tmp_path,
+                "dest": tmp_path,
+                "path": tmp_path,
+                "bundle_path": tmp_path,
+                "zip_path": tmp_path,
+            },
+            "export_bundle",
+        )
+        try:
+            os.link(tmp_path, out)
+        except FileExistsError:
+            raise ValueError(
+                f"refusing to overwrite existing file: {out}; "
+                "choose a new bundle path"
+            ) from None
+    finally:
+        try:
+            tmp_path.unlink()
+        except OSError:
+            pass
+    if isinstance(summary, dict) and "path" in summary:
+        summary = {**summary, "path": str(out)}
+    print(f"Bundle written: {quoted_path(out)}")
+    print(f"  work:    {clean_terminal(manifest.title)} ({manifest.work_id})")
     if out.is_file():
         print(f"  size:    {format_bytes(out.stat().st_size)}")
     for line in _summary_lines(summary):
@@ -591,7 +820,7 @@ def cmd_bundle_import(args: argparse.Namespace) -> int:
         },
         "import_bundle",
     )
-    print(f"Bundle imported into {root}.")
+    print(f"Bundle imported into {quoted_path(root)}.")
     if isinstance(result, dict) and "manifest" in result:
         # import_bundle verifies and returns the contents; storing them
         # into the node (hash-checked again) is this command's job.
@@ -602,16 +831,22 @@ def cmd_bundle_import(args: argparse.Namespace) -> int:
         _validate_imported_bundle(
             manifest, chunks, transcripts, result.get("catalog")
         )
+        if isinstance(result.get("catalog"), dict):
+            _refuse_symlink(root / "catalog.json", "catalog.json")
+        _check_transcript_targets(transcripts, root)
         store = NodeStore(root)
         store_work(manifest, chunks, root)
         written = _write_transcripts(transcripts, root)
         if isinstance(result.get("catalog"), dict):
-            (root / "catalog.json").write_text(
-                json.dumps(result["catalog"], ensure_ascii=False, indent=2) + "\n",
-                encoding="utf-8",
+            _write_text_safely(
+                root / "catalog.json",
+                json.dumps(result["catalog"], ensure_ascii=False, indent=2)
+                + "\n",
+                "catalog.json",
             )
             print("  catalog: catalog.json")
-        print(f"  work:    {manifest.title} by {manifest.author}")
+        print(f"  work:    {clean_terminal(manifest.title)} "
+              f"by {clean_terminal(manifest.author)}")
         print(f"  work id: {manifest.work_id}")
         print(f"  chunks:  {len(chunks)} stored, all hash-verified")
         if written:
@@ -654,6 +889,38 @@ def _cue_text(cue: Any) -> str:
     return str(cue)
 
 
+def _clean_transcript_text(text: str) -> str:
+    """Strip terminal escapes from transcript text, keeping line breaks.
+
+    Escape sequences are removed whole; other control and bidi
+    characters become spaces. Newlines and tabs survive because the
+    WebVTT structure depends on them.
+    """
+    out = []
+    index = 0
+    while index < len(text):
+        char = text[index]
+        if char == "\x1b":
+            # Skip a CSI/OSC escape sequence if one follows.
+            index += 1
+            if index < len(text) and text[index] == "[":
+                index += 1
+                while index < len(text) and not ("@" <= text[index] <= "~"):
+                    index += 1
+                index += 1
+            elif index < len(text) and text[index] == "]":
+                while index < len(text) and text[index] not in "\x07\x1b":
+                    index += 1
+                index += 1
+            continue
+        if char in "\n\t\r" or ord(char) not in _FORBIDDEN_TERMINAL:
+            out.append(char)
+        else:
+            out.append(" ")
+        index += 1
+    return "".join(out)
+
+
 def cmd_transcript_search(args: argparse.Namespace) -> int:
     try:
         from . import transcript
@@ -665,7 +932,11 @@ def cmd_transcript_search(args: argparse.Namespace) -> int:
     source = Path(args.file)
     if not source.is_file():
         raise ValueError(f"transcript file not found: {source}")
-    text = source.read_text(encoding="utf-8", errors="replace")
+    if source.stat().st_size > 32 * 1024 * 1024:
+        raise ValueError(f"transcript file {source} is implausibly large")
+    text = _clean_transcript_text(
+        source.read_text(encoding="utf-8", errors="replace")
+    )
     query = " ".join(args.query).strip()
     if not query:
         raise ValueError("give a word or phrase to search for")
@@ -688,7 +959,8 @@ def cmd_transcript_search(args: argparse.Namespace) -> int:
 
     results = list(results or [])
     if not results:
-        print(f'No matches for "{query}" in {source}.')
+        print(f'No matches for "{clean_terminal(query)}" '
+              f"in {quoted_path(source)}.")
         return 0
     format_ts = getattr(transcript, "format_timestamp", None)
     for result in results:
@@ -696,8 +968,9 @@ def cmd_transcript_search(args: argparse.Namespace) -> int:
             hasattr(result[0], "text") else result
         start = _cue_start(cue)
         stamp = format_ts(start) if callable(format_ts) else format_duration(start)
-        print(f"[{stamp}] {_cue_text(cue).strip()}")
-    print(f"{len(results)} match(es) for \"{query}\". "
+        print(f"[{clean_terminal(stamp)}] "
+              f"{clean_terminal(_cue_text(cue).strip())}")
+    print(f"{len(results)} match(es) for \"{clean_terminal(query)}\". "
           "Jump to that minute in the player to hear it.")
     return 0
 
@@ -708,26 +981,40 @@ def cmd_catalog_search(args: argparse.Namespace) -> int:
     data = load_json_file(args.catalog, "catalog")
     catalog = SignedCatalog.from_dict(data)
     query = " ".join(args.query).strip()
-    entries = catalog.search(query)
 
-    curator = getattr(catalog, "curator_name", "")
+    # A present-but-invalid signature is forgery evidence: refuse the
+    # catalog outright instead of printing its entries with a warning
+    # a script (or a hurried person) will miss. An unsigned catalog is
+    # still searchable, labelled as unsigned.
     if getattr(catalog, "signature", ""):
         try:
-            signed = "signature OK" if catalog.verify() else "SIGNATURE INVALID"
+            valid = bool(catalog.verify())
         except Exception:
-            signed = "signature could not be checked"
+            valid = False
+        if not valid:
+            raise ValueError(
+                "catalog signature does not verify; refusing to "
+                "search a forged or tampered catalog"
+            )
+        signed = "signature OK"
     else:
         signed = "unsigned catalog"
-    print(f"Catalog by {curator} ({signed}).")
+
+    entries = catalog.search(query)
+    curator = getattr(catalog, "curator_name", "")
+    print(f"Catalog by {clean_terminal(curator)} ({signed}).")
     if not entries:
-        print(f'No works match "{query}".')
+        print(f'No works match "{clean_terminal(query)}".')
         return 0
     for entry in entries:
-        print(f"- {entry.title} — {entry.author} [{entry.language}] "
+        print(f"- {clean_terminal(entry.title)} — "
+              f"{clean_terminal(entry.author)} "
+              f"[{clean_terminal(entry.language)}] "
               f"({entry.chapter_count} chapter(s), "
               f"{format_bytes(entry.total_size_bytes)})")
-        print(f"  work id: {entry.work_id}  license: {entry.license}")
-    print(f"{len(entries)} work(s) match \"{query}\".")
+        print(f"  work id: {clean_terminal(entry.work_id)}  "
+              f"license: {clean_terminal(entry.license)}")
+    print(f"{len(entries)} work(s) match \"{clean_terminal(query)}\".")
     return 0
 
 
@@ -755,7 +1042,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--language", default="pt-BR",
                    help="language tag (default: pt-BR)")
     p.add_argument("--license", required=True,
-                   help="license, e.g. 'public domain' or 'CC-BY-4.0'")
+                   help="license VOX carries: public-domain, CC0, "
+                        "CC-BY, or CC-BY-SA")
     p.add_argument("--out", required=True, help="node directory to store into")
     p.add_argument("--chapter-title", default=None,
                    help="chapter title (default: the work title)")
@@ -812,14 +1100,14 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         return 2
     try:
         return int(args.func(args))
-    except ValueError as exc:
-        print(f"error: {exc}", file=sys.stderr)
-        return 1
-    except OSError as exc:
-        print(f"error: {exc}", file=sys.stderr)
-        return 1
     except BrokenPipeError:  # output piped into a closed reader
         return 0
+    except RecursionError:
+        print("error: input is nested too deeply", file=sys.stderr)
+        return 1
+    except (ValueError, OSError) as exc:
+        print(f"error: {clean_terminal(exc)}", file=sys.stderr)
+        return 1
 
 
 if __name__ == "__main__":

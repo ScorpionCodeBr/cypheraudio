@@ -120,10 +120,10 @@ lista atual. Um guia passo a passo para leitores não técnicos está em
 
 A v1.0 significa software completo, construível e testável sem adoção —
 20 fatias, 5% cada, definidas em [`docs/spec-v1.md`](docs/spec-v1.md).
-Estado honesto atual: as fatias 1-16 estão construídas e cobertas pela
-suíte de testes (80% do denominador); as fatias adversarial, de
-aceitação, de clientes ocultos e de lançamento (17-20) ainda não
-aconteceram, então isto ainda não é a v1.0. Dias ruins e orçamentos de
+Estado honesto atual: as fatias 1-17 estão construídas e cobertas pela
+suíte de testes (85% do denominador), incluindo o passe adversarial e
+suas correções; as fatias de aceitação, de clientes ocultos e de
+lançamento (18-20) ainda não aconteceram, então isto ainda não é a v1.0. Dias ruins e orçamentos de
 acesso estão documentados em
 [`docs/bad-days-and-access.md`](docs/bad-days-and-access.md).
 
@@ -145,7 +145,7 @@ acesso estão documentados em
 | 14 | Manuais (inglês e português) e pacote de revisão de segurança | pronto |
 | 15 | Suíte de dias ruins (corrupção, nó offline, downloads parciais, pressão de armazenamento, desvio de relógio — emulado, rotulado como emulação) | pronto |
 | 16 | Orçamentos de acessibilidade e aparelhos fracos verificados por testes | pronto |
-| 17 | Passe adversarial e correções | pendente |
+| 17 | Passe adversarial e correções | pronto |
 | 18 | Aceitação final de uso humano (instalar do zero só pelo manual, segundo nó, origem desligada, obra acessível e verificável por hash, estética visível) | pendente |
 | 19 | Clientes rigorosos ocultos (três personas) e correções | pendente |
 | 20 | Empacotamento de lançamento, site e verificação final | pendente |

@@ -33,8 +33,20 @@ def oracle_hash(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def oracle_leaf_node(leaf: str) -> str:
+    # Domain-separated leaf node: sha256(0x00 || leaf bytes).
+    return hashlib.sha256(b"\x00" + bytes.fromhex(leaf)).hexdigest()
+
+
 def oracle_parent(left: str, right: str) -> str:
-    return hashlib.sha256(bytes.fromhex(left) + bytes.fromhex(right)).hexdigest()
+    # Domain-separated internal node: sha256(0x01 || left || right).
+    return hashlib.sha256(
+        b"\x01" + bytes.fromhex(left) + bytes.fromhex(right)
+    ).hexdigest()
+
+
+# Fixed sentinel padding an odd level: sha256(0x03).
+ORACLE_PAD = hashlib.sha256(b"\x03").hexdigest()
 
 
 def oracle_leaves(count: int) -> list[str]:
@@ -139,29 +151,41 @@ class HashingTest(unittest.TestCase):
 
 
 class MerkleRootTest(unittest.TestCase):
-    def test_empty_root_is_sha256_of_empty(self):
-        self.assertEqual(merkle_root([]), EMPTY_SHA256)
-        self.assertEqual(merkle_root([]), oracle_hash(b""))
+    def test_empty_root_is_domain_separated(self):
+        # sha256(0x02): no chunk hash (not even the empty chunk's) is it.
+        self.assertEqual(merkle_root([]), hashlib.sha256(b"\x02").hexdigest())
+        self.assertNotEqual(merkle_root([]), EMPTY_SHA256)
 
-    def test_one_leaf_root_is_the_leaf(self):
+    def test_one_leaf_root_is_the_leaf_node_not_the_leaf(self):
         (leaf,) = oracle_leaves(1)
-        self.assertEqual(merkle_root([leaf]), leaf)
+        self.assertEqual(merkle_root([leaf]), oracle_leaf_node(leaf))
+        self.assertNotEqual(merkle_root([leaf]), leaf)
 
     def test_two_leaves_hand_computed(self):
         a, b = oracle_leaves(2)
-        self.assertEqual(merkle_root([a, b]), oracle_parent(a, b))
+        expected = oracle_parent(oracle_leaf_node(a), oracle_leaf_node(b))
+        self.assertEqual(merkle_root([a, b]), expected)
 
-    def test_three_leaves_odd_duplicated_hand_computed(self):
+    def test_three_leaves_odd_padded_hand_computed(self):
         a, b, c = oracle_leaves(3)
-        # Level 1: parent(a, b), parent(c, c) -- c duplicated.
-        expected = oracle_parent(oracle_parent(a, b), oracle_parent(c, c))
+        # Level 1: parent(la, lb), parent(lc, PAD) -- sentinel padding,
+        # never duplication, so [a, b, c, c] roots differently.
+        expected = oracle_parent(
+            oracle_parent(oracle_leaf_node(a), oracle_leaf_node(b)),
+            oracle_parent(oracle_leaf_node(c), ORACLE_PAD),
+        )
         self.assertEqual(merkle_root([a, b, c]), expected)
+        self.assertNotEqual(merkle_root([a, b, c]), merkle_root([a, b, c, c]))
 
     def test_five_leaves_hand_computed(self):
         a, b, c, d, e = oracle_leaves(5)
-        # Level 1: ab, cd, ee. Level 2: parent(ab, cd), parent(ee, ee).
-        ab, cd, ee = oracle_parent(a, b), oracle_parent(c, d), oracle_parent(e, e)
-        expected = oracle_parent(oracle_parent(ab, cd), oracle_parent(ee, ee))
+        la, lb, lc, ld, le = (oracle_leaf_node(x) for x in (a, b, c, d, e))
+        # Level 1: ab, cd, parent(le, PAD). Level 2: parent(ab, cd),
+        # parent(parent(le, PAD), PAD).
+        ab, cd, ep = oracle_parent(la, lb), oracle_parent(lc, ld), oracle_parent(le, ORACLE_PAD)
+        expected = oracle_parent(
+            oracle_parent(ab, cd), oracle_parent(ep, ORACLE_PAD)
+        )
         self.assertEqual(merkle_root([a, b, c, d, e]), expected)
 
     def test_order_matters(self):
@@ -180,18 +204,33 @@ class MerkleProofTest(unittest.TestCase):
         (leaf,) = oracle_leaves(1)
         proof = merkle_proof([leaf], 0)
         self.assertEqual(proof, [])
-        self.assertTrue(verify_proof(leaf, proof, leaf))
+        self.assertTrue(verify_proof(leaf, proof, merkle_root([leaf])))
+        # The root itself is never its own member leaf.
+        root = merkle_root([leaf])
+        self.assertFalse(verify_proof(root, [], root))
 
     def test_two_leaf_proofs_exact_shape(self):
         a, b = oracle_leaves(2)
-        self.assertEqual(merkle_proof([a, b], 0), [{"side": "right", "hash": b}])
-        self.assertEqual(merkle_proof([a, b], 1), [{"side": "left", "hash": a}])
+        self.assertEqual(
+            merkle_proof([a, b], 0),
+            [{"side": "right", "hash": oracle_leaf_node(b)}],
+        )
+        self.assertEqual(
+            merkle_proof([a, b], 1),
+            [{"side": "left", "hash": oracle_leaf_node(a)}],
+        )
 
-    def test_odd_last_leaf_sibling_is_itself_on_the_right(self):
+    def test_odd_last_leaf_sibling_is_padding_sentinel(self):
         a, b, c = oracle_leaves(3)
         proof = merkle_proof([a, b, c], 2)
-        self.assertEqual(proof[0], {"side": "right", "hash": c})
-        self.assertEqual(proof[1], {"side": "left", "hash": oracle_parent(a, b)})
+        self.assertEqual(proof[0], {"side": "right", "hash": ORACLE_PAD})
+        self.assertEqual(
+            proof[1],
+            {
+                "side": "left",
+                "hash": oracle_parent(oracle_leaf_node(a), oracle_leaf_node(b)),
+            },
+        )
 
     def test_every_index_verifies_for_many_sizes(self):
         for count in range(1, 18):
@@ -215,7 +254,7 @@ class MerkleProofTest(unittest.TestCase):
         # Walk a proof manually with hashlib only and land on the root.
         leaves = oracle_leaves(5)
         for index, leaf in enumerate(leaves):
-            current = leaf
+            current = oracle_leaf_node(leaf)
             for step in merkle_proof(leaves, index):
                 if step["side"] == "left":
                     current = oracle_parent(step["hash"], current)
@@ -267,9 +306,39 @@ class VerifyProofTest(unittest.TestCase):
         extended = self.proof + [{"side": "right", "hash": self.leaves[0]}]
         self.assertFalse(verify_proof(self.leaves[2], extended, self.root))
 
-    def test_empty_proof_only_works_when_leaf_is_root(self):
+    def test_empty_proof_never_works_for_multi_leaf_tree(self):
         self.assertFalse(verify_proof(self.leaves[2], [], self.root))
-        self.assertTrue(verify_proof(self.root, [], self.root))
+        # Not even presenting the root itself as the leaf.
+        self.assertFalse(verify_proof(self.root, [], self.root))
+
+    def test_leaf_count_and_index_binding(self):
+        leaves = oracle_leaves(5)
+        root = merkle_root(leaves)
+        proof = merkle_proof(leaves, 4)  # odd last leaf: padding steps
+        self.assertTrue(
+            verify_proof(leaves[4], proof, root, leaf_count=5, index=4)
+        )
+        # Wrong tree size (depth), wrong position, empty tree, bad types.
+        self.assertFalse(
+            verify_proof(leaves[4], proof, root, leaf_count=4, index=4)
+        )
+        self.assertFalse(
+            verify_proof(leaves[4], proof, root, leaf_count=9, index=4)
+        )
+        self.assertFalse(
+            verify_proof(leaves[4], proof, root, leaf_count=5, index=3)
+        )
+        self.assertFalse(
+            verify_proof(leaves[4], proof, root, leaf_count=0, index=0)
+        )
+        self.assertFalse(verify_proof(leaves[4], proof, root, leaf_count=True))
+        self.assertFalse(verify_proof(leaves[4], proof, root, index=-1))
+        # Padding forged into a non-padding slot is rejected by shape.
+        forged = [dict(step) for step in merkle_proof(leaves, 0)]
+        forged[0]["hash"] = ORACLE_PAD
+        self.assertFalse(
+            verify_proof(leaves[0], forged, root, leaf_count=5, index=0)
+        )
 
     def test_malformed_inputs_are_false_not_raise(self):
         leaf, root = self.leaves[2], self.root
@@ -424,7 +493,10 @@ class FileChunkStoreTest(unittest.TestCase):
     def test_corruption_on_disk_raises_value_error_on_get(self):
         digest = self.store.put(b"original bytes")
         (self.root / digest).write_bytes(b"tampered bytes!")
-        self.assertTrue(self.store.has(digest))  # present, but not intact
+        # Corrupt counts as absent, so a downloader refetches it.
+        self.assertFalse(self.store.has(digest))
+        self.assertEqual(self.store.missing([digest]), [digest])
+        self.assertNotIn(digest, self.store.hashes())
         with self.assertRaises(ValueError):
             self.store.get(digest)
 

@@ -59,11 +59,41 @@ HASH_B = sha(CHUNK_B)
 
 
 def make_manifest() -> dict:
+    """A fully honest manifest: every field present, size_bytes true.
+
+    Export/import now verify manifest validity and that each chapter's
+    declared size is exactly the sum of its referenced chunks (counted
+    per reference, so chapter-2 carries HASH_A's bytes again), so the
+    fixture must tell the truth like a real sender's manifest would.
+    """
     return {
         "title": "Demo Work",
+        "author": "Example Author",
+        "language": "pt-BR",
+        "license": "public domain",
+        "description": "Bad-days storage fixture work.",
+        "created_at": "2026-01-01T00:00:00Z",
         "chapters": [
-            {"id": "chapter-1", "chunk_hashes": [HASH_A]},
-            {"id": "chapter-2", "chunk_hashes": [HASH_B, HASH_A]},
+            {
+                "id": "chapter-1",
+                "title": "One",
+                "start_seconds": 0.0,
+                "duration_seconds": 10.0,
+                "chunk_hashes": [HASH_A],
+                "size_bytes": len(CHUNK_A),
+                "language": "pt-BR",
+                "transcript_hash": None,
+            },
+            {
+                "id": "chapter-2",
+                "title": "Two",
+                "start_seconds": 10.0,
+                "duration_seconds": 10.0,
+                "chunk_hashes": [HASH_B, HASH_A],
+                "size_bytes": len(CHUNK_B) + len(CHUNK_A),
+                "language": "pt-BR",
+                "transcript_hash": None,
+            },
         ],
     }
 
@@ -122,7 +152,28 @@ class BundleStoragePressureTests(unittest.TestCase):
         # what the cap judges, before any chunk bytes are trusted.
         zeros = b"\x00" * (2 * 1024 * 1024)
         zeros_hash = sha(zeros)
-        manifest = {"chapters": [{"id": "c1", "chunk_hashes": [zeros_hash]}]}
+        # Honest manifest (all fields, true size_bytes): the cap, not
+        # manifest validation, is what must refuse this bundle.
+        manifest = {
+            "title": "Silence",
+            "author": "Example Author",
+            "language": "pt-BR",
+            "license": "public domain",
+            "description": "Zip-bomb fixture work.",
+            "created_at": "2026-01-01T00:00:00Z",
+            "chapters": [
+                {
+                    "id": "c1",
+                    "title": "One",
+                    "start_seconds": 0.0,
+                    "duration_seconds": 10.0,
+                    "chunk_hashes": [zeros_hash],
+                    "size_bytes": len(zeros),
+                    "language": "pt-BR",
+                    "transcript_hash": None,
+                }
+            ],
+        }
         bomb = self.dir / "bomb.zip"
         export_bundle(bomb, manifest, {zeros_hash: zeros})
         self.assertLess(bomb.stat().st_size, 64 * 1024)  # really compressed
@@ -326,11 +377,14 @@ class ChunkStoreStoragePressureTests(unittest.TestCase):
         for damage in (b"X" * len(CHUNK_A), CHUNK_A[:10], b""):
             with self.subTest(damage_len=len(damage)):
                 path.write_bytes(damage)
-                self.assertTrue(self.store.has(digest))  # presence only
+                # has() is verified presence: a corrupt/truncated file
+                # at the right name does not count as having the chunk.
+                self.assertFalse(self.store.has(digest))
                 with self.assertRaisesRegex(ValueError, "corrupted"):
                     self.store.get(digest)
                 # Storing the true bytes again self-heals the file.
                 self.assertEqual(self.store.put(CHUNK_A), digest)
+                self.assertTrue(self.store.has(digest))
                 self.assertEqual(self.store.get(digest), CHUNK_A)
 
     def test_missing_chunk_is_plain_key_error_every_time(self):
