@@ -3,13 +3,14 @@
 
 Every track below was checked per file through the Commons API
 (prop=imageinfo, iiprop=url|size|mime|extmetadata) and against the
-licence templates on its Commons file page.  Only recordings whose
-LicenseShortName is CC0, Public domain, or CC BY (with version) are
-accepted; anything else aborts the run.  Note that LicenseShortName
-sometimes reflects the composition licence while the file page states
-the recording licence separately (e.g. a public-domain composition
-with a CC0 or CC BY recording); the exact combined licence is recorded
-per track in data/music_shelf.json, together with the raw API value.
+licence templates on its Commons file page.  Only recordings in full public domain or CC0 are accepted --
+CC BY does not enter, even with attribution, because the shelf must
+carry no performer/orchestra/recording rights at all.  Anything else
+aborts the run.  Note that LicenseShortName sometimes reflects the
+composition licence while the file page states the recording licence
+separately; every curated track was checked on its file page too,
+layer by layer, and the exact combined licence is recorded per track
+in data/music_shelf.json, together with the raw API value.
 
 Originals larger than 8 MiB are transcoded to Ogg Opus at ~96 kbps
 (the licences allow this); the transcode is flagged per track.
@@ -37,13 +38,9 @@ USER_AGENT = (
 ALLOWED_LICENSE_SHORT_NAMES = {
     "CC0",
     "Public domain",
-    "CC BY",
-    "CC BY 3.0",
-    "CC BY 4.0",
 }
 TRANSCODE_THRESHOLD_BYTES = 8 * 1024 * 1024
 CC0_URL = "https://creativecommons.org/publicdomain/zero/1.0/"
-CC_BY_3_URL = "https://creativecommons.org/licenses/by/3.0/"
 
 # Curated shelf.  "commons_title" is the exact Commons file title;
 # licence, source URLs, size and mime are re-verified live via the API
@@ -58,7 +55,8 @@ TRACKS = [
         "composer": "Johann Sebastian Bach",
         "composer_death_year": 1750,
         "performer": "Kimiko Ishizaka",
-        "license": "Public domain (composition) / CC0 (performance)",
+        "license": "CC0",
+        "license_detail": "Public domain (composition) / CC0 (performance)",
         "license_url": CC0_URL,
         "attribution_pt": "Johann Sebastian Bach, interpretado por Kimiko Ishizaka. Composição em domínio público; gravação em CC0. Fonte: Wikimedia Commons.",
         "attribution_en": "Johann Sebastian Bach, performed by Kimiko Ishizaka. Composition in the public domain; recording under CC0. Source: Wikimedia Commons.",
@@ -106,7 +104,8 @@ TRACKS = [
         "composer": "Ludwig van Beethoven",
         "composer_death_year": 1827,
         "performer": "Gaodifan",
-        "license": "Public domain / CC0",
+        "license": "CC0",
+        "license_detail": "Public domain / CC0",
         "license_url": CC0_URL,
         "attribution_pt": "Ludwig van Beethoven, interpretado por Gaodifan. Gravação em domínio público/CC0. Fonte: Wikimedia Commons.",
         "attribution_en": "Ludwig van Beethoven, performed by Gaodifan. Recording in the public domain/CC0. Source: Wikimedia Commons.",
@@ -138,7 +137,8 @@ TRACKS = [
         "composer": "Ludwig van Beethoven",
         "composer_death_year": 1827,
         "performer": "La Pianista",
-        "license": "Public domain (composition) / CC0 (performance)",
+        "license": "CC0",
+        "license_detail": "Public domain (composition) / CC0 (performance)",
         "license_url": CC0_URL,
         "attribution_pt": "Ludwig van Beethoven, interpretado por La Pianista. Composição em domínio público; gravação em CC0. Fonte: Wikimedia Commons.",
         "attribution_en": "Ludwig van Beethoven, performed by La Pianista. Composition in the public domain; recording under CC0. Source: Wikimedia Commons.",
@@ -169,7 +169,8 @@ TRACKS = [
         "title_en": "Ballade No. 1 in G minor, Op. 23",
         "composer": "Frédéric Chopin",
         "composer_death_year": 1849,
-        "performer": None,
+        "performer": "Intérprete não creditado na fonte",
+        "performer_en": "Performer not credited at the source",
         "license": "Public domain",
         "license_url": None,
         "attribution_pt": "Frédéric Chopin. Gravação em domínio público; intérprete não creditado na página do arquivo. Fonte: Wikimedia Commons.",
@@ -195,19 +196,20 @@ TRACKS = [
     },
     {
         "id": "pachelbel-canon-in-d",
-        "commons_title": "File:Kevin MacLeod - Canon in D Major.ogg",
+        "commons_title": "File:Canon (2004) - Strolling Strings - United States Air Force Band.mp3",
         "file_name": "pachelbel-canon-in-d.ogg",
         "title_pt": "Cânone em Ré maior, P. 37",
         "title_en": "Canon in D major, P. 37",
         "composer": "Johann Pachelbel",
         "composer_death_year": 1706,
-        "performer": "Kevin MacLeod",
-        "license": "CC BY 3.0",
-        "license_url": CC_BY_3_URL,
-        "attribution_pt": "Johann Pachelbel, gravação de Kevin MacLeod, licenciada em CC BY 3.0. Fonte: Wikimedia Commons.",
-        "attribution_en": "Johann Pachelbel, recording by Kevin MacLeod, licensed under CC BY 3.0. Source: Wikimedia Commons.",
-        "notes_pt": "O cânone barroco presente em cerimônias no mundo todo.",
-        "notes_en": "The Baroque canon heard at ceremonies worldwide.",
+        "performer": "United States Air Force Band, Strolling Strings",
+        "license": "Public domain",
+        "license_detail": "Public domain (composition, arrangement, performance and recording; US federal government work)",
+        "license_url": None,
+        "attribution_pt": "Johann Pachelbel, interpretado pela United States Air Force Band (Strolling Strings), arranjo de Frank Hudson. Composição, arranjo, interpretação e gravação em domínio público pleno. Fonte: Wikimedia Commons.",
+        "attribution_en": "Johann Pachelbel, performed by the United States Air Force Band (Strolling Strings), arranged by Frank Hudson. Composition, arrangement, performance and recording in full public domain. Source: Wikimedia Commons.",
+        "notes_pt": "O cânone barroco presente em cerimônias no mundo todo, em cordas.",
+        "notes_en": "The Baroque canon heard at ceremonies worldwide, on strings.",
     },
     {
         "id": "grieg-in-the-hall-of-the-mountain-king",
@@ -227,19 +229,20 @@ TRACKS = [
     },
     {
         "id": "debussy-clair-de-lune",
-        "commons_title": "File:Clair de lune (Claude Debussy) Suite bergamasque.ogg",
+        "commons_title": "File:Clair de Lune - Wright Brass - United States Air Force Band of Flight.mp3",
         "file_name": "debussy-clair-de-lune.ogg",
         "title_pt": "Suite bergamasque — Clair de lune (Luar)",
         "title_en": "Suite bergamasque — Clair de lune (Moonlight)",
         "composer": "Claude Debussy",
         "composer_death_year": 1918,
-        "performer": "Laurens Goedhart",
-        "license": "CC BY 3.0 (recording) / Public domain (composition)",
-        "license_url": CC_BY_3_URL,
-        "attribution_pt": "Claude Debussy, interpretado por Laurens Goedhart, gravação licenciada em CC BY 3.0; arquivo transcodificado para Ogg Opus. Fonte: Wikimedia Commons.",
-        "attribution_en": "Claude Debussy, performed by Laurens Goedhart, recording licensed under CC BY 3.0; file transcoded to Ogg Opus. Source: Wikimedia Commons.",
-        "notes_pt": "O luar impressionista de Debussy, ao piano.",
-        "notes_en": "Debussy's impressionist moonlight, on piano.",
+        "performer": "United States Air Force Band of Flight, Wright Brass",
+        "license": "Public domain",
+        "license_detail": "Public domain (composition, performance and recording; US federal government work)",
+        "license_url": None,
+        "attribution_pt": "Claude Debussy, interpretado pela United States Air Force Band of Flight (Wright Brass). Composição, interpretação e gravação em domínio público pleno. Fonte: Wikimedia Commons.",
+        "attribution_en": "Claude Debussy, performed by the United States Air Force Band of Flight (Wright Brass). Composition, performance and recording in full public domain. Source: Wikimedia Commons.",
+        "notes_pt": "O luar impressionista de Debussy, em metais.",
+        "notes_en": "Debussy's impressionist moonlight, on brass.",
     },
     {
         "id": "nazareth-odeon-1913",
@@ -273,6 +276,286 @@ TRACKS = [
         "notes_pt": "Maxixe de 1895 em gravação mecânica de 1910–1912.",
         "notes_en": "An 1895 maxixe in a 1910–1912 acoustic recording.",
     },
+    # --- Vivaldi (full public domain / CC0 only) ---
+    {
+        "id": "vivaldi-winter-rv297-1",
+        "commons_title": "File:Vivaldi - Four Seasons 4 Winter Air Force Strings - United States Air Force Band.mp3",
+        "file_name": "vivaldi-winter-rv297-1.ogg",
+        "title_pt": "As Quatro Estações, Op. 8 nº 4 — Inverno, RV 297: I. Allegro non molto",
+        "title_en": "The Four Seasons, Op. 8 No. 4 — Winter, RV 297: I. Allegro non molto",
+        "composer": "Antonio Vivaldi",
+        "composer_death_year": 1741,
+        "performer": "United States Air Force Band, Air Force Strings; Jessica Dan (violino)",
+        "performer_en": "United States Air Force Band, Air Force Strings; Jessica Dan (violin)",
+        "license": "Public domain",
+        "license_detail": "Public domain (composition, performance and recording; US federal government work)",
+        "license_url": None,
+        "attribution_pt": "Antonio Vivaldi, interpretado pela United States Air Force Band (Air Force Strings), com Jessica Dan ao violino. Composição, interpretação e gravação em domínio público pleno. Fonte: Wikimedia Commons.",
+        "attribution_en": "Antonio Vivaldi, performed by the United States Air Force Band (Air Force Strings), with Jessica Dan on violin. Composition, performance and recording in full public domain. Source: Wikimedia Commons.",
+        "notes_pt": "O frio cortante do Inverno de Vivaldi, em cordas de verdade.",
+        "notes_en": "The biting cold of Vivaldi's Winter, on real strings.",
+    },
+    {
+        "id": "vivaldi-estro-armonico-rv549",
+        "commons_title": "File:RV 549 L'Estro Armonico, Op. 3, Concerto No. 1.ogg",
+        "file_name": "vivaldi-estro-armonico-rv549.ogg",
+        "title_pt": "L'estro armonico, Op. 3 nº 1 em Ré maior, RV 549 (realização MIDI)",
+        "title_en": "L'estro armonico, Op. 3 No. 1 in D major, RV 549 (MIDI realization)",
+        "composer": "Antonio Vivaldi",
+        "composer_death_year": 1741,
+        "performer": "Felix Janda (realização MIDI via Mutopia)",
+        "performer_en": "Felix Janda (MIDI realization via Mutopia)",
+        "license": "Public domain",
+        "license_detail": "Public domain (composition) / PD-author renunciation (MIDI realization)",
+        "license_url": None,
+        "attribution_pt": "Antonio Vivaldi, realização MIDI de Felix Janda renunciada ao domínio público. Sem orquestra nem intérprete com direitos. Fonte: Wikimedia Commons.",
+        "attribution_en": "Antonio Vivaldi, MIDI realization by Felix Janda renounced to the public domain. No orchestra or performer rights. Source: Wikimedia Commons.",
+        "notes_pt": "Concerto de abertura de L'estro armonico, em síntese MIDI declarada.",
+        "notes_en": "The opening concerto of L'estro armonico, in declared MIDI synthesis.",
+    },
+    {
+        "id": "vivaldi-estro-armonico-rv519",
+        "commons_title": "File:L'Estro Armonico, Op. 3, Concerto No. 5 in A major for two violins and strings, RV 519.ogg",
+        "file_name": "vivaldi-estro-armonico-rv519.ogg",
+        "title_pt": "L'estro armonico, Op. 3 nº 5 em Lá maior, RV 519 (realização MIDI)",
+        "title_en": "L'estro armonico, Op. 3 No. 5 in A major, RV 519 (MIDI realization)",
+        "composer": "Antonio Vivaldi",
+        "composer_death_year": 1741,
+        "performer": "Felix Janda (realização MIDI via Mutopia)",
+        "performer_en": "Felix Janda (MIDI realization via Mutopia)",
+        "license": "Public domain",
+        "license_detail": "Public domain (composition) / PD-author renunciation (MIDI realization)",
+        "license_url": None,
+        "attribution_pt": "Antonio Vivaldi, realização MIDI de Felix Janda renunciada ao domínio público. Sem orquestra nem intérprete com direitos. Fonte: Wikimedia Commons.",
+        "attribution_en": "Antonio Vivaldi, MIDI realization by Felix Janda renounced to the public domain. No orchestra or performer rights. Source: Wikimedia Commons.",
+        "notes_pt": "Concerto para dois violinos e cordas, em síntese MIDI declarada.",
+        "notes_en": "Concerto for two violins and strings, in declared MIDI synthesis.",
+    },
+    {
+        "id": "vivaldi-estro-armonico-rv356",
+        "commons_title": "File:L'Estro Armonico, Op. 3, Concerto No. 6 in A minor for a violin and strings, RV 356.ogg",
+        "file_name": "vivaldi-estro-armonico-rv356.ogg",
+        "title_pt": "L'estro armonico, Op. 3 nº 6 em Lá menor, RV 356 (realização MIDI)",
+        "title_en": "L'estro armonico, Op. 3 No. 6 in A minor, RV 356 (MIDI realization)",
+        "composer": "Antonio Vivaldi",
+        "composer_death_year": 1741,
+        "performer": "Felix Janda (realização MIDI via Mutopia)",
+        "performer_en": "Felix Janda (MIDI realization via Mutopia)",
+        "license": "Public domain",
+        "license_detail": "Public domain (composition) / PD-author renunciation (MIDI realization)",
+        "license_url": None,
+        "attribution_pt": "Antonio Vivaldi, realização MIDI de Felix Janda renunciada ao domínio público. Sem orquestra nem intérprete com direitos. Fonte: Wikimedia Commons.",
+        "attribution_en": "Antonio Vivaldi, MIDI realization by Felix Janda renounced to the public domain. No orchestra or performer rights. Source: Wikimedia Commons.",
+        "notes_pt": "Concerto para violino e cordas em Lá menor, em síntese MIDI declarada.",
+        "notes_en": "Concerto for violin and strings in A minor, in declared MIDI synthesis.",
+    },
+    # --- Mozart (full public domain / CC0 only) ---
+    {
+        "id": "mozart-sonata-k545-1",
+        "commons_title": "File:Wolfgang Amadeus Mozart - sonata no. 16 in c major, k.545 'sonata facile' - i. allegro.ogg",
+        "file_name": "mozart-sonata-k545-1.ogg",
+        "title_pt": "Sonata para piano nº 16 em Dó maior, K. 545 “Sonata fácil” — I. Allegro",
+        "title_en": "Piano Sonata No. 16 in C major, K. 545 “Sonata facile” — I. Allegro",
+        "composer": "Wolfgang Amadeus Mozart",
+        "composer_death_year": 1791,
+        "performer": "Robin Alciatore (Musopen)",
+        "license": "Public domain",
+        "license_detail": "Public domain (composition) / PD-author renunciation by Musopen (recording)",
+        "license_url": None,
+        "attribution_pt": "Wolfgang Amadeus Mozart, interpretado por Robin Alciatore. Gravação renunciada ao domínio público pelo Musopen. Fonte: Wikimedia Commons.",
+        "attribution_en": "Wolfgang Amadeus Mozart, performed by Robin Alciatore. Recording renounced to the public domain by Musopen. Source: Wikimedia Commons.",
+        "notes_pt": "A sonata mais famosa de Mozart, ao piano.",
+        "notes_en": "Mozart's most famous sonata, on piano.",
+    },
+    {
+        "id": "mozart-sonata-k333-1",
+        "commons_title": "File:Wolfgang Amadeus Mozart - sonata no. 13 in b flat major, k.333 - i. allegro.ogg",
+        "file_name": "mozart-sonata-k333-1.ogg",
+        "title_pt": "Sonata para piano nº 13 em Si bemol maior, K. 333 — I. Allegro",
+        "title_en": "Piano Sonata No. 13 in B-flat major, K. 333 — I. Allegro",
+        "composer": "Wolfgang Amadeus Mozart",
+        "composer_death_year": 1791,
+        "performer": "Brendan Kinsella (Musopen)",
+        "license": "Public domain",
+        "license_detail": "Public domain (composition) / PD-author renunciation by Musopen (recording)",
+        "license_url": None,
+        "attribution_pt": "Wolfgang Amadeus Mozart, interpretado por Brendan Kinsella. Gravação renunciada ao domínio público pelo Musopen. Fonte: Wikimedia Commons.",
+        "attribution_en": "Wolfgang Amadeus Mozart, performed by Brendan Kinsella. Recording renounced to the public domain by Musopen. Source: Wikimedia Commons.",
+        "notes_pt": "Allegro luminoso de uma sonata de maturidade, ao piano.",
+        "notes_en": "The luminous Allegro of a mature sonata, on piano.",
+    },
+    {
+        "id": "mozart-symphony40-k550-1",
+        "commons_title": "File:Mozart - Symphony No. 40 in G minor, K550 - I. Molto allegro (Musopen Symphony).flac",
+        "file_name": "mozart-symphony40-k550-1.ogg",
+        "title_pt": "Sinfonia nº 40 em Sol menor, K. 550 — I. Molto allegro",
+        "title_en": "Symphony No. 40 in G minor, K. 550 — I. Molto allegro",
+        "composer": "Wolfgang Amadeus Mozart",
+        "composer_death_year": 1791,
+        "performer": "Musopen Symphony",
+        "license": "Public domain",
+        "license_detail": "Public domain (composition) / PD-author renunciation by Musopen (recording)",
+        "license_url": None,
+        "attribution_pt": "Wolfgang Amadeus Mozart, interpretado pela Musopen Symphony. Gravação renunciada ao domínio público pelo Musopen; sem direito de orquestra. Fonte: Wikimedia Commons.",
+        "attribution_en": "Wolfgang Amadeus Mozart, performed by the Musopen Symphony. Recording renounced to the public domain by Musopen; no orchestra rights. Source: Wikimedia Commons.",
+        "notes_pt": "O tema urgente que abre a Sinfonia nº 40.",
+        "notes_en": "The urgent theme that opens Symphony No. 40.",
+    },
+    {
+        "id": "mozart-symphony40-k550-4",
+        "commons_title": "File:Mozart - Symphony No. 40 in G minor, K550 - IV. Finale. Allegro assai (Musopen Symphony).flac",
+        "file_name": "mozart-symphony40-k550-4.ogg",
+        "title_pt": "Sinfonia nº 40 em Sol menor, K. 550 — IV. Finale. Allegro assai",
+        "title_en": "Symphony No. 40 in G minor, K. 550 — IV. Finale. Allegro assai",
+        "composer": "Wolfgang Amadeus Mozart",
+        "composer_death_year": 1791,
+        "performer": "Musopen Symphony",
+        "license": "Public domain",
+        "license_detail": "Public domain (composition) / PD-author renunciation by Musopen (recording)",
+        "license_url": None,
+        "attribution_pt": "Wolfgang Amadeus Mozart, interpretado pela Musopen Symphony. Gravação renunciada ao domínio público pelo Musopen; sem direito de orquestra. Fonte: Wikimedia Commons.",
+        "attribution_en": "Wolfgang Amadeus Mozart, performed by the Musopen Symphony. Recording renounced to the public domain by Musopen; no orchestra rights. Source: Wikimedia Commons.",
+        "notes_pt": "O finale veloz que fecha a Sinfonia nº 40.",
+        "notes_en": "The fast finale that closes Symphony No. 40.",
+    },
+    {
+        "id": "mozart-figaro-k492-overture",
+        "commons_title": "File:Mozart - Le nozze di Figaro, K492 - Overture (Musopen Symphony).flac",
+        "file_name": "mozart-figaro-k492-overture.ogg",
+        "title_pt": "As Bodas de Fígaro, K. 492 — Abertura",
+        "title_en": "The Marriage of Figaro, K. 492 — Overture",
+        "composer": "Wolfgang Amadeus Mozart",
+        "composer_death_year": 1791,
+        "performer": "Musopen Symphony",
+        "license": "Public domain",
+        "license_detail": "Public domain (composition) / PD-author renunciation by Musopen (recording)",
+        "license_url": None,
+        "attribution_pt": "Wolfgang Amadeus Mozart, interpretado pela Musopen Symphony. Gravação renunciada ao domínio público pelo Musopen; sem direito de orquestra. Fonte: Wikimedia Commons.",
+        "attribution_en": "Wolfgang Amadeus Mozart, performed by the Musopen Symphony. Recording renounced to the public domain by Musopen; no orchestra rights. Source: Wikimedia Commons.",
+        "notes_pt": "A abertura mais agitada da ópera cômica.",
+        "notes_en": "The most bustling overture in comic opera.",
+    },
+    {
+        "id": "mozart-gran-partita-k361-3",
+        "commons_title": 'File:Mozart\'s Serenade No. 10 "Grand Partita" - III. Adagio. Andante - United States Marine Band.mp3',
+        "file_name": "mozart-gran-partita-k361-3.ogg",
+        "title_pt": "Serenata nº 10 em Si bemol maior, K. 361 “Gran Partita” — III. Adagio",
+        "title_en": "Serenade No. 10 in B-flat major, K. 361 “Gran Partita” — III. Adagio",
+        "composer": "Wolfgang Amadeus Mozart",
+        "composer_death_year": 1791,
+        "performer": "United States Marine Band",
+        "license": "Public domain",
+        "license_detail": "Public domain (composition, performance and recording; US federal government work)",
+        "license_url": None,
+        "attribution_pt": "Wolfgang Amadeus Mozart, interpretado pela United States Marine Band. Composição, interpretação e gravação em domínio público pleno. Fonte: Wikimedia Commons.",
+        "attribution_en": "Wolfgang Amadeus Mozart, performed by the United States Marine Band. Composition, performance and recording in full public domain. Source: Wikimedia Commons.",
+        "notes_pt": "O Adagio de sopros que o cinema tornou inesquecível.",
+        "notes_en": "The wind Adagio that film made unforgettable.",
+    },
+    # --- Beethoven, additional (full public domain / CC0 only) ---
+    {
+        "id": "beethoven-moonlight-op27no2-1",
+        "commons_title": "File:Ludwig van Beethoven - sonata no. 14 in c sharp minor 'moonlight', op. 27 no. 2 - i. adagio sostenuto.ogg",
+        "file_name": "beethoven-moonlight-op27no2-1.ogg",
+        "title_pt": "Sonata para piano nº 14 em Dó sustenido menor, Op. 27 nº 2 “Ao luar” — I. Adagio sostenuto",
+        "title_en": "Piano Sonata No. 14 in C-sharp minor, Op. 27 No. 2 “Moonlight” — I. Adagio sostenuto",
+        "composer": "Ludwig van Beethoven",
+        "composer_death_year": 1827,
+        "performer": "Paul Pitman (Musopen)",
+        "license": "Public domain",
+        "license_detail": "Public domain (composition) / PD-author renunciation via Musopen (recording)",
+        "license_url": None,
+        "attribution_pt": "Ludwig van Beethoven, interpretado por Paul Pitman. Gravação renunciada ao domínio público via Musopen. Fonte: Wikimedia Commons.",
+        "attribution_en": "Ludwig van Beethoven, performed by Paul Pitman. Recording renounced to the public domain via Musopen. Source: Wikimedia Commons.",
+        "notes_pt": "Os arpejos noturnos da Sonata ao Luar.",
+        "notes_en": "The nocturnal arpeggios of the Moonlight Sonata.",
+    },
+    {
+        "id": "beethoven-moonlight-op27no2-2",
+        "commons_title": "File:Moonlight Sonata Allegretto.ogg",
+        "file_name": "beethoven-moonlight-op27no2-2.ogg",
+        "title_pt": "Sonata para piano nº 14 em Dó sustenido menor, Op. 27 nº 2 “Ao luar” — II. Allegretto",
+        "title_en": "Piano Sonata No. 14 in C-sharp minor, Op. 27 No. 2 “Moonlight” — II. Allegretto",
+        "composer": "Ludwig van Beethoven",
+        "composer_death_year": 1827,
+        "performer": "Paul Pitman (Musopen)",
+        "license": "Public domain",
+        "license_detail": "Public domain (composition) / PD-author renunciation by Paul Pitman (recording)",
+        "license_url": None,
+        "attribution_pt": "Ludwig van Beethoven, interpretado por Paul Pitman. Gravação renunciada ao domínio público pelo intérprete. Fonte: Wikimedia Commons.",
+        "attribution_en": "Ludwig van Beethoven, performed by Paul Pitman. Recording renounced to the public domain by the performer. Source: Wikimedia Commons.",
+        "notes_pt": "O Allegretto breve entre os dois movimentos extremos.",
+        "notes_en": "The brief Allegretto between the two outer movements.",
+    },
+    {
+        "id": "beethoven-moonlight-op27no2-3",
+        "commons_title": "File:Moonlight Sonata Presto.ogg",
+        "file_name": "beethoven-moonlight-op27no2-3.ogg",
+        "title_pt": "Sonata para piano nº 14 em Dó sustenido menor, Op. 27 nº 2 “Ao luar” — III. Presto agitato",
+        "title_en": "Piano Sonata No. 14 in C-sharp minor, Op. 27 No. 2 “Moonlight” — III. Presto agitato",
+        "composer": "Ludwig van Beethoven",
+        "composer_death_year": 1827,
+        "performer": "Paul Pitman (Musopen)",
+        "license": "Public domain",
+        "license_detail": "Public domain (composition) / PD-author renunciation by Paul Pitman (recording)",
+        "license_url": None,
+        "attribution_pt": "Ludwig van Beethoven, interpretado por Paul Pitman. Gravação renunciada ao domínio público pelo intérprete. Fonte: Wikimedia Commons.",
+        "attribution_en": "Ludwig van Beethoven, performed by Paul Pitman. Recording renounced to the public domain by the performer. Source: Wikimedia Commons.",
+        "notes_pt": "A tempestade final da Sonata ao Luar.",
+        "notes_en": "The closing storm of the Moonlight Sonata.",
+    },
+    {
+        "id": "beethoven-symphony5-op67-1",
+        "commons_title": "File:Ludwig van Beethoven - symphony no. 5 in c minor, op. 67 - i. allegro con brio.ogg",
+        "file_name": "beethoven-symphony5-op67-1.ogg",
+        "title_pt": "Sinfonia nº 5 em Dó menor, Op. 67 — I. Allegro con brio",
+        "title_en": "Symphony No. 5 in C minor, Op. 67 — I. Allegro con brio",
+        "composer": "Ludwig van Beethoven",
+        "composer_death_year": 1827,
+        "performer": "Skidmore College orchestra (Musopen)",
+        "license": "Public domain",
+        "license_detail": "Public domain (composition) / PD-author renunciation by the orchestra via Musopen (recording)",
+        "license_url": None,
+        "attribution_pt": "Ludwig van Beethoven, interpretado pela Skidmore College orchestra. Gravação renunciada ao domínio público via Musopen; sem direito de orquestra. Fonte: Wikimedia Commons.",
+        "attribution_en": "Ludwig van Beethoven, performed by the Skidmore College orchestra. Recording renounced to the public domain via Musopen; no orchestra rights. Source: Wikimedia Commons.",
+        "notes_pt": "As quatro notas mais famosas da música.",
+        "notes_en": "The four most famous notes in music.",
+    },
+    {
+        "id": "beethoven-egmont-op84-overture",
+        "commons_title": "File:Beethoven EgmontOvertureOp.84 LudwigVanBeethoven-EgmontOvertureOp.84.ogg",
+        "file_name": "beethoven-egmont-op84-overture.ogg",
+        "title_pt": "Egmont, Op. 84 — Abertura",
+        "title_en": "Egmont, Op. 84 — Overture",
+        "composer": "Ludwig van Beethoven",
+        "composer_death_year": 1827,
+        "performer": "Czech National Symphony Orchestra (Musopen Symphony)",
+        "license": "CC0",
+        "license_detail": "Public domain (composition) / CC0 (recording)",
+        "license_url": CC0_URL,
+        "attribution_pt": "Ludwig van Beethoven, interpretado pela Czech National Symphony Orchestra (Musopen Symphony). Gravação em CC0; sem direito de orquestra. Fonte: Wikimedia Commons.",
+        "attribution_en": "Ludwig van Beethoven, performed by the Czech National Symphony Orchestra (Musopen Symphony). Recording under CC0; no orchestra rights. Source: Wikimedia Commons.",
+        "notes_pt": "Da opressão ao triunfo, em nove minutos.",
+        "notes_en": "From oppression to triumph in nine minutes.",
+    },
+    {
+        "id": "beethoven-coriolan-op62-overture",
+        "commons_title": 'File:Ouvertüre "Coriolan" (c-moll, op. 62).ogg',
+        "file_name": "beethoven-coriolan-op62-overture.ogg",
+        "title_pt": "Abertura Coriolano em Dó menor, Op. 62",
+        "title_en": "Coriolan Overture in C minor, Op. 62",
+        "composer": "Ludwig van Beethoven",
+        "composer_death_year": 1827,
+        "performer": "Czech National Symphony Orchestra (Musopen)",
+        "license": "CC0",
+        "license_detail": "Public domain (composition) / CC0 (recording)",
+        "license_url": CC0_URL,
+        "attribution_pt": "Ludwig van Beethoven, interpretado pela Czech National Symphony Orchestra. Gravação em CC0; sem direito de orquestra. Fonte: Wikimedia Commons.",
+        "attribution_en": "Ludwig van Beethoven, performed by the Czech National Symphony Orchestra. Recording under CC0; no orchestra rights. Source: Wikimedia Commons.",
+        "notes_pt": "O herói trágico de Shakespeare, em abertura sinfônica.",
+        "notes_en": "Shakespeare's tragic hero in a symphonic overture.",
+    },
+
 ]
 
 
@@ -360,14 +643,14 @@ def main():
                 f"LicenseShortName={license_short_name!r} is not allowed"
             )
         mime = entry.get("mime", "")
-        if mime not in ("application/ogg", "audio/ogg", "audio/mpeg"):
+        if mime not in ("application/ogg", "audio/ogg", "audio/mpeg", "audio/flac", "audio/x-flac"):
             sys.exit(f"Refusing {track['commons_title']}: unexpected mime {mime!r}")
         source_file_url = entry["url"].split("?")[0]
         source_page = entry["descriptionurl"]
         original_bytes = int(entry["size"])
 
         destination = AUDIO_DIR / track["file_name"]
-        transcoded = original_bytes > TRANSCODE_THRESHOLD_BYTES
+        transcoded = original_bytes > TRANSCODE_THRESHOLD_BYTES or mime not in ("application/ogg", "audio/ogg")
         with tempfile.TemporaryDirectory() as tmp:
             original = Path(tmp) / ("original" + Path(source_file_url).suffix)
             download(source_file_url, original)
@@ -389,7 +672,7 @@ def main():
                 audio_format = "ogg-opus"
             else:
                 destination.write_bytes(original.read_bytes())
-                audio_format = "ogg-vorbis" if mime != "audio/mpeg" else "mp3"
+                audio_format = "ogg-vorbis"
 
         manifest_tracks.append(
             {
@@ -422,6 +705,16 @@ def main():
                 ],
                 "notes_pt": track["notes_pt"],
                 "notes_en": track["notes_en"],
+                **(
+                    {"license_detail": track["license_detail"]}
+                    if track.get("license_detail")
+                    else {}
+                ),
+                **(
+                    {"performer_en": track["performer_en"]}
+                    if track.get("performer_en")
+                    else {}
+                ),
             }
         )
         print(
@@ -435,16 +728,18 @@ def main():
         "shelf_en": "Music shelf",
         "source": "Wikimedia Commons",
         "license_policy_pt": (
-            "Somente gravações comprovadamente em domínio público, CC0 ou "
-            "CC BY, verificadas arquivo a arquivo na API do Wikimedia "
-            "Commons e nos modelos de licença da página de cada arquivo. "
-            "Nada de CC BY-SA nem de fonte duvidosa."
+            "Somente gravações em domínio público pleno ou CC0, sem "
+            "nenhum direito de intérprete, orquestra ou gravadora, "
+            "verificadas arquivo a arquivo na API do Wikimedia Commons "
+            "e nos modelos de licença da página de cada arquivo. "
+            "CC BY não entra, nem com atribuição; nada de fonte duvidosa."
         ),
         "license_policy_en": (
-            "Only recordings verifiably in the public domain, CC0, or "
-            "CC BY, checked file by file through the Wikimedia Commons "
-            "API and the licence templates on each file page. "
-            "No CC BY-SA and no doubtful sources."
+            "Only recordings in full public domain or CC0, with no "
+            "performer, orchestra, or recording rights at all, checked "
+            "file by file through the Wikimedia Commons API and the "
+            "licence templates on each file page. CC BY does not enter, "
+            "even with attribution; no doubtful sources."
         ),
         "track_count": len(manifest_tracks),
         "total_bytes": sum(t["bytes"] for t in manifest_tracks),
@@ -457,7 +752,17 @@ def main():
         json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
+    site_shelf = ROOT / "site" / "shelf.json"
+    site_tracks = [
+        {**track, "file": track["file"].removeprefix("site/")}
+        for track in manifest_tracks
+    ]
+    site_shelf.write_text(
+        json.dumps(site_tracks, ensure_ascii=False, indent=1) + "\n",
+        encoding="utf-8",
+    )
     print(f"Wrote {MANIFEST} with {len(manifest_tracks)} tracks")
+    print(f"Wrote {site_shelf} mirror")
 
 
 if __name__ == "__main__":

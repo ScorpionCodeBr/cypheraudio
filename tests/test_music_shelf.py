@@ -49,20 +49,19 @@ REQUIRED_TEXT_FIELDS = [
     "format",
 ]
 
-# Only these licenses may enter the shelf. An old composition is not
-# enough: the recording itself must be free, so anything with NC, ND
-# or SA conditions -- or no clear license at all -- stays out.
+# Only full public domain or CC0 may enter the shelf -- CC BY does
+# not enter either, even with attribution: the shelf carries no
+# performer/orchestra/recording rights at all. An old composition is
+# not enough; the recording itself must be public domain or CC0.
 _ALLOWED_LICENSE_PATTERNS = [
     re.compile(r"^(creative commons )?cc0( 1\.0)?( universal)?$"),
     re.compile(r"^public domain( mark( 1\.0)?)?$"),
     re.compile(r"^dom[ií]nio p[uú]blico$"),
-    re.compile(r"^cc by( \d\.\d)?( international)?$"),
-    re.compile(r"^creative commons attribution( \d\.\d)?( international)?$"),
 ]
 
 
 def _normalize_license(value):
-    """Fold spelling variants: 'CC-BY-4.0', 'CC BY 4.0', 'cc by 4.0'."""
+    """Fold spelling variants: 'CC0-1.0', 'cc0 1.0', 'public-domain'."""
     text = str(value).strip().lower()
     text = text.replace("-", " ").replace("_", " ")
     text = re.sub(r"\s+", " ", text)
@@ -197,7 +196,7 @@ def test_only_free_licenses_allowed():
         license_value = track.get("license")
         assert _license_allowed(license_value), (
             f"track {label}: license {license_value!r} is not allowed; "
-            "only CC0, Public domain or CC BY may enter the shelf "
+            "only CC0 or Public domain may enter the shelf "
             "(the recording itself must be free, not just the "
             "composition)"
         )

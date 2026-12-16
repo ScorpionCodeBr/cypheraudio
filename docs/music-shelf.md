@@ -27,16 +27,16 @@ path, its size in `bytes`, its `sha256`, its `duration_seconds`, its
 
 ## The license rule: an old composition is not enough
 
-Only three licenses may enter the shelf:
+Only two licenses may enter the shelf:
 
-- **CC0** (for example, "CC0 1.0"),
-- **Public domain**, and
-- **CC BY** (for example, "CC BY 4.0"), with the attribution text
-  kept exactly as the catalog gives it.
+- **CC0** (for example, "CC0 1.0"), and
+- **Public domain** — full public domain, with performer, orchestra
+  and recording rights extinct or expressly renounced.
 
-Anything else stays out — including licenses with non-commercial,
-no-derivatives or share-alike conditions, and anything whose license
-is unclear.
+Anything else stays out — including CC BY, even with attribution,
+licenses with non-commercial, no-derivatives or share-alike
+conditions, and anything whose license is unclear. The shelf carries
+no performer or orchestra rights at all: nobody has to pay anyone.
 
 The important part: **an old composition does not make a recording
 free.** A piece written centuries ago may be in the public domain as
@@ -45,7 +45,7 @@ performer or to whoever produced the recording. The same applies to
 a modern arrangement or edition of an old piece. So the question is
 never only "when did the composer die?" — it is "under what license
 was *this recording* released?" A track enters the shelf only when
-the recording itself is CC0, public domain, or CC BY, and the catalog
+the recording itself is CC0 or full public domain, and the catalog
 points to the source page that says so.
 
 ## Listening on the site and downloading
@@ -60,8 +60,8 @@ license pages, and those are fetched only if you choose to click
 them.
 
 After downloading, a track is yours to keep, copy to another device,
-and pass on — that is the point of the shelf. If the track is CC BY,
-keep its attribution text with it when you share it.
+and pass on — that is the point of the shelf. Attribution text is
+kept as provenance and courtesy, never as a license condition.
 
 ## Verifying a file's hash
 
@@ -106,15 +106,15 @@ where the recording came from and why it may be shared:
    page (`source_page`) that states the license of the recording
    itself, the direct file link it came from (`source_file_url`), the
    license name (`license`) and its text (`license_url`). Only CC0,
-   public domain, or CC BY. If the source page does not clearly free
+   public domain or CC0. If the source page does not clearly free
    the recording, the track does not enter — no exceptions for famous
    pieces or old composers.
 2. **Who made it.** The `composer`, the `composer_death_year`, and
    the `performer` of this recording. If a modern arrangement or
    edition is involved, say so and show that layer is free too.
 3. **Attribution, exactly as required.** `attribution_pt` and
-   `attribution_en`, ready to display next to the track. For CC BY
-   this is a condition of the license, not a courtesy.
+   `attribution_en`, ready to display next to the track as provenance
+   and courtesy.
 4. **Titles in both languages.** `title_pt` and `title_en`.
 5. **The file itself.** One audio file of at most 10 MiB, with its
    `format`, `duration_seconds`, size in `bytes`, `sha256` hash, and
