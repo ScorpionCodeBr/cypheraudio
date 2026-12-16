@@ -68,12 +68,47 @@ open you can disconnect from the network and it keeps working.
 
 Press the player's built-in demo button and press play; it plays
 generated tone chapters with a synchronized transcript, so you can
-try every control with no files at all. To hear a real audio file,
+try every control with no files at all. Note: that button is a demo
+built into the player; it does not open the work the command above
+stored in `node-data`. To hear that exact work, turn its verified
+chunks back into playable audio files and open one in the player's
+file picker:
+
+```sh
+python3 -m cypheraudio export-audio node-data/manifest.json \
+    --root node-data --out-dir work-audio
+```
+
+This creates a `work-audio` folder with one audio file per chapter
+(for example `chapter-01.wav`) plus each chapter's transcript. Every
+byte is checked against its hash before being written. In the player,
+use "Choose audio" and pick one of those files; for the synchronized
+transcript, also pick the `.vtt` file with the same name. To hear a real audio file,
 use the player's file picker (audio plus an optional transcript). Try the controls:
 pause and resume, move between chapters, change the playback speed,
 and set a bookmark. Close the player, open it again, and check that it
 remembers where you stopped — that resume position is yours, stored on
 your device, not on a server.
+
+### The music shelf
+
+The `site` folder carries a shelf of public-domain or freely licensed
+music (Bach, Beethoven, Mozart, Vivaldi, and others), with the source
+and license shown on each track, to hear right on the page. Do not
+double-click `site/index.html`: most browsers block reading the track
+list when the page is opened as a loose file, and the shelf appears
+empty or shows an error. Serve the folder to your own machine only,
+like this:
+
+```sh
+python3 -m http.server 8000 --directory site
+```
+
+Then open `http://127.0.0.1:8000/` in your browser and press play on
+a track. That address exists only inside your device; nothing is
+published. Press Ctrl+C in the terminal to stop. If someone gives you
+the address of the shelf already published on the web, just open that
+address — no command is needed.
 
 ## 4. Add a recording of your own
 
@@ -122,8 +157,21 @@ Import checks every chunk against its hash before accepting anything.
 If the file was damaged or altered on the way, the import refuses the
 bad pieces instead of silently playing wrong audio. After a successful
 import, the work is stored in that node directory, ready to serve
-to others or export again; its audio files can be opened in the
-player with the file picker.
+to others or export again. It is not yet a file the player can open:
+inside `node-data` it lives as verifiable chunks with no extension.
+To listen, turn the chunks back into playable audio files:
+
+```sh
+python3 -m cypheraudio export-audio node-data/manifest.json \
+    --root node-data --out-dir work-audio
+```
+
+This creates a `work-audio` folder with one file per chapter (plus
+each chapter's `.vtt` transcript, when there is one), checking every
+byte against its hash before writing. Open the player
+(`web/index.html`), use "Choose audio", pick a file from
+`work-audio`, and press play. This works with the origin device
+switched off: after import, nothing is fetched from outside.
 
 ## 6. Run a volunteer node
 
@@ -135,6 +183,9 @@ python3 -m cypheraudio serve --root node-data --port 8765
 ```
 
 The node serves manifests and chunks of the works in your local store.
+The address it prints is for other VOX devices to fetch works from,
+not a page for you to open and listen to — opening that address in a
+browser shows no player, and that is the correct behavior.
 It does not need an account, and it cannot make anyone accept wrong
 audio: every chunk a listener fetches is checked against its hash, so
 a faulty or dishonest node is detected, not obeyed. Press Ctrl+C to
@@ -165,13 +216,15 @@ to revisit one explanation inside a long lecture.
 To check that a work on your device is complete and unaltered:
 
 ```sh
-python3 -m cypheraudio verify node-data/manifest.json
+python3 -m cypheraudio verify node-data/manifest.json --root node-data
 ```
 
-Verification validates the manifest and recomputes the work identity
-from it. Chunk bytes are checked against their hashes whenever they
-are fetched, imported, or read from a node store, so corrupted audio
-is refused instead of played.
+With `--root node-data`, verification validates the manifest,
+recomputes the work identity, and checks every stored audio byte
+against its hash: a missing or corrupted chunk makes verification
+fail, saying what is missing. Without `--root`, only the manifest is
+checked — the command says so in its output — and the stored audio
+is not examined.
 
 ## Safety notes
 
@@ -210,9 +263,15 @@ version.
 folder. Move into it with `cd` (step 2) and repeat the command. The
 folder must contain the `cypheraudio` subfolder.
 
-**The player page opens but shows no works** — Run the demo first
-(step 3) so there is a work to show, and make sure you opened
-`web/index.html` from the same VOX folder where you ran the commands.
+**The player page opens but does not show my work** — The player does
+not read the `node-data` folder by itself; it plays the built-in demo
+or a file you choose. Run `export-audio` (step 3 or 5) to create the
+playable files in `work-audio` and pick one with "Choose audio".
+
+**The music shelf opens empty or with an error** — You probably
+double-clicked `site/index.html`, and the browser blocked the track
+list. Serve the folder to your own machine as in step 3 ("The music
+shelf") and open `http://127.0.0.1:8000/`.
 
 **Playback stops or a chapter will not start** — The chapter may not
 have finished downloading; VOX plays what is present and keeps fetching
@@ -225,7 +284,7 @@ file was damaged or changed in transit. Get a fresh copy of the bundle
 and import again. Do not try to force it; the refusal is the protection
 working.
 
-**Ingest rejects my file** — VOX reads WAV, MP3, and Ogg audio. If your
+**Ingest rejects my file** — VOX reads WAV, MP3, Ogg, and FLAC audio. If your
 recording is in another format, convert it to one of these first. If
 the error mentions rights or provenance, it is reminding you to share
 only what you have the right to share (step 4).
