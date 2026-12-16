@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#12101d">
+<meta name="theme-color" content="#f7f2e9">
 <meta name="description" content="CypherAudio VOX — conhecimento que ninguém pode calar. Ouça músicas de domínio público direto nesta página, sem conta e sem baixar nada.">
 <title>VOX — conhecimento que ninguém pode calar</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -21,10 +21,10 @@
   <div class="hero-text">
     <p class="eyebrow" data-i18n="eyebrow">Prateleira livre de música</p>
     <h1 data-i18n="slogan">conhecimento que ninguém pode calar</h1>
-    <p class="lede" data-i18n="lede">A LIV guarda os livros. O VOX fala — e agora também toca. Aperte o play e ouça aqui mesmo, nesta página: sem baixar arquivo, sem abrir outro aplicativo, sem conta.</p>
+    <p class="lede" data-i18n="lede">Escolha um autor, aperte o play e ouça aqui mesmo, nesta página — sem baixar arquivo, sem abrir outro aplicativo, sem conta.</p>
     <p class="hero-note" data-i18n="heroNote">Cada gravação desta prateleira é domínio público pleno ou CC0 — sem direito de intérprete nem de orquestra —, com fonte e licença mostradas na própria faixa.</p>
   </div>
-  <div class="hero-wave" aria-hidden="true"></div>
+  <div class="hero-rule" aria-hidden="true"><span></span></div>
 </header>
 
 <main>
@@ -34,7 +34,7 @@
       <p id="shelfCount" class="muted" role="status"></p>
     </div>
     <p id="shelfError" class="error" role="alert" hidden></p>
-    <div id="shelf" class="shelf"></div>
+    <div id="shelf"></div>
   </section>
 
   <section class="how" aria-labelledby="howTitle">
@@ -54,10 +54,6 @@
       </article>
     </div>
   </section>
-
-  <footer>
-    <p data-i18n="footer">LIV guarda, VOX fala. Nenhuma conta, nenhum rastreio: esta página não chama nenhum serviço de fora.</p>
-  </footer>
 </main>
 
 <div class="player" id="player" aria-label="Tocador">
