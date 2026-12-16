@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#171310">
+<meta name="description" content="CypherAudio VOX — conhecimento que ninguém pode calar. Tocador de áudio offline, sem conta.">
+<title>CypherAudio VOX — conhecimento que ninguém pode calar</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="hero">
+  <div class="hero-top">
+    <p class="brand" aria-label="CypherAudio VOX">VOX</p>
+    <div class="lang-toggle" role="group" aria-label="Idioma / Language">
+      <button id="langPt" type="button" class="lang-btn is-active" aria-pressed="true">PT</button>
+      <button id="langEn" type="button" class="lang-btn" aria-pressed="false">EN</button>
+    </div>
+  </div>
+  <h1 data-i18n="slogan">conhecimento que ninguém pode calar</h1>
+  <p class="sister" data-i18n="sister">LIV guarda os livros; VOX fala — para você aprender ouvindo, mesmo sem internet.</p>
+  <div class="wave" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+</header>
+
+<main>
+  <section class="card player-card" aria-labelledby="workTitle">
+    <p class="eyebrow" data-i18n="nowPlaying">Tocando agora</p>
+    <h2 id="workTitle">Demonstração VOX</h2>
+    <p id="chapterTitle" class="chapter-now"></p>
+
+    <div class="seek-row">
+      <span id="currentTime" class="time" aria-label="Tempo atual">0:00</span>
+      <input id="seekBar" type="range" min="0" max="1000" value="0" step="1"
+             aria-label="Posição na obra">
+      <span id="totalTime" class="time" aria-label="Duração total">0:00</span>
+    </div>
+
+    <div class="controls">
+      <button id="prevChapterBtn" type="button" class="ctl" aria-label="Capítulo anterior">&#9198;</button>
+      <button id="backBtn" type="button" class="ctl ctl-text" aria-label="Voltar 15 segundos">-15s</button>
+      <button id="playBtn" type="button" class="play" aria-label="Tocar" aria-pressed="false">&#9654;</button>
+      <button id="forwardBtn" type="button" class="ctl ctl-text" aria-label="Avançar 30 segundos">+30s</button>
+      <button id="nextChapterBtn" type="button" class="ctl" aria-label="Próximo capítulo">&#9197;</button>
+    </div>
+
+    <div class="row wrap">
+      <label class="speed-label" for="speedSelect" data-i18n="speed">Velocidade</label>
+      <select id="speedSelect" aria-label="Velocidade de reprodução">
+        <option value="0.5">0.5x</option>
+        <option value="0.75">0.75x</option>
+        <option value="1" selected>1x</option>
+        <option value="1.25">1.25x</option>
+        <option value="1.5">1.5x</option>
+        <option value="1.75">1.75x</option>
+        <option value="2">2x</option>
+        <option value="2.5">2.5x</option>
+        <option value="3">3x</option>
+      </select>
+      <button id="bookmarkBtn" type="button" class="btn" aria-label="Marcar este ponto">&#9733; <span data-i18n="bookmark">Marcar ponto</span></button>
+    </div>
+
+    <p id="status" class="status" role="status" aria-live="polite"></p>
+    <p class="hint" data-i18n="shortcuts">Teclado: espaço toca/pausa · setas &#8592; &#8594; voltam/avançam · setas &#8593; &#8595; mudam a velocidade.</p>
+    <audio id="audioEl" preload="metadata"></audio>
+  </section>
+
+  <section class="card" aria-labelledby="openTitle">
+    <h2 id="openTitle" data-i18n="openTitle">Ouvir um arquivo seu</h2>
+    <p data-i18n="openText">Escolha um áudio do aparelho. Ele fica no aparelho: nada é enviado, nenhuma conta é pedida, e funciona sem internet.</p>
+    <div class="row wrap">
+      <label class="btn file-btn" for="audioFile" data-i18n="chooseAudio">Escolher áudio</label>
+      <input id="audioFile" class="visually-hidden" type="file" accept="audio/*,.mp3,.ogg,.oga,.wav,.m4a,.opus,.flac" aria-label="Escolher arquivo de áudio">
+      <label class="btn file-btn secondary" for="transcriptFile" data-i18n="chooseTranscript">Transcrição (.vtt, opcional)</label>
+      <input id="transcriptFile" class="visually-hidden" type="file" accept=".vtt,.srt,text/vtt" aria-label="Escolher arquivo de transcrição">
+      <button id="demoBtn" type="button" class="btn secondary" data-i18n="demo">Ouvir a demonstração</button>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="chaptersTitle">
+    <h2 id="chaptersTitle" data-i18n="chapters">Capítulos</h2>
+    <ol id="chapterList" class="chapter-list"></ol>
+  </section>
+
+  <section class="card" aria-labelledby="bookmarksTitle">
+    <h2 id="bookmarksTitle" data-i18n="bookmarks">Pontos marcados</h2>
+    <p id="bookmarkEmpty" class="muted" data-i18n="bookmarkEmpty">Nenhum ponto marcado ainda. Toque em “Marcar ponto” para voltar a um trecho.</p>
+    <ul id="bookmarkList" class="bookmark-list"></ul>
+  </section>
+
+  <section class="card" aria-labelledby="transcriptTitle">
+    <h2 id="transcriptTitle" data-i18n="transcript">Transcrição</h2>
+    <p class="muted" data-i18n="transcriptHint">Busque uma palavra e toque no trecho para ir direto àquele minuto.</p>
+    <input id="transcriptSearch" type="search" autocomplete="off"
+           aria-label="Buscar na transcrição" placeholder="Buscar na transcrição…">
+    <p id="transcriptCount" class="muted" role="status" aria-live="polite"></p>
+    <ol id="transcriptList" class="transcript-list"></ol>
+  </section>
+
+  <footer>
+    <p data-i18n="footer">VOX funciona offline e guarda sua posição só neste aparelho. LIV guarda, VOX fala.</p>
+  </footer>
+</main>
+<script src="app.js"></script>
+</body>
+</html>

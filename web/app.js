@@ -1,0 +1,640 @@
+"use strict";
+/* CypherAudio VOX — offline player. Vanilla JS, no dependencies, no network.
+   Works from a local file: demo tones are generated with WebAudio, a chosen
+   audio file plays from the device, and position/bookmarks stay in
+   localStorage on this device only. */
+
+var STRINGS = {
+  pt: {
+    slogan: "conhecimento que ninguém pode calar",
+    sister: "LIV guarda os livros; VOX fala — para você aprender ouvindo, mesmo sem internet.",
+    nowPlaying: "Tocando agora", speed: "Velocidade", bookmark: "Marcar ponto",
+    shortcuts: "Teclado: espaço toca/pausa · setas ← → voltam/avançam · setas ↑ ↓ mudam a velocidade.",
+    openTitle: "Ouvir um arquivo seu",
+    openText: "Escolha um áudio do aparelho. Ele fica no aparelho: nada é enviado, nenhuma conta é pedida, e funciona sem internet.",
+    chooseAudio: "Escolher áudio", chooseTranscript: "Transcrição (.vtt, opcional)",
+    demo: "Ouvir a demonstração", chapters: "Capítulos", bookmarks: "Pontos marcados",
+    bookmarkEmpty: "Nenhum ponto marcado ainda. Toque em “Marcar ponto” para voltar a um trecho.",
+    transcript: "Transcrição",
+    transcriptHint: "Busque uma palavra e toque no trecho para ir direto àquele minuto.",
+    footer: "VOX funciona offline e guarda sua posição só neste aparelho. LIV guarda, VOX fala.",
+    demoTitle: "Demonstração VOX", fileChapter: "Arquivo inteiro",
+    play: "Tocar", pause: "Pausar", prev: "Capítulo anterior", next: "Próximo capítulo",
+    back: "Voltar 15 segundos", forward: "Avançar 30 segundos",
+    seek: "Posição na obra", speedLabel: "Velocidade de reprodução",
+    bookmarkLabel: "Marcar este ponto", chapterWord: "Capítulo",
+    searchLabel: "Buscar na transcrição", searchPlaceholder: "Buscar na transcrição…",
+    audioLabel: "Escolher arquivo de áudio", transcriptLabel: "Escolher arquivo de transcrição",
+    currentTime: "Tempo atual", totalTime: "Duração total",
+    resumed: "Continuando de onde você parou: ",
+    saved: "Ponto marcado em ", removed: "Ponto removido.",
+    demoReady: "Demonstração pronta: toque no botão grande para ouvir os capítulos de tons.",
+    fileReady: "Arquivo pronto: ", transcriptReady: "Transcrição carregada com ",
+    cuesWord: " trechos.", pendingTranscript: " Ela será usada no próximo áudio que você escolher.", noCues: "Nenhum trecho encontrado para essa busca.",
+    cuesFound: " trecho(s) encontrado(s). Toque para ir ao minuto.",
+    noTranscript: "Sem transcrição para esta obra. Você pode escolher um arquivo .vtt acima.",
+    ended: "Fim da obra. Obrigado por ouvir.",
+    deleteBookmark: "Remover ponto marcado em ", goTo: "Ir para ",
+    chapterOf: " de "
+  },
+  en: {
+    slogan: "knowledge no one can silence",
+    sister: "LIV keeps the books; VOX speaks them — so you can learn by listening, even offline.",
+    nowPlaying: "Now playing", speed: "Speed", bookmark: "Bookmark",
+    shortcuts: "Keyboard: space plays/pauses · ← → arrows skip · ↑ ↓ arrows change speed.",
+    openTitle: "Listen to your own file",
+    openText: "Pick an audio file from this device. It stays on the device: nothing is sent, no account is asked, and it works without internet.",
+    chooseAudio: "Choose audio", chooseTranscript: "Transcript (.vtt, optional)",
+    demo: "Play the demo", chapters: "Chapters", bookmarks: "Bookmarks",
+    bookmarkEmpty: "No bookmarks yet. Tap “Bookmark” to return to a passage.",
+    transcript: "Transcript",
+    transcriptHint: "Search for a word and tap a passage to jump straight to that minute.",
+    footer: "VOX works offline and keeps your position only on this device. LIV keeps, VOX speaks.",
+    demoTitle: "VOX demo", fileChapter: "Whole file",
+    play: "Play", pause: "Pause", prev: "Previous chapter", next: "Next chapter",
+    back: "Back 15 seconds", forward: "Forward 30 seconds",
+    seek: "Position in the work", speedLabel: "Playback speed",
+    bookmarkLabel: "Bookmark this point", chapterWord: "Chapter",
+    searchLabel: "Search the transcript", searchPlaceholder: "Search the transcript…",
+    audioLabel: "Choose an audio file", transcriptLabel: "Choose a transcript file",
+    currentTime: "Current time", totalTime: "Total duration",
+    resumed: "Resuming where you left off: ",
+    saved: "Bookmarked at ", removed: "Bookmark removed.",
+    demoReady: "Demo ready: tap the big button to hear the tone chapters.",
+    fileReady: "File ready: ", transcriptReady: "Transcript loaded with ",
+    cuesWord: " passages.", pendingTranscript: " It will be used with the next audio file you choose.", noCues: "No passage matches that search.",
+    cuesFound: " passage(s) found. Tap to jump to that minute.",
+    noTranscript: "No transcript for this work. You can choose a .vtt file above.",
+    ended: "End of the work. Thanks for listening.",
+    deleteBookmark: "Remove bookmark at ", goTo: "Go to ",
+    chapterOf: " of "
+  }
+};
+
+/* Demo work: gentle generated tones, one pitch per chapter, so anyone can
+   try every control with no files at all. Nothing is downloaded. */
+var DEMO_CHAPTERS = [
+  { seconds: 45, freq: 220.00,
+    pt: "Por que ouvir", en: "Why listen" },
+  { seconds: 60, freq: 261.63,
+    pt: "Conhecimento que viaja de aparelho em aparelho", en: "Knowledge that travels device to device" },
+  { seconds: 60, freq: 329.63,
+    pt: "Sem conta, sem servidor, sem pressa", en: "No account, no server, no hurry" },
+  { seconds: 45, freq: 392.00,
+    pt: "LIV guarda, VOX fala", en: "LIV keeps, VOX speaks" }
+];
+var DEMO_CUES = [
+  { start: 0,   pt: "Bem-vindo ao VOX: conhecimento que ninguém pode calar.",
+                 en: "Welcome to VOX: knowledge no one can silence." },
+  { start: 15,  pt: "Ouvir é aprender enquanto a vida acontece: no ônibus, na cozinha, no trabalho.",
+                 en: "Listening is learning while life happens: on the bus, in the kitchen, at work." },
+  { start: 30,  pt: "Cada capítulo é um arquivo pequeno, que continua de onde parou.",
+                 en: "Each chapter is a small file that resumes where it stopped." },
+  { start: 45,  pt: "Uma obra pode passar de aparelho em aparelho, sem depender de um servidor.",
+                 en: "A work can pass from device to device, without depending on a server." },
+  { start: 75,  pt: "Quem guarda um capítulo ajuda outra pessoa a ouvir.",
+                 en: "Whoever keeps a chapter helps someone else listen." },
+  { start: 105, pt: "Nenhuma conta é pedida. Sua posição fica só neste aparelho.",
+                 en: "No account is asked. Your position stays only on this device." },
+  { start: 135, pt: "Busque uma palavra na transcrição e vá direto àquele minuto.",
+                 en: "Search a word in the transcript and jump straight to that minute." },
+  { start: 165, pt: "LIV guarda os livros. VOX fala. O conhecimento continua.",
+                 en: "LIV keeps the books. VOX speaks. The knowledge goes on." }
+];
+
+function $(id) { return document.getElementById(id); }
+var els = {};
+["playBtn","seekBar","speedSelect","chapterList","transcriptList","transcriptSearch",
+ "transcriptCount","audioFile","transcriptFile","demoBtn","bookmarkBtn","bookmarkList",
+ "bookmarkEmpty","currentTime","totalTime","workTitle","chapterTitle","status",
+ "langPt","langEn","prevChapterBtn","nextChapterBtn","backBtn","forwardBtn","audioEl"
+].forEach(function (id) { els[id] = $(id); });
+
+var state = {
+  lang: "pt", mode: "demo", workId: "demo-vox", workTitle: "",
+  chapters: [], cues: [], playing: false, speed: 1,
+  demoPosition: 0, demoLastTick: 0, rafId: 0, seeking: false,
+  audioCtx: null, osc: null, oscGain: null, oscFreq: 0,
+  fileUrl: "", bookmarks: [], lastSave: 0
+};
+
+function t(key) { return STRINGS[state.lang][key] || key; }
+function fmt(sec) {
+  if (!isFinite(sec) || sec < 0) sec = 0;
+  sec = Math.floor(sec);
+  var h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+  var mm = h > 0 && m < 10 ? "0" + m : String(m);
+  var ss = s < 10 ? "0" + s : String(s);
+  return (h > 0 ? h + ":" : "") + mm + ":" + ss;
+}
+function totalDuration() {
+  if (state.mode === "file") {
+    var d = els.audioEl.duration;
+    return isFinite(d) ? d : 0;
+  }
+  return state.chapters.reduce(function (sum, c) { return sum + c.seconds; }, 0);
+}
+function chapterStarts() {
+  var starts = [], at = 0;
+  state.chapters.forEach(function (c) { starts.push(at); at += c.seconds; });
+  return starts;
+}
+function chapterAt(position) {
+  var starts = chapterStarts(), idx = 0;
+  for (var i = 0; i < starts.length; i++) if (position >= starts[i]) idx = i;
+  return idx;
+}
+function getPosition() {
+  return state.mode === "file" ? (els.audioEl.currentTime || 0) : state.demoPosition;
+}
+function clampPosition(p) {
+  var total = totalDuration();
+  if (p < 0) p = 0;
+  if (total > 0 && p > total) p = total;
+  return p;
+}
+
+/* ---------- resume position + bookmarks (localStorage, per work) ---------- */
+function resumeKey() { return "vox:resume:" + state.workId; }
+function bookmarkKey() { return "vox:bookmarks:" + state.workId; }
+function saveResume(force) {
+  var now = Date.now();
+  if (!force && now - state.lastSave < 2000) return;
+  state.lastSave = now;
+  try {
+    localStorage.setItem(resumeKey(), JSON.stringify({
+      position: getPosition(), speed: state.speed, updated: now
+    }));
+  } catch (e) { /* storage unavailable: playback still works */ }
+}
+function loadResume() {
+  try {
+    var raw = localStorage.getItem(resumeKey());
+    return raw ? JSON.parse(raw) : null;
+  } catch (e) { return null; }
+}
+function saveBookmarks() {
+  try { localStorage.setItem(bookmarkKey(), JSON.stringify(state.bookmarks)); }
+  catch (e) { /* ignore */ }
+}
+function loadBookmarks() {
+  try {
+    var raw = localStorage.getItem(bookmarkKey());
+    state.bookmarks = raw ? JSON.parse(raw) : [];
+    if (!Array.isArray(state.bookmarks)) state.bookmarks = [];
+  } catch (e) { state.bookmarks = []; }
+}
+
+/* ---------- demo tone engine (WebAudio oscillator) ---------- */
+function ensureAudioCtx() {
+  if (!state.audioCtx) {
+    var Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return null;
+    state.audioCtx = new Ctx();
+    state.oscGain = state.audioCtx.createGain();
+    state.oscGain.gain.value = 0;
+    state.oscGain.connect(state.audioCtx.destination);
+  }
+  if (state.audioCtx.state === "suspended") state.audioCtx.resume();
+  return state.audioCtx;
+}
+function startTone(freq) {
+  var ctx = ensureAudioCtx();
+  if (!ctx) return;
+  stopTone(true);
+  var osc = ctx.createOscillator();
+  osc.type = "sine";
+  osc.frequency.value = freq;
+  var harm = ctx.createOscillator();
+  harm.type = "triangle";
+  harm.frequency.value = freq * 2;
+  var harmGain = ctx.createGain();
+  harmGain.gain.value = 0.25;
+  osc.connect(state.oscGain);
+  harm.connect(harmGain);
+  harmGain.connect(state.oscGain);
+  osc.start(); harm.start();
+  state.osc = { osc: osc, harm: harm };
+  state.oscFreq = freq;
+  var now = ctx.currentTime;
+  state.oscGain.gain.cancelScheduledValues(now);
+  state.oscGain.gain.setTargetAtTime(0.07, now, 0.08);
+}
+function stopTone(immediate) {
+  if (!state.osc || !state.audioCtx) { state.osc = null; return; }
+  var ctx = state.audioCtx, pair = state.osc;
+  state.osc = null; state.oscFreq = 0;
+  var now = ctx.currentTime;
+  state.oscGain.gain.cancelScheduledValues(now);
+  state.oscGain.gain.setTargetAtTime(0, now, immediate ? 0.01 : 0.06);
+  window.setTimeout(function () {
+    try { pair.osc.stop(); } catch (e) {}
+    try { pair.harm.stop(); } catch (e) {}
+  }, immediate ? 60 : 250);
+}
+function syncToneToChapter() {
+  if (state.mode !== "demo" || !state.playing) return;
+  var ch = state.chapters[chapterAt(state.demoPosition)];
+  if (ch && ch.freq !== state.oscFreq) startTone(ch.freq);
+}
+function demoTick(nowMs) {
+  if (!state.playing || state.mode !== "demo") return;
+  var dt = Math.min(0.25, (nowMs - state.demoLastTick) / 1000 || 0);
+  state.demoLastTick = nowMs;
+  state.demoPosition = clampPosition(state.demoPosition + dt * state.speed);
+  syncToneToChapter();
+  renderProgress();
+  saveResume(false);
+  if (state.demoPosition >= totalDuration() && totalDuration() > 0) {
+    pause(); setStatus(t("ended")); return;
+  }
+  state.rafId = window.requestAnimationFrame(demoTick);
+}
+
+/* ---------- transport ---------- */
+function play() {
+  if (getPosition() >= totalDuration() && totalDuration() > 0) setPosition(0);
+  state.playing = true;
+  if (state.mode === "file") {
+    els.audioEl.playbackRate = state.speed;
+    var p = els.audioEl.play();
+    if (p && p.catch) p.catch(function () { state.playing = false; renderPlay(); });
+  } else {
+    var ch = state.chapters[chapterAt(state.demoPosition)];
+    if (ch) startTone(ch.freq);
+    state.demoLastTick = performance.now();
+    cancelAnimationFrame(state.rafId);
+    state.rafId = window.requestAnimationFrame(demoTick);
+  }
+  renderPlay();
+}
+function pause() {
+  state.playing = false;
+  if (state.mode === "file") els.audioEl.pause();
+  else { stopTone(false); cancelAnimationFrame(state.rafId); }
+  saveResume(true);
+  renderPlay();
+}
+function togglePlay() { state.playing ? pause() : play(); }
+function setPosition(p) {
+  p = clampPosition(p);
+  if (state.mode === "file") {
+    try { els.audioEl.currentTime = p; } catch (e) {}
+  } else {
+    state.demoPosition = p;
+    syncToneToChapter();
+  }
+  renderProgress();
+  saveResume(true);
+}
+function skip(delta) { setPosition(getPosition() + delta); }
+function goChapter(idx) {
+  var starts = chapterStarts();
+  if (idx < 0) idx = 0;
+  if (idx >= starts.length) idx = starts.length - 1;
+  if (starts.length) setPosition(starts[idx] + 0.01);
+}
+function setSpeed(v) {
+  state.speed = v;
+  els.speedSelect.value = String(v);
+  if (state.mode === "file") els.audioEl.playbackRate = v;
+  saveResume(true);
+}
+function setStatus(msg) { els.status.textContent = msg || ""; }
+
+/* ---------- rendering ---------- */
+function renderPlay() {
+  els.playBtn.innerHTML = state.playing ? "&#10074;&#10074;" : "&#9654;";
+  els.playBtn.setAttribute("aria-label", state.playing ? t("pause") : t("play"));
+  els.playBtn.setAttribute("aria-pressed", state.playing ? "true" : "false");
+  document.body.classList.toggle("playing", state.playing);
+}
+function renderProgress() {
+  var pos = getPosition(), total = totalDuration();
+  els.currentTime.textContent = fmt(pos);
+  els.totalTime.textContent = fmt(total);
+  if (!state.seeking && total > 0) {
+    els.seekBar.value = String(Math.round((pos / total) * 1000));
+  }
+  var idx = chapterAt(pos), ch = state.chapters[idx];
+  if (ch) {
+    els.chapterTitle.textContent = t("chapterWord") + " " + (idx + 1) +
+      t("chapterOf") + state.chapters.length + " — " + chapterTitle(ch);
+  }
+  var items = els.chapterList.children;
+  for (var i = 0; i < items.length; i++) {
+    var btn = items[i].firstChild;
+    if (btn) btn.classList.toggle("is-current", i === idx);
+  }
+  markCurrentCue(pos);
+}
+function chapterTitle(ch) {
+  if (state.mode === "demo") return ch[state.lang] || ch.pt;
+  return t("fileChapter");
+}
+function renderChapters() {
+  els.chapterList.innerHTML = "";
+  var starts = chapterStarts();
+  state.chapters.forEach(function (ch, i) {
+    var li = document.createElement("li");
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "chapter-btn";
+    btn.setAttribute("aria-label", t("chapterWord") + " " + (i + 1) + ": " +
+      chapterTitle(ch) + ", " + fmt(ch.seconds));
+    btn.innerHTML = "";
+    var num = document.createElement("span"); num.className = "num"; num.textContent = String(i + 1);
+    var title = document.createElement("span"); title.className = "title"; title.textContent = chapterTitle(ch);
+    var dur = document.createElement("span"); dur.className = "dur"; dur.textContent = fmt(ch.seconds);
+    btn.appendChild(num); btn.appendChild(title); btn.appendChild(dur);
+    btn.addEventListener("click", function () { goChapter(i); if (!state.playing) play(); });
+    li.appendChild(btn);
+    els.chapterList.appendChild(li);
+    void starts;
+  });
+  renderProgress();
+}
+function renderBookmarks() {
+  els.bookmarkList.innerHTML = "";
+  els.bookmarkEmpty.style.display = state.bookmarks.length ? "none" : "";
+  state.bookmarks.slice().sort(function (a, b) { return a - b; }).forEach(function (pos) {
+    var li = document.createElement("li");
+    li.className = "bookmark-row";
+    var jump = document.createElement("button");
+    jump.type = "button"; jump.className = "bookmark-jump";
+    jump.setAttribute("aria-label", t("goTo") + fmt(pos));
+    var star = document.createElement("span"); star.textContent = "★";
+    var label = document.createElement("span"); label.textContent = fmt(pos);
+    jump.appendChild(star); jump.appendChild(label);
+    jump.addEventListener("click", function () { setPosition(pos); if (!state.playing) play(); });
+    var del = document.createElement("button");
+    del.type = "button"; del.className = "bookmark-del"; del.textContent = "×";
+    del.setAttribute("aria-label", t("deleteBookmark") + fmt(pos));
+    del.addEventListener("click", function () {
+      state.bookmarks = state.bookmarks.filter(function (b) { return b !== pos; });
+      saveBookmarks(); renderBookmarks(); setStatus(t("removed"));
+    });
+    li.appendChild(jump); li.appendChild(del);
+    els.bookmarkList.appendChild(li);
+  });
+}
+function cueText(cue) {
+  if (cue.pt || cue.en) return cue[state.lang] || cue.pt || cue.en;
+  return cue.text || "";
+}
+function escapeHtml(s) {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+function renderTranscript() {
+  var query = els.transcriptSearch.value.trim().toLowerCase();
+  els.transcriptList.innerHTML = "";
+  if (!state.cues.length) {
+    els.transcriptCount.textContent = t("noTranscript");
+    return;
+  }
+  var shown = 0;
+  state.cues.forEach(function (cue, i) {
+    var text = cueText(cue);
+    if (query && text.toLowerCase().indexOf(query) === -1) return;
+    shown++;
+    var li = document.createElement("li");
+    var btn = document.createElement("button");
+    btn.type = "button"; btn.className = "cue"; btn.dataset.cueIndex = String(i);
+    btn.setAttribute("aria-label", t("goTo") + fmt(cue.start) + " — " + text);
+    var at = document.createElement("span"); at.className = "at"; at.textContent = fmt(cue.start);
+    var body = document.createElement("span");
+    if (query) {
+      var lower = text.toLowerCase(), atIdx = lower.indexOf(query);
+      body.innerHTML = escapeHtml(text.slice(0, atIdx)) + "<mark>" +
+        escapeHtml(text.slice(atIdx, atIdx + query.length)) + "</mark>" +
+        escapeHtml(text.slice(atIdx + query.length));
+    } else {
+      body.textContent = text;
+    }
+    btn.appendChild(at); btn.appendChild(body);
+    btn.addEventListener("click", function () {
+      setPosition(cue.start + 0.01);
+      if (!state.playing) play();
+    });
+    li.appendChild(btn);
+    els.transcriptList.appendChild(li);
+  });
+  els.transcriptCount.textContent = query
+    ? (shown ? shown + t("cuesFound") : t("noCues")) : "";
+  markCurrentCue(getPosition());
+}
+function markCurrentCue(pos) {
+  var current = -1;
+  state.cues.forEach(function (cue, i) { if (pos >= cue.start) current = i; });
+  var nodes = els.transcriptList.querySelectorAll(".cue");
+  nodes.forEach(function (node) {
+    node.classList.toggle("is-current", Number(node.dataset.cueIndex) === current);
+  });
+}
+
+/* ---------- transcript parsing (WebVTT / SRT, local file only) ---------- */
+function parseTimestamp(s) {
+  var parts = s.trim().replace(",", ".").split(":");
+  var sec = 0;
+  parts.forEach(function (p) { sec = sec * 60 + parseFloat(p || "0"); });
+  return isFinite(sec) ? sec : 0;
+}
+function parseTranscript(text) {
+  var cues = [], blocks = text.replace(/\r\n/g, "\n").split(/\n\n+/);
+  blocks.forEach(function (block) {
+    var lines = block.split("\n").filter(function (l) { return l.trim() !== ""; });
+    var timeIdx = -1;
+    for (var i = 0; i < lines.length; i++) {
+      if (lines[i].indexOf("-->") !== -1) { timeIdx = i; break; }
+    }
+    if (timeIdx === -1) return;
+    var range = lines[timeIdx].split("-->");
+    var start = parseTimestamp(range[0]);
+    var end = range[1] ? parseTimestamp(range[1].trim().split(/\s+/)[0]) : start;
+    var body = lines.slice(timeIdx + 1).join(" ")
+      .replace(/<[^>]*>/g, "").trim();
+    if (body) cues.push({ start: start, end: end, text: body });
+  });
+  return cues.sort(function (a, b) { return a.start - b.start; });
+}
+
+/* ---------- loading works ---------- */
+function applyResume() {
+  var saved = loadResume();
+  if (saved && typeof saved.speed === "number" && saved.speed > 0) {
+    setSpeed(saved.speed);
+  }
+  if (saved && saved.position > 5 && saved.position < totalDuration() - 2) {
+    setPosition(saved.position);
+    setStatus(t("resumed") + fmt(saved.position) + ".");
+    return true;
+  }
+  setPosition(0);
+  return false;
+}
+function loadDemo(announce) {
+  pause();
+  state.mode = "demo";
+  state.workId = "demo-vox";
+  state.chapters = DEMO_CHAPTERS.slice();
+  state.cues = DEMO_CUES.slice();
+  els.workTitle.textContent = t("demoTitle");
+  loadBookmarks();
+  renderChapters(); renderBookmarks(); renderTranscript();
+  var resumed = applyResume();
+  if (announce && !resumed) setStatus(t("demoReady"));
+  renderProgress();
+}
+function fileWorkId(file) {
+  return "file:" + file.name + ":" + file.size + ":" + (file.lastModified || 0);
+}
+function loadAudioFile(file) {
+  if (!file) return;
+  pause();
+  if (state.fileUrl) URL.revokeObjectURL(state.fileUrl);
+  state.mode = "file";
+  state.workId = fileWorkId(file);
+  state.fileUrl = URL.createObjectURL(file);
+  state.chapters = [{ seconds: 0 }];
+  if (state.cues === DEMO_CUES || state.workId === "demo-vox") state.cues = [];
+  state.cues = state.pendingCues || [];
+  state.pendingCues = null;
+  els.workTitle.textContent = file.name.replace(/\.[^.]+$/, "");
+  els.audioEl.src = state.fileUrl;
+  loadBookmarks();
+  renderChapters(); renderBookmarks(); renderTranscript();
+  setStatus(t("fileReady") + file.name + ".");
+}
+els.audioEl.addEventListener("loadedmetadata", function () {
+  if (state.mode !== "file") return;
+  state.chapters = [{ seconds: els.audioEl.duration || 0 }];
+  renderChapters();
+  applyResume();
+  renderProgress();
+});
+els.audioEl.addEventListener("timeupdate", function () {
+  if (state.mode !== "file") return;
+  renderProgress();
+  saveResume(false);
+});
+els.audioEl.addEventListener("ended", function () {
+  state.playing = false; renderPlay(); setStatus(t("ended")); saveResume(true);
+});
+
+/* ---------- language ---------- */
+function applyLanguage(lang) {
+  state.lang = lang === "en" ? "en" : "pt";
+  document.documentElement.lang = state.lang === "en" ? "en" : "pt-BR";
+  document.querySelectorAll("[data-i18n]").forEach(function (node) {
+    node.textContent = t(node.getAttribute("data-i18n"));
+  });
+  els.langPt.classList.toggle("is-active", state.lang === "pt");
+  els.langEn.classList.toggle("is-active", state.lang === "en");
+  els.langPt.setAttribute("aria-pressed", state.lang === "pt" ? "true" : "false");
+  els.langEn.setAttribute("aria-pressed", state.lang === "en" ? "true" : "false");
+  els.seekBar.setAttribute("aria-label", t("seek"));
+  els.speedSelect.setAttribute("aria-label", t("speedLabel"));
+  els.bookmarkBtn.setAttribute("aria-label", t("bookmarkLabel"));
+  els.prevChapterBtn.setAttribute("aria-label", t("prev"));
+  els.nextChapterBtn.setAttribute("aria-label", t("next"));
+  els.backBtn.setAttribute("aria-label", t("back"));
+  els.forwardBtn.setAttribute("aria-label", t("forward"));
+  els.transcriptSearch.setAttribute("aria-label", t("searchLabel"));
+  els.transcriptSearch.placeholder = t("searchPlaceholder");
+  els.audioFile.setAttribute("aria-label", t("audioLabel"));
+  els.transcriptFile.setAttribute("aria-label", t("transcriptLabel"));
+  els.currentTime.setAttribute("aria-label", t("currentTime"));
+  els.totalTime.setAttribute("aria-label", t("totalTime"));
+  if (state.mode === "demo") els.workTitle.textContent = t("demoTitle");
+  try { localStorage.setItem("vox:lang", state.lang); } catch (e) {}
+  renderPlay(); renderChapters(); renderBookmarks(); renderTranscript();
+}
+
+/* ---------- events ---------- */
+els.playBtn.addEventListener("click", togglePlay);
+els.backBtn.addEventListener("click", function () { skip(-15); });
+els.forwardBtn.addEventListener("click", function () { skip(30); });
+els.prevChapterBtn.addEventListener("click", function () {
+  var starts = chapterStarts(), pos = getPosition(), idx = chapterAt(pos);
+  if (pos - starts[idx] > 3) goChapter(idx); else goChapter(idx - 1);
+});
+els.nextChapterBtn.addEventListener("click", function () {
+  goChapter(chapterAt(getPosition()) + 1);
+});
+els.speedSelect.addEventListener("change", function () {
+  setSpeed(parseFloat(els.speedSelect.value) || 1);
+});
+els.seekBar.addEventListener("input", function () {
+  state.seeking = true;
+  var total = totalDuration();
+  if (total > 0) els.currentTime.textContent = fmt((Number(els.seekBar.value) / 1000) * total);
+});
+els.seekBar.addEventListener("change", function () {
+  var total = totalDuration();
+  state.seeking = false;
+  if (total > 0) setPosition((Number(els.seekBar.value) / 1000) * total);
+});
+els.bookmarkBtn.addEventListener("click", function () {
+  var pos = Math.round(getPosition() * 10) / 10;
+  if (state.bookmarks.indexOf(pos) === -1) state.bookmarks.push(pos);
+  saveBookmarks(); renderBookmarks();
+  setStatus(t("saved") + fmt(pos) + ".");
+});
+els.transcriptSearch.addEventListener("input", renderTranscript);
+els.audioFile.addEventListener("change", function () {
+  loadAudioFile(els.audioFile.files && els.audioFile.files[0]);
+});
+els.transcriptFile.addEventListener("change", function () {
+  var file = els.transcriptFile.files && els.transcriptFile.files[0];
+  if (!file) return;
+  var reader = new FileReader();
+  reader.onload = function () {
+    var cues = parseTranscript(String(reader.result || ""));
+    if (state.mode === "file") state.cues = cues; else state.pendingCues = cues;
+    if (state.mode === "file") renderTranscript();
+    setStatus(t("transcriptReady") + cues.length + t("cuesWord") +
+      (state.mode === "file" ? "" : t("pendingTranscript")));
+  };
+  reader.readAsText(file);
+});
+els.demoBtn.addEventListener("click", function () { loadDemo(true); });
+els.langPt.addEventListener("click", function () { applyLanguage("pt"); });
+els.langEn.addEventListener("click", function () { applyLanguage("en"); });
+document.addEventListener("keydown", function (event) {
+  var target = event.target;
+  var tag = target && target.tagName ? target.tagName.toLowerCase() : "";
+  if (tag === "input" || tag === "select" || tag === "textarea") return;
+  if (event.key === " " && tag !== "button" && tag !== "a") {
+    event.preventDefault(); togglePlay();
+  } else if (event.key === "ArrowLeft") {
+    event.preventDefault(); skip(event.shiftKey ? -30 : -10);
+  } else if (event.key === "ArrowRight") {
+    event.preventDefault(); skip(event.shiftKey ? 30 : 10);
+  } else if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+    event.preventDefault();
+    var options = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3];
+    var i = options.indexOf(state.speed);
+    i = event.key === "ArrowUp" ? Math.min(options.length - 1, i + 1) : Math.max(0, i - 1);
+    setSpeed(options[i]);
+  }
+});
+window.addEventListener("beforeunload", function () { saveResume(true); });
+document.addEventListener("visibilitychange", function () {
+  if (document.hidden) saveResume(true);
+});
+
+/* Installable/offline when served over the web; skipped for local files,
+   where the five files already sit on the device. */
+if ("serviceWorker" in navigator && window.location.protocol !== "file:") {
+  window.addEventListener("load", function () {
+    navigator.serviceWorker.register("sw.js").catch(function () {});
+  });
+}
+
+/* ---------- start ---------- */
+var savedLang = "pt";
+try { savedLang = localStorage.getItem("vox:lang") || "pt"; } catch (e) {}
+state.lang = savedLang === "en" ? "en" : "pt";
+loadDemo(false);
+applyLanguage(state.lang);
+if (!els.status.textContent) setStatus(t("demoReady"));

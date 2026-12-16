@@ -1,0 +1,191 @@
+# CypherAudio — VOX
+
+**Conhecimento que ninguém pode calar.**
+**Knowledge no one can silence.**
+
+VOX é curto de propósito. *Vox* é "voz" em latim, e é o tipo de apelido
+que as pessoas realmente falam em voz alta — três letras, uma sílaba,
+nenhuma explicação necessária depois que você ouve uma vez. O VOX é o
+projeto irmão da CypherLibrary, cujo apelido é LIV: **a LIV guarda os
+livros, o VOX fala os livros.** A LIV protege o conhecimento escrito
+para que ele não seja apagado; o VOX carrega o conhecimento falado para
+que ele não seja calado — aulas, leituras, cursos e explicações que você
+pode ouvir enquanto suas mãos e seus olhos estão ocupados com o resto
+da vida.
+
+> **Estado: software em construção, caminhando para a v1.0.** Os módulos
+> centrais estão chegando agora; as fatias de verificação (passe
+> adversarial, aceitação de uso humano, clientes rigorosos ocultos,
+> empacotamento de lançamento) ainda estão por vir. O denominador
+> completo da v1.0 está listado abaixo e em
+> [`docs/spec-v1.md`](docs/spec-v1.md), que é a fonte da verdade sobre o
+> que este projeto afirma. Nada aqui deve ser lido como um sistema
+> pronto, auditado ou amplamente adotado.
+
+## Por que o VOX existe
+
+O acesso ao conhecimento não é igual. Onde a conexão é cara, o celular
+é barato e tem pouco armazenamento, e ler texto longo numa tela pequena
+é uma barreira, o áudio costuma ser o caminho que realmente funciona:
+você aprende cozinhando, limpando, no transporte ou trabalhando. O VOX é
+desenhado para essa realidade primeiro:
+
+- **Celular barato primeiro.** Arquivos pequenos, orçamentos baixos de
+  memória e armazenamento, telas simples. Alcance acima de recursos.
+- **Offline de verdade.** As obras tocam sem nenhuma conexão; a
+  sincronização acontece quando há rede, nunca como condição de uso.
+- **Sem conta obrigatória.** Sem cadastro, sem telemetria, nada para
+  registrar antes de você poder ouvir.
+- **Pedaços pequenos e retomáveis.** O áudio se replica **por
+  capítulo**, em blocos pequenos e verificáveis, para que um link fraco
+  ou um download interrompido nunca signifique começar do zero.
+- **Áudio em português é caminho de primeira classe**, não um remendo:
+  ouvir na sua própria língua, enquanto faz outra coisa, é um caminho
+  principal.
+- **De celular para celular.** As obras podem passar de aparelho para
+  aparelho em pacotes (bundles), sem depender de um servidor estar no
+  ar — ou permitido.
+
+## Como funciona
+
+- **Obras identificadas por hash.** Cada obra e cada capítulo é
+  identificado por um hash SHA-256 do seu conteúdo (um manifesto em
+  JSON canônico), não por onde ele está hospedado. Se os bytes mudam, a
+  identidade muda, e você percebe.
+- **Blocos verificáveis.** O áudio do capítulo é dividido em blocos
+  pequenos (256 KiB por padrão), cada um com seu próprio hash e provas
+  de Merkle, para que qualquer pedaço recebido de qualquer pessoa possa
+  ser conferido antes de ser confiado.
+- **Catálogos de curadores assinados.** Curadores publicam catálogos e
+  coleções assinados com chaves Ed25519. Uma assinatura prova que o
+  catálogo veio de quem detém aquela chave e não foi alterado — ela não
+  prova que o conteúdo é verdadeiro, legal ou seguro; escolher em quais
+  curadores confiar é decisão sua. Veja
+  [`docs/security.md`](docs/security.md).
+- **Nós voluntários.** Qualquer pessoa pode rodar um nó que serve
+  manifestos e blocos. A busca é conferida por hash, então um nó não
+  consegue trocar o áudio silenciosamente: bytes errados falham na
+  verificação.
+- **Pacotes, de celular para celular.** Uma obra pode ser exportada
+  como pacote e importada em outro aparelho — por cabo, cartão de
+  memória, rede local ou qualquer transferência de arquivo — totalmente
+  verificada por hash na chegada, sem precisar de servidor.
+- **Tocar enquanto baixa.** A reprodução pode começar pelos capítulos e
+  blocos que já estão presentes enquanto o resto chega, com downloads
+  retomáveis que priorizam o que você está prestes a ouvir.
+- **Capítulos, retomada, velocidade, marcadores.** O núcleo do tocador
+  acompanha capítulos e marcadores, lembra a sua posição e oferece
+  controle de velocidade e marcadores, para ouvir caber na vida real.
+- **Transcrição pesquisável.** Onde existe transcrição (WebVTT ou SRT),
+  você pode pesquisar o texto e pular direto para aquele minuto do
+  áudio.
+- **Tocador web offline.** Uma página de tocador instalável, sem conta
+  e com zero requisições externas: abra, escolha uma obra, ouça.
+
+## Começo rápido
+
+Você precisa do Python 3.10 ou mais novo. Não há outras dependências — o
+núcleo usa só a biblioteca padrão.
+
+```sh
+python3 --version            # 3.10 ou mais novo
+python3 -m cypheraudio demo --out node-data  # obra de demonstração sem direitos autorais
+```
+
+Depois abra `web/index.html` no seu navegador para tocar áudio no
+tocador offline.
+
+Adicione uma gravação sua (só áudio que você tem o direito de
+compartilhar):
+
+```sh
+python3 -m cypheraudio ingest minha-gravacao.wav --title "Minha aula" \
+    --author "Seu nome" --license CC0 --out node-data
+```
+
+Rode um nó voluntário para outras pessoas buscarem blocos verificados
+de você:
+
+```sh
+python3 -m cypheraudio serve --root node-data --port 8765
+```
+
+Outros comandos cuidam de verificar obras, exportar e importar pacotes
+e pesquisar transcrições; rode `python3 -m cypheraudio --help` para a
+lista atual. Um guia passo a passo para leitores não técnicos está em
+[`docs/manual.pt-BR.md`](docs/manual.pt-BR.md) (inglês:
+[`docs/manual.md`](docs/manual.md)).
+
+## O denominador da v1.0
+
+A v1.0 significa software completo, construível e testável sem adoção —
+20 fatias, 5% cada, definidas em [`docs/spec-v1.md`](docs/spec-v1.md).
+Estado honesto atual: as fatias 1-14 estão construídas e cobertas pela
+suíte de testes; as fatias de dias ruins, acessibilidade, adversarial,
+aceitação, clientes ocultos e lançamento (15-20) ainda não aconteceram,
+então isto ainda não é a v1.0.
+
+| # | Fatia | Estado |
+|---|-------|--------|
+| 1 | Obras e capítulos identificados por hash (manifesto, JSON canônico, validação) | pronto |
+| 2 | Blocos verificáveis (divisão, hashes, provas de Merkle, armazenamento de blocos) | pronto |
+| 3 | Assinatura (Ed25519, biblioteca padrão pura, vetores RFC 8032) | pronto |
+| 4 | Catálogo assinado e coleções de curadores | pronto |
+| 5 | Protocolo de nó voluntário (servir/buscar, conferido por hash) | pronto |
+| 6 | Sondagem de áudio (duração, taxa e canais de WAV/MP3/Ogg; planejamento de bitrate) | pronto |
+| 7 | Agendador de tocar-enquanto-baixa e downloads retomáveis | pronto |
+| 8 | Núcleo do tocador (capítulos/marcadores, retomada de posição, velocidade, marcadores pessoais) | pronto |
+| 9 | Transcrição pesquisável com pulo para o minuto (WebVTT/SRT) | pronto |
+| 10 | Pacotes de aparelho para aparelho (exportar/importar, totalmente verificados por hash) | pronto |
+| 11 | Linha de comando (demo, ingest, serve, verify, bundle, busca em transcrição) | pronto |
+| 12 | Tocador web offline instalável (sem conta, sem requisições externas) | pronto |
+| 13 | Catálogo inicial de bens comuns com proveniência (nada com direitos autorais embutido) | pronto |
+| 14 | Manuais (inglês e português) e pacote de revisão de segurança | pronto |
+| 15 | Suíte de dias ruins (corrupção, nó offline, downloads parciais, pressão de armazenamento, desvio de relógio — emulado, rotulado como emulação) | pendente |
+| 16 | Orçamentos de acessibilidade e aparelhos fracos verificados por testes | pendente |
+| 17 | Passe adversarial e correções | pendente |
+| 18 | Aceitação final de uso humano (instalar do zero só pelo manual, segundo nó, origem desligada, obra acessível e verificável por hash, estética visível) | pendente |
+| 19 | Clientes rigorosos ocultos (três personas) e correções | pendente |
+| 20 | Empacotamento de lançamento, site e verificação final | pendente |
+
+## Limites honestos
+
+- **Uma rede viva de voluntários é pós-1.0.** A v1.0 é software que
+  pode ser construído e testado sem adoção; se muitas pessoas vão rodar
+  nós é um fato social posterior, não uma afirmação do software.
+- **A revisão externa independente é pós-1.0.** Até lá, trate a
+  criptografia e o protocolo como não revisados por especialistas de
+  fora. O pacote de revisão de segurança em
+  [`docs/security.md`](docs/security.md) e o modelo de ameaças em
+  [`docs/threat-model.md`](docs/threat-model.md) existem para tornar
+  essa revisão possível — e para dizer com clareza o que não é
+  protegido.
+- **Áudio é mais pesado que texto.** É por isso que a replicação é por
+  capítulo e os blocos são pequenos; mesmo assim, guardar e mover áudio
+  custa mais que guardar e mover livros, e os orçamentos de celular
+  barato moldam cada decisão de desenho aqui.
+- **Direitos autorais de gravação exigem cuidado.** Uma gravação pode
+  ser protegida mesmo quando o texto original é de domínio público. O
+  VOX nunca embute áudio com direitos autorais; o conteúdo inicial é de
+  domínio público ou de licença aberta, com proveniência registrada por
+  obra. Ao ingerir ou compartilhar áudio, compartilhe só o que você tem
+  o direito de compartilhar.
+- **Sem afirmações sobre hardware físico.** O comportamento em
+  celulares baratos reais, redes fracas reais e rádios reais de aparelho
+  para aparelho é emulado e rotulado como emulação nos testes; não é
+  comprovado em campo.
+
+## Documentação
+
+- [`docs/manual.pt-BR.md`](docs/manual.pt-BR.md) — manual de instalação
+  do zero (inglês: [`docs/manual.md`](docs/manual.md))
+- [`docs/spec-v1.md`](docs/spec-v1.md) — especificação e denominador da v1.0
+- [`docs/security.md`](docs/security.md) — pacote de revisão de segurança
+- [`docs/threat-model.md`](docs/threat-model.md) — adversários, mitigações,
+  riscos residuais
+- [`CONTRIBUTING.md`](CONTRIBUTING.md) — como ajudar e rodar os testes
+- [`SECURITY.md`](SECURITY.md) — como relatar um problema de segurança
+
+## Licença
+
+MIT. Veja [`LICENSE`](LICENSE).

@@ -1,0 +1,176 @@
+# CypherAudio — VOX
+
+**Knowledge no one can silence.**
+**Conhecimento que ninguém pode calar.**
+
+VOX is short on purpose. *Vox* is Latin for "voice," and it is the kind of
+nickname people actually say out loud — three letters, one syllable, no
+explanation needed once you have heard it. VOX is the sister project of
+CypherLibrary, whose nickname is LIV: **LIV keeps the books, VOX speaks
+them.** LIV guards written knowledge so it cannot be erased; VOX carries
+spoken knowledge so it cannot be silenced — lectures, readings, courses,
+and explanations you can listen to while your hands and eyes are busy
+with the rest of life.
+
+> **Status: early software, building toward v1.0.** The core modules are
+> built and tested; the verification slices (adversarial pass, human-use
+> acceptance, hidden rigorous clients, release packaging) are still
+> ahead. The full v1.0 denominator is listed below and in
+> [`docs/spec-v1.md`](docs/spec-v1.md), which is the source of truth for
+> what this project claims. Nothing here should be read as a finished,
+> audited, or widely deployed system.
+
+## Why VOX exists
+
+Access to knowledge is not equal. Where connections are expensive,
+phones are cheap and short on storage, and reading long text on a small
+screen is a barrier, audio is often the path that actually works: you
+can learn while cooking, cleaning, commuting, or working. VOX is
+designed for that reality first:
+
+- **Cheap phones first.** Small files, low memory and storage budgets,
+  simple screens. Reach over features.
+- **Truly offline.** Works play with no connection at all; syncing
+  happens when a network is available, never as a condition of use.
+- **No mandatory account.** No sign-up, no telemetry, nothing to
+  register before you can listen.
+- **Small, resumable pieces.** Audio replicates **per chapter**, in
+  small verified chunks, so a weak link or an interrupted download
+  never means starting over.
+- **Portuguese audio is first-class**, not an afterthought: listening
+  in your own language, while doing something else, is a primary path.
+- **Phone to phone.** Works can move device to device in bundles,
+  without depending on a server being up — or allowed.
+
+## How it works
+
+- **Hash-identified works.** Every work and every chapter is identified
+  by a SHA-256 hash of its content (a manifest in canonical JSON), not
+  by where it happens to be hosted. If the bytes change, the identity
+  changes, and you can tell.
+- **Verifiable chunks.** Chapter audio is split into small chunks
+  (256 KiB by default), each with its own hash and Merkle proofs, so
+  any piece received from anyone can be checked before it is trusted.
+- **Signed curator catalogs.** Curators publish catalogs and collections
+  signed with Ed25519 keys. A signature proves a catalog came from the
+  holder of that key and was not altered — it does not prove the
+  content is true, legal, or safe; choosing curators you trust is your
+  decision. See [`docs/security.md`](docs/security.md).
+- **Volunteer nodes.** Anyone can run a node that serves manifests and
+  chunks. Fetching is hash-checked, so a node cannot silently substitute
+  different audio: wrong bytes fail verification.
+- **Bundles, phone to phone.** A work can be exported as a bundle and
+  imported on another device — by cable, memory card, local network, or
+  any file transfer — fully hash-verified on arrival, no server needed.
+- **Play while downloading.** Playback can start from the chapters and
+  chunks already present while the rest arrives, with resumable
+  downloads that prioritize what you are about to hear.
+- **Chapters, resume, speed, bookmarks.** The player core tracks
+  chapters and markers, remembers your position, and supports speed
+  control and bookmarks, so listening fits around real life.
+- **Searchable transcripts.** Where a transcript exists (WebVTT or SRT),
+  you can search the text and jump straight to that minute of audio.
+- **Offline web player.** An installable player page with no account
+  and zero external requests: open it, pick a work, listen.
+
+## Quick start
+
+You need Python 3.10 or newer. There are no other dependencies — the
+core is standard library only.
+
+```sh
+python3 --version            # 3.10 or newer
+python3 -m cypheraudio demo --out node-data  # copyright-free demo work
+```
+
+Then open `web/index.html` in your browser to play audio in the offline
+player.
+
+Add a recording of your own (only audio you have the right to share):
+
+```sh
+python3 -m cypheraudio ingest my-recording.wav --title "My lesson" \
+    --author "Your name" --license CC0 --out node-data
+```
+
+Run a volunteer node so others can fetch verified chunks from you:
+
+```sh
+python3 -m cypheraudio serve --root node-data --port 8765
+```
+
+Other commands cover verifying works, exporting and importing bundles,
+and searching transcripts; run `python3 -m cypheraudio --help` for the
+current list. A step-by-step guide for non-technical readers is in
+[`docs/manual.md`](docs/manual.md) (Portuguese:
+[`docs/manual.pt-BR.md`](docs/manual.pt-BR.md)).
+
+## The v1.0 denominator
+
+v1.0 means complete software, buildable and testable without adoption —
+20 slices, 5% each, defined in [`docs/spec-v1.md`](docs/spec-v1.md).
+Current honest state: slices 1-14 are built and covered by the test
+suite; the bad-days, accessibility, adversarial, acceptance, hidden-client
+and release slices (15-20) have not happened yet, so this is not v1.0.
+
+| # | Slice | State |
+|---|-------|-------|
+| 1 | Hash-identified works and chapters (manifest, canonical JSON, validation) | done |
+| 2 | Verifiable chunks (splitting, hashes, Merkle proofs, chunk store) | done |
+| 3 | Signing (Ed25519, pure standard library, RFC 8032 vectors) | done |
+| 4 | Signed catalog and curator collections | done |
+| 5 | Volunteer node protocol (serve/fetch, hash-checked) | done |
+| 6 | Audio probing (WAV/MP3/Ogg duration, rate, channels; bitrate planning) | done |
+| 7 | Play-while-downloading scheduler and resumable downloads | done |
+| 8 | Player core (chapters/markers, resume position, speed, bookmarks) | done |
+| 9 | Searchable transcript with jump-to-minute (WebVTT/SRT) | done |
+| 10 | Device-to-device bundles (export/import, fully hash-verified) | done |
+| 11 | Command line (demo, ingest, serve, verify, bundle, transcript search) | done |
+| 12 | Installable offline web player (no account, no external requests) | done |
+| 13 | Starter commons catalog with provenance (nothing copyrighted bundled) | done |
+| 14 | Manuals (English and Portuguese) and security-review package | done |
+| 15 | Bad-days behaviour suite (corruption, offline node, partial downloads, storage pressure, clock skew — emulated, labelled as emulation) | pending |
+| 16 | Accessibility and low-end budgets verified by tests | pending |
+| 17 | Adversarial pass and fixes | pending |
+| 18 | Human-use final acceptance (install from zero by the manual only, second node, origin off, work accessible and hash-verifiable, visible aesthetics) | pending |
+| 19 | Hidden rigorous clients (three personas) and fixes | pending |
+| 20 | Release packaging, site, and final verification | pending |
+
+## Honest limits
+
+- **A living volunteer network is post-1.0.** v1.0 is software that can
+  be built and tested without adoption; whether many people run nodes
+  is a later, social fact, not a software claim.
+- **Independent external review is post-1.0.** Until then, treat the
+  cryptography and protocol as unreviewed by outside experts. The
+  security-review package in [`docs/security.md`](docs/security.md) and
+  the threat model in [`docs/threat-model.md`](docs/threat-model.md)
+  exist to make that review possible — and to state plainly what is
+  not protected.
+- **Audio is heavier than text.** That is why replication is per
+  chapter and chunks are small; even so, storing and moving audio costs
+  more than storing and moving books, and cheap-phone budgets shape
+  every design choice here.
+- **Recording copyright needs care.** A recording can be protected even
+  when the underlying text is public domain. VOX never bundles
+  copyrighted audio; starter content is public-domain or openly
+  licensed, with provenance recorded per work. When you ingest or share
+  audio, share only what you have the right to share.
+- **No physical-hardware claims.** Behaviour on real cheap phones,
+  real weak networks, and real device-to-device radios is emulated and
+  labelled as emulation in tests; it is not field-proven.
+
+## Documentation
+
+- [`docs/manual.md`](docs/manual.md) — install-from-zero manual
+  (Portuguese: [`docs/manual.pt-BR.md`](docs/manual.pt-BR.md))
+- [`docs/spec-v1.md`](docs/spec-v1.md) — v1.0 specification and denominator
+- [`docs/security.md`](docs/security.md) — security-review package
+- [`docs/threat-model.md`](docs/threat-model.md) — adversaries, mitigations,
+  residual risks
+- [`CONTRIBUTING.md`](CONTRIBUTING.md) — how to help and run the tests
+- [`SECURITY.md`](SECURITY.md) — how to report a security problem
+
+## License
+
+MIT. See [`LICENSE`](LICENSE).

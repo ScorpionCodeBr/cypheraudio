@@ -1,0 +1,413 @@
+"""Searchable transcripts with jump-to-minute for CypherAudio (VOX).
+
+A transcript turns audio into something a listener can search: find the
+minute where a word was spoken, tap it, and hear it from there. That
+matters most for the listener VOX is built for -- someone learning while
+doing something else, on a cheap phone, possibly offline -- so this
+module is pure standard library, works on plain text, and treats
+Portuguese text as a first-class case: searching ``coracao`` finds
+``coração`` and searching ``NAO`` finds ``não``.
+
+Two subtitle formats are supported, because they are what the open web
+already produces:
+
+- WebVTT (``parse_vtt``): ``WEBVTT`` header, optional cue identifiers,
+  ``HH:MM:SS.mmm`` or ``MM:SS.mmm`` timestamps, cue settings after the
+  end time, ``<v Speaker>`` voice tags, and ``NOTE`` comment blocks.
+- SRT (``parse_srt``): numbered blocks with comma decimals,
+  ``HH:MM:SS,mmm --> HH:MM:SS,mmm``.
+
+Conventions (see docs/spec-v1.md): Python 3.10+, standard library only,
+and invalid input raises ``ValueError`` with a plain-language message.
+A malformed timestamp line is never guessed at -- a wrong jump target
+is worse than a clear error -- while blank blocks are simply skipped.
+"""
+
+from __future__ import annotations
+
+import bisect
+import html
+import math
+import re
+import unicodedata
+from dataclasses import dataclass
+from typing import Iterable, Optional
+
+__all__ = [
+    "Cue",
+    "parse_vtt",
+    "parse_srt",
+    "search",
+    "cue_at",
+    "format_timestamp",
+    "word_count",
+    "coverage_seconds",
+]
+
+
+@dataclass
+class Cue:
+    """One timed line of transcript.
+
+    ``start`` and ``end`` are seconds from the beginning of the audio.
+    ``speaker`` is the voice name when the source names one (WebVTT
+    ``<v Speaker>`` tags), otherwise the empty string.
+    """
+
+    start: float
+    end: float
+    text: str
+    speaker: str = ""
+
+    def __post_init__(self) -> None:
+        for name in ("start", "end"):
+            value = getattr(self, name)
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                raise ValueError(f"cue {name} must be a number of seconds")
+            if not math.isfinite(value):
+                raise ValueError(f"cue {name} must be a finite number of seconds")
+            if value < 0:
+                raise ValueError(f"cue {name} must not be negative")
+            setattr(self, name, float(value))
+        if self.end < self.start:
+            raise ValueError("cue end must not be before its start")
+        if not isinstance(self.text, str):
+            raise ValueError("cue text must be a string")
+        if not isinstance(self.speaker, str):
+            raise ValueError("cue speaker must be a string")
+        self.text = self.text.strip()
+        self.speaker = self.speaker.strip()
+
+    def to_dict(self) -> dict:
+        """Return the cue as a plain dict, ready for canonical JSON."""
+        return {
+            "start": self.start,
+            "end": self.end,
+            "text": self.text,
+            "speaker": self.speaker,
+        }
+
+
+# ---------------------------------------------------------------------------
+# Timestamp parsing
+# ---------------------------------------------------------------------------
+
+# WebVTT: HH:MM:SS.mmm or MM:SS.mmm. Minutes and seconds are exactly two
+# digits; the fraction is exactly three digits after a period.
+_VTT_TIME_RE = re.compile(
+    r"(?:(?P<hours>\d{2,}):)?(?P<minutes>\d{2}):(?P<seconds>\d{2})"
+    r"\.(?P<millis>\d{3})"
+)
+
+# SRT: HH:MM:SS,mmm (hours may be omitted in the wild, so they are
+# optional here too). The decimal separator is a comma, never a period.
+_SRT_TIME_RE = re.compile(
+    r"(?:(?P<hours>\d{2,}):)?(?P<minutes>\d{2}):(?P<seconds>\d{2})"
+    r",(?P<millis>\d{3})"
+)
+
+
+def _timestamp_seconds(token: str, pattern: re.Pattern, line: str) -> float:
+    match = pattern.fullmatch(token)
+    if match is None:
+        raise ValueError(f"malformed timestamp {token!r} in line: {line!r}")
+    hours = int(match.group("hours")) if match.group("hours") else 0
+    minutes = int(match.group("minutes"))
+    seconds = int(match.group("seconds"))
+    millis = int(match.group("millis"))
+    if seconds > 59 or (match.group("hours") and minutes > 59):
+        raise ValueError(f"malformed timestamp {token!r} in line: {line!r}")
+    return hours * 3600 + minutes * 60 + seconds + millis / 1000.0
+
+
+def _parse_timing_line(line: str, pattern: re.Pattern) -> tuple[float, float]:
+    """Parse ``start --> end`` plus any settings after the end time.
+
+    Cue settings (WebVTT ``align:start position:0%``) and SRT positioning
+    coordinates (``X1:10 X2:600``) after the end timestamp are ignored:
+    they describe how a video player would draw the text, which a
+    searchable transcript does not need.
+    """
+    parts = line.split("-->")
+    if len(parts) != 2:
+        raise ValueError(f"malformed timestamp line: {line!r}")
+    start_token = parts[0].strip()
+    end_fields = parts[1].strip().split()
+    if not start_token or len(start_token.split()) != 1 or not end_fields:
+        raise ValueError(f"malformed timestamp line: {line!r}")
+    start = _timestamp_seconds(start_token, pattern, line)
+    end = _timestamp_seconds(end_fields[0], pattern, line)
+    if end < start:
+        raise ValueError(f"cue end is before its start in line: {line!r}")
+    return start, end
+
+
+# ---------------------------------------------------------------------------
+# Cue text cleanup
+# ---------------------------------------------------------------------------
+
+# <v Speaker>, <v.loud Speaker>, <v> -- classes hang off the tag name,
+# the speaker name follows after whitespace.
+_VOICE_TAG_RE = re.compile(r"<v(?:\.[^\s>]+)?(?:\s+([^>]+))?>")
+_ANY_TAG_RE = re.compile(r"<[^>]+>")
+# SRT positioning/override blocks such as {\an8}.
+_OVERRIDE_RE = re.compile(r"\{\\[^}]*\}")
+_WHITESPACE_RE = re.compile(r"\s+")
+
+
+def _clean_text(lines: list[str]) -> tuple[str, str]:
+    """Join payload lines into (text, speaker), stripping markup.
+
+    The first named voice wins: a cue carries one speaker field, and in
+    practice a cue is one person speaking. Other tags (``<b>``, ``<i>``,
+    ``<c.class>``, inline timestamps) are removed, HTML entities are
+    decoded after tag removal so ``&lt;`` stays literal text, and
+    whitespace is collapsed to single spaces.
+    """
+    raw = " ".join(line.strip() for line in lines)
+    speaker = ""
+    for match in _VOICE_TAG_RE.finditer(raw):
+        if match.group(1) and match.group(1).strip():
+            speaker = match.group(1).strip()
+            break
+    text = _OVERRIDE_RE.sub("", raw)
+    text = _ANY_TAG_RE.sub("", text)
+    text = html.unescape(text)
+    text = _WHITESPACE_RE.sub(" ", text).strip()
+    return text, speaker
+
+
+def _blocks(text: str) -> list[list[str]]:
+    """Split normalized text into blank-line-separated blocks of lines."""
+    if not isinstance(text, str):
+        raise ValueError("transcript input must be a string")
+    normalized = text.lstrip("\ufeff").replace("\r\n", "\n").replace("\r", "\n")
+    blocks: list[list[str]] = []
+    current: list[str] = []
+    for line in normalized.split("\n"):
+        if line.strip():
+            current.append(line.rstrip())
+        elif current:
+            blocks.append(current)
+            current = []
+    if current:
+        blocks.append(current)
+    return blocks
+
+
+def _cue_from_block(
+    lines: list[str], timing_index: int, pattern: re.Pattern
+) -> Cue:
+    start, end = _parse_timing_line(lines[timing_index].strip(), pattern)
+    text, speaker = _clean_text(lines[timing_index + 1 :])
+    return Cue(start=start, end=end, text=text, speaker=speaker)
+
+
+# ---------------------------------------------------------------------------
+# Parsers
+# ---------------------------------------------------------------------------
+
+
+def parse_vtt(text: str) -> list[Cue]:
+    """Parse a WebVTT transcript into cues sorted by start time.
+
+    The ``WEBVTT`` header is required; metadata lines in the header
+    block (``Kind: captions`` and friends) are ignored. Cue identifiers
+    are optional and discarded -- a cue is identified by its time.
+    ``NOTE`` comment blocks (and ``STYLE``/``REGION`` blocks) are
+    skipped, as are blank blocks. A block whose timing line is missing
+    or malformed, or whose end is before its start, raises
+    ``ValueError``.
+    """
+    blocks = _blocks(text)
+    if not blocks:
+        raise ValueError("empty WebVTT input: missing WEBVTT header")
+    header = blocks[0][0].strip()
+    if header != "WEBVTT" and not (
+        header.startswith("WEBVTT") and header[6] in " \t-"
+    ):
+        raise ValueError("missing WEBVTT header on the first line")
+
+    # The rest of the header block is metadata, unless a cue timing line
+    # follows the header with no blank line in between.
+    first = blocks[0][1:]
+    pending: list[list[str]] = []
+    for index, line in enumerate(first):
+        if "-->" in line:
+            # Timing line directly after the header, or after one cue
+            # identifier line directly after the header.
+            start_at = index - 1 if index > 0 else index
+            pending.append(first[start_at:])
+            break
+    cues: list[Cue] = []
+    for lines in pending + blocks[1:]:
+        head = lines[0].strip()
+        if (
+            head == "NOTE"
+            or head.startswith(("NOTE ", "NOTE\t"))
+            or head in ("STYLE", "REGION")
+        ):
+            continue
+        if "-->" in lines[0]:
+            timing_index = 0
+        elif len(lines) > 1 and "-->" in lines[1]:
+            timing_index = 1  # lines[0] is the cue identifier
+        else:
+            raise ValueError(
+                f"malformed cue block, no timestamp line: {lines[0]!r}"
+            )
+        cues.append(_cue_from_block(lines, timing_index, _VTT_TIME_RE))
+    cues.sort(key=lambda cue: (cue.start, cue.end))
+    return cues
+
+
+def parse_srt(text: str) -> list[Cue]:
+    """Parse an SRT transcript into cues sorted by start time.
+
+    Each block is an index line, a ``HH:MM:SS,mmm --> HH:MM:SS,mmm``
+    timing line (comma decimals; positioning coordinates after the end
+    time are ignored), then the text. The index line is tolerated as
+    missing, since some tools omit it, but a malformed timing line or
+    an end before its start raises ``ValueError``. Blank blocks are
+    skipped and an empty input yields no cues.
+    """
+    cues: list[Cue] = []
+    for lines in _blocks(text):
+        if "-->" in lines[0]:
+            timing_index = 0
+        elif len(lines) > 1 and "-->" in lines[1]:
+            if not lines[0].strip().isdigit():
+                raise ValueError(
+                    f"malformed SRT block, expected an index line: "
+                    f"{lines[0]!r}"
+                )
+            timing_index = 1
+        else:
+            raise ValueError(
+                f"malformed SRT block, no timestamp line: {lines[0]!r}"
+            )
+        cues.append(_cue_from_block(lines, timing_index, _SRT_TIME_RE))
+    cues.sort(key=lambda cue: (cue.start, cue.end))
+    return cues
+
+
+# ---------------------------------------------------------------------------
+# Search and lookup
+# ---------------------------------------------------------------------------
+
+
+def _fold(value: str) -> str:
+    """Case-fold and strip accents: ``Coração`` and ``coracao`` agree."""
+    decomposed = unicodedata.normalize("NFKD", value.casefold())
+    return "".join(
+        char for char in decomposed if not unicodedata.combining(char)
+    )
+
+
+_WORD_RE = re.compile(r"[^\W_]+", re.UNICODE)
+
+
+def search(cues: Iterable[Cue], query: str) -> list[dict]:
+    """Find cues whose text contains every word of *query*.
+
+    Matching is accent-insensitive and case-insensitive, so a listener
+    typing on a cheap phone keyboard without accents still finds the
+    passage. A multi-word query requires all of its words to be present
+    in the same cue (in any order); punctuation in the query is ignored.
+    An empty query matches nothing.
+
+    Each result is a dict with ``cue_index`` (position in *cues* as
+    given), ``start`` and ``end`` in seconds, ``text``, ``speaker``,
+    and ``timestamp`` -- the jump-to-minute label for ``start``, as
+    produced by :func:`format_timestamp`.
+    """
+    if not isinstance(query, str):
+        raise ValueError("search query must be a string")
+    words = _WORD_RE.findall(_fold(query))
+    if not words:
+        return []
+    results: list[dict] = []
+    for index, cue in enumerate(cues):
+        folded = _fold(cue.text)
+        if all(word in folded for word in words):
+            results.append(
+                {
+                    "cue_index": index,
+                    "start": cue.start,
+                    "end": cue.end,
+                    "text": cue.text,
+                    "speaker": cue.speaker,
+                    "timestamp": format_timestamp(cue.start),
+                }
+            )
+    return results
+
+
+def cue_at(cues: list[Cue], t: float) -> Optional[Cue]:
+    """Return the cue being spoken at time *t* seconds, or ``None``.
+
+    *cues* must be sorted by start time, as both parsers return them;
+    the lookup is a binary search over start times. A cue covers
+    ``start <= t < end``, so at an exact boundary the cue that starts
+    there wins. When cues overlap, the one that started most recently
+    wins; if that cue has already ended but an earlier, longer cue
+    still covers *t*, the earlier cue is returned.
+    """
+    if isinstance(t, bool) or not isinstance(t, (int, float)):
+        raise ValueError("time must be a number of seconds")
+    if not math.isfinite(t) or t < 0 or not cues:
+        return None
+    index = bisect.bisect_right(cues, t, key=lambda cue: cue.start) - 1
+    while index >= 0:
+        if cues[index].end > t:
+            return cues[index]
+        index -= 1
+    return None
+
+
+def format_timestamp(seconds: float) -> str:
+    """Format seconds as a jump-to-minute label: ``M:SS`` or ``H:MM:SS``.
+
+    The label names the whole second the position falls in, so 65.9
+    seconds is ``"1:05"`` -- the minute a listener jumps to, never a
+    rounded-up minute that has not started yet.
+    """
+    if isinstance(seconds, bool) or not isinstance(seconds, (int, float)):
+        raise ValueError("seconds must be a number")
+    if not math.isfinite(seconds) or seconds < 0:
+        raise ValueError("seconds must be a finite, non-negative number")
+    total = int(seconds)
+    hours, remainder = divmod(total, 3600)
+    minutes, secs = divmod(remainder, 60)
+    if hours:
+        return f"{hours}:{minutes:02d}:{secs:02d}"
+    return f"{minutes}:{secs:02d}"
+
+
+def word_count(cues: Iterable[Cue]) -> int:
+    """Return the total number of words across all cue texts."""
+    return sum(len(cue.text.split()) for cue in cues)
+
+
+def coverage_seconds(cues: Iterable[Cue]) -> float:
+    """Return how many seconds of audio the transcript covers.
+
+    Overlapping cues are counted once: this is the size of the union of
+    the cue intervals, so it can be compared honestly against the
+    chapter duration to say how much of the audio has a transcript.
+    """
+    intervals = sorted((cue.start, cue.end) for cue in cues)
+    total = 0.0
+    merged_start: Optional[float] = None
+    merged_end = 0.0
+    for start, end in intervals:
+        if merged_start is None:
+            merged_start, merged_end = start, end
+        elif start <= merged_end:
+            merged_end = max(merged_end, end)
+        else:
+            total += merged_end - merged_start
+            merged_start, merged_end = start, end
+    if merged_start is not None:
+        total += merged_end - merged_start
+    return total

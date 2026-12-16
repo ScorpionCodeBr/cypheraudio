@@ -1,0 +1,248 @@
+# Manual do CypherAudio (VOX)
+
+*Conhecimento que ninguém pode calar.*
+
+Este manual leva você do nada até estar ouvindo, passo a passo, sem
+pressupor conhecimento técnico. O VOX é um software em construção,
+caminhando para a v1.0, então algumas telas e comandos ainda podem
+mudar; se o que você vê for diferente deste manual, o software está
+mais novo que a página — avise o projeto para o manual acompanhar.
+
+Você não precisa de conta. Não precisa estar online para ouvir. Nada
+neste manual envia os seus dados para lugar nenhum.
+
+## 1. Confira se o Python está presente
+
+O VOX roda em Python 3.10 ou mais novo, e nada além disso — nenhum
+pacote extra para instalar.
+
+1. Abra um terminal (o aplicativo onde você digita comandos).
+2. Digite isto e aperte Enter:
+
+   ```sh
+   python3 --version
+   ```
+
+3. Você deve ver algo como `Python 3.11.2`. Qualquer versão a partir de
+   3.10 serve.
+
+Se aparecer um erro, o Python ainda não está instalado, ou está
+instalado com outro nome. Tente `python --version`. Se isso também
+falhar, instale o Python 3 pela fonte de software habitual do seu
+sistema e repita este passo. Use `python3` em todos os comandos abaixo;
+se na sua máquina só `python` funciona, use essa palavra no lugar — o
+resto de cada comando continua igual.
+
+## 2. Baixe o VOX
+
+Baixe a pasta do VOX (o arquivo de lançamento ou uma cópia da pasta do
+projeto) e descompacte num lugar que você consiga achar depois, como a
+sua pasta pessoal ou os seus documentos. Você deve terminar com uma
+pasta contendo, entre outras coisas, uma pasta `cypheraudio`, uma pasta
+`web` e um arquivo `README.md`.
+
+No terminal, entre nessa pasta. Por exemplo, se ela está na sua pasta
+pessoal:
+
+```sh
+cd ~/cypheraudio-vox
+```
+
+Todos os comandos abaixo são digitados de dentro dessa pasta.
+
+## 3. Crie a obra de demonstração e ouça
+
+A demonstração cria uma obrinha gerada — sons, não uma gravação — para
+você ouvir o VOX funcionando sem precisar de áudio seu, e sem nenhuma
+questão de direitos autorais:
+
+```sh
+python3 -m cypheraudio demo --out node-data
+```
+
+O comando mostra onde colocou a obra de demonstração. Depois abra o
+tocador: no seu navegador de arquivos, abra a pasta `web` e dê dois
+cliques em `index.html`, ou abra esse arquivo direto no navegador. A
+página do tocador funciona offline e não faz nenhuma requisição
+externa; depois de aberta, você pode desconectar da rede que ela
+continua funcionando.
+
+Aperte o botão de demonstração do tocador e dê play; ele toca capítulos
+de sons gerados com transcrição sincronizada, para você experimentar
+todos os controles sem nenhum arquivo. Para ouvir um arquivo de áudio
+de verdade, use o seletor de arquivos do tocador (áudio e, se quiser,
+transcrição). Experimente
+os controles: pausar e continuar, passar de capítulo, mudar a
+velocidade da reprodução e marcar um marcador. Feche o tocador, abra
+de novo e confira que ele lembra onde você parou — essa posição de
+retomada é sua, guardada no seu aparelho, não num servidor.
+
+## 4. Adicione uma gravação sua
+
+Você pode transformar um arquivo de áudio que você tem o direito de
+compartilhar — a sua própria voz, uma aula que você gravou, uma
+gravação de domínio público ou de licença aberta — numa obra do VOX:
+
+```sh
+python3 -m cypheraudio ingest minha-gravacao.wav --title "Minha aula" \
+    --author "Seu nome" --license CC0 --out node-data
+```
+
+Troque `minha-gravacao.wav` pelo nome e pelo lugar do seu arquivo. O
+VOX lê o áudio, guarda como um capítulo de blocos pequenos verificáveis, e
+cria um manifesto que identifica a obra pelo hash dela. O comando
+mostra a identidade da obra; quem receber o áudio depois pode conferir,
+a partir dessa identidade, que os bytes são exatamente os que você
+ingeriu.
+
+**Compartilhe só o que você tem o direito de compartilhar.** Uma
+gravação pode ser protegida por direitos autorais mesmo quando as
+palavras lidas são de domínio público. Na dúvida, pergunte a quem fez a
+gravação, ou grave a sua própria leitura.
+
+## 5. Compartilhe uma obra de celular para celular (pacotes)
+
+Um pacote (bundle) é um arquivo único contendo uma obra, feito para
+viajar sem servidor — por cabo, cartão de memória, rede local ou
+qualquer jeito de mover um arquivo para outro aparelho.
+
+Exporte uma obra como pacote:
+
+```sh
+python3 -m cypheraudio bundle-export node-data/manifest.json \
+    --root node-data --out minha-obra.bundle.zip
+```
+
+Copie `minha-obra.bundle.zip` para o outro aparelho do jeito que você
+preferir. Naquele aparelho, dentro da pasta do VOX dele:
+
+```sh
+python3 -m cypheraudio bundle-import minha-obra.bundle.zip --root node-data
+```
+
+A importação confere cada bloco contra o hash dele antes de aceitar
+qualquer coisa. Se o arquivo foi danificado ou alterado no caminho, a
+importação recusa os pedaços ruins em vez de tocar áudio errado em
+silêncio. Depois de uma importação com sucesso, a obra fica guardada
+na pasta do nó, pronta para servir a outras pessoas ou exportar de
+novo; os arquivos de áudio dela podem ser abertos no tocador pelo
+seletor de arquivos.
+
+## 6. Rode um nó voluntário
+
+Se você tem uma máquina que pode ficar ligada, pode ajudar outras
+pessoas a buscar obras rodando um nó:
+
+```sh
+python3 -m cypheraudio serve --root node-data --port 8765
+```
+
+O nó serve manifestos e blocos das obras no seu armazenamento local.
+Ele não precisa de conta, e não consegue fazer ninguém aceitar áudio
+errado: cada bloco que um ouvinte busca é conferido contra o hash
+dele, então um nó defeituoso ou desonesto é detectado, não obedecido.
+Aperte Ctrl+C para parar o nó.
+
+Rodar um nó significa que outros aparelhos se conectam ao seu. Rode um
+só numa rede onde isso é aceitável para você, e lembre que um nó revela
+que o seu aparelho guarda as obras que ele serve. Se isso for uma
+preocupação, não sirva; ouvir e compartilhar por pacotes funciona bem
+sem isso. Veja [`security.md`](security.md) e
+[`threat-model.md`](threat-model.md) para os detalhes honestos.
+
+## 7. Ache um momento numa transcrição
+
+Onde uma obra tem transcrição (um arquivo de texto WebVTT ou SRT com
+tempos), você pode pesquisar as palavras e pular para aquele minuto:
+
+```sh
+python3 -m cypheraudio transcript-search node-data/transcripts/chapter-01.vtt "as palavras que você lembra"
+```
+
+No tocador, pesquisar a transcrição mostra as linhas que combinam;
+escolher uma leva a reprodução para aquele ponto do áudio. É o jeito
+mais rápido de revisitar uma explicação dentro de uma aula longa.
+
+## 8. Verifique uma obra
+
+Para conferir se uma obra no seu aparelho está completa e sem
+alteração:
+
+```sh
+python3 -m cypheraudio verify node-data/manifest.json
+```
+
+A verificação valida o manifesto e recalcula a identidade da obra a
+partir dele. Os bytes de cada bloco são conferidos contra o hash
+sempre que são buscados, importados ou lidos do armazenamento de um
+nó, então áudio corrompido é recusado em vez de tocado.
+
+## Notas de segurança
+
+- **Sem conta, sem telemetria.** Se algo que diz ser o VOX pedir
+  cadastro antes de ouvir, não está se comportando como o VOX.
+- **Assinatura não é garantia de verdade.** Um catálogo assinado prova
+  quem publicou e que ele não foi alterado. Não prova que o áudio é
+  correto, legal ou seguro. Escolha curadores como você escolhe em quem
+  confiar pessoalmente.
+- **Hash prova igualdade, não bondade.** A verificação prova que o
+  áudio é exatamente o áudio que o manifesto descreve. Ela não diz se
+  ouvir aquilo é sensato ou legal onde você está.
+- **Servir revela.** Rodar um nó mostra aos aparelhos que se conectam
+  quais obras você guarda. Buscar de um nó mostra àquele nó o que você
+  pediu. Pacotes trocados pessoalmente revelam menos.
+- **Guarde suas chaves em segredo.** Se você publica um catálogo, a sua
+  chave de assinatura é a sua identidade como curador. Quem copiá-la
+  pode publicar como você. Nunca compartilhe, e mantenha uma cópia de
+  segurança num lugar que só você controla.
+- **Software em construção.** O VOX está caminhando para a v1.0 e ainda
+  não teve uma revisão externa independente de segurança. Não dependa
+  dele onde uma falha colocaria você em perigo.
+
+## Solução de problemas
+
+**`python3: command not found`** — O Python não está instalado, ou não
+está no caminho que o seu terminal procura. Tente `python --version`;
+se funcionar, use `python` no lugar de `python3` em tudo. Senão,
+instale o Python 3.10 ou mais novo pela fonte de software habitual do
+seu sistema e tente de novo.
+
+**A versão é anterior à 3.10** — O VOX precisa da 3.10 ou mais nova.
+Instale um Python mais novo ao lado do antigo; você não precisa remover
+a versão antiga.
+
+**`No module named cypheraudio`** — Provavelmente você não está dentro
+da pasta do VOX. Entre nela com `cd` (passo 2) e repita o comando. A
+pasta precisa conter a subpasta `cypheraudio`.
+
+**A página do tocador abre, mas não mostra obra nenhuma** — Rode a
+demonstração primeiro (passo 3) para existir uma obra para mostrar, e
+confira que você abriu o `web/index.html` da mesma pasta do VOX onde
+rodou os comandos.
+
+**A reprodução para ou um capítulo não começa** — O capítulo pode não
+ter terminado de baixar; o VOX toca o que está presente e continua
+buscando o resto quando há rede. Num link fraco, dê tempo, ou pegue a
+obra como pacote de alguém por perto (passo 5). Rode o `verify`
+(passo 8) para conferir se o áudio guardado está completo.
+
+**A importação recusa um pacote** — Algum bloco não bateu com o hash
+dele: o arquivo foi danificado ou alterado no transporte. Pegue uma
+cópia nova do pacote e importe de novo. Não tente forçar; a recusa é a
+proteção funcionando.
+
+**A ingestão rejeita meu arquivo** — O VOX lê áudio WAV, MP3 e Ogg. Se
+a sua gravação está em outro formato, converta para um desses antes.
+Se o erro menciona direitos ou proveniência, é um lembrete para
+compartilhar só o que você tem o direito de compartilhar (passo 4).
+
+**Tudo funcionou, mas devagar** — Áudio é mais pesado que texto, e
+aparelhos baratos e links fracos são exatamente para o que o VOX é
+desenhado, então a lentidão deve ser suportável, não ausente: os
+capítulos chegam um de cada vez, os downloads retomam em vez de
+recomeçar, e a reprodução começa pelo que já está presente.
+
+Se nada disso ajudar, anote o comando exato que você digitou e a
+mensagem exata que viu, e relate os dois ao projeto. Um relato preciso
+é o caminho mais rápido para uma correção — e, para um erro do manual,
+para um manual melhor.

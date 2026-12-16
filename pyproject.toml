@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cypheraudio"
+version = "0.1.0"
+description = "CypherAudio (VOX): censorship-resistant audio knowledge, hash-identified and replicated by volunteers. Knowledge no one can silence."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = []
+
+[project.scripts]
+cypheraudio = "cypheraudio.cli:main"
+vox = "cypheraudio.cli:main"
+
+[tool.setuptools]
+packages = ["cypheraudio"]
