@@ -105,6 +105,15 @@ current list. A step-by-step guide for non-technical readers is in
 [`docs/manual.md`](docs/manual.md) (Portuguese:
 [`docs/manual.pt-BR.md`](docs/manual.pt-BR.md)).
 
+## Install without a terminal
+
+Download the release zip, unzip it, and double-click
+`packaging/VOX-Windows.bat` (Windows) or `packaging/VOX-Linux-mac.sh`
+(Linux/macOS): VOX starts on your computer only and opens in your
+browser. With no Python at all, open `packaging/VOX.html` — the
+complete offline player in a single file. Checksums, reproducible
+builds, and honest limits: [`docs/release.md`](docs/release.md).
+
 ## The v1.0 denominator
 
 v1.0 means complete software, buildable and testable without adoption —
