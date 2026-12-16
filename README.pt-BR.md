@@ -116,6 +116,15 @@ lista atual. Um guia passo a passo para leitores não técnicos está em
 [`docs/manual.pt-BR.md`](docs/manual.pt-BR.md) (inglês:
 [`docs/manual.md`](docs/manual.md)).
 
+## Instalar sem terminal
+
+Baixe o zip de lançamento, descompacte e clique duas vezes em
+`packaging/VOX-Windows.bat` (Windows) ou `packaging/VOX-Linux-mac.sh`
+(Linux/macOS): o VOX sobe só no seu computador e abre no navegador.
+Sem Python nenhum, abra `packaging/VOX.html` — o tocador offline
+completo em um arquivo único. Códigos de verificação, geração
+reprodutível e limites honestos: [`docs/release.pt-BR.md`](docs/release.pt-BR.md).
+
 ## O denominador da v1.0
 
 A v1.0 significa software completo, construível e testável sem adoção —
