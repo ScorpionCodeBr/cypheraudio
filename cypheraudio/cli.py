@@ -72,24 +72,54 @@ def _refuse_symlink(path: Path, what: str) -> None:
 
 def _write_text_safely(path: Path, text: str, what: str) -> None:
     """Write text atomically, never following a symlink at ``path``."""
+    _write_bytes_safely(path, text.encode("utf-8"), what)
+
+
+def _write_bytes_safely(
+    path: Path, data: bytes, what: str, refuse_overwrite: bool = False
+) -> None:
+    """Write bytes atomically, never following a symlink at ``path``.
+
+    With ``refuse_overwrite`` the finished file is hard-linked into
+    place, so an existing file (or one appearing mid-write) is never
+    clobbered.
+    """
     _refuse_symlink(path, what)
     if path.is_dir():
         raise ValueError(f"{what} path is a directory: {path}")
+    if refuse_overwrite and path.exists():
+        raise ValueError(
+            f"refusing to overwrite existing file: {path}; "
+            "choose a new output path"
+        )
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp_name = tempfile.mkstemp(
         dir=str(path.parent), prefix=".cypheraudio-", suffix=".tmp"
     )
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            handle.write(text)
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(data)
         os.chmod(tmp_name, 0o644)
-        os.replace(tmp_name, path)
+        if refuse_overwrite:
+            try:
+                os.link(tmp_name, path)
+            except FileExistsError:
+                raise ValueError(
+                    f"refusing to overwrite existing file: {path}; "
+                    "choose a new output path"
+                ) from None
+        else:
+            os.replace(tmp_name, path)
     except BaseException:
         try:
             os.unlink(tmp_name)
         except OSError:
             pass
         raise
+    try:
+        os.unlink(tmp_name)
+    except OSError:
+        pass
 
 
 # ---------------------------------------------------------------------------
@@ -414,9 +444,15 @@ def cmd_demo(args: argparse.Namespace) -> int:
     print("Check it any time:")
     print("  python3 -m cypheraudio verify "
           f"{quoted_path(out)}/manifest.json")
-    print("Play it: open the offline web player (web/index.html) and pick")
-    print(f"the work id {manifest.work_id} from your node, or hand a friend")
-    print("a bundle file:")
+    print("Play it: open the offline web player (web/index.html) and press")
+    print("play for the built-in demo, or extract this work's chapters as")
+    print("playable audio files and open one in the player:")
+    print(
+        "  python3 -m cypheraudio extract-audio "
+        f"{quoted_path(out)}/manifest.json "
+        f"--root {quoted_path(out)} --out-dir demo-audio"
+    )
+    print("Or hand a friend a bundle file:")
     print(
         "  python3 -m cypheraudio bundle-export "
         f"{quoted_path(out)}/manifest.json "
@@ -503,8 +539,15 @@ _ALLOWED_INGEST_LICENSES = frozenset({
 })
 
 
+#: One chapter is read into memory to be chunked, so its size is
+#: bounded up front (the same total a bundle may carry). A longer
+#: recording is ingested as several chapters/files instead of
+#: exhausting a cheap phone's memory without a word.
+_MAX_INGEST_BYTES = 512_000_000
+
+
 def cmd_ingest(args: argparse.Namespace) -> int:
-    from .audio_probe import probe_file
+    from .audio_probe import probe_bytes
     from .chunks import split_bytes
     from .manifest import Chapter, WorkManifest, sha256_hex
 
@@ -519,11 +562,19 @@ def cmd_ingest(args: argparse.Namespace) -> int:
     source = Path(args.file)
     if not source.is_file():
         raise ValueError(f"audio file not found: {source}")
+    if source.stat().st_size > _MAX_INGEST_BYTES:
+        raise ValueError(
+            f"audio file {source} is too large for one chapter "
+            f"(over {_MAX_INGEST_BYTES // 1_000_000} MB); split the "
+            "recording into chapters and ingest each one"
+        )
     data = source.read_bytes()
     if not data:
         raise ValueError(f"audio file is empty: {source}")
 
-    info = probe_file(source)
+    # Probe the bytes already read: probing the file again would hold
+    # a second full copy of a long recording in memory.
+    info = probe_bytes(data)
     detected = getattr(info, "format", "unknown")
     if detected == "unknown":
         # A duration override cannot turn foreign bytes into audio.
@@ -591,6 +642,71 @@ def cmd_ingest(args: argparse.Namespace) -> int:
     return 0
 
 
+def _node_root_for_manifest(manifest_path: Path) -> Path | None:
+    """The node directory holding this manifest's chunks, if present.
+
+    Accepts ``<root>/manifest.json`` and ``<root>/manifests/<id>.json``.
+    Returns ``None`` for a manifest copied on its own, whose audio
+    simply is not here to check.
+    """
+    parent = manifest_path.parent
+    if (parent / "chunks").is_dir():
+        return parent
+    if parent.name == "manifests" and (parent.parent / "chunks").is_dir():
+        return parent.parent
+    return None
+
+
+def _check_stored_chunks(manifest, root: Path) -> int:
+    """Hash every stored chunk the manifest names; return the count.
+
+    Missing or corrupted audio is an error, never a quiet OK: the
+    manual sends people to ``verify`` precisely to learn whether the
+    work on this device is complete and unaltered.
+    """
+    import hashlib
+
+    wanted = {
+        chunk_hash
+        for chapter in manifest.chapters
+        for chunk_hash in chapter.chunk_hashes
+    }
+    missing, corrupted, sizes = [], [], {}
+    for chunk_hash in sorted(wanted):
+        path = root / "chunks" / chunk_hash
+        if path.is_symlink() or not path.is_file():
+            missing.append(chunk_hash)
+            continue
+        digest = hashlib.sha256()
+        size = 0
+        with path.open("rb") as handle:
+            for block in iter(lambda: handle.read(65536), b""):
+                digest.update(block)
+                size += len(block)
+        sizes[chunk_hash] = size
+        if digest.hexdigest() != chunk_hash:
+            corrupted.append(chunk_hash)
+    if missing or corrupted:
+        parts = []
+        if missing:
+            parts.append(f"{len(missing)} chunk(s) missing")
+        if corrupted:
+            parts.append(f"{len(corrupted)} chunk(s) corrupted")
+        raise ValueError(
+            "stored audio is incomplete: " + ", ".join(parts) +
+            f" under {root / 'chunks'}; fetch or import a clean copy "
+            "before trusting this work"
+        )
+    for chapter in manifest.chapters:
+        actual = sum(sizes[h] for h in chapter.chunk_hashes)
+        if actual != chapter.size_bytes:
+            raise ValueError(
+                f"chapter {chapter.id!r} declares {chapter.size_bytes} "
+                f"bytes but its stored chunks add up to {actual}"
+            )
+    return len(wanted)
+
+
 def cmd_verify(args: argparse.Namespace) -> int:
     manifest, declared = load_manifest(args.manifest)
     work_id = manifest.work_id  # recomputed from the canonical JSON
@@ -599,7 +715,16 @@ def cmd_verify(args: argparse.Namespace) -> int:
             f"work id mismatch: file declares {clean_terminal(declared)}, "
             f"but the manifest itself hashes to {work_id}"
         )
+    root = _node_root_for_manifest(Path(args.manifest))
+    checked = _check_stored_chunks(manifest, root) if root else None
     print("OK: manifest is valid.")
+    if checked is None:
+        print("  note: no chunks/ directory next to this manifest, so "
+              "the audio itself was not checked; verify the manifest "
+              "inside its node directory to check completeness.")
+    else:
+        print(f"  audio:    {checked} chunk(s) present and "
+              "hash-verified; the work is complete.")
     print(f"  title:    {clean_terminal(manifest.title)}")
     print(f"  author:   {clean_terminal(manifest.author)}")
     print(f"  language: {clean_terminal(manifest.language)}")
@@ -608,6 +733,84 @@ def cmd_verify(args: argparse.Namespace) -> int:
     print(f"  size:     {format_bytes(manifest.total_size_bytes)}")
     print(f"  duration: {format_duration(manifest.total_duration_seconds)}")
     print(f"  work id:  {work_id}")
+    return 0
+
+
+def _audio_extension(data: bytes) -> str:
+    """Playable-file extension from the audio magic, never the name."""
+    if data[:4] == b"RIFF" and data[8:12] == b"WAVE":
+        return ".wav"
+    if data[:4] == b"OggS":
+        return ".ogg"
+    if data[:4] == b"fLaC":
+        return ".flac"
+    if data[:3] == b"ID3" or data[:2] in (b"\xff\xfb", b"\xff\xf3", b"\xff\xf2"):
+        return ".mp3"
+    return ".audio"
+
+
+def cmd_extract_audio(args: argparse.Namespace) -> int:
+    """Reassemble a stored work into playable chapter files.
+
+    Importing a bundle (or ingesting) stores verified chunks, which no
+    player can open directly. This is the missing last step to the
+    ears: each chapter's chunks are hash-verified on read, joined in
+    manifest order, checked against the declared chapter size, and
+    written as one audio file per chapter for the web player or any
+    other player. Nothing is written until every chapter verifies,
+    and existing files are never overwritten.
+    """
+    from .node import NodeStore
+
+    manifest, _ = load_manifest(args.manifest)
+    root = Path(args.root)
+    if not root.is_dir():
+        raise ValueError(f"node directory not found: {root}")
+    store = NodeStore(root)
+    chapters: list[tuple[str, bytes]] = []
+    for index, chapter in enumerate(manifest.chapters, start=1):
+        pieces, missing = [], []
+        for chunk_hash in chapter.chunk_hashes:
+            data = store.get_chunk(chunk_hash)  # hash-verified on read
+            if data is None:
+                missing.append(chunk_hash)
+            else:
+                pieces.append(data)
+        if missing:
+            raise ValueError(
+                f"node {root} is missing {len(missing)} chunk(s) of "
+                f"chapter {chapter.id!r}; fetch or import them before "
+                "extracting playable audio"
+            )
+        audio = b"".join(pieces)
+        if len(audio) != chapter.size_bytes:
+            raise ValueError(
+                f"chapter {chapter.id!r} declares {chapter.size_bytes} "
+                f"bytes but its chunks add up to {len(audio)}"
+            )
+        stem = chapter.id if _safe_chapter_id(chapter.id) else f"chapter-{index:02d}"
+        chapters.append((stem + _audio_extension(audio), audio))
+    out_dir = Path(args.out_dir)
+    _refuse_symlink(out_dir, "output directory")
+    if out_dir.exists() and not out_dir.is_dir():
+        raise ValueError(f"output path is not a directory: {out_dir}")
+    for name, _audio in chapters:
+        target = out_dir / name
+        if target.is_symlink() or target.exists():
+            raise ValueError(
+                f"refusing to overwrite existing file: {target}; "
+                "choose a new output directory"
+            )
+    for name, audio in chapters:
+        _write_bytes_safely(
+            out_dir / name, audio, "audio file", refuse_overwrite=True
+        )
+    print(f"Playable audio for {clean_terminal(manifest.title)} "
+          f"written to {quoted_path(out_dir)}:")
+    for name, audio in chapters:
+        print(f"  {quoted_path(out_dir / name)} ({format_bytes(len(audio))})")
+    print("Open a chapter file in the offline web player "
+          "(web/index.html) or any audio player.")
     return 0
 
 
@@ -621,14 +824,28 @@ def cmd_serve(args: argparse.Namespace) -> int:
         )
     if not str(args.host).strip():
         raise ValueError("host must not be empty")
+    if args.max_store_mib <= 0:
+        raise ValueError("--max-store-mib must be a positive number")
     store = NodeStore(args.root)
-    server = make_server(store, args.host, args.port)
+    server = make_server(
+        store, args.host, args.port,
+        max_store_bytes=args.max_store_mib * 1024 * 1024,
+    )
     host, port = server.server_address[:2]
-    print(f"VOX node serving {quoted_path(args.root)}")
-    print(f"  address: http://{host}:{port}/")
+    print(f"VOX node serving {quoted_path(args.root)}", flush=True)
+    print(f"  address: http://{host}:{port}/", flush=True)
     print(f"  works:   {len(store.manifest_ids())} manifest(s), "
-          f"{len(store.chunk_hashes())} chunk(s)")
-    print("Press Ctrl+C to stop.")
+          f"{len(store.chunk_hashes())} chunk(s)", flush=True)
+    if not store.manifest_ids():
+        print("  note: this node holds no works yet. If you expected "
+              "some, check --root points at the node directory where "
+              "you ran demo, ingest, or bundle-import.", flush=True)
+    if host in ("127.0.0.1", "localhost", "::1"):
+        print("  note: reachable only from this device. To let other "
+              "devices on your network fetch from it, restart with "
+              "--host 0.0.0.0 (only on a network where that is "
+              "acceptable to you).", flush=True)
+    print("Press Ctrl+C to stop.", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:
@@ -820,7 +1037,9 @@ def cmd_bundle_import(args: argparse.Namespace) -> int:
         },
         "import_bundle",
     )
-    print(f"Bundle imported into {quoted_path(root)}.")
+    # No success line yet: storing can still fail (for example --root
+    # is a file), and a hurried reader must never see "imported" for
+    # a bundle that did not land.
     if isinstance(result, dict) and "manifest" in result:
         # import_bundle verifies and returns the contents; storing them
         # into the node (hash-checked again) is this command's job.
@@ -845,6 +1064,7 @@ def cmd_bundle_import(args: argparse.Namespace) -> int:
                 "catalog.json",
             )
             print("  catalog: catalog.json")
+        print(f"Bundle imported into {quoted_path(root)}.")
         print(f"  work:    {clean_terminal(manifest.title)} "
               f"by {clean_terminal(manifest.author)}")
         print(f"  work id: {manifest.work_id}")
@@ -853,8 +1073,13 @@ def cmd_bundle_import(args: argparse.Namespace) -> int:
             print(f"  transcripts: {len(written)} file(s) in transcripts/")
     else:
         store = NodeStore(root)
+        print(f"Bundle imported into {quoted_path(root)}.")
         for line in _summary_lines(result):
             print(line)
+    print("  To listen, extract playable chapter files: "
+          "python3 -m cypheraudio extract-audio "
+          f"{quoted_path(root)}/manifest.json --root {quoted_path(root)} "
+          "--out-dir audio")
     print(f"  node now holds {len(store.manifest_ids())} manifest(s) and "
           f"{len(store.chunk_hashes())} chunk(s).")
     return 0
@@ -1063,6 +1288,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--port", type=int, default=8765, help="port (default: 8765)")
     p.add_argument("--host", default="127.0.0.1",
                    help="address to listen on (default: 127.0.0.1)")
+    p.add_argument("--max-store-mib", type=int, default=1024,
+                   help="cap on total stored MiB remote uploads may "
+                        "grow the node to (default: 1024)")
     p.set_defaults(func=cmd_serve)
 
     p = sub.add_parser("bundle-export",
@@ -1076,6 +1304,17 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("bundle", help="bundle file (.zip)")
     p.add_argument("--root", required=True, help="node directory to import into")
     p.set_defaults(func=cmd_bundle_import)
+
+    p = sub.add_parser(
+        "extract-audio",
+        help="write a stored work as playable chapter audio files",
+    )
+    p.add_argument("manifest", help="manifest JSON file")
+    p.add_argument("--root", required=True,
+                   help="node directory holding the chunks")
+    p.add_argument("--out-dir", required=True,
+                   help="directory to write chapter audio files into")
+    p.set_defaults(func=cmd_extract_audio)
 
     p = sub.add_parser("transcript-search",
                        help="search a transcript and jump to the minute")

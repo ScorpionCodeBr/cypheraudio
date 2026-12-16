@@ -66,7 +66,7 @@ in your file browser, open the `web` folder and double-click
 player page works offline and makes no external requests; once it is
 open you can disconnect from the network and it keeps working.
 
-Press the player's built-in demo button and press play; it plays
+The demo is already loaded in the player: just press play. It plays
 generated tone chapters with a synchronized transcript, so you can
 try every control with no files at all. To hear a real audio file,
 use the player's file picker (audio plus an optional transcript). Try the controls:
@@ -122,8 +122,16 @@ Import checks every chunk against its hash before accepting anything.
 If the file was damaged or altered on the way, the import refuses the
 bad pieces instead of silently playing wrong audio. After a successful
 import, the work is stored in that node directory, ready to serve
-to others or export again; its audio files can be opened in the
-player with the file picker.
+to others or export again. To listen, extract the chapters as playable
+audio files (no player opens the stored chunks directly):
+
+```sh
+python3 -m cypheraudio extract-audio node-data/manifest.json \
+    --root node-data --out-dir audio
+```
+
+That writes one hash-verified audio file per chapter into `audio`;
+open one in the player with the file picker, or in any audio player.
 
 ## 6. Run a volunteer node
 
@@ -131,8 +139,13 @@ If you have a machine that can stay on, you can help others fetch
 works by running a node:
 
 ```sh
-python3 -m cypheraudio serve --root node-data --port 8765
+python3 -m cypheraudio serve --root node-data --port 8765 --host 0.0.0.0
 ```
+
+`--host 0.0.0.0` is what lets other devices on your network connect;
+without it, the node answers only on this device. Network devices may
+also upload works to your node, but only up to its storage budget
+(1 GiB by default; adjust with `--max-store-mib`).
 
 The node serves manifests and chunks of the works in your local store.
 It does not need an account, and it cannot make anyone accept wrong
@@ -168,10 +181,12 @@ To check that a work on your device is complete and unaltered:
 python3 -m cypheraudio verify node-data/manifest.json
 ```
 
-Verification validates the manifest and recomputes the work identity
-from it. Chunk bytes are checked against their hashes whenever they
-are fetched, imported, or read from a node store, so corrupted audio
-is refused instead of played.
+Verification validates the manifest, recomputes the work identity
+from it, and — when the manifest sits in its node directory, as above —
+checks every stored chunk against its hash: missing or corrupted
+audio fails the check with a count, instead of being waved through.
+Verifying a manifest copied on its own, with no `chunks/` beside it,
+says plainly that the audio was not checked.
 
 ## Safety notes
 
