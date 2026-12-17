@@ -321,6 +321,7 @@ let queue = []; /* global track indexes, in the order next/prev walks */
 let view = { type: "home" }; /* or { type: "author", composer } */
 let query = ""; /* shelf search text (in memory only, never stored) */
 let catFilter = "all"; /* "all" or a CATEGORIES id */
+let audioErrorShown = false; /* the player's own error line is up */
 const audio = document.getElementById("audio");
 const $ = (id) => document.getElementById(id);
 
@@ -363,6 +364,27 @@ function esc(s) {
   return String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
   }[c]));
+}
+
+/* A downloaded track must be findable in a downloads folder months
+   later: "Johann Sebastian Bach - Variações Goldberg, BWV 988 —
+   Ária.ogg", never the shelf slug the file happens to carry. The
+   title follows the page language; characters real filesystems
+   refuse (a colon in a title is normal music metadata, and Windows
+   rejects it) become spaces, trailing dots/spaces go, the name is
+   capped well inside filesystem limits, and the file's own
+   extension is kept exactly. */
+function downloadName(t) {
+  const found = String((t && t.file) || "").split(/[?#]/)[0]
+    .match(/\.([A-Za-z0-9]{1,8})$/);
+  const ext = found ? "." + found[1].toLowerCase() : "";
+  let base = [t && t.composer, (t && (title(t) || t.id)) || ""]
+    .filter(Boolean).join(" - ")
+    .replace(/[\u0000-\u001f\u007f<>:"\/\\|?*]+/g, " ")
+    .replace(/\s+/g, " ")
+    .replace(/^[\s.\-]+|[\s.]+$/g, "");
+  if (base.length > 180) base = base.slice(0, 180).replace(/[\s.]+$/, "");
+  return (base || "VOX") + ext;
 }
 
 /* Authors of one category, alphabetical by short name, each with the
@@ -409,6 +431,7 @@ function applyLang() {
   renderInstalled();
   renderMore();
   renderContinue();
+  renderPlayerError();
   renderShelf();
   renderNetwork();
   updateNow();
@@ -677,7 +700,8 @@ function trackCard(t, i, d) {
     '<button type="button" class="btn-play" data-play="' + i + '" aria-label="' + esc(d.listen) + ": " + esc(title(t)) + '">' +
     '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>' +
     "<span>" + esc(d.listen) + '</span><span class="eq" aria-hidden="true"><span></span><span></span><span></span><span></span></span></button>' +
-    '<a class="btn-dl" href="' + esc(t.file) + '" download>' + esc(d.download) + "</a></div>";
+    '<a class="btn-dl" href="' + esc(t.file) + '" download="'
+    + esc(downloadName(t)) + '">' + esc(d.download) + "</a></div>";
   return card;
 }
 
@@ -735,6 +759,7 @@ function updateNow() {
   $("playerInitials").textContent = initials(t.composer);
   const dl = $("downloadNow");
   dl.href = t.file;
+  dl.setAttribute("download", downloadName(t));
   dl.hidden = false;
   updateShareControl();
   updateMediaMetadata();
@@ -1265,6 +1290,7 @@ function applyDeepLink() {
   queue = tracks.map((_, j) => j);
   pendingStart = null;
   unplayedLink = true;
+  clearAudioError();
   audio.src = t.file;
   audio.playbackRate = Number($("speed").value);
   shareState = { kind, seconds };
@@ -1304,6 +1330,7 @@ function playTrack(i, startAt) {
   if (switched) {
     current = i;
     pendingStart = null;
+    clearAudioError();
     audio.src = t.file;
     audio.playbackRate = Number($("speed").value);
     updateNow();
@@ -1405,6 +1432,7 @@ $("seek").addEventListener("input", (e) => {
   }
 });
 audio.addEventListener("play", () => {
+  clearAudioError(); /* it plays: any older failure is history */
   clearLinkHold();   /* actually playing ends the link's protection */
   setPlayingUI(true);
   renderContinue();
@@ -1415,12 +1443,32 @@ audio.addEventListener("pause", () => {
   setPlayingUI(false);
   renderContinue();
 });
-function showAudioError() {
+/* The error lives in the player itself. It used to land in the
+   shelf section at the top of the page while the player is fixed at
+   the bottom, so scrolled down -- the normal case -- a broken file
+   failed in silence, and the line never cleared or followed the
+   language. State, not a one-off write: applyLang re-renders it. */
+function renderPlayerError() {
+  const el = $("playerError");
+  if (!el) return;
+  el.textContent = audioErrorShown ? STR[lang].audioError : "";
+  el.hidden = !audioErrorShown;
+  syncPlayerSpace(); /* the fixed bar just grew or shrank */
+}
+function clearAudioError() {
+  if (!audioErrorShown) return;
+  audioErrorShown = false;
+  renderPlayerError();
+}
+function showAudioError(failure) {
+  /* Switching tracks quickly rejects the pending play() with
+     AbortError: the person changing their mind, not a broken file. */
+  if (failure && failure.name === "AbortError") return;
   /* Invalid/incomplete audio must fail visibly, never in silence. */
   setPlayingUI(false);
-  const err = $("shelfError");
-  if (err) { err.textContent = STR[lang].audioError; err.hidden = false; }
-  if (typeof netMsg === "function") netMsg(STR[lang].audioError);
+  audioErrorShown = true;
+  renderPlayerError();
+  if (netPlay && typeof netMsg === "function") netMsg(STR[lang].audioError);
 }
 audio.addEventListener("error", showAudioError);
 audio.addEventListener("ended", () => {
@@ -1441,7 +1489,11 @@ audio.addEventListener("ended", () => {
     return;
   }
   const pos = queue.indexOf(current);
-  if (pos >= 0 && pos < queue.length - 1) playTrack(queue[pos + 1]);
+  /* From the beginning, always: a track that follows by itself must
+     not land in the middle just because it had a saved place -- that
+     sounds like half the music was skipped. The person's own taps
+     (card, Continue listening) still resume exactly. */
+  if (pos >= 0 && pos < queue.length - 1) playTrack(queue[pos + 1], 0);
   else setPlayingUI(false);
 });
 audio.addEventListener("loadedmetadata", () => {
@@ -1699,6 +1751,7 @@ function playNetChapter(chapter, startAt) {
   unplayedLink = false;
   shareState = null;
   updateShareControl();
+  clearAudioError();
   audio.src = "/api/rede/audio/" + netPlay.work_id + "/" + chapter;
   audio.playbackRate = Number($("speed").value);
   updateMediaMetadata();
