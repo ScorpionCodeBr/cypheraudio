@@ -93,6 +93,21 @@ promise today: the mesh is as alive as the nodes people switch on.
   most that long; the honest limit is that a sustained local
   flood can still delay the interface while it lasts, but it
   cannot trap it — slots return on their own.
+- Relay proofs are single use. A shelf polling a meeting point
+  signs a fresh random nonce into every poll, and the point
+  spends it on first use, so a poll captured in flight cannot be
+  replayed to drain the shelf's queue and starve its requesters;
+  the answer's status is signed too, and the first answer to a
+  request wins. Nodes and meeting points from before nonces
+  still work with current ones, honestly weaker: at a legacy
+  point (or from a legacy node) a captured poll stays replayable
+  for its five-minute freshness window, which is why upgrading
+  both sides is the fix. A point that has seen a nonce poll from
+  an identity refuses legacy proofs for it for an hour. The
+  point's own run name is signed in too, so a captured poll fits
+  no other meeting point and a restart retires it along with the
+  queues. HTTPS in front of a meeting point removes the
+  in-flight position entirely.
 - Announcements from the open network may not point at loopback or
   private addresses, so a hostile announcement cannot turn your
   node into a probe of your home network. Private addresses are

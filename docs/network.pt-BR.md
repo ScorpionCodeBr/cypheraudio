@@ -100,6 +100,24 @@ prometer hoje: a malha vive dos nós que as pessoas ligarem.
   o limite honesto é que uma enxurrada local contínua ainda pode
   atrasar a interface enquanto durar, mas não consegue travá-la
   — as vagas voltam sozinhas.
+- As provas do retransmissor são de uso único. Uma prateleira que
+  consulta um ponto de encontro assina um nonce aleatório novo em
+  cada consulta, e o ponto gasta esse nonce no primeiro uso, então
+  uma consulta capturada no caminho não pode ser repetida para
+  drenar a fila da prateleira e deixar quem pediu esperando; o
+  status da resposta também é assinado, e a primeira resposta a
+  um pedido vence. Nós e pontos de encontro de antes dos nonces
+  continuam funcionando com os atuais, honestamente mais fracos:
+  num ponto legado (ou vinda de um nó legado), uma consulta
+  capturada continua repetível durante a janela de cinco minutos
+  de validade, e é por isso que atualizar os dois lados é a
+  correção. Um ponto que já viu uma consulta com nonce de uma
+  identidade recusa provas legadas dela por uma hora. O nome da
+  execução do próprio ponto também é assinado, então uma consulta
+  capturada não serve em nenhum outro ponto de encontro, e
+  reiniciar o ponto aposenta essa consulta junto com as filas.
+  HTTPS na frente de um ponto de encontro remove de vez a posição
+  de quem observa o caminho.
 - Anúncios vindos da rede aberta não podem apontar para endereços
   locais ou privados, para um anúncio hostil não transformar seu
   nó numa sonda da sua rede de casa. Endereços privados só são

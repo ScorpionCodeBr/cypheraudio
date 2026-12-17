@@ -132,6 +132,10 @@ SERVE_MAX_CONNECTIONS = 32           # simultaneous sockets, hard cap
 SERVE_RATE_PER_MINUTE = 240          # requests per source address
 SERVE_BYTES_PER_SECOND = 4 * 1024 * 1024     # aggregate upload pacing
 FETCH_TIMEOUT = 15.0
+# A meeting point whose /health names no run is running old
+# code; remember that per point for an hour, then probe again
+# in case it upgraded.
+RELAY_LEGACY_PROBE_SECONDS = 3600.0
 # Per-round ingest budget: one sync round (or one directory import)
 # may only introduce so much new material, however many peers spam
 # catalogs at it. Without this, a round could verify/store hundreds
@@ -608,6 +612,37 @@ def _http_post_json(address: str, path: str, payload: object, *,
     return json.loads(body.decode("utf-8")) if body else {}
 
 
+def _relay_respond_payload(private_hex: str, public_key: str,
+                           request_id: str, status: int, body: bytes,
+                           proof_version: int) -> dict:
+    """A signed relay answer in the proof version the point speaks.
+
+    Version 2 signs the status alongside the request id and the
+    body digest; version 1 is the exact legacy shape, for a
+    meeting point whose poll already proved it runs old code.
+    No nonce here on purpose: the request id is 128 random bits,
+    the first answer wins, and the entry is dropped on delivery,
+    so a captured answer cannot be replayed anywhere it was not
+    already the genuine answer.
+    """
+    ts = _now()
+    digest = hashlib.sha256(body).hexdigest()
+    payload = {
+        "public_key": public_key, "id": request_id,
+        "status": status,
+        "body_b64": base64.b64encode(body).decode(),
+        "ts": ts,
+    }
+    if proof_version == 2:
+        payload["proof_version"] = 2
+        message = (f"vox-relay-respond/2:{request_id}:{status}:"
+                   f"{digest}:{ts}")
+    else:
+        message = f"vox-relay-respond:{request_id}:{digest}:{ts}"
+    payload["signature"] = sign(private_hex, message.encode())
+    return payload
+
+
 # ---------------------------------------------------------------------------
 # public distributed hash table bootstrap (ownerless discovery)
 # ---------------------------------------------------------------------------
@@ -1057,6 +1092,10 @@ class NetworkService:
         self._catalog_cache: dict[str, tuple[dict, SignedCatalog]] = {}
         self._my_catalog_cache: tuple | None = None
         self._relay_cache: dict[str, tuple[float, bool]] = {}
+        # meeting point -> monotonic time to probe nonce proofs again
+        self._relay_legacy_until: dict[str, float] = {}
+        # meeting point -> its current run name, signed into polls
+        self._relay_point_ids: dict[str, str] = {}
         self._blocked_chunk_cache: tuple | None = None
         self.last_import: dict | None = None
         self._serve_semaphore = threading.BoundedSemaphore(
@@ -3820,6 +3859,103 @@ class NetworkService:
 
     # -- relay client (meeting point carries fetches for NATted nodes) ------
 
+    def _relay_poll(self, point: str, private_hex: str,
+                    public_key: str) -> tuple[dict, int]:
+        """One relay poll; returns (data, proof version used).
+
+        The current proof signs a fresh random nonce that the
+        meeting point spends on first use, so a poll captured in
+        flight (relays are plain HTTP unless their owner puts
+        HTTPS in front, and the proof rides in the address) cannot
+        be replayed to drain this shelf's queue and starve its
+        requesters. A nonce is required rather than remembering
+        signatures: signatures are deterministic, and a busy
+        shelf legitimately polls twice inside one second, which
+        used to mean the identical proof twice.
+
+        The point's own run name (its ``point_id`` at /health) is
+        signed in as well, so a captured poll fits no other
+        meeting point and not even this one after a restart. A
+        point running old code names no run; only that -- never a
+        mere refusal, which a busy registry or a drifted clock
+        also produces -- earns the legacy proof, remembered per
+        point for an hour and then probed again. The honest
+        limits: at a legacy point this shelf stays replayable
+        inside the freshness window, and an active attacker in
+        flight on plain HTTP who edits the /health answer can
+        still make a current point look legacy -- a point that
+        has seen a nonce poll from this identity refuses legacy
+        ones, and HTTPS removes the position entirely.
+        """
+        def attempt(point_id: str | None) -> dict:
+            ts = _now()
+            fields = {"public_key": public_key, "ts": ts}
+            if point_id is not None:
+                nonce = secrets.token_hex(16)
+                fields["nonce"] = nonce
+                message = (f"vox-relay-poll/2:{point_id}:"
+                           f"{public_key}:{ts}:{nonce}")
+            else:
+                message = f"vox-relay-poll:{public_key}:{ts}"
+            fields["signature"] = sign(private_hex, message.encode())
+            query = urllib.parse.urlencode(fields)
+            return _http_get_json(
+                point, f"/relay/poll?{query}", cap=262144,
+                timeout=35, stop=self._stop)
+
+        def refused(exc: OSError) -> bool:
+            # _http_request reports a non-2xx answer exactly so.
+            return str(exc) == "HTTP 403"
+
+        def run_name() -> str | None:
+            health = _http_get_json(point, "/health", cap=4096,
+                                    timeout=8, stop=self._stop)
+            name = health.get("point_id") \
+                if isinstance(health, dict) else None
+            if isinstance(name, str) and \
+                    re.fullmatch(r"[0-9a-f]{32}", name):
+                if len(self._relay_point_ids) > 1000:
+                    self._relay_point_ids = {}
+                self._relay_point_ids[point] = name
+                return name
+            self._relay_point_ids.pop(point, None)
+            return None
+
+        def legacy() -> tuple[dict, int]:
+            data = attempt(None)
+            if len(self._relay_legacy_until) > 1000:
+                self._relay_legacy_until = {}
+            self._relay_legacy_until[point] = \
+                time.monotonic() + RELAY_LEGACY_PROBE_SECONDS
+            return data, 1
+
+        if time.monotonic() < self._relay_legacy_until.get(point, 0.0):
+            try:
+                return attempt(None), 1
+            except OSError as exc:
+                if not refused(exc):
+                    raise
+                # It changed under us (upgraded, replaced): probe
+                # properly again instead of waiting out the hour.
+                self._relay_legacy_until.pop(point, None)
+        point_id = self._relay_point_ids.get(point) or run_name()
+        if point_id is None:
+            return legacy()
+        try:
+            return attempt(point_id), 2
+        except OSError as exc:
+            if not refused(exc):
+                raise
+            # A restart renames the run; learn the new name once
+            # and retry. The same name refusing is a real refusal
+            # (drifted clock, say) and is never downgraded around.
+            fresh = run_name()
+            if fresh is None:
+                return legacy()
+            if fresh == point_id:
+                raise
+            return attempt(fresh), 2
+
     def _relay_loop(self, point: str,
                     generation: int | None = None) -> None:
         identity = self.ensure_identity()
@@ -3838,16 +3974,8 @@ class NetworkService:
                     "announcement": self.my_announcement(
                         relay=point, public_only=True)},
                     timeout=8, stop=self._stop)
-                ts = _now()
-                signature = sign(
-                    private_hex,
-                    f"vox-relay-poll:{public_key}:{ts}".encode())
-                query = urllib.parse.urlencode({
-                    "public_key": public_key, "ts": ts,
-                    "signature": signature})
-                data = _http_get_json(
-                    point, f"/relay/poll?{query}", cap=262144,
-                    timeout=35, stop=self._stop)
+                data, proof_version = self._relay_poll(
+                    point, private_hex, public_key)
                 # The poll may have blocked while the user switched
                 # off: serve nothing that arrived after that.
                 if not alive():
@@ -3863,18 +3991,12 @@ class NetworkService:
                     status, body, _type = self.serve_bytes(path)
                     if len(body) > 4 * 1024 * 1024:
                         status, body = 413, b'{"error":"too large"}'
-                    ts = _now()
-                    digest = hashlib.sha256(body).hexdigest()
-                    signature = sign(
-                        private_hex,
-                        f"vox-relay-respond:{request_id}:{digest}:{ts}"
-                        .encode())
-                    _http_post_json(point, "/relay/respond", {
-                        "public_key": public_key, "id": request_id,
-                        "status": status,
-                        "body_b64": base64.b64encode(body).decode(),
-                        "ts": ts, "signature": signature,
-                    }, timeout=15, stop=self._stop)
+                    _http_post_json(
+                        point, "/relay/respond",
+                        _relay_respond_payload(
+                            private_hex, public_key, request_id,
+                            status, body, proof_version),
+                        timeout=15, stop=self._stop)
             except Exception:
                 self._stop.wait(10)
 
