@@ -73,11 +73,14 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import http.client
 import ipaddress
 import json
 import os
 import re
+import secrets
 import socket
+import ssl
 import struct
 import threading
 import time
@@ -91,8 +94,8 @@ from .catalog import CatalogEntry, SignedCatalog
 from .chunks import DEFAULT_CHUNK_SIZE
 from .manifest import Chapter, WorkManifest, canonical_json
 from .node import (MAX_CHUNK_BYTES, BoundedThreadingHTTPServer,
-                   HeaderDeadlineMixin, NodeStore, fetch_chunk,
-                   fetch_manifest)
+                   HeaderDeadlineMixin, NodeStore, _DeadlineSocket,
+                   fetch_chunk, fetch_manifest)
 from .signing import generate_keypair, public_from_private, sign, verify
 
 __all__ = [
@@ -183,17 +186,107 @@ def _parse_iso(text: object) -> int | None:
 
 def _atomic_write_json(path: Path, payload: object) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_text(json.dumps(payload, ensure_ascii=False, indent=1),
-                   encoding="utf-8")
-    os.replace(tmp, path)
+    # Unique per call: a shared "<name>.tmp" let two threads saving
+    # the same file truncate and rename each other's half-written
+    # JSON, which is how a healthy state file became a corrupt one.
+    tmp = path.with_name(
+        f".{path.name}.{os.getpid()}-{threading.get_ident()}-"
+        f"{secrets.token_hex(6)}.tmp")
+    try:
+        tmp.write_text(json.dumps(payload, ensure_ascii=False, indent=1),
+                       encoding="utf-8")
+        os.replace(tmp, path)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
+
+
+def _quarantine(path: Path) -> None:
+    """Move an unreadable state file aside, never delete it.
+
+    The bytes may be the only copy of something the user cares
+    about (an identity, a shelf list), so they stay next to the
+    fresh file as ``<name>.corrompido`` instead of being silently
+    overwritten by the next save.
+    """
+    try:
+        target = path.with_name(path.name + ".corrompido")
+        if target.exists():
+            target = path.with_name(
+                f"{path.name}.{int(time.time())}.corrompido")
+        os.replace(path, target)
+    except OSError:
+        pass
 
 
 def _read_json(path: Path, default):
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+        text = path.read_text(encoding="utf-8")
+    except OSError:
         return default
+    except UnicodeDecodeError:
+        _quarantine(path)
+        return default
+    try:
+        return json.loads(text)
+    except ValueError:
+        _quarantine(path)
+        return default
+
+
+def _read_json_typed(path: Path, kind: type, default):
+    """JSON of one expected top-level type; anything else is
+    quarantined and replaced by the default, so a truncated or
+    hand-mangled state file can never keep the service from
+    starting."""
+    data = _read_json(path, None)
+    if data is None:
+        return default
+    if not isinstance(data, kind):
+        _quarantine(path)
+        return default
+    return data
+
+
+def _clean_int(value: object, *, low: int = 0,
+               high: int = 2 ** 53) -> int | None:
+    if isinstance(value, bool) or not isinstance(value, int):
+        return None
+    return value if low <= value <= high else None
+
+
+def _clean_hex_list(value: object, cap: int) -> list[str]:
+    if not isinstance(value, list):
+        return []
+    seen: dict[str, None] = {}
+    for item in value:
+        if isinstance(item, str) and _HEX64.match(item):
+            seen.setdefault(item, None)
+            if len(seen) >= cap:
+                break
+    return list(seen)
+
+
+def _clean_str_list(value: object, cap: int,
+                    max_len: int = 500) -> list[str]:
+    if not isinstance(value, list):
+        return []
+    return [item for item in value
+            if isinstance(item, str) and 0 < len(item) <= max_len][:cap]
+
+
+def _clean_time_map(value: object, cap: int = 20000) -> dict[str, int]:
+    if not isinstance(value, dict):
+        return {}
+    cleaned: dict[str, int] = {}
+    for key, item in value.items():
+        stamp = _clean_int(item)
+        if isinstance(key, str) and _HEX64.match(key) \
+                and stamp is not None:
+            cleaned[key] = stamp
+            if len(cleaned) >= cap:
+                break
+    return cleaned
 
 
 def _is_global_ip(text: str) -> bool | None:
@@ -366,41 +459,104 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 _OPENER = urllib.request.build_opener(_NoRedirect)
 
 
+def _http_request(method: str, address: str, path: str, *,
+                  body: bytes | None, headers: dict, cap: int,
+                  timeout: float, stop=None) -> bytes:
+    """One peer/meeting-point request under a total deadline.
+
+    A socket timeout alone is only an inactivity timeout: a peer
+    dripping one byte just inside it held a sync round (and the
+    sync lock) forever. Here connect, TLS, headers and body share
+    one monotonic deadline of four socket timeouts -- room for a
+    slow legitimate link, none for a drip -- enforced on every
+    recv by the same deadline socket the chunk fetcher uses.
+    ``stop`` (the service switch-off event, when the caller has
+    one) is checked before dialing and between body reads.
+    Redirects are never followed: the address that was checked
+    against policy is the only address dialed.
+    """
+    if stop is not None and stop.is_set():
+        raise OSError("rede desligada")
+    timeout = float(timeout)
+    if timeout <= 0:
+        raise ValueError("timeout inválido")
+    parts = urllib.parse.urlsplit(_normalize_address(address))
+    if parts.scheme not in ("http", "https") or not parts.hostname \
+            or parts.username or parts.password:
+        raise ValueError("endereço inválido")
+    port = parts.port or (443 if parts.scheme == "https" else 80)
+    deadline = time.monotonic() + 4.0 * timeout
+    sock = socket.create_connection((parts.hostname, port),
+                                    timeout=timeout)
+    try:
+        if parts.scheme == "https":
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError("tempo esgotado falando com o par")
+            sock.settimeout(min(timeout, remaining))
+            sock = ssl.create_default_context().wrap_socket(
+                sock, server_hostname=parts.hostname)
+        connection = http.client.HTTPConnection(
+            parts.hostname, port, timeout=timeout)
+        connection.sock = _DeadlineSocket(sock, deadline, timeout)
+        sock = None  # owned by the connection now
+        try:
+            target = parts.path.rstrip("/") + path
+            connection.request(method, target or "/", body=body,
+                               headers={**headers,
+                                        "Connection": "close"})
+            response = connection.getresponse()
+            if not 200 <= response.status < 300:
+                raise OSError(f"HTTP {response.status}")
+            pieces: list[bytes] = []
+            total = 0
+            while True:
+                if stop is not None and stop.is_set():
+                    raise OSError("rede desligada")
+                if time.monotonic() >= deadline:
+                    raise TimeoutError(
+                        "o outro aparelho responde devagar demais; "
+                        "desisti por agora")
+                piece = response.read1(min(65536, cap + 1 - total))
+                if not piece:
+                    break
+                pieces.append(piece)
+                total += len(piece)
+                if total > cap:
+                    raise ValueError("resposta grande demais; recusada")
+            return b"".join(pieces)
+        finally:
+            connection.close()
+    finally:
+        if sock is not None:
+            sock.close()
+
+
 def _http_get(address: str, path: str, *, cap: int,
-              timeout: float = FETCH_TIMEOUT) -> bytes:
-    url = _normalize_address(address) + path
-    request = urllib.request.Request(
-        url, headers={"User-Agent": "CypherAudioNode",
-                      "Accept-Encoding": "identity"})
-    with _OPENER.open(request, timeout=timeout) as response:
-        if response.status != 200:
-            raise OSError(f"HTTP {response.status}")
-        body = response.read(cap + 1)
-    if len(body) > cap:
-        raise ValueError("resposta grande demais; recusada")
-    return body
+              timeout: float = FETCH_TIMEOUT, stop=None) -> bytes:
+    return _http_request(
+        "GET", address, path, body=None, cap=cap, timeout=timeout,
+        stop=stop,
+        headers={"User-Agent": "CypherAudioNode",
+                 "Accept-Encoding": "identity"})
 
 
 def _http_get_json(address: str, path: str, *, cap: int,
-                   timeout: float = FETCH_TIMEOUT):
-    body = _http_get(address, path, cap=cap, timeout=timeout)
+                   timeout: float = FETCH_TIMEOUT, stop=None):
+    body = _http_get(address, path, cap=cap, timeout=timeout, stop=stop)
     return json.loads(body.decode("utf-8"))
 
 
 def _http_post_json(address: str, path: str, payload: object, *,
                     cap: int = 65536,
-                    timeout: float = FETCH_TIMEOUT):
-    url = _normalize_address(address) + path
-    data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
-    request = urllib.request.Request(
-        url, data=data, method="POST",
+                    timeout: float = FETCH_TIMEOUT, stop=None):
+    body = _http_request(
+        "POST", address, path,
+        body=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+        cap=cap, timeout=timeout, stop=stop,
         headers={"User-Agent": "CypherAudioNode",
                  "Content-Type": "application/json",
                  "Accept-Encoding": "identity"})
-    with _OPENER.open(request, timeout=timeout) as response:
-        body = response.read(cap + 1)
-    if len(body) > cap:
-        raise ValueError("resposta grande demais; recusada")
     return json.loads(body.decode("utf-8")) if body else {}
 
 
@@ -844,7 +1000,7 @@ class NetworkService:
         self._round_budget: dict | None = None
         self._defer_saves = 0
         self._dirty_saves: set[str] = set()
-        self._catalog_cache: dict[str, tuple[int, SignedCatalog]] = {}
+        self._catalog_cache: dict[str, tuple[dict, SignedCatalog]] = {}
         self._my_catalog_cache: tuple | None = None
         self._relay_cache: dict[str, tuple[float, bool]] = {}
         self._blocked_chunk_cache: tuple | None = None
@@ -855,26 +1011,50 @@ class NetworkService:
         self._bandwidth_lock = threading.Lock()
         self._bandwidth_next = 0.0
 
-        config = _read_json(self.root / "config.json", {})
+        # Local state is untrusted input too: a truncated write, a
+        # hand edit, or a future version must never keep the service
+        # from starting, and a wrong-typed field (``"pinned": {}``,
+        # ``"first_seen": [1]``) must not crash status() on every
+        # poll. Unreadable or wrong-shaped files are quarantined as
+        # ``.corrompido``; fields are type-checked and capped, and
+        # what does not check out is dropped, never guessed at.
+        config = _read_json_typed(self.root / "config.json", dict, {})
         self.config = dict(_DEFAULT_CONFIG)
-        if isinstance(config, dict):
-            for key in _DEFAULT_CONFIG:
-                if key in config:
-                    self.config[key] = config[key]
         # Opt-in means opt-in: anything but an explicit True is off,
         # so a corrupt or future config can never switch the network
         # on by itself.
-        self.config["enabled"] = self.config["enabled"] is True
-        if not isinstance(self.config.get("blocked_curator_works"),
-                          dict):
-            self.config["blocked_curator_works"] = {}
-        if not isinstance(self.config.get("blocked_curator_names"),
-                          dict):
-            self.config["blocked_curator_names"] = {}
+        self.config["enabled"] = config.get("enabled") is True
+        self.config["manual_peers"] = _clean_str_list(
+            config.get("manual_peers"), 200)
+        self.config["meeting_points"] = _clean_str_list(
+            config.get("meeting_points"), 50)
+        for field in ("followed", "blocked_curators"):
+            self.config[field] = _clean_hex_list(config.get(field), 2000)
+        for field in ("blocked_works", "pinned"):
+            self.config[field] = _clean_hex_list(config.get(field), 20000)
+        works_map = config.get("blocked_curator_works")
+        self.config["blocked_curator_works"] = {
+            key: _clean_hex_list(value, 5000)
+            for key, value in list(works_map.items())[:2000]
+            if isinstance(key, str) and _HEX64.match(key)
+        } if isinstance(works_map, dict) else {}
+        names_map = config.get("blocked_curator_names")
+        self.config["blocked_curator_names"] = {
+            key: value[:200]
+            for key, value in list(names_map.items())[:2000]
+            if isinstance(key, str) and _HEX64.match(key)
+            and isinstance(value, str)
+        } if isinstance(names_map, dict) else {}
+        bootstrap = config.get("bootstrap")
+        if isinstance(bootstrap, list):
+            self.config["bootstrap"] = [
+                [item[0], item[1]] for item in bootstrap[:20]
+                if isinstance(item, list) and len(item) == 2
+                and isinstance(item[0], str) and 0 < len(item[0]) <= 255
+                and _clean_int(item[1], low=1, high=65535) is not None]
 
-        peers = _read_json(self.root / "peers.json", {})
-        self.peers: dict[str, dict] = peers if isinstance(peers, dict) \
-            else {}
+        peers = _read_json_typed(self.root / "peers.json", dict, {})
+        self.peers: dict[str, dict] = {}
         # Private-address trust is re-derived on every load, never
         # taken from the file: only an address the user typed (still
         # in manual_peers) or one learned by same-network discovery
@@ -883,74 +1063,147 @@ class NetworkService:
         # hostile announcement once planted -- is demoted here, so
         # an already-poisoned peers.json heals itself at startup.
         typed = {_normalize_address(a)
-                 for a in self.config.get("manual_peers") or []
-                 if isinstance(a, str)}
-        for address, record in list(self.peers.items()):
-            if not isinstance(record, dict):
-                del self.peers[address]
+                 for a in self.config["manual_peers"]}
+        for address, record in list(peers.items())[:1000]:
+            if not isinstance(address, str) or len(address) > 600 \
+                    or not isinstance(record, dict):
                 continue
-            is_typed = _normalize_address(str(address)) in typed
-            if record.get("source") == "manual" and not is_typed:
-                record["source"] = "gossip"
-            if not is_typed and record.get("source") != "lan":
-                record["allow_private"] = False
-        catalogs = _read_json(self.root / "catalogs.json", {})
-        self.catalogs: dict[str, dict] = catalogs \
-            if isinstance(catalogs, dict) else {}
-        own = _read_json(self.root / "own.json", [])
-        self.own_work_ids: set[str] = set(own) if isinstance(own, list) \
-            else set()
-        state = _read_json(self.root / "state.json", {})
-        if not isinstance(state, dict):
-            state = {}
-        self.last_sync_at = state.get("last_sync_at")
-        self.new_works_last_sync = int(state.get("new_works_last_sync") or 0)
-        self.first_seen: dict[str, int] = state.get("first_seen") or {}
-        self.downloaded_at: dict[str, int] = \
-            state.get("downloaded_at") or {}
+            public_key = record.get("public_key")
+            announcement = record.get("announcement")
+            clean = {
+                "address": record.get("address")
+                if isinstance(record.get("address"), str)
+                and len(record["address"]) <= 500 else "",
+                "public_key": public_key if isinstance(public_key, str)
+                and _HEX64.match(public_key) else "",
+                "source": record.get("source")[:30]
+                if isinstance(record.get("source"), str) else "gossip",
+                "allow_private": record.get("allow_private") is True,
+                "announcement": announcement
+                if isinstance(announcement, dict) else None,
+            }
+            for field in ("last_seen", "failures", "last_sync",
+                          "last_ok"):
+                clean[field] = _clean_int(record.get(field)) or 0
+            is_typed = _normalize_address(address) in typed
+            if clean["source"] == "manual" and not is_typed:
+                clean["source"] = "gossip"
+            if not is_typed and clean["source"] != "lan":
+                clean["allow_private"] = False
+            self.peers[address] = clean
+        catalogs = _read_json_typed(self.root / "catalogs.json", dict, {})
+        # Shape only here, deliberately: signatures were verified at
+        # ingest, recipients re-verify before trusting, and
+        # re-verifying up to 200 stored catalogs in pure Python at
+        # every start would freeze a cheap machine for seconds. A
+        # catalog whose shape no longer checks out is dropped.
+        self.catalogs: dict[str, dict] = {
+            key: value
+            for key, value in list(catalogs.items())[:MAX_KNOWN_CATALOGS]
+            if isinstance(key, str) and _HEX64.match(key)
+            and isinstance(value, dict)
+            and value.get("public_key") == key
+            and isinstance(value.get("entries"), list)
+            and len(value["entries"]) <= MAX_CATALOG_ENTRIES}
+        own = _read_json_typed(self.root / "own.json", list, [])
+        self.own_work_ids: set[str] = set(_clean_hex_list(own, 20000))
+        state = _read_json_typed(self.root / "state.json", dict, {})
+        self.last_sync_at = _clean_int(state.get("last_sync_at"))
+        self.new_works_last_sync = _clean_int(
+            state.get("new_works_last_sync"), high=10 ** 6) or 0
+        self.first_seen = _clean_time_map(state.get("first_seen"))
+        self.downloaded_at = _clean_time_map(state.get("downloaded_at"))
+        # Works the user removed on purpose. Automatic paths -- the
+        # starter shelf seeded at every connect, followed-curator
+        # auto-download -- must never bring them back; only the
+        # user asking again (download, add the audio) clears one.
+        self.removed_works: set[str] = set(
+            _clean_hex_list(state.get("removed_works"), 20000))
+        # Starter track fingerprint -> work id, so a known track is
+        # skipped without re-reading and re-hashing its audio.
+        seeded = state.get("seeded_starter")
+        self.seeded_starter: dict[str, str] = {
+            key: value for key, value in list(seeded.items())[:5000]
+            if isinstance(key, str) and _HEX64.match(key)
+            and isinstance(value, str) and _HEX64.match(value)
+        } if isinstance(seeded, dict) else {}
         self.last_error: str | None = None
+        # Kept apart from last_error: a successful sync round clears
+        # that one, and must not silently erase "your switch choice
+        # could not be written to disk".
+        self._choice_warning: str | None = None
 
     # -- persistence ----------------------------------------------------
 
     def _save_config(self) -> None:
-        _atomic_write_json(self.root / "config.json", self.config)
+        # Serializing under the lock: json.dumps of a dict another
+        # thread is mutating raises RuntimeError mid-save. The lock
+        # is re-entrant, so callers already holding it are fine.
+        with self._lock:
+            _atomic_write_json(self.root / "config.json", self.config)
 
     def _save_peers(self) -> None:
         if self._defer_saves:
             self._dirty_saves.add("peers")
             return
-        _atomic_write_json(self.root / "peers.json", self.peers)
+        with self._lock:
+            _atomic_write_json(self.root / "peers.json", self.peers)
 
     def _save_catalogs(self) -> None:
         if self._defer_saves:
             self._dirty_saves.add("catalogs")
             return
-        _atomic_write_json(self.root / "catalogs.json", self.catalogs)
+        with self._lock:
+            _atomic_write_json(self.root / "catalogs.json", self.catalogs)
 
     def _save_own(self) -> None:
-        _atomic_write_json(self.root / "own.json",
-                           sorted(self.own_work_ids))
+        with self._lock:
+            _atomic_write_json(self.root / "own.json",
+                               sorted(self.own_work_ids))
 
     def _save_state(self) -> None:
         if self._defer_saves:
             self._dirty_saves.add("state")
             return
-        _atomic_write_json(self.root / "state.json", {
-            "last_sync_at": self.last_sync_at,
-            "new_works_last_sync": self.new_works_last_sync,
-            "first_seen": self.first_seen,
-            "downloaded_at": self.downloaded_at,
-        })
+        with self._lock:
+            _atomic_write_json(self.root / "state.json", {
+                "last_sync_at": self.last_sync_at,
+                "new_works_last_sync": self.new_works_last_sync,
+                "first_seen": self.first_seen,
+                "downloaded_at": self.downloaded_at,
+                "removed_works": sorted(self.removed_works),
+                "seeded_starter": self.seeded_starter,
+            })
 
     def _flush_saves(self) -> None:
         dirty, self._dirty_saves = self._dirty_saves, set()
         if "peers" in dirty:
-            _atomic_write_json(self.root / "peers.json", self.peers)
+            with self._lock:
+                _atomic_write_json(self.root / "peers.json", self.peers)
         if "catalogs" in dirty:
-            _atomic_write_json(self.root / "catalogs.json",
-                               self.catalogs)
+            with self._lock:
+                _atomic_write_json(self.root / "catalogs.json",
+                                   self.catalogs)
         if "state" in dirty:
             self._save_state()
+
+    # -- snapshots --------------------------------------------------------
+    # Sync mutates peers/catalogs/own under the lock on its own
+    # thread while the interface and peer requests read them on
+    # theirs. Iterating the live dicts raised "dictionary changed
+    # size during iteration" mid-sync and dropped the connection.
+    # Every reader takes a snapshot under the lock and works on
+    # that, outside it; stored catalogs are replaced wholesale on
+    # ingest and peer records are copied, so a snapshot cannot be
+    # mutated under the reader.
+
+    def _catalogs_snapshot(self) -> list[tuple[str, dict]]:
+        with self._lock:
+            return list(self.catalogs.items())
+
+    def _peers_snapshot(self) -> list[dict]:
+        with self._lock:
+            return [dict(record) for record in self.peers.values()]
 
     def _ingest_budget(self):
         """Context manager: cap one round's ingest + batch its saves.
@@ -1049,16 +1302,18 @@ class NetworkService:
 
     def my_catalog(self) -> SignedCatalog:
         identity = self.ensure_identity()
-        cache_key = (identity["public_key"],
-                     tuple(sorted(self.own_work_ids)),
-                     tuple(sorted(self._direct_blocked_ids())))
+        with self._lock:
+            own = sorted(self.own_work_ids)
+        direct_blocked = self._direct_blocked_ids()
+        cache_key = (identity["public_key"], tuple(own),
+                     tuple(sorted(direct_blocked)))
         cached = self._my_catalog_cache
         if cached and cached[0] == cache_key and \
                 time.monotonic() - cached[1] < 60:
             return cached[2]
         entries = []
-        for work_id in sorted(self.own_work_ids):
-            if work_id in self._direct_blocked_ids():
+        for work_id in own:
+            if work_id in direct_blocked:
                 continue  # a direct block is never announced
             manifest = self._manifest_of(work_id)
             if manifest is None:
@@ -1197,8 +1452,16 @@ class NetworkService:
             license_text=license_text, language=language,
             duration=None, created_at=_iso_now(),
             validate_audio=True)
+        # The user adding it by hand outranks an earlier removal.
+        self._clear_removed(work_id)
         self.materialize(work_id)
         return work_id
+
+    def _clear_removed(self, work_id: str) -> None:
+        with self._lock:
+            if work_id in self.removed_works:
+                self.removed_works.discard(work_id)
+                self._save_state()
 
     def seed_starter_shelf(self) -> int:
         """Seed the bundled starter shelf as own works (idempotent).
@@ -1206,6 +1469,20 @@ class NetworkService:
         Deterministic manifests (no creation date) mean every install
         announces the same starter work ids, so the mesh deduplicates
         them instead of flooding catalogs with copies.
+
+        Two things this must never do again, both once real: bring
+        back a starter work the user removed (this runs at every
+        connect, so removal lasted exactly until the next start),
+        and re-read and re-hash every bundled track on every start
+        (seconds of disk work on a cheap machine for a shelf that
+        had not changed). A track is fingerprinted from the shelf
+        file alone -- its declared audio hash plus the metadata the
+        manifest is built from -- and a fingerprint already seeded
+        (still held, or removed on purpose) is skipped without
+        opening the audio at all. Only a track with no declared
+        hash, or one whose copy vanished without a removal on
+        record, is read again; the bundled shelf declares a hash
+        for every track.
         """
         if self.app_root is None:
             return 0
@@ -1215,8 +1492,40 @@ class NetworkService:
         except (OSError, ValueError):
             return 0
         seeded = 0
+        learned = False
         for track in shelf if isinstance(shelf, list) else []:
             try:
+                if not isinstance(track, dict):
+                    continue
+                title = track.get("title_pt") or track.get("title_en") \
+                    or track["id"]
+                author = track.get("composer") or "Autor desconhecido"
+                license_text = track.get("license") \
+                    or "Domínio público"
+                duration = float(track.get("duration_seconds") or 0)
+
+                def fingerprint(audio_hash: str) -> str:
+                    return hashlib.sha256(canonical_json({
+                        "sha256": audio_hash, "title": title,
+                        "author": author, "license": license_text,
+                        "duration": duration})).hexdigest()
+
+                def settled(key: str) -> bool:
+                    with self._lock:
+                        known = self.seeded_starter.get(key)
+                        if known is None:
+                            return False
+                        if known in self.removed_works:
+                            return True
+                        return known in self.own_work_ids and \
+                            self._manifest_of(known) is not None
+
+                declared = track.get("sha256")
+                key = None
+                if isinstance(declared, str) and _HEX64.match(declared):
+                    key = fingerprint(declared)
+                    if settled(key):
+                        continue
                 audio = self.app_root / "site" / track["file"]
                 if not audio.is_file():
                     continue
@@ -1228,22 +1537,39 @@ class NetworkService:
                             break
                         hasher.update(piece)
                 data_hash = hasher.hexdigest()
-                if track.get("sha256") and data_hash != track["sha256"]:
+                if declared and data_hash != declared:
                     continue
-                title = track.get("title_pt") or track.get("title_en") \
-                    or track["id"]
-                before = len(self.own_work_ids)
-                self._ingest_audio_file(
-                    audio, title=title,
-                    author=track.get("composer") or "Autor desconhecido",
-                    license_text=track.get("license") or "Domínio público",
-                    language="pt-BR",
-                    duration=float(track.get("duration_seconds") or 0),
-                    created_at="")
-                if len(self.own_work_ids) > before:
-                    seeded += 1
+                if key is None:
+                    key = fingerprint(data_hash)
+                    if settled(key):
+                        continue
+                with self._lock:
+                    before = len(self.own_work_ids)
+                work_id = self._ingest_audio_file(
+                    audio, title=title, author=author,
+                    license_text=license_text, language="pt-BR",
+                    duration=duration, created_at="")
+                with self._lock:
+                    self.seeded_starter[key] = work_id
+                    learned = True
+                    removed = work_id in self.removed_works
+                if removed:
+                    # Removed before any fingerprint was on record
+                    # (seeded by an older version, removed, then
+                    # this): the work id is only known after hashing
+                    # the chunks, so undo the ingest instead of
+                    # resurrecting what the user threw away. The
+                    # fingerprint above makes the next start skip
+                    # the track without reading it.
+                    self.remove_work(work_id)
+                    continue
+                with self._lock:
+                    if len(self.own_work_ids) > before:
+                        seeded += 1
             except Exception:
                 continue
+        if learned:
+            self._save_state()
         return seeded
 
     # -- policy: trust, block, pin ---------------------------------------
@@ -1281,7 +1607,9 @@ class NetworkService:
                      or {}).get(public_key) or []
             curator_blocked.update(
                 w for w in works if isinstance(w, str))
-        return blocked | (curator_blocked - self.own_work_ids)
+        with self._lock:
+            own = set(self.own_work_ids)
+        return blocked | (curator_blocked - own)
 
     def set_curator_trust(self, public_key: str, action: str) -> None:
         if not _HEX64.match(public_key or ""):
@@ -1363,7 +1691,8 @@ class NetworkService:
     def _blocked_works_view(self) -> list[dict]:
         """Blocked works with the best name still known locally."""
         view = []
-        for work_id in self.config["blocked_works"]:
+        catalogs = [raw for _key, raw in self._catalogs_snapshot()]
+        for work_id in list(self.config["blocked_works"]):
             if not isinstance(work_id, str):
                 continue
             title = author = ""
@@ -1371,7 +1700,7 @@ class NetworkService:
             if manifest:
                 title, author = manifest.title, manifest.author
             else:
-                for raw in self.catalogs.values():
+                for raw in catalogs:
                     for entry in raw.get("entries") or []:
                         if isinstance(entry, dict) and \
                                 entry.get("work_id") == work_id:
@@ -1385,8 +1714,16 @@ class NetworkService:
                          "author": author})
         return view
 
-    def remove_work(self, work_id: str) -> None:
-        """Remove a local work and garbage-collect unshared chunks."""
+    def remove_work(self, work_id: str, *,
+                    _tombstone: bool = True) -> None:
+        """Remove a local work and garbage-collect unshared chunks.
+
+        A removal the user asked for is remembered, so automatic
+        paths (starter seeding at every connect, followed-curator
+        auto-download) never bring the work back. Automatic
+        eviction to make disk room passes ``_tombstone=False``:
+        pruning is housekeeping, not a decision about the work.
+        """
         if not _HEX64.match(work_id or ""):
             raise NetworkError("Obra inválida.")
         with self._lock:
@@ -1395,6 +1732,8 @@ class NetworkService:
             manifest_path.unlink(missing_ok=True)
             self.own_work_ids.discard(work_id)
             self.downloaded_at.pop(work_id, None)
+            if _tombstone:
+                self.removed_works.add(work_id)
             pins = set(self.config["pinned"])
             pins.discard(work_id)
             self.config["pinned"] = sorted(pins)
@@ -1723,7 +2062,7 @@ class NetworkService:
         announcements = []
         if self.public_key:
             announcements.append(self.my_announcement())
-        for record in self.peers.values():
+        for record in self._peers_snapshot():
             announcement = record.get("announcement")
             if announcement and validate_announcement(
                     announcement, allow_private=True):
@@ -1743,7 +2082,7 @@ class NetworkService:
         # A catalog naming a directly blocked work is not carried
         # onward (it is signed; the entry cannot be edited out).
         catalogs.extend(
-            catalog for catalog in self.catalogs.values()
+            catalog for _key, catalog in self._catalogs_snapshot()
             if not self._announces_direct_blocked(catalog))
         return {"format": "cypheraudio-directory/1",
                 "announcements": announcements[:MAX_KNOWN_PEERS],
@@ -1850,7 +2189,7 @@ class NetworkService:
         """
         catalogs = [self.my_catalog().to_dict()]
         known = sorted(
-            (catalog for catalog in self.catalogs.values()
+            (catalog for _key, catalog in self._catalogs_snapshot()
              if not self._announces_direct_blocked(catalog)),
             key=lambda c: _parse_iso(c.get("issued_at")) or 0,
             reverse=True)
@@ -1866,7 +2205,7 @@ class NetworkService:
 
     def peers_payload(self) -> dict:
         announcements = [self.my_announcement()]
-        for record in self.peers.values():
+        for record in self._peers_snapshot():
             announcement = record.get("announcement")
             if announcement and validate_announcement(
                     announcement, allow_private=True):
@@ -1892,9 +2231,10 @@ class NetworkService:
                 _http_post_json(point, "/announce",
                                 {"announcement": self.my_announcement(
                                     relay=point, public_only=True)},
-                                timeout=8)
+                                timeout=8, stop=self._stop)
                 data = _http_get_json(point, "/announcements",
-                                      cap=1024 * 1024, timeout=8)
+                                      cap=1024 * 1024, timeout=8,
+                                      stop=self._stop)
                 for item in (data.get("announcements") or [])[:200]:
                     self.ingest_announcement(item, source="meeting")
             except Exception:
@@ -1917,7 +2257,8 @@ class NetworkService:
                 continue
             try:
                 data = _http_get_json(address, "/vox/announcement",
-                                      cap=65536, timeout=6)
+                                      cap=65536, timeout=6,
+                                      stop=self._stop)
                 self.ingest_announcement(data, source="dht")
             except Exception:
                 continue
@@ -2004,7 +2345,7 @@ class NetworkService:
     def _relay_get_json(self, relay: str, public_key: str, path: str,
                         cap: int):
         body = _http_get(relay, f"/relay/fetch/{public_key}{path}",
-                         cap=cap, timeout=35)
+                         cap=cap, timeout=35, stop=self._stop)
         return json.loads(body.decode("utf-8"))
 
     def _sync_peer(self, record: dict) -> int:
@@ -2162,11 +2503,16 @@ class NetworkService:
         """Audio for followed curators only, byte-capped per round."""
         budget = AUTO_DOWNLOAD_BYTES_PER_ROUND
         downloaded = 0
+        with self._lock:
+            removed = set(self.removed_works)
         for work in self.network_works():
             if budget <= 0 or self._stop.is_set() or \
                     not self.config["enabled"]:
                 break
-            if work["trust"] != "followed" or work["local"]:
+            if work["trust"] != "followed" or work["local"] \
+                    or work["work_id"] in removed:
+                # Removed on purpose stays removed, however often
+                # a followed curator keeps announcing it.
                 continue
             if work["total_size_bytes"] > budget:
                 continue
@@ -2187,16 +2533,18 @@ class NetworkService:
         ``status()`` runs on every interface poll; re-parsing up to
         200 catalogs (thousands of entries) each time is exactly
         how curator spam froze the interface. The stored dict is
-        replaced wholesale on ingest, so identity is a sound key.
+        replaced wholesale on ingest, so identity is a sound key --
+        the dict itself is kept, not its id(), which a new dict
+        could reuse after the old one is freed.
         """
         cached = self._catalog_cache.get(public_key)
-        if cached and cached[0] == id(raw):
+        if cached and cached[0] is raw:
             return cached[1]
         try:
             catalog = SignedCatalog.from_dict(raw)
         except (ValueError, TypeError):
             return None
-        self._catalog_cache[public_key] = (id(raw), catalog)
+        self._catalog_cache[public_key] = (raw, catalog)
         return catalog
 
     def _serving_blocked_ids(self) -> set[str]:
@@ -2215,7 +2563,7 @@ class NetworkService:
         blocked = self._blocked_work_ids()
         if blocked == direct:
             return blocked
-        for public_key, raw in self.catalogs.items():
+        for public_key, raw in self._catalogs_snapshot():
             if self.curator_trust(public_key) == "blocked":
                 continue
             for entry in raw.get("entries") or []:
@@ -2244,6 +2592,11 @@ class NetworkService:
         blocked_works = set(self.config["blocked_works"])
         hidden = self._serving_blocked_ids()
         pinned = set(self.config["pinned"])
+        with self._lock:
+            own_ids = set(self.own_work_ids)
+            downloaded_ids = list(self.downloaded_at)
+            first_seen = dict(self.first_seen)
+        catalogs = self._catalogs_snapshot()
         works: dict[str, dict] = {}
         # One snapshot of what is on disk; per-entry manifest loads
         # and chunk stats made this O(catalog spam) in disk work.
@@ -2261,7 +2614,7 @@ class NetworkService:
                        for chunk in chapter.chunk_hashes)
 
         own_manifests = {}
-        for work_id in self.own_work_ids:
+        for work_id in own_ids:
             if work_id in hidden:
                 continue  # directly blocked: hidden even when own
             manifest = self._manifest_of(work_id)
@@ -2278,9 +2631,9 @@ class NetworkService:
                 "curator_name": self.curator_name(), "trust": "own",
                 "local": is_local(work_id),
                 "pinned": work_id in pinned or True,
-                "first_seen": self.first_seen.get(work_id),
+                "first_seen": first_seen.get(work_id),
             }
-        for public_key, raw in self.catalogs.items():
+        for public_key, raw in catalogs:
             trust = self.curator_trust(public_key)
             if trust == "blocked":
                 continue
@@ -2303,11 +2656,11 @@ class NetworkService:
                     "trust": trust,
                     "local": is_local(entry.work_id),
                     "pinned": entry.work_id in pinned,
-                    "first_seen": self.first_seen.get(entry.work_id),
+                    "first_seen": first_seen.get(entry.work_id),
                 }
         # Downloaded works whose catalog aged out stay visible/local,
         # unless their curator was blocked after the download.
-        for work_id in list(self.downloaded_at):
+        for work_id in downloaded_ids:
             if work_id in works or work_id in hidden:
                 continue
             manifest = self._manifest_of(work_id)
@@ -2323,7 +2676,7 @@ class NetworkService:
                     "trust": "followed",
                     "local": is_local(work_id),
                     "pinned": work_id in pinned,
-                    "first_seen": self.first_seen.get(work_id),
+                    "first_seen": first_seen.get(work_id),
                 }
         order = {"own": 0, "followed": 1, "new": 2}
         return sorted(works.values(),
@@ -2336,13 +2689,13 @@ class NetworkService:
     def _peer_addresses_for(self, work_id: str) -> list[dict]:
         """Peer records to try for a work: curator first, then mesh."""
         curator = ""
-        for public_key, raw in self.catalogs.items():
+        for public_key, raw in self._catalogs_snapshot():
             entries = raw.get("entries") or []
             if any(isinstance(e, dict) and e.get("work_id") == work_id
                    for e in entries):
                 curator = public_key
                 break
-        records = [r for r in self.peers.values()
+        records = [r for r in self._peers_snapshot()
                    if r.get("address")
                    and self.curator_trust(
                        r.get("public_key") or "") != "blocked"]
@@ -2356,13 +2709,13 @@ class NetworkService:
         """(relay, public_key) pairs that might carry this work."""
         targets: list[tuple[str, str]] = []
         curator = ""
-        for public_key, raw in self.catalogs.items():
+        for public_key, raw in self._catalogs_snapshot():
             entries = raw.get("entries") or []
             if any(isinstance(e, dict) and e.get("work_id") == work_id
                    for e in entries):
                 curator = public_key
                 break
-        records = list(self.peers.values())
+        records = self._peers_snapshot()
         records.sort(key=lambda r: r.get("public_key") != curator)
         for record in records:
             announcement = record.get("announcement") or {}
@@ -2401,7 +2754,7 @@ class NetworkService:
                 body = _http_get(
                     relay, f"/relay/fetch/{public_key}"
                            f"/manifests/{work_id}",
-                    cap=1024 * 1024, timeout=35)
+                    cap=1024 * 1024, timeout=35, stop=self._stop)
                 raw = json.loads(body.decode("utf-8"))
                 manifest = WorkManifest.from_dict(raw)
                 if manifest.work_id == work_id:
@@ -2440,7 +2793,7 @@ class NetworkService:
                 body = _http_get(
                     relay, f"/relay/fetch/{public_key}"
                            f"/chunks/{chunk_hash}",
-                    cap=4 * 1024 * 1024, timeout=35)
+                    cap=4 * 1024 * 1024, timeout=35, stop=self._stop)
                 if hashlib.sha256(body).hexdigest() == chunk_hash:
                     return body
             except Exception:
@@ -2513,6 +2866,10 @@ class NetworkService:
             raise NetworkError("Obra inválida.")
         if work_id in self._serving_blocked_ids():
             raise NetworkError("Esta obra está bloqueada por você.")
+        # Asking for it by name outranks an earlier removal. The
+        # automatic followed-curator path never reaches here for a
+        # removed work; it skips them before calling.
+        self._clear_removed(work_id)
         with self._lock:
             if work_id in self._downloading:
                 raise NetworkError(
@@ -2695,14 +3052,16 @@ class NetworkService:
         if self.store.stored_bytes() + needed <= MAX_STORE_BYTES:
             return
         pinned = set(self.config["pinned"])
+        with self._lock:
+            downloaded = dict(self.downloaded_at)
+            own = set(self.own_work_ids)
         candidates = sorted(
-            ((ts, work_id) for work_id, ts in self.downloaded_at.items()
-             if work_id not in pinned
-             and work_id not in self.own_work_ids))
+            ((ts, work_id) for work_id, ts in downloaded.items()
+             if work_id not in pinned and work_id not in own))
         for _ts, work_id in candidates:
             if self.store.stored_bytes() + needed <= MAX_STORE_BYTES:
                 break
-            self.remove_work(work_id)
+            self.remove_work(work_id, _tombstone=False)
 
     # -- materialize for the player -------------------------------------------
 
@@ -2962,6 +3321,14 @@ class NetworkService:
                     self._send(status, body, content_type, head_only)
                 except (OSError, ValueError):
                     pass
+                except Exception:
+                    # Last resort: a bug in one answer must be a 500,
+                    # never a silently dropped connection.
+                    try:
+                        self._send(500, b'{"error":"internal"}',
+                                   "application/json", head_only)
+                    except OSError:
+                        pass
                 finally:
                     service._serve_semaphore.release()
 
@@ -3028,7 +3395,7 @@ class NetworkService:
                 _http_post_json(point, "/announce", {
                     "announcement": self.my_announcement(
                         relay=point, public_only=True)},
-                    timeout=8)
+                    timeout=8, stop=self._stop)
                 ts = _now()
                 signature = sign(
                     private_hex,
@@ -3038,7 +3405,7 @@ class NetworkService:
                     "signature": signature})
                 data = _http_get_json(
                     point, f"/relay/poll?{query}", cap=262144,
-                    timeout=35)
+                    timeout=35, stop=self._stop)
                 # The poll may have blocked while the user switched
                 # off: serve nothing that arrived after that.
                 if not alive():
@@ -3065,23 +3432,58 @@ class NetworkService:
                         "status": status,
                         "body_b64": base64.b64encode(body).decode(),
                         "ts": ts, "signature": signature,
-                    }, timeout=15)
+                    }, timeout=15, stop=self._stop)
             except Exception:
                 self._stop.wait(10)
 
     # -- lifecycle -------------------------------------------------------------
 
-    def set_enabled(self, enabled: bool) -> dict:
-        """The opt-in switch. Persisted; off stops announce/serve/sync."""
-        with self._lock:
-            self.config["enabled"] = bool(enabled)
+    def _persist_choice(self) -> None:
+        """Save the switch position, best effort, never wedging it.
+
+        A full disk must not leave the network running after the
+        user switched it off, nor a half-started runtime that
+        refuses every later switch-on. The choice takes effect in
+        this session either way; if it could not be written, that
+        is said plainly instead of raised.
+        """
+        try:
             self._save_config()
+            self._choice_warning = None
+        except OSError:
+            self._choice_warning = (
+                "Não consegui guardar esta escolha no disco "
+                "(talvez ele esteja cheio). Ela vale agora, mas ao "
+                "abrir o VOX de novo confira o interruptor da rede.")
+
+    def set_enabled(self, enabled: bool) -> dict:
+        """The opt-in switch. Persisted; off stops announce/serve/sync.
+
+        Order matters on a bad disk. Off: stop everything first,
+        then persist -- saving first once left the server serving
+        with the switch showing off, and the wedged runtime then
+        swallowed the next switch-on. On: bind first, persist
+        after, so a port that cannot be opened never leaves a
+        persisted "on" with nothing running.
+        """
         if enabled:
             self.ensure_identity()
-            self._start_runtime()
+            with self._lock:
+                self.config["enabled"] = True
+            try:
+                self._start_runtime()
+            except BaseException:
+                with self._lock:
+                    self.config["enabled"] = False
+                self._stop.set()
+                raise
+            self._persist_choice()
             self.sync_async()
         else:
+            with self._lock:
+                self.config["enabled"] = False
             self._stop_runtime()
+            self._persist_choice()
         return self.status()
 
     def start_if_enabled(self) -> None:
@@ -3205,20 +3607,28 @@ class NetworkService:
                     "works": len(self.config["blocked_curator_works"]
                                  .get(key) or [])}
         fresh_after = _now() - max(2 * self.sync_interval, 900)
+        peers = self._peers_snapshot()
+        with self._lock:
+            own_count = len(self.own_work_ids)
+            downloads = {key: dict(value)
+                         for key, value in self._downloads.items()}
         peers_online = sum(
-            1 for record in self.peers.values()
-            if (record.get("last_ok") or 0) >= fresh_after
-            or ((record.get("announcement") or {}).get("expires_at")
-                or 0) > _now())
+            1 for record in peers
+            if (_clean_int(record.get("last_ok")) or 0) >= fresh_after
+            or (_clean_int((record.get("announcement") or {})
+                           .get("expires_at")
+                           if isinstance(record.get("announcement"),
+                                         dict) else None) or 0)
+            > _now())
         return {
             "enabled": enabled,
             "connected": enabled and self._server is not None,
             "seeding": self._seeding,
             "peers_online": peers_online,
-            "peers_known": len(self.peers),
+            "peers_known": len(peers),
             "last_sync_at": self.last_sync_at,
             "new_works_last_sync": self.new_works_last_sync,
-            "own_works": len(self.own_work_ids),
+            "own_works": own_count,
             "network_works_count": sum(
                 1 for w in works if w["trust"] != "own"),
             "my_addresses": self.my_addresses() if enabled else [],
@@ -3230,9 +3640,9 @@ class NetworkService:
             "curators": sorted(curators.values(),
                                key=lambda c: c["name"].casefold()),
             "blocked_works": self._blocked_works_view(),
-            "downloads": dict(self._downloads),
+            "downloads": downloads,
             "last_import": self.last_import,
-            "last_error": self.last_error,
+            "last_error": self.last_error or self._choice_warning,
             "sync_interval_seconds": self.sync_interval,
             "peers_per_round": PEERS_PER_ROUND,
         }
@@ -3443,8 +3853,23 @@ def handle_local_api(service: NetworkService, handler) -> bool:
         _api_send(handler, 400, {"erro": str(exc)})
         return True
     except (ValueError, TypeError, OSError) as exc:
-        _api_send(handler, 400, {
-            "erro": f"Não consegui completar isso agora ({exc})."})
+        try:
+            _api_send(handler, 400, {
+                "erro": f"Não consegui completar isso agora ({exc})."})
+        except OSError:
+            pass  # the client is already gone
+        return True
+    except Exception:
+        # Last resort: whatever went wrong inside, the interface
+        # gets a Portuguese answer it can show, never a dropped
+        # connection that looks like the app died.
+        try:
+            _api_send(handler, 500, {
+                "erro": "Algo deu errado aqui dentro do VOX. "
+                        "Tente de novo; se continuar, feche e abra "
+                        "o aplicativo."})
+        except OSError:
+            pass
         return True
 
 
