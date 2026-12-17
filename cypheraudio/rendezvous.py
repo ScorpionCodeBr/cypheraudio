@@ -91,7 +91,15 @@ _RELAY_PATH = re.compile(
 
 
 class _MeetingPoint:
-    def __init__(self):
+    def __init__(self, clock=time.time):
+        # Wall clock only, and only so a test can move expiry and
+        # proof windows forward instead of sleeping through them
+        # (a real one-second window flaked under load: the POST
+        # could arrive after the announcement it carried had
+        # already expired). The default is the clock this file
+        # always used; waits and rate limits stay monotonic, so a
+        # moved wall clock can never stretch or shorten a wait.
+        self._clock = clock
         self.lock = threading.Lock()
         self.condition = threading.Condition(self.lock)
         self.announcements: dict[str, dict] = {}
@@ -117,6 +125,9 @@ class _MeetingPoint:
         # public_key -> legacy proofs refused until this second
         self.nonce_pins: dict[str, int] = {}
 
+    def now(self) -> int:
+        return int(self._clock())
+
     def rate_ok(self, source: str) -> bool:
         now = time.monotonic()
         with self.lock:
@@ -133,7 +144,7 @@ class _MeetingPoint:
 
     def announce(self, data: object) -> bool:
         announcement = validate_announcement(
-            data, allow_private_relay=True)
+            data, now=self.now(), allow_private_relay=True)
         if announcement is None:
             return False
         # Announcements carried here travel to strangers: a home
@@ -162,7 +173,7 @@ class _MeetingPoint:
             return True
 
     def _prune_locked(self) -> None:
-        now = int(time.time())
+        now = self.now()
         expired = [key for key, value in self.announcements.items()
                    if value["expires_at"] <= now]
         for key in expired:
@@ -200,7 +211,7 @@ class _MeetingPoint:
         (``ts + RELAY_PROOF_WINDOW_SECONDS``); after that the
         proof is stale on its own and the nonce means nothing.
         """
-        now = int(time.time())
+        now = self.now()
         with self.lock:
             key = (public_key, nonce)
             spent_until = self.used_poll_nonces.get(key)
@@ -234,7 +245,7 @@ class _MeetingPoint:
 
     def legacy_poll_allowed(self, public_key: str) -> bool:
         with self.lock:
-            return self.nonce_pins.get(public_key, 0) < int(time.time())
+            return self.nonce_pins.get(public_key, 0) < self.now()
 
     def poll(self, public_key: str, wait: float) -> list[dict]:
         deadline = time.monotonic() + wait
@@ -282,12 +293,14 @@ class _MeetingPoint:
 
 
 def _fresh_signature(public_key: str, message: str, ts: object,
-                     signature: object) -> bool:
+                     signature: object,
+                     now: int | None = None) -> bool:
     if not _HEX64.match(public_key or ""):
         return False
     if isinstance(ts, bool) or not isinstance(ts, int):
         return False
-    if abs(int(time.time()) - ts) > RELAY_PROOF_WINDOW_SECONDS:
+    moment = int(time.time()) if now is None else int(now)
+    if abs(moment - ts) > RELAY_PROOF_WINDOW_SECONDS:
         return False
     if not isinstance(signature, str) or len(signature) != 128:
         return False
@@ -297,8 +310,11 @@ def _fresh_signature(public_key: str, message: str, ts: object,
         return False
 
 
-def make_rendezvous_server(host: str = "127.0.0.1", port: int = 8772):
-    point = _MeetingPoint()
+def make_rendezvous_server(host: str = "127.0.0.1", port: int = 8772,
+                           *, clock=time.time):
+    """One meeting point. ``clock`` is its wall clock (tests move it;
+    production never passes it, so it stays ``time.time``)."""
+    point = _MeetingPoint(clock)
 
     class Handler(HeaderDeadlineMixin,
                   http.server.BaseHTTPRequestHandler):
@@ -369,7 +385,7 @@ def make_rendezvous_server(host: str = "127.0.0.1", port: int = 8772):
                             public_key,
                             f"vox-relay-poll/2:{point.point_id}:"
                             f"{public_key}:{ts}:{nonce}",
-                            ts, signature):
+                            ts, signature, now=point.now()):
                         self._send_json(403, {"error": "bad proof"})
                         return
                     claim = point.claim_poll_nonce(
@@ -385,7 +401,7 @@ def make_rendezvous_server(host: str = "127.0.0.1", port: int = 8772):
                         not _fresh_signature(
                             public_key,
                             f"vox-relay-poll:{public_key}:{ts}",
-                            ts, signature):
+                            ts, signature, now=point.now()):
                     # Nodes from before nonces still poll -- and
                     # stay replayable inside the window, which is
                     # why upgrading is the fix, not this branch --
@@ -474,7 +490,8 @@ def make_rendezvous_server(host: str = "127.0.0.1", port: int = 8772):
                     self._send_json(403, {"error": "bad proof"})
                     return
                 if not _fresh_signature(public_key, message,
-                                        ts, signature):
+                                        ts, signature,
+                                        now=point.now()):
                     self._send_json(403, {"error": "bad proof"})
                     return
                 if point.respond(public_key, request_id, status, body):
