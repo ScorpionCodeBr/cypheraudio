@@ -109,6 +109,9 @@
             <option>CC0</option>
             <option data-i18n="redeAddLicenseOwn">Minha obra, compartilho livremente</option>
           </select></label>
+        <label><span data-i18n="redeAddTranscript">Transcrição em WebVTT (.vtt, opcional)</span>
+          <input type="file" id="redeAddTranscriptFile" accept=".vtt,text/vtt"></label>
+        <p class="notes" data-i18n="redeAddTranscriptNote">A transcrição só entra junto, na criação: uma obra que já está na prateleira não muda — para dar transcrição a ela, coloque o áudio de novo com o .vtt, e nasce uma obra nova. O VOX confere o arquivo e guarda os bytes exatos, verificáveis por quem baixar; só você sabe se o texto combina com o áudio.</p>
         <p><button type="button" id="redeAddBtn" class="btn-play" data-i18n="redeAddBtn">Colocar na minha prateleira</button></p>
         <p id="redeAddProgress" class="rede-progress" hidden>
           <progress id="redeAddBar" max="100"></progress>

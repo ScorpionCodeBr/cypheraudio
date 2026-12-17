@@ -35,6 +35,9 @@ from typing import Iterable, Optional
 
 __all__ = [
     "Cue",
+    "WebVTTError",
+    "MAX_TRANSCRIPT_BYTES",
+    "validated_webvtt_cues",
     "parse_vtt",
     "parse_srt",
     "search",
@@ -55,6 +58,24 @@ MAX_QUERY_CHARS = 4_096
 MAX_QUERY_WORDS = 128
 MAX_TRANSCRIPT_CHARS = 64 * 1024 * 1024
 MAX_CUES = 500_000
+# A stored chapter transcript replicates as ONE chunk under its hash,
+# so the chunk store's 4 MiB ceiling is its ceiling too -- days of
+# speech as text (an hour is ~55 KB), never a real chapter's problem.
+MAX_TRANSCRIPT_BYTES = 4 * 1024 * 1024
+
+
+class WebVTTError(ValueError):
+    """A transcript a work cannot be born with, and why.
+
+    ``reason`` is one of ``empty``, ``too_large``, ``not_utf8``,
+    ``malformed`` or ``no_cues``, so each surface (the app in
+    Portuguese, the command line in English) can say the same truth
+    in its own words instead of parsing this message.
+    """
+
+    def __init__(self, reason: str, message: str) -> None:
+        super().__init__(message)
+        self.reason = reason
 
 _BIDI_CONTROLS = frozenset(
     "\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069"
@@ -315,6 +336,44 @@ def parse_vtt(text: str) -> list[Cue]:
         if len(cues) > MAX_CUES:
             raise ValueError("transcript has too many cues")
     cues.sort(key=lambda cue: (cue.start, cue.end))
+    return cues
+
+
+def validated_webvtt_cues(data: bytes) -> list[Cue]:
+    """The cues of transcript bytes a work may be born with.
+
+    One gate for every local way in (the app's add-audio form, the
+    command line), checked before anything is stored: present, at
+    most :data:`MAX_TRANSCRIPT_BYTES`, real UTF-8, real WebVTT by
+    the same strict parser that searches it later, and at least one
+    cue with words in it -- a header alone, or timings with no
+    speech, would promise a transcript the player cannot show.
+    The bytes themselves are never rewritten: a BOM, CRLF line
+    endings and cue settings stay exactly as chosen, because the
+    manifest hash must prove the file the person picked. What this
+    cannot check, and never claims to: that the text matches the
+    audio. Only the person adding both knows that.
+    """
+    if not isinstance(data, (bytes, bytearray)) or not data:
+        raise WebVTTError("empty", "the transcript is empty")
+    if len(data) > MAX_TRANSCRIPT_BYTES:
+        raise WebVTTError(
+            "too_large",
+            f"the transcript is {len(data)} bytes, over the "
+            f"{MAX_TRANSCRIPT_BYTES}-byte limit for one chapter")
+    try:
+        text = bytes(data).decode("utf-8")
+    except UnicodeDecodeError:
+        raise WebVTTError(
+            "not_utf8", "the transcript is not UTF-8 text") from None
+    try:
+        cues = parse_vtt(text)
+    except ValueError as exc:
+        raise WebVTTError(
+            "malformed", f"not valid WebVTT ({exc})") from None
+    if not any(cue.text for cue in cues):
+        raise WebVTTError(
+            "no_cues", "the transcript has no spoken line in it")
     return cues
 
 

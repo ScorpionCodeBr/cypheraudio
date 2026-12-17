@@ -98,6 +98,8 @@ from .node import (MAX_CHUNK_BYTES, BoundedThreadingHTTPServer,
                    HeaderDeadlineMixin, NodeStore, _DeadlineSocket,
                    fetch_chunk, fetch_manifest)
 from .signing import generate_keypair, public_from_private, sign, verify
+from .transcript import (MAX_TRANSCRIPT_BYTES, WebVTTError,
+                         validated_webvtt_cues)
 
 __all__ = [
     "NetworkService",
@@ -1524,12 +1526,46 @@ class NetworkService:
         except Exception:
             return False
 
+    @staticmethod
+    def _checked_transcript(data: bytes) -> bytes:
+        """Transcript bytes a work may be born with, or a refusal a
+        person can act on. The interface checks the common mistakes
+        before sending anything; this is the gate that counts, and
+        it runs before a single byte is stored, so a bad .vtt never
+        leaves a half-added work behind."""
+        try:
+            validated_webvtt_cues(data)
+        except WebVTTError as exc:
+            words = {
+                "empty": "A transcrição escolhida está vazia.",
+                "too_large": "A transcrição é grande demais para um "
+                             "capítulo (o limite é de 4 MB de texto, "
+                             "dias de fala).",
+                "not_utf8": "A transcrição não é texto em UTF-8. "
+                            "Salve o arquivo .vtt em UTF-8 e tente "
+                            "de novo.",
+                "malformed": "Esse arquivo não é uma transcrição "
+                             "WebVTT válida (.vtt, começando com "
+                             "WEBVTT e com os tempos de cada fala). "
+                             "Um .srt ou um texto comum não serve "
+                             "aqui; converta para .vtt e tente de "
+                             "novo.",
+                "no_cues": "A transcrição não tem nenhuma fala com "
+                           "texto dentro dela.",
+            }[exc.reason]
+            raise NetworkError(
+                words + " Nada foi guardado: corrija a transcrição "
+                "ou retire-a e tente de novo — o áudio escolhido "
+                "continua o mesmo.") from None
+        return bytes(data)
+
     def _ingest_audio_file(self, path: Path, *, title: str, author: str,
                            license_text: str, language: str,
                            duration: float | None,
                            created_at: str,
                            validate_audio: bool = False,
-                           user_added: bool = False) -> str:
+                           user_added: bool = False,
+                           transcript: bytes | None = None) -> str:
         """Chunk an audio file into the store as an own work.
 
         Nothing is written until the manifest is known to be valid
@@ -1542,6 +1578,16 @@ class NetworkService:
         downloads may be pruned to make room, exactly as a
         download would; automatic starter seeding never prunes
         anything and simply skips a track that does not fit.
+
+        ``transcript`` is already-checked WebVTT for the one chapter
+        this creates, and only ever arrives at creation: its hash
+        goes into the manifest and its exact bytes into the chunk
+        store, billed to the same disk cap, so the work is born
+        provable and replicable exactly like one downloaded with a
+        transcript. There is deliberately no way to attach one to
+        an existing work -- that would change the work's identity
+        under everyone already holding it; adding the audio again
+        with the text is a new work, and the old one stays.
         """
         from .audio_probe import probe_bytes
         size = path.stat().st_size
@@ -1589,7 +1635,9 @@ class NetworkService:
             chapters=[Chapter(
                 id="capitulo-1", title=title.strip(), start_seconds=0,
                 duration_seconds=float(duration), chunk_hashes=hashes,
-                size_bytes=size, language=language.strip() or "pt-BR")],
+                size_bytes=size, language=language.strip() or "pt-BR",
+                transcript_hash=hashlib.sha256(transcript).hexdigest()
+                if transcript is not None else None)],
             created_at=created_at)
         try:
             manifest.validate()
@@ -1603,6 +1651,17 @@ class NetworkService:
         # added again, a shared chapter) cost nothing.
         needed = sum(length for digest, length in chunk_sizes.items()
                      if not self.store.has_chunk(digest))
+        transcript_hash = manifest.chapters[0].transcript_hash
+        transcript_existed = transcript is not None and \
+            self.store.has_chunk(transcript_hash)
+        if transcript is not None and \
+                transcript_hash not in chunk_sizes:
+            try:
+                held = (self.root / "node" / "chunks"
+                        / transcript_hash).stat().st_size
+            except OSError:
+                held = 0
+            needed += max(0, len(transcript) - held)
         if self._manifest_of(work_id) is None:
             needed += len(json.dumps(manifest.to_dict()).encode())
         if user_added:
@@ -1638,6 +1697,14 @@ class NetworkService:
                             not self.store.has_chunk(digest):
                         self.store.put_chunk(digest, chunk)
                         written.append(digest)
+            if transcript is not None:
+                # Always the exact bytes in hand, never trust in a
+                # file that merely sits under the hash: a corrupted
+                # held copy is healed, a good one rewritten alike.
+                self.store.put_chunk(transcript_hash, transcript)
+                if not transcript_existed and \
+                        transcript_hash not in written:
+                    written.append(transcript_hash)
             self.store.put_manifest(work_id, manifest.to_dict())
         except BaseException:
             # A failed add leaves no partial material behind;
@@ -1652,18 +1719,29 @@ class NetworkService:
         return work_id
 
     def add_audio(self, path, *, title: str, author: str,
-                  license_text: str, language: str = "pt-BR") -> str:
+                  license_text: str, language: str = "pt-BR",
+                  transcript: bytes | None = None) -> str:
         """Add the user's own audio to their shelf (announced when
-        the network is on; stored locally either way)."""
+        the network is on; stored locally either way).
+
+        ``transcript`` is optional WebVTT bytes for the one chapter
+        created here, checked before the audio is even hashed: a
+        bad .vtt refuses plainly and stores nothing. The hash then
+        proves those exact bytes forever -- never that the text
+        matches the audio, which only the person adding both knows.
+        """
         if not title.strip() or not author.strip() or \
                 not license_text.strip():
             raise NetworkError(
                 "Preencha título, autor e licença do áudio.")
+        if transcript is not None:
+            transcript = self._checked_transcript(transcript)
         work_id = self._ingest_audio_file(
             Path(path), title=title, author=author,
             license_text=license_text, language=language,
             duration=None, created_at=_iso_now(),
-            validate_audio=True, user_added=True)
+            validate_audio=True, user_added=True,
+            transcript=transcript)
         # The user adding it by hand outranks an earlier removal.
         self._clear_removed(work_id)
         self.materialize(work_id)
@@ -4580,12 +4658,48 @@ def handle_local_api(service: NetworkService, handler) -> bool:
             license_text = (query.get("licenca") or [""])[0][:500]
             language = (query.get("idioma") or ["pt-BR"])[0][:50]
             length = int(handler.headers.get("Content-Length") or 0)
-            if length <= 0 or length > MAX_UPLOAD_BYTES:
+            # An optional transcript rides FIRST in the same body,
+            # its byte count declared here, the audio after it: one
+            # request, so the browser's real sent percentage covers
+            # the whole thing, and no staged half-upload can linger.
+            # Absent (or zero) is the old raw-audio upload, unchanged.
+            declared = (query.get("transcricao_bytes") or ["0"])[0]
+            if not re.fullmatch(r"[0-9]{1,7}", declared):
+                raise NetworkError(
+                    "O tamanho declarado da transcrição não é um "
+                    "número válido; nada foi guardado. Tente de novo.")
+            transcript_length = int(declared)
+            if transcript_length > MAX_TRANSCRIPT_BYTES:
+                raise NetworkError(
+                    "A transcrição é grande demais para um capítulo "
+                    "(o limite é de 4 MB de texto, dias de fala). "
+                    "Nada foi guardado.")
+            if transcript_length and transcript_length >= length:
+                raise NetworkError(
+                    "A transcrição declarada não deixa áudio nenhum "
+                    "no envio; nada foi guardado. Tente de novo.")
+            if length - transcript_length <= 0 or \
+                    length - transcript_length > MAX_UPLOAD_BYTES:
                 raise NetworkError(
                     "O arquivo de áudio é grande demais ou está vazio.")
+            transcript = None
+            if transcript_length:
+                pieces = []
+                remaining = transcript_length
+                while remaining > 0:
+                    piece = handler.rfile.read(min(remaining, 262144))
+                    if not piece:
+                        break
+                    pieces.append(piece)
+                    remaining -= len(piece)
+                if remaining > 0:
+                    raise NetworkError(
+                        "O envio da transcrição foi interrompido; "
+                        "nada foi guardado. Tente de novo.")
+                transcript = b"".join(pieces)
             tmp = service.root / f".upload-{os.getpid()}-" \
                 f"{threading.get_ident()}.tmp"
-            remaining = length
+            remaining = length - transcript_length
             with tmp.open("wb") as handle:
                 while remaining > 0:
                     piece = handler.rfile.read(min(remaining, 262144))
@@ -4600,7 +4714,8 @@ def handle_local_api(service: NetworkService, handler) -> bool:
                         "de novo.")
                 work_id = service.add_audio(
                     tmp, title=title, author=author,
-                    license_text=license_text, language=language)
+                    license_text=license_text, language=language,
+                    transcript=transcript)
             finally:
                 tmp.unlink(missing_ok=True)
             _api_send(handler, 200, {"ok": True, "work_id": work_id,

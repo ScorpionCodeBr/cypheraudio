@@ -178,8 +178,15 @@ desenhado para essa realidade primeiro:
   áudio. Desde a 1.6.5 o aplicativo instalado também faz isso, para uma
   obra da rede que nasceu com transcrição e cujo texto verificado está
   no seu aparelho: busca sem se importar com acentos, toque num trecho
-  para ouvi-lo. As faixas da prateleira inicial não têm transcrição,
-  então não prometem nenhuma.
+  para ouvi-lo. Um áudio seu também pode nascer com uma: o formulário
+  de colocar áudio (e o `ingest --transcript`) aceita um arquivo
+  WebVTT (.vtt) opcional, conferido antes de qualquer coisa ser
+  guardada, com o hash no manifesto e os bytes exatos replicando junto
+  com o áudio. A transcrição só entra na criação — uma obra existente
+  nunca muda de identidade, então colocar o áudio de novo com o texto
+  é uma obra nova — e o hash prova os bytes escolhidos, nunca que o
+  texto combina com o áudio. As faixas da prateleira inicial não têm
+  transcrição, então não prometem nenhuma.
 - **Download que você pode parar.** Desde a 1.6.6, o card de uma obra
   baixando oferece Cancelar download: para entre os blocos
   verificados, não finge nada completo, guarda o que já foi
