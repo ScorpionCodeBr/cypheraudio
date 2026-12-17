@@ -24,7 +24,7 @@ const STR = {
     how2t: "Guarde no aparelho",
     how2: "Baixe a faixa que quiser guardar. O arquivo é seu, livre, e o código de verificação (hash) está em cada card.",
     how3t: "Passe de aparelho em aparelho",
-    how3: "Com o VOX instalado, obras viajam em pacotes verificados de um aparelho para outro — sem conta, sem servidor no meio, mesmo sem internet.",
+    how3: "Com o VOX instalado, você pode conectar à rede (só se quiser: vem desligada) e os áudios de outras prateleiras aparecem no seu catálogo, sincronizando de nó em nó sem servidor central. Pacotes verificados também viajam de aparelho para aparelho, mesmo sem internet.",
     choose: "Escolha uma música na prateleira",
     speed: "Velocidade",
     download: "Baixar",
@@ -39,6 +39,53 @@ const STR = {
     prev: "Faixa anterior",
     next: "Próxima faixa",
     seek: "Posição na música",
+    sleep: "Temporizador", sleepOff: "Desligado",
+    sleepLabel: "Temporizador para dormir: pausa sozinho depois do tempo escolhido",
+    sleepSet: "Temporizador ligado: vou pausar em ",
+    sleepCancelled: "Temporizador desligado.",
+    sleepLeft: "pausa em ",
+    sleepDone: "Temporizador: pausei para você descansar.",
+    downloadTitle: "Baixar o VOX, seu áudio descentralizado e colaborativo",
+    downloadWinT: "Para Windows",
+    downloadWin: "Instalador passo a passo em português, sem precisar ser administrador e sem instalar nenhum outro programa. Ele deixa o ícone “VOX — Áudio” na sua área de trabalho e já vem com uma prateleira inicial de 8 faixas livres para ouvir sem internet. Um clique no ícone e o VOX abre na janela própria dele — sem virar aba do navegador —, já com a prateleira inicial pronta para ouvir.",
+    downloadWinBtn: "Baixar o VOX para Windows · 28 MB",
+    downloadSmart: "O instalador ainda não tem assinatura digital paga, então o Windows SmartScreen pode mostrar um aviso azul na primeira vez: clique em “Mais informações” e depois em “Executar assim mesmo”. A impressão digital acima confere o arquivo byte a byte.",
+    downloadHowT: "Como funciona no seu computador",
+    redeTitle: "Rede VOX: áudios de outras prateleiras",
+    redeExplain: "Ao conectar, sua prateleira fica visível para outros nós da rede, seu endereço de internet (IP) fica visível para os pares e pontos de encontro, o catálogo sincroniza sozinho e os áudios colocados por outras pessoas aparecem aqui para ouvir e baixar. Seu VOX também serve os seus áudios para os outros, dentro de limites de disco e de banda. Sem conta e sem dado pessoal. A rede vem desligada: só liga quando você aperta o botão, e desligar para de anunciar, servir e sincronizar.",
+    redeLimit: "A rede se atualiza continuamente enquanto houver nós ligados e alcançáveis: o catálogo viaja de nó em nó, mesmo que quem colocou o áudio já tenha desligado. O áudio em si baixa de quem estiver online segurando os blocos; se ninguém estiver, a obra fica no catálogo esperando um detentor voltar. Na primeira vez, o Windows pode perguntar se permite a conexão do VOX: permita em redes privadas.",
+    redeConnect: "Conectar à rede", redeDisconnect: "Desconectar da rede",
+    redeSyncNow: "Sincronizar agora",
+    redeOff: "Rede desligada. Nada é anunciado, servido ou sincronizado.",
+    redeOn: (peers, last, news) => "Conectado à rede · " + peers + " par(es) conhecido(s) online" + (last ? " · última sincronização às " + last : " · sincronizando…") + (news ? " · " + news + " obra(s) nova(s) da rede na última sincronização" : ""),
+    redeSeeding: "Preparando sua prateleira inicial para servir…",
+    redeOwn: "Na minha prateleira", redeFollowed: "De curadores que você segue",
+    redeNew: "Novos na rede (aguardando sua confiança)",
+    redeNewNote: "Curadores novos aparecem aqui primeiro: nada baixa sozinho deles. Ouça, baixe se quiser e, se confiar, siga o curador para as próximas obras chegarem direto.",
+    redeLocal: "neste aparelho", redeAvailable: "disponível na rede",
+    redeListen: "Ouvir", redeDownloadWork: "Baixar", redeDownloading: (d, t) => "Baixando blocos verificados: " + d + "/" + t,
+    redePin: "Fixar (guardar e servir)", redeUnpin: "Desfixar",
+    redeRemove: "Remover deste aparelho", redeBlockWork: "Bloquear obra",
+    redeCurators: "Curadores", redeFollow: "Seguir", redeBlock: "Bloquear",
+    redeUnblock: "Desbloquear", redeTrustOwn: "você", redeTrustFollowed: "seguido",
+    redeTrustNew: "novo", redeWorksWord: (n) => n + (n === 1 ? " obra" : " obras"),
+    redeAddTitle: "Colocar um áudio na minha prateleira",
+    redeAddText: "Escolha um áudio seu, livre para compartilhar. Ele entra na sua prateleira e, com a rede ligada, aparece no catálogo das outras pessoas.",
+    redeAddFile: "Arquivo de áudio", redeAddWorkTitle: "Título", redeAddAuthor: "Autor",
+    redeAddLicense: "Licença", redeAddLicenseOwn: "Minha obra, compartilho livremente",
+    redeAddBtn: "Colocar na minha prateleira",
+    redeAddDone: "Áudio colocado na sua prateleira. Com a rede ligada, ele aparece para as outras pessoas na próxima sincronização.",
+    redeAddMissing: "Escolha o arquivo e preencha título e autor.",
+    redeManualTitle: "Encontrar alguém manualmente",
+    redeManualText: "A descoberta automática já procura pares na sua rede de casa e na rede distribuída pública. Se quiser, adicione o endereço de um par ou de um ponto de encontro que alguém te passou, ou importe um arquivo de diretório.",
+    redePeerLabel: "Endereço de um par", redePeerBtn: "Adicionar par",
+    redePointLabel: "Ponto de encontro (opcional, substituível)",
+    redePointBtn: "Adicionar ponto de encontro",
+    redeDirLabel: "Arquivo de diretório", redeDirExport: "Exportar meu diretório",
+    redeDirDone: (a, c) => "Diretório importado: " + a + " anúncio(s), " + c + " catálogo(s).",
+    redeEmpty: "Nenhuma obra da rede ainda. Conecte-se e aguarde a sincronização — ou adicione um par manualmente.",
+    redeChapter: (i, n) => "Capítulo " + i + " de " + n,
+    downloadHow: "O VOX instalado mora na sua máquina: o tocador abre só nela, sem conta e sem servidor de uma grande empresa no meio. Desinstalar um dia remove o programa e os atalhos, mas preserva os seus dados. A prateleira completa, com 30 faixas, continua aqui no site para ouvir e baixar faixa a faixa.",
   },
   en: {
     eyebrow: "A free music shelf",
@@ -60,7 +107,7 @@ const STR = {
     how2t: "Keep it on your device",
     how2: "Download any track you want to keep. The file is yours, free, and its verification code (hash) is on every card.",
     how3t: "Pass it device to device",
-    how3: "With VOX installed, works travel in verified bundles from one device to another — no account, no server in between, even offline.",
+    how3: "With VOX installed, you can connect to the network (only if you want: it starts off) and audio from other shelves appears in your catalog, syncing node to node with no central server. Verified bundles also travel device to device, even offline.",
     choose: "Choose a track from the shelf",
     speed: "Speed",
     download: "Download",
@@ -75,6 +122,53 @@ const STR = {
     prev: "Previous track",
     next: "Next track",
     seek: "Position in the track",
+    sleep: "Sleep timer", sleepOff: "Off",
+    sleepLabel: "Sleep timer: pauses by itself after the time you choose",
+    sleepSet: "Sleep timer on: I will pause in ",
+    sleepCancelled: "Sleep timer off.",
+    sleepLeft: "pauses in ",
+    sleepDone: "Sleep timer: I paused so you can rest.",
+    downloadTitle: "Download VOX, your decentralized, collaborative audio",
+    downloadWinT: "For Windows",
+    downloadWin: "A step-by-step installer in Portuguese, with no administrator rights and no other program to install. It leaves a “VOX — Áudio” icon on your desktop and carries a starter shelf of 8 free tracks to hear offline. One click on the icon and VOX opens in its own app window — never as a browser tab — with the starter shelf ready to hear.",
+    downloadWinBtn: "Download VOX for Windows · 28 MB",
+    downloadSmart: "The installer has no paid digital signature yet, so Windows SmartScreen may show a blue warning the first time: click “More info”, then “Run anyway”. The fingerprint above verifies the file byte for byte.",
+    downloadHowT: "How it works on your computer",
+    redeTitle: "VOX network: audio from other shelves",
+    redeExplain: "When you connect, your shelf becomes visible to other nodes, your internet address (IP) becomes visible to peers and meeting points, the catalog syncs by itself, and audio other people added appears here to listen and download. Your VOX also serves your audio to others, within disk and bandwidth limits. No account, no personal data. The network starts off: it only turns on when you press the button, and turning it off stops announcing, serving, and syncing.",
+    redeLimit: "The network keeps updating while nodes are on and reachable: the catalog travels node to node, even after whoever added the audio switched off. The audio itself downloads from whoever is online holding the blocks; if nobody is, the work stays in the catalog waiting for a holder to return. The first time, Windows may ask whether to allow VOX connections: allow on private networks.",
+    redeConnect: "Connect to the network", redeDisconnect: "Disconnect from the network",
+    redeSyncNow: "Sync now",
+    redeOff: "Network off. Nothing is announced, served, or synced.",
+    redeOn: (peers, last, news) => "Connected · " + peers + " known peer(s) online" + (last ? " · last sync at " + last : " · syncing…") + (news ? " · " + news + " new work(s) from the network at last sync" : ""),
+    redeSeeding: "Preparing your starter shelf to serve…",
+    redeOwn: "On my shelf", redeFollowed: "From curators you follow",
+    redeNew: "New on the network (waiting for your trust)",
+    redeNewNote: "New curators appear here first: nothing downloads from them by itself. Listen, download if you like, and follow the curator if you trust them.",
+    redeLocal: "on this device", redeAvailable: "available on the network",
+    redeListen: "Listen", redeDownloadWork: "Download", redeDownloading: (d, t) => "Downloading verified blocks: " + d + "/" + t,
+    redePin: "Pin (keep and serve)", redeUnpin: "Unpin",
+    redeRemove: "Remove from this device", redeBlockWork: "Block work",
+    redeCurators: "Curators", redeFollow: "Follow", redeBlock: "Block",
+    redeUnblock: "Unblock", redeTrustOwn: "you", redeTrustFollowed: "followed",
+    redeTrustNew: "new", redeWorksWord: (n) => n + (n === 1 ? " work" : " works"),
+    redeAddTitle: "Put audio on my shelf",
+    redeAddText: "Pick audio of yours that is free to share. It joins your shelf and, with the network on, appears in other people's catalogs.",
+    redeAddFile: "Audio file", redeAddWorkTitle: "Title", redeAddAuthor: "Author",
+    redeAddLicense: "License", redeAddLicenseOwn: "My own work, shared freely",
+    redeAddBtn: "Put it on my shelf",
+    redeAddDone: "Audio added to your shelf. With the network on, it appears for other people at the next sync.",
+    redeAddMissing: "Choose the file and fill in title and author.",
+    redeManualTitle: "Find someone manually",
+    redeManualText: "Automatic discovery already looks for peers on your home network and on the public distributed network. If you like, add a peer or meeting-point address someone gave you, or import a directory file.",
+    redePeerLabel: "Peer address", redePeerBtn: "Add peer",
+    redePointLabel: "Meeting point (optional, replaceable)",
+    redePointBtn: "Add meeting point",
+    redeDirLabel: "Directory file", redeDirExport: "Export my directory",
+    redeDirDone: (a, c) => "Directory imported: " + a + " announcement(s), " + c + " catalog(s).",
+    redeEmpty: "No network works yet. Connect and wait for sync — or add a peer manually.",
+    redeChapter: (i, n) => "Chapter " + i + " of " + n,
+    downloadHow: "Installed VOX lives on your machine: the player opens only there, with no account and no big-company server in between. Uninstalling one day removes the program and shortcuts but preserves your data. The full 30-track shelf stays here on the site to hear and download track by track.",
   },
 };
 
@@ -159,7 +253,13 @@ function applyLang() {
   $("prevBtn").setAttribute("aria-label", d.prev);
   $("nextBtn").setAttribute("aria-label", d.next);
   $("seek").setAttribute("aria-label", d.seek);
+  $("sleep").setAttribute("aria-label", d.sleepLabel);
+  Array.prototype.forEach.call($("sleep").options || [], (opt) => {
+    opt.textContent = opt.value === "0" ? d.sleepOff : opt.value + " min";
+  });
+  renderSleep();
   renderShelf();
+  renderNetwork();
   updateNow();
   setPlayingUI(!audio.paused && current >= 0);
 }
@@ -313,6 +413,74 @@ function updateNow() {
   const dl = $("downloadNow");
   dl.href = t.file;
   dl.hidden = false;
+  updateMediaMetadata();
+}
+
+/* Lock-screen / headset controls (Media Session): on a cheap Android
+   the phone stays in a pocket, so the system notification shows the
+   track and composer and play/pause, seek and next/previous work
+   without unlocking. Guarded throughout: a browser without Media
+   Session simply keeps the in-page controls. */
+function mediaSession() {
+  try {
+    return ("mediaSession" in navigator &&
+            typeof MediaMetadata !== "undefined")
+      ? navigator.mediaSession : null;
+  } catch (e) { return null; }
+}
+function updateMediaMetadata() {
+  const ms = mediaSession();
+  if (!ms || current < 0 || !tracks[current]) return;
+  const t = tracks[current];
+  try {
+    ms.metadata = new MediaMetadata({
+      title: title(t),
+      artist: t.composer + (performer(t) ? " · " + performer(t) : ""),
+      album: "CypherAudio VOX",
+      artwork: [{ src: "icon.svg", sizes: "any", type: "image/svg+xml" }],
+    });
+  } catch (e) {}
+}
+let mediaSecond = -1;
+function updateMediaPosition(force) {
+  const ms = mediaSession();
+  if (!ms || typeof ms.setPositionState !== "function") return;
+  if (!isFinite(audio.duration) || audio.duration <= 0) return;
+  const second = Math.floor(audio.currentTime || 0);
+  if (!force && second === mediaSecond) return;
+  mediaSecond = second;
+  try {
+    ms.setPositionState({
+      duration: audio.duration,
+      playbackRate: audio.playbackRate || 1,
+      position: Math.min(Math.max(audio.currentTime || 0, 0), audio.duration),
+    });
+  } catch (e) {}
+}
+function initMediaSession() {
+  const ms = mediaSession();
+  if (!ms || typeof ms.setActionHandler !== "function") return;
+  const on = (action, handler) => {
+    try { ms.setActionHandler(action, handler); } catch (e) {}
+  };
+  on("play", () => {
+    if (current < 0) { if (tracks.length) playTrack(queue[0] != null ? queue[0] : 0); }
+    else audio.play().catch(() => setPlayingUI(false));
+  });
+  on("pause", () => audio.pause());
+  on("stop", () => { audio.pause(); audio.currentTime = 0; });
+  on("seekbackward", (details) => {
+    audio.currentTime = Math.max(0, audio.currentTime - ((details && details.seekOffset) || 15));
+  });
+  on("seekforward", (details) => {
+    audio.currentTime = Math.min(audio.duration || 0,
+      audio.currentTime + ((details && details.seekOffset) || 15));
+  });
+  on("seekto", (details) => {
+    if (details && isFinite(details.seekTime)) audio.currentTime = details.seekTime;
+  });
+  on("previoustrack", () => stepQueue(-1));
+  on("nexttrack", () => stepQueue(1));
 }
 
 function setPlayingUI(playing) {
@@ -325,12 +493,65 @@ function setPlayingUI(playing) {
   document.querySelectorAll(".card").forEach((c) =>
     c.classList.toggle("is-playing",
       Number(c.getAttribute("data-index")) === current && playing));
+  const ms = mediaSession();
+  if (ms) {
+    try { ms.playbackState = playing ? "playing" : "paused"; } catch (e) {}
+  }
+  updateMediaPosition(true);
+}
+
+/* Sleep timer: counts only while a track is playing, so pausing by
+   hand freezes the countdown and resuming continues it. It keeps
+   counting across the automatic next track; at zero it pauses.
+   Session-only, never persisted across a reload. */
+let sleepRemaining = null;
+let sleepLastTick = 0;
+let sleepTimerId = 0;
+function renderSleep() {
+  $("sleepLeft").textContent = sleepRemaining === null
+    ? "" : STR[lang].sleepLeft + fmt(Math.ceil(sleepRemaining));
+}
+function disarmSleep() {
+  sleepRemaining = null;
+  if (sleepTimerId) window.clearInterval(sleepTimerId);
+  sleepTimerId = 0;
+  $("sleep").value = "0";
+  renderSleep();
+}
+function sleepTick() {
+  const now = Date.now();
+  if (!audio.paused && sleepRemaining !== null) {
+    sleepRemaining -= (now - sleepLastTick) / 1000;
+  }
+  sleepLastTick = now;
+  if (sleepRemaining !== null && sleepRemaining <= 0) {
+    disarmSleep();
+    audio.pause();
+    $("sleepLeft").textContent = STR[lang].sleepDone;
+    $("sleepMsg").textContent = STR[lang].sleepDone;
+    return;
+  }
+  renderSleep();
+}
+function armSleep(minutes) {
+  if (!isFinite(minutes) || minutes <= 0) {
+    const wasArmed = sleepRemaining !== null;
+    disarmSleep();
+    if (wasArmed) $("sleepMsg").textContent = STR[lang].sleepCancelled;
+    return;
+  }
+  sleepRemaining = minutes * 60;
+  sleepLastTick = Date.now();
+  if (!sleepTimerId) sleepTimerId = window.setInterval(sleepTick, 500);
+  renderSleep();
+  $("sleepMsg").textContent = STR[lang].sleepSet + fmt(sleepRemaining) + ".";
 }
 
 /* Play inside this page: same <audio> element, no download, no new tab.
    The queue follows the author being browsed, so next/previous walk
    that author's tracks. */
 function playTrack(i, startAt) {
+  netPlay = null;
   const t = tracks[i];
   if (!t) return;
   if (view.type === "author" && t.composer === view.composer) {
@@ -371,6 +592,7 @@ $("playBtn").addEventListener("click", () => {
 $("prevBtn").addEventListener("click", () => stepQueue(-1));
 $("nextBtn").addEventListener("click", () => stepQueue(1));
 $("speed").addEventListener("change", (e) => { audio.playbackRate = Number(e.target.value); });
+$("sleep").addEventListener("change", (e) => armSleep(Number(e.target.value) || 0));
 $("seek").addEventListener("input", (e) => {
   if (isFinite(audio.duration) && audio.duration > 0) {
     audio.currentTime = (Number(e.target.value) / 1000) * audio.duration;
@@ -379,17 +601,28 @@ $("seek").addEventListener("input", (e) => {
 audio.addEventListener("play", () => setPlayingUI(true));
 audio.addEventListener("pause", () => setPlayingUI(false));
 audio.addEventListener("ended", () => {
+  if (netPlay && netPlay.chapter + 1 < netPlay.chapters) {
+    playNetChapter(netPlay.chapter + 1);
+    return;
+  }
+  netPlay = null;
   const pos = queue.indexOf(current);
   if (pos >= 0 && pos < queue.length - 1) playTrack(queue[pos + 1]);
   else setPlayingUI(false);
 });
-audio.addEventListener("loadedmetadata", () => { $("totTime").textContent = fmt(audio.duration); });
+audio.addEventListener("loadedmetadata", () => {
+  $("totTime").textContent = fmt(audio.duration);
+  updateMediaPosition(true);
+});
+audio.addEventListener("seeked", () => updateMediaPosition(true));
+audio.addEventListener("ratechange", () => updateMediaPosition(true));
 audio.addEventListener("timeupdate", () => {
   $("curTime").textContent = fmt(audio.currentTime);
   if (isFinite(audio.duration) && audio.duration > 0) {
     $("seek").value = String(Math.round((audio.currentTime / audio.duration) * 1000));
     $("totTime").textContent = fmt(audio.duration);
   }
+  updateMediaPosition(false);
 });
 document.addEventListener("keydown", (e) => {
   if (/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
@@ -399,6 +632,8 @@ document.addEventListener("keydown", (e) => {
 });
 $("langPt").addEventListener("click", () => { lang = "pt"; applyLang(); });
 $("langEn").addEventListener("click", () => { lang = "en"; applyLang(); });
+
+initMediaSession();
 
 fetch("shelf.json")
   .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
@@ -412,3 +647,277 @@ fetch("shelf.json")
     err.hidden = false;
     applyLang();
   });
+
+/* ---- Rede VOX (opt-in mesh) -------------------------------------------
+   Only in the installed app: the section stays hidden unless the local
+   loopback API answers, so the public site never shows it and never
+   probes for it. Off by default; the button is the opt-in. */
+let netStatus = null;
+let netPlay = null;
+const NET_LOCAL = typeof window !== "undefined" && !!window.location
+  && ["127.0.0.1", "localhost", "[::1]", "::1"]
+    .includes(window.location.hostname);
+
+function netMsg(text) { const el = $("redeMsg"); if (el) el.textContent = text || ""; }
+function netApi(path, payload) {
+  return fetch(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-VOX": "1" },
+    body: JSON.stringify(payload || {}),
+  }).then((r) => r.json().then((data) => {
+    if (!r.ok) throw new Error(data.erro || r.status);
+    return data;
+  }));
+}
+function netRefresh() {
+  if (!NET_LOCAL) return Promise.resolve();
+  return fetch("/api/rede/status")
+    .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then((data) => {
+      netStatus = data;
+      $("rede").hidden = false;
+      renderNetwork();
+    })
+    .catch(() => { /* public site or old install: stay hidden */ });
+}
+function fmtBytes(n) {
+  if (!n) return "0 B";
+  const units = ["B", "KB", "MB", "GB"];
+  let i = 0;
+  while (n >= 1024 && i < units.length - 1) { n /= 1024; i += 1; }
+  return (i ? n.toFixed(1) : n) + " " + units[i];
+}
+function renderNetwork() {
+  const box = $("rede");
+  if (!box || !netStatus) return;
+  const d = STR[lang];
+  const st = netStatus;
+  const toggle = $("redeToggle");
+  toggle.textContent = st.enabled ? d.redeDisconnect : d.redeConnect;
+  toggle.setAttribute("aria-pressed", String(!!st.enabled));
+  $("redeSync").hidden = !st.enabled;
+  const last = st.last_sync_at
+    ? new Date(st.last_sync_at * 1000).toLocaleTimeString(
+        lang === "pt" ? "pt-BR" : "en",
+        { hour: "2-digit", minute: "2-digit" })
+    : "";
+  $("redeStatus").textContent = !st.enabled ? d.redeOff
+    : d.redeOn(st.peers_online, last, st.new_works_last_sync)
+      + (st.seeding ? " " + d.redeSeeding : "")
+      + (st.my_addresses && st.my_addresses.length
+          ? " · " + st.my_addresses.join(" · ") : "");
+  if (st.last_error) netMsg(st.last_error);
+
+  const groups = [
+    ["own", d.redeOwn, ""],
+    ["followed", d.redeFollowed, ""],
+    ["new", d.redeNew, d.redeNewNote],
+  ];
+  const obras = $("redeObras");
+  obras.innerHTML = "";
+  let anyWork = false;
+  groups.forEach(([trust, heading, note]) => {
+    const works = (st.works || []).filter((w) => w.trust === trust);
+    if (!works.length) return;
+    anyWork = true;
+    const section = document.createElement("section");
+    section.className = "category";
+    section.innerHTML = '<div class="category-head"><h3>' + esc(heading)
+      + '</h3><p class="category-meta">' + esc(d.redeWorksWord(works.length))
+      + "</p></div>" + (note ? '<p class="category-note">' + esc(note) + "</p>" : "");
+    const list = document.createElement("div");
+    list.className = "shelf";
+    works.forEach((w) => list.appendChild(netWorkCard(w, d)));
+    section.appendChild(list);
+    obras.appendChild(section);
+  });
+  if (!anyWork) {
+    obras.innerHTML = '<p class="muted">' + esc(d.redeEmpty) + "</p>";
+  }
+
+  const cur = $("redeCuradores");
+  const curators = (st.curators || []).filter((c) => c.trust !== "own");
+  cur.innerHTML = curators.length
+    ? '<div class="category-head"><h3>' + esc(d.redeCurators) + "</h3></div>"
+      + curators.map((c) =>
+          '<p class="meta">' + esc(c.name) + " · "
+          + esc(d.redeWorksWord(c.works)) + " · "
+          + esc(c.trust === "followed" ? d.redeTrustFollowed : d.redeTrustNew)
+          + ' <button type="button" class="btn-dl" data-curator="'
+          + esc(c.public_key) + '" data-acao="'
+          + (c.trust === "followed" ? "desbloquear" : "seguir") + '">'
+          + esc(c.trust === "followed" ? d.redeUnblock : d.redeFollow)
+          + '</button> <button type="button" class="btn-dl" data-curator="'
+          + esc(c.public_key) + '" data-acao="bloquear">'
+          + esc(d.redeBlock) + "</button></p>").join("")
+    : "";
+  wireNetworkButtons();
+}
+function netWorkCard(w, d) {
+  const card = document.createElement("article");
+  card.className = "card";
+  const dl = (netStatus.downloads || {})[w.work_id];
+  const downloading = dl && !dl.finished && !dl.error;
+  card.innerHTML =
+    '<div class="card-top"><div class="cover" aria-hidden="true">'
+    + esc(initials(w.author)) + "</div><div><h4>" + esc(w.title) + "</h4>"
+    + '<p class="performer">' + esc(w.author) + " · "
+    + fmtBytes(w.total_size_bytes) + " · " + esc(w.license) + "</p></div></div>"
+    + '<p class="meta"><span class="rede-badge">'
+    + esc(w.local ? d.redeLocal : d.redeAvailable) + "</span> "
+    + esc(w.curator_name || "") + "</p>"
+    + (downloading ? '<p class="meta" role="status">'
+        + esc(d.redeDownloading(dl.done, dl.total)) + "</p>" : "")
+    + (dl && dl.error ? '<p class="meta" role="alert">'
+        + esc(dl.error) + "</p>" : "")
+    + '<div class="card-actions">'
+    + '<button type="button" class="btn-play" data-net-listen="'
+    + esc(w.work_id) + '"><span>' + esc(d.redeListen) + "</span></button>"
+    + (w.local ? "" : '<button type="button" class="btn-dl" data-net-download="'
+        + esc(w.work_id) + '">' + esc(d.redeDownloadWork) + "</button>")
+    + (w.local && w.trust !== "own"
+        ? '<button type="button" class="btn-dl" data-net-pin="'
+          + esc(w.work_id) + '" data-pinned="' + (w.pinned ? "1" : "0") + '">'
+          + esc(w.pinned ? d.redeUnpin : d.redePin) + "</button>"
+          + '<button type="button" class="btn-dl" data-net-remove="'
+          + esc(w.work_id) + '">' + esc(d.redeRemove) + "</button>"
+        : "")
+    + (w.trust !== "own"
+        ? '<button type="button" class="btn-dl" data-net-block="'
+          + esc(w.work_id) + '">' + esc(d.redeBlockWork) + "</button>"
+        : "")
+    + "</div>";
+  return card;
+}
+function netWorkById(id) {
+  return (netStatus.works || []).find((w) => w.work_id === id);
+}
+function playNetChapter(chapter) {
+  if (!netPlay) return;
+  netPlay.chapter = chapter;
+  const d = STR[lang];
+  $("nowTitle").textContent = netPlay.title;
+  $("nowSub").textContent = netPlay.author
+    + (netPlay.chapters > 1
+        ? " · " + d.redeChapter(chapter + 1, netPlay.chapters) : "");
+  $("playerInitials").textContent = initials(netPlay.author);
+  $("downloadNow").hidden = true;
+  current = -1;
+  audio.src = "/api/rede/audio/" + netPlay.work_id + "/" + chapter;
+  audio.playbackRate = Number($("speed").value);
+  audio.play().catch(() => setPlayingUI(false));
+}
+function listenNetWork(workId) {
+  const work = netWorkById(workId);
+  if (!work) return;
+  const start = () => {
+    netPlay = { work_id: workId, title: work.title, author: work.author,
+                chapters: work.chapter_count || 1, chapter: 0 };
+    playNetChapter(0);
+  };
+  if (work.local) { start(); return; }
+  netApi("/api/rede/baixar", { work_id: workId })
+    .then(() => {
+      const wait = () => netRefresh().then(() => {
+        const fresh = netWorkById(workId);
+        const dl = (netStatus.downloads || {})[workId];
+        if (fresh && fresh.local) { start(); return; }
+        if (dl && dl.error) { netMsg(dl.error); return; }
+        window.setTimeout(wait, 1200);
+      });
+      wait();
+    })
+    .catch((e) => netMsg(e.message));
+}
+function wireNetworkButtons() {
+  document.querySelectorAll("[data-net-listen]").forEach((b) =>
+    b.addEventListener("click", () =>
+      listenNetWork(b.getAttribute("data-net-listen"))));
+  document.querySelectorAll("[data-net-download]").forEach((b) =>
+    b.addEventListener("click", () =>
+      netApi("/api/rede/baixar",
+             { work_id: b.getAttribute("data-net-download") })
+        .then(netRefresh).catch((e) => netMsg(e.message))));
+  document.querySelectorAll("[data-net-pin]").forEach((b) =>
+    b.addEventListener("click", () =>
+      netApi("/api/rede/fixar", {
+        work_id: b.getAttribute("data-net-pin"),
+        fixado: b.getAttribute("data-pinned") !== "1",
+      }).then(netRefresh).catch((e) => netMsg(e.message))));
+  document.querySelectorAll("[data-net-remove]").forEach((b) =>
+    b.addEventListener("click", () =>
+      netApi("/api/rede/remover",
+             { work_id: b.getAttribute("data-net-remove") })
+        .then(netRefresh).catch((e) => netMsg(e.message))));
+  document.querySelectorAll("[data-net-block]").forEach((b) =>
+    b.addEventListener("click", () =>
+      netApi("/api/rede/bloquear-obra",
+             { work_id: b.getAttribute("data-net-block") })
+        .then(netRefresh).catch((e) => netMsg(e.message))));
+  document.querySelectorAll("[data-curator]").forEach((b) =>
+    b.addEventListener("click", () =>
+      netApi("/api/rede/curador", {
+        public_key: b.getAttribute("data-curator"),
+        acao: b.getAttribute("data-acao"),
+      }).then(netRefresh).catch((e) => netMsg(e.message))));
+}
+function initNetwork() {
+  if (!NET_LOCAL) return;
+  $("redeToggle").addEventListener("click", () => {
+    const turnOn = !(netStatus && netStatus.enabled);
+    netApi("/api/rede/ligar", { ligado: turnOn })
+      .then((data) => { netStatus = data.status; renderNetwork(); netRefresh(); })
+      .catch((e) => netMsg(e.message));
+  });
+  $("redeSync").addEventListener("click", () =>
+    netApi("/api/rede/sincronizar", {})
+      .then(() => window.setTimeout(netRefresh, 800))
+      .catch((e) => netMsg(e.message)));
+  $("redePeerBtn").addEventListener("click", () =>
+    netApi("/api/rede/par", { endereco: $("redePeerInput").value.trim() })
+      .then(() => { $("redePeerInput").value = ""; return netRefresh(); })
+      .catch((e) => netMsg(e.message)));
+  $("redePointBtn").addEventListener("click", () =>
+    netApi("/api/rede/ponto-encontro",
+           { endereco: $("redePointInput").value.trim() })
+      .then(() => { $("redePointInput").value = ""; return netRefresh(); })
+      .catch((e) => netMsg(e.message)));
+  $("redeDirFile").addEventListener("change", (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    file.text().then((text) =>
+      netApi("/api/rede/diretorio", { texto: text }))
+      .then((data) => {
+        netMsg(STR[lang].redeDirDone(data.result.announcements,
+                                     data.result.catalogs));
+        return netRefresh();
+      })
+      .catch((err) => netMsg(err.message));
+  });
+  $("redeAddBtn").addEventListener("click", () => {
+    const d = STR[lang];
+    const file = $("redeAddFile").files[0];
+    const title = $("redeAddTitleInput").value.trim();
+    const author = $("redeAddAuthorInput").value.trim();
+    if (!file || !title || !author) { netMsg(d.redeAddMissing); return; }
+    const query = "?titulo=" + encodeURIComponent(title)
+      + "&autor=" + encodeURIComponent(author)
+      + "&licenca=" + encodeURIComponent($("redeAddLicenseInput").value)
+      + "&idioma=" + encodeURIComponent(lang === "pt" ? "pt-BR" : "en");
+    fetch("/api/rede/adicionar-audio" + query, {
+      method: "POST",
+      headers: { "X-VOX": "1",
+                 "Content-Type": file.type || "application/octet-stream" },
+      body: file,
+    }).then((r) => r.json().then((data) => {
+      if (!r.ok) throw new Error(data.erro || r.status);
+      netMsg(d.redeAddDone);
+      return netRefresh();
+    })).catch((err) => netMsg(err.message));
+  });
+  netRefresh();
+  window.setInterval(() => {
+    if (!$("rede").hidden) netRefresh();
+  }, 5000);
+}
+initNetwork();
