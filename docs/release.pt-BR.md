@@ -227,6 +227,21 @@ indeterminada enquanto o aplicativo local confere e guarda o arquivo
 — nada é inventado. Sem áudio novo; a rede opcional continua
 desligada por padrão, ainda não existe rede viva de voluntários, e os
 limites de NAT estão declarados nos documentos da rede.
+A versão 1.6.5 leva a transcrição verificada ao aplicativo instalado:
+as transcrições já replicavam como pedaços verificados por hash, mas
+nada local conseguia alcançá-las. O status agora nomeia, por obra, os
+capítulos cuja transcrição declarada está neste aparelho e provada
+contra o hash do manifesto, um endereço local serve o WebVTT exato só
+depois de reverificar (um 404 honesto em português nos outros casos),
+e o tocador mostra um controle Transcrição para uma obra assim —
+trechos com tempo, busca sem se importar com acentos no capítulo
+inteiro, toque num trecho para ouvir dali, o trecho ouvido marcado,
+as palavras nunca viram marcação. Só uma obra da rede que nasceu com
+transcrição pode mostrar uma; as faixas da prateleira inicial não têm
+nenhuma e não prometem nenhuma. Sem áudio novo; a rede opcional
+continua desligada por padrão, ainda não existe rede viva de
+voluntários, e os limites de NAT estão declarados nos documentos da
+rede.
 
 ## Versão 1.1.0: rede com opt-in
 

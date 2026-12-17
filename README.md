@@ -159,6 +159,10 @@ designed for that reality first:
   phase while the app checks the file.
 - **Searchable transcripts.** Where a transcript exists (WebVTT or SRT),
   you can search the text and jump straight to that minute of audio.
+  Since 1.6.5 the installed app does this too, for a network work born
+  with a transcript whose verified text is on your device: accent-folded
+  search, tap a passage to hear it. The starter shelf tracks have no
+  transcript, so they promise none.
 - **Offline web player.** An installable player page with no account
   and zero external requests: open it, pick a work, listen.
 

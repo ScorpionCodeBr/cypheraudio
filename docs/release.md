@@ -216,6 +216,19 @@ percentage, then an indeterminate bar while the local app checks
 and stores the file -- nothing is invented. No new audio; the
 opt-in network stays off by default, there is still no live
 volunteer network, and NAT limits are declared in the network docs.
+Version 1.6.5 brings the verified transcript to the installed app:
+transcripts already replicated as hash-verified chunks, but nothing
+local could reach them. The status now names, per work, the chapters
+whose declared transcript is on this device and proven against the
+manifest hash, a local endpoint serves the exact WebVTT only after
+re-verification (an honest Portuguese 404 otherwise), and the player
+shows a Transcrição control for such a work -- timed passages,
+accent-folded search over the whole chapter, tap a passage to hear it
+from there, the passage being heard marked, cue words never markup.
+Only a network work born with a transcript can show one; the starter
+shelf tracks have none and promise none. No new audio; the opt-in
+network stays off by default, there is still no live volunteer
+network, and NAT limits are declared in the network docs.
 
 ## Version 1.1.0: opt-in network
 

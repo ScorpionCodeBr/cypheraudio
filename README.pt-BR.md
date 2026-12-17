@@ -175,7 +175,11 @@ desenhado para essa realidade primeiro:
   indeterminada honesta enquanto o aplicativo confere o arquivo.
 - **Transcrição pesquisável.** Onde existe transcrição (WebVTT ou SRT),
   você pode pesquisar o texto e pular direto para aquele minuto do
-  áudio.
+  áudio. Desde a 1.6.5 o aplicativo instalado também faz isso, para uma
+  obra da rede que nasceu com transcrição e cujo texto verificado está
+  no seu aparelho: busca sem se importar com acentos, toque num trecho
+  para ouvi-lo. As faixas da prateleira inicial não têm transcrição,
+  então não prometem nenhuma.
 - **Tocador web offline.** Uma página de tocador instalável, sem conta
   e com zero requisições externas: abra, escolha uma obra, ouça.
 
