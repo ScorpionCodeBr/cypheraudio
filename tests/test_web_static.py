@@ -116,7 +116,9 @@ class TestWebStatic(unittest.TestCase):
         self.assertIn("min-height:52px", self.css)  # touch targets >= 48px
         self.assertIn("min-height:48px", self.css)
         self.assertIn("@media (max-width:380px)", self.css)  # 320px phones
-        self.assertIn("Georgia", self.css)  # serif display, system fonts only
+        self.assertIn("system-ui", self.css)  # contemporary sans, system fonts only
+        for aged in ("#f6f0e4", "#fbf7ec", "#fffdf6", "#f4ecdc", "Georgia"):
+            self.assertNotIn(aged, self.css)  # no cream/beige/aged-paper palette
         self.assertNotIn("@font-face", self.css)
 
     def test_resume_never_saved_before_it_is_applied(self):

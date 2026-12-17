@@ -2,7 +2,7 @@
 """Generate vox.ico: deep plum rounded square, gold sound bars.
 
 The bars echo the site's brand mark (site/icon.svg); the palette
-is the site's own (deep plum ink, muted gold, warm ivory).
+is the site's own (deep plum near-black, brass accent, clean white).
 Reproducible with Pillow. Sizes 16..256 so the desktop, Start
 Menu and taskbar all stay readable.
 """
@@ -10,11 +10,11 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-PLUM = (42, 29, 58, 255)        # #2a1d3a plum-deep
-PLUM_LIGHT = (61, 43, 79, 255)  # #3d2b4f plum
-GOLD = (201, 162, 75, 255)      # #c9a24b gold-soft
-GOLD_LIGHT = (232, 207, 143, 255)
-IVORY = (247, 242, 233, 255)    # #f7f2e9 bg
+PLUM = (29, 16, 51, 255)        # #1d1033 plum-deep
+PLUM_LIGHT = (59, 29, 94, 255)  # #3b1d5e plum
+GOLD = (176, 138, 60, 255)      # #b08a3c brass accent
+GOLD_LIGHT = (217, 188, 122, 255)  # #d9bc7a
+WHITE = (255, 255, 255, 255)    # clean white
 
 
 def draw(size: int) -> Image.Image:
@@ -42,11 +42,11 @@ def draw(size: int) -> Image.Image:
         d.rounded_rectangle(
             [x, mid - half, x + bar_w, mid + half],
             radius=bar_w // 2, fill=color)
-    # small ivory play point under the bars
+    # small white play point under the bars
     cx, cy = s // 2, int(s * 0.845)
     tri = int(s * 0.035)
     d.polygon([(cx - tri, cy - tri), (cx - tri, cy + tri),
-               (cx + int(tri * 1.4), cy)], fill=IVORY)
+               (cx + int(tri * 1.4), cy)], fill=WHITE)
     return img.resize((size, size), Image.LANCZOS)
 
 

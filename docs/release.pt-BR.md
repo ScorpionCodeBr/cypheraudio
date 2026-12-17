@@ -117,7 +117,10 @@ mesmo número de versão nem o mesmo nome de arquivo. A versão
 1.1.1 é o lançamento de correções de segurança e redesenho
 premium sobre a rede opt-in da 1.1.0; os bytes do instalador
 1.1.0 anunciados durante o desenvolvimento nunca foram o
-download publicado.
+download publicado. A versão 1.2.0 é a identidade visual moderna:
+branco limpo e ameixa quase-preto, latão só como acento fino,
+tipografia sem serifa contemporânea — nada de creme, bege ou papel
+envelhecido (direção do dono, 2026-12-17).
 
 ## Versão 1.1.0: rede com opt-in
 

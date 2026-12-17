@@ -112,7 +112,10 @@ Different software is never republished under the same version
 number or file name. Version 1.1.1 is the security-fix and
 premium-redesign release on top of the 1.1.0 opt-in network; the
 1.1.0 installer bytes announced during development were never the
-published download.
+published download. Version 1.2.0 is the modern visual identity:
+clean white and deep plum near-black, brass only as a fine accent,
+contemporary sans typography — no cream, beige or aged-paper tones
+(owner's direction, 2026-12-17).
 
 ## Version 1.1.0: opt-in network
 
