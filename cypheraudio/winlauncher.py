@@ -50,6 +50,7 @@ import webbrowser
 from datetime import datetime
 from pathlib import Path
 
+from . import __version__
 from .node import HeaderDeadlineMixin as _HeaderDeadlineMixin
 
 DEFAULT_PORT = 8766
@@ -65,7 +66,18 @@ APP_PROFILE_NAME = "app-window-profile"
 # The shelf page always names the project; a random local server
 # squatting on a candidate port does not.
 _PLAYER_MARKER = "CypherAudio"
-_RANGE_RE = re.compile(r"^bytes=(\d*)-(\d*)$")
+# The page marker alone never proves WHICH VOX is running: after an
+# update it happily matched the old code still in memory, so the
+# update "did not take" until a reboot. Identity therefore comes
+# from this endpoint, which names the app AND its version; the
+# launcher only ever reuses a server of its own version.
+IDENTITY_PATH = "/api/vox/identidade"
+SHUTDOWN_PATH = "/api/vox/sair"
+# Digit-capped: an unbounded \d* fed int() a 5000-digit Range,
+# which raised past Python's int-conversion limit and dropped the
+# connection with no answer at all. 18 digits covers any real file.
+_RANGE_RE = re.compile(r"^bytes=(\d{0,18})-(\d{0,18})$")
+_RANGE_MAX_LENGTH = 64
 
 
 def data_dir(env: dict | None = None) -> Path:
@@ -178,6 +190,7 @@ class _PlayerHandler(_HeaderDeadlineMixin,
     """
 
     network_service = None
+    vox_version = __version__
     # Inactivity timeout: a stuck local connection must not hold a
     # handler thread forever. Headers additionally get the total
     # deadline from the mixin (10 s), dripping included.
@@ -191,6 +204,106 @@ class _PlayerHandler(_HeaderDeadlineMixin,
     def list_directory(self, path):  # never list, whatever asks
         self.send_error(404)
         return None
+
+    def send_error(self, code, message=None, explain=None):
+        """Portuguese error page with a way back, never stdlib English.
+
+        The app window has no address bar and no back button, so the
+        stdlib "404 File not found" page was a dead end in a foreign
+        language. Every error this handler sends -- 404 included --
+        is plain Portuguese with one link home.
+        """
+        texts = {
+            400: ("Pedido inválido",
+                  "O VOX não entendeu esse pedido."),
+            403: ("Acesso recusado",
+                  "Esta parte do VOX só responde neste computador."),
+            404: ("Página não encontrada",
+                  "Este endereço não existe dentro do VOX. "
+                  "Talvez ele fosse do site, e não do aplicativo."),
+            405: ("Pedido não permitido",
+                  "O VOX não aceita esse tipo de pedido aqui."),
+            416: ("Trecho fora do arquivo",
+                  "O trecho de áudio pedido não existe neste arquivo."),
+        }
+        title, detail = texts.get(
+            code, ("Algo não deu certo",
+                   "O VOX não conseguiu atender esse pedido."))
+        body = (
+            "<!DOCTYPE html><html lang=\"pt-BR\"><head>"
+            "<meta charset=\"utf-8\">"
+            f"<title>{title} — VOX</title></head><body>"
+            "<main style=\"font-family:system-ui,sans-serif;"
+            "max-width:32rem;margin:4rem auto;padding:0 1rem\">"
+            f"<h1>{title}</h1><p>{detail}</p>"
+            "<p><a href=\"/\">Voltar para o VOX</a></p>"
+            "</main></body></html>"
+        ).encode("utf-8")
+        try:
+            self.send_response(code)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            if getattr(self, "command", None) != "HEAD":
+                self.wfile.write(body)
+        except (BrokenPipeError, ConnectionResetError, OSError):
+            pass  # the caller already went away
+
+    def _send_json(self, code: int, payload: dict) -> None:
+        body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(body)
+
+    def _lifecycle(self) -> bool:
+        """Identity (GET) and real exit (POST) for this server.
+
+        Honest limit, by design: closing the app WINDOW still does
+        not stop this process. A page heartbeat was considered and
+        rejected -- browsers throttle timers in hidden windows, so
+        it would eventually kill VOX while someone listens with the
+        window minimised. The real exits are this endpoint (for a
+        "Sair do VOX" button in the interface and for the launcher
+        recycling an old version) and the installer/uninstaller,
+        which close the process inside the install folder.
+
+        Shutdown is guarded exactly like the local network API's
+        mutations: the server binds loopback only, the Host must be
+        loopback (checked by the caller), and the custom ``X-VOX``
+        header is required -- a cross-site page cannot set it
+        without a CORS preflight this server never answers, so no
+        website can switch VOX off. There is no token mechanism in
+        the existing local API to reuse; this matches its level.
+        """
+        import urllib.parse
+
+        path = urllib.parse.urlsplit(self.path).path
+        if path == IDENTITY_PATH and self.command in ("GET", "HEAD"):
+            self._send_json(200, {"app": _PLAYER_MARKER,
+                                  "versao": self.vox_version})
+            return True
+        if path == SHUTDOWN_PATH:
+            if self.command != "POST":
+                self.send_error(405)
+                return True
+            if self.headers.get("X-VOX") != "1":
+                self._send_json(403, {"erro": "Acesso recusado."})
+                return True
+            self._send_json(200, {"ok": True,
+                                  "mensagem": "O VOX está saindo."})
+            # shutdown() must not run on the serve_forever thread and
+            # blocks until its loop ends; a fresh thread lets this
+            # response finish first. main()'s finally then stops the
+            # network service and removes the state file.
+            import threading
+
+            threading.Thread(target=self.server.shutdown,
+                             daemon=True).start()
+            return True
+        return False
 
     def _host_ok(self) -> bool:
         host = (self.headers.get("Host") or "").strip().lower()
@@ -219,6 +332,8 @@ class _PlayerHandler(_HeaderDeadlineMixin,
         if not self._host_ok():
             self._refuse_host()
             return
+        if self._lifecycle():
+            return
         if not self._api():
             self.send_error(404)
 
@@ -231,6 +346,8 @@ class _PlayerHandler(_HeaderDeadlineMixin,
     def _serve_static(self, head_only: bool) -> None:
         if not self._host_ok():
             self._refuse_host()
+            return
+        if self._lifecycle():
             return
         if self._api():
             return
@@ -271,6 +388,12 @@ class _PlayerHandler(_HeaderDeadlineMixin,
         start, end, status = 0, size - 1, 200
         range_header = self.headers.get("Range")
         if range_header and not head_only:
+            if len(range_header) > _RANGE_MAX_LENGTH:
+                # Abuse, not a seek: answer cleanly instead of
+                # feeding thousands of digits to int() and dropping
+                # the connection without any response.
+                self.send_error(400)
+                return
             match = _RANGE_RE.match(range_header.strip())
             if match:
                 start_text, end_text = match.groups()
@@ -335,30 +458,122 @@ def probe_player(url: str, timeout: float = 1.5) -> bool:
     return _PLAYER_MARKER in body
 
 
+def _base_url(url: str) -> str:
+    import urllib.parse
+
+    parts = urllib.parse.urlsplit(url)
+    return f"{parts.scheme}://{parts.netloc}"
+
+
+def probe_identity(url: str, timeout: float = 1.5) -> str | None:
+    """Version of the VOX at ``url``, or None if it cannot prove it.
+
+    A server from before this endpoint existed, a foreign server,
+    and a dead port all answer None -- and None is never reused.
+    """
+    try:
+        request = urllib.request.Request(
+            _base_url(url) + IDENTITY_PATH,
+            headers={"User-Agent": "vox-launcher"})
+        with urllib.request.urlopen(request, timeout=timeout) as resp:
+            if resp.status != 200:
+                return None
+            payload = json.loads(resp.read(65536).decode("utf-8"))
+    except (urllib.error.URLError, OSError, ValueError):
+        return None
+    if not isinstance(payload, dict) \
+            or payload.get("app") != _PLAYER_MARKER:
+        return None
+    version = payload.get("versao")
+    return version if isinstance(version, str) and version else None
+
+
+def request_shutdown(url: str, timeout: float = 2.0) -> bool:
+    """Ask the VOX at ``url`` to exit; True when it accepted."""
+    try:
+        request = urllib.request.Request(
+            _base_url(url) + SHUTDOWN_PATH, data=b"", method="POST",
+            headers={"User-Agent": "vox-launcher", "X-VOX": "1"})
+        with urllib.request.urlopen(request, timeout=timeout) as resp:
+            return resp.status == 200
+    except (urllib.error.URLError, OSError, ValueError):
+        return False
+
+
+def recycle_decision(running_version: str | None,
+                     own_version: str = __version__) -> str:
+    """What to do with a player already answering: pure, testable.
+
+    Same version: reuse (the fast second click). A proven different
+    VOX: ask it to exit, then start fresh -- reusing it was the bug
+    where an update never took until reboot. Unproven (old build
+    without the identity endpoint, or anything else): never reuse
+    and never command it; start fresh on another port.
+    """
+    if running_version is None:
+        return "ignorar"
+    return "reaproveitar" if running_version == own_version \
+        else "encerrar"
+
+
 def find_running_player(data: Path, probe=probe_player,
-                        ports=PORT_CANDIDATES) -> str | None:
-    """URL of an already-running player, if any.
+                        ports=PORT_CANDIDATES, *,
+                        identity=probe_identity,
+                        shutdown=request_shutdown,
+                        own_version: str = __version__,
+                        sleep=time.sleep) -> str | None:
+    """URL of an already-running player OF THIS VERSION, if any.
 
     The state file written at startup names the exact address; the
     candidate scan covers a player started by hand. Either way the
-    answer must prove itself over HTTP — a stale state file or a
-    foreign server never counts.
+    answer must prove itself over HTTP -- a stale state file or a
+    foreign server never counts -- and must prove its version too.
+    A different-version VOX is asked to exit (bounded wait for the
+    port) and an unprovable one is simply left alone; in both cases
+    this returns no URL for it, so the caller starts the new code
+    fresh, on another port if the old one is still held.
     """
+    candidates: list[str] = []
+    state_url = None
     state = data / STATE_NAME
     try:
         payload = json.loads(state.read_text(encoding="utf-8"))
         url = str(payload.get("url", ""))
-        if url.startswith("http://127.0.0.1:") and probe(url):
-            return url
+        if url.startswith("http://127.0.0.1:"):
+            state_url = url
+            candidates.append(url)
     except (OSError, ValueError, AttributeError):
         pass
+    seen_ports: set[str] = set()
+    for url in candidates:
+        seen_ports.add(_base_url(url))
     for port in ports:
-        for page in ("/site/", "/web/"):
-            url = f"http://127.0.0.1:{port}{page}"
-            if probe(url, timeout=0.4):
-                return url
+        base = f"http://127.0.0.1:{port}"
+        if base not in seen_ports:
+            candidates.append(base + "/site/")
+            candidates.append(base + "/web/")
+    handled: set[str] = set()
+    for url in candidates:
+        base = _base_url(url)
+        if base in handled:
+            continue
+        timeout = 1.5 if url == state_url else 0.4
+        if not probe(url, timeout=timeout):
+            continue
+        handled.add(base)
+        decision = recycle_decision(identity(url), own_version)
+        if decision == "reaproveitar":
+            return url
+        if decision == "encerrar" and shutdown(url):
+            # Bounded: give the old process a moment to free the
+            # port, then move on regardless -- the caller's port
+            # fall-through handles a port still held.
+            for _ in range(10):
+                if not probe(url, timeout=0.2):
+                    break
+                sleep(0.2)
+        # "ignorar", or an old VOX that would not exit: never reuse.
     return None
-
 
 def _wait_ready(url: str, probe=probe_player,
                 timeout: float = 30.0, sleep=time.sleep) -> bool:
@@ -660,7 +875,8 @@ def main(argv: list[str] | None = None, *,
         try:
             (data / STATE_NAME).write_text(
                 json.dumps({"url": url, "port": bound_port,
-                            "pid": os.getpid()}),
+                            "pid": os.getpid(),
+                            "versao": __version__}),
                 encoding="utf-8")
         except OSError:
             pass  # single-instance aid, never a launch gate

@@ -62,8 +62,77 @@ VIAddVersionKey /LANG=1046 "FileDescription" "Instalador do VOX, conhecimento qu
 VIAddVersionKey /LANG=1046 "FileVersion" "${VERSION}"
 VIAddVersionKey /LANG=1046 "ProductVersion" "${VERSION}"
 
+
+; ------------------------------------------------------------------
+; Fechar o VOX em execução antes de gravar por cima dele.
+;
+; Fechar a janela do VOX não encerra o processo (ele continua
+; servindo, e a rede ligada continua ligada), então atualizar ou
+; desinstalar "com o VOX fechado" ainda encontrava o pythonw.exe
+; do próprio $INSTDIR segurando as .pyd carregadas: diálogo cru
+; do NSIS ("Erro ao abrir o arquivo pra gravação"), "Ignorar"
+; gerando versão misturada, ou um zumbi rodando depois de
+; desinstalar. É a lição já provada no LIV (caso real do
+; _bz2.pyd), portada aqui: encerrar antes, só processos cujo
+; caminho fica dentro de $INSTDIR — nunca um Python qualquer da
+; pessoa, sem reserva genérica por nome/módulo; se algo ainda
+; travar um arquivo, explicação em português simples com a
+; chance de fechar o VOX e tentar de novo, nunca o diálogo cru
+; como caminho comum. Encerrar é seguro: os dados ficam fora de
+; $INSTDIR e não são tocados.
+Function FecharVoxEmExecucao
+  IfFileExists "$INSTDIR\python\pythonw.exe" 0 fim
+  DetailPrint "Fechando o VOX, se ele estiver aberto..."
+  ; O caminho vai por variável de ambiente: aspas, apóstrofo
+  ; ou curingas no nome da pasta da pessoa não quebram o
+  ; comando nem alargam o alvo. Só encerra processo cujo
+  ; executável fica dentro de $INSTDIR — nunca outro Python
+  ; da pessoa (o LIV, por exemplo, também é Python).
+  System::Call 'Kernel32::SetEnvironmentVariable(t "VOX_INSTDIR", t "$INSTDIR")i'
+  ExecWait 'powershell.exe -NoProfile -NonInteractive -Command "Get-Process -Name pythonw,python -ErrorAction SilentlyContinue | Where-Object { $$_.Path -and $$_.Path.StartsWith($$env:VOX_INSTDIR + [char]92, [StringComparison]::OrdinalIgnoreCase) } | Stop-Process -Force"'
+  Sleep 800
+  tentar:
+  ClearErrors
+  FileOpen $9 "$INSTDIR\python\_bz2.pyd" a
+  IfErrors travado
+  FileClose $9
+  Goto fim
+  travado:
+  IfSilent cancelar
+  MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "O VOX ainda está aberto e segurando os arquivos dele, então a instalação não consegue gravar por cima.$\r$\n$\r$\nFeche a janela do VOX (e qualquer outra janela dele) e clique em Repetir. Seus dados não são tocados.$\r$\n$\r$\nSe preferir, clique em Cancelar, feche o VOX com calma e abra o instalador de novo." IDRETRY tentar
+  cancelar:
+  Abort "Instalação cancelada: feche o VOX e abra o instalador de novo. Nada foi alterado."
+  fim:
+FunctionEnd
+
+Function un.FecharVoxEmExecucao
+  IfFileExists "$INSTDIR\python\pythonw.exe" 0 fim
+  DetailPrint "Fechando o VOX, se ele estiver aberto..."
+  ; O caminho vai por variável de ambiente: aspas, apóstrofo
+  ; ou curingas no nome da pasta da pessoa não quebram o
+  ; comando nem alargam o alvo. Só encerra processo cujo
+  ; executável fica dentro de $INSTDIR — nunca outro Python
+  ; da pessoa (o LIV, por exemplo, também é Python).
+  System::Call 'Kernel32::SetEnvironmentVariable(t "VOX_INSTDIR", t "$INSTDIR")i'
+  ExecWait 'powershell.exe -NoProfile -NonInteractive -Command "Get-Process -Name pythonw,python -ErrorAction SilentlyContinue | Where-Object { $$_.Path -and $$_.Path.StartsWith($$env:VOX_INSTDIR + [char]92, [StringComparison]::OrdinalIgnoreCase) } | Stop-Process -Force"'
+  Sleep 800
+  tentar:
+  ClearErrors
+  FileOpen $9 "$INSTDIR\python\_bz2.pyd" a
+  IfErrors travado
+  FileClose $9
+  Goto fim
+  travado:
+  IfSilent cancelar
+  MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "O VOX ainda está aberto e segurando os arquivos dele, então a desinstalação não consegue remover o programa.$\r$\n$\r$\nFeche a janela do VOX e clique em Repetir. Seus dados não serão apagados.$\r$\n$\r$\nSe preferir, clique em Cancelar, feche o VOX com calma e desinstale de novo." IDRETRY tentar
+  cancelar:
+  Abort "Desinstalação cancelada: feche o VOX e tente de novo. Nada foi removido."
+  fim:
+FunctionEnd
+
 Section "VOX (obrigatório)" SecMain
   SectionIn RO
+  Call FecharVoxEmExecucao
   SetOutPath "$INSTDIR"
   ; Atualização sobre instalação existente: sobrescreve os arquivos do
   ; programa; os dados ficam fora daqui e não são tocados.
@@ -109,6 +178,7 @@ Section "VOX (obrigatório)" SecMain
 SectionEnd
 
 Section "Uninstall"
+  Call un.FecharVoxEmExecucao
   Delete "$DESKTOP\VOX — Áudio.lnk"
   RMDir /r "$SMPROGRAMS\CypherAudio (VOX)"
   ; Remove só o programa. Os dados em %LOCALAPPDATA%\CypherAudio
