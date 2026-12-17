@@ -344,6 +344,74 @@ function updateNow() {
   const dl = $("downloadNow");
   dl.href = t.file;
   dl.hidden = false;
+  updateMediaMetadata();
+}
+
+/* Lock-screen / headset controls (Media Session): on a cheap Android
+   the phone stays in a pocket, so the system notification shows the
+   track and composer and play/pause, seek and next/previous work
+   without unlocking. Guarded throughout: a browser without Media
+   Session simply keeps the in-page controls. */
+function mediaSession() {
+  try {
+    return ("mediaSession" in navigator &&
+            typeof MediaMetadata !== "undefined")
+      ? navigator.mediaSession : null;
+  } catch (e) { return null; }
+}
+function updateMediaMetadata() {
+  const ms = mediaSession();
+  if (!ms || current < 0 || !tracks[current]) return;
+  const t = tracks[current];
+  try {
+    ms.metadata = new MediaMetadata({
+      title: title(t),
+      artist: t.composer + (performer(t) ? " · " + performer(t) : ""),
+      album: "CypherAudio VOX",
+      artwork: [{ src: "icon.svg", sizes: "any", type: "image/svg+xml" }],
+    });
+  } catch (e) {}
+}
+let mediaSecond = -1;
+function updateMediaPosition(force) {
+  const ms = mediaSession();
+  if (!ms || typeof ms.setPositionState !== "function") return;
+  if (!isFinite(audio.duration) || audio.duration <= 0) return;
+  const second = Math.floor(audio.currentTime || 0);
+  if (!force && second === mediaSecond) return;
+  mediaSecond = second;
+  try {
+    ms.setPositionState({
+      duration: audio.duration,
+      playbackRate: audio.playbackRate || 1,
+      position: Math.min(Math.max(audio.currentTime || 0, 0), audio.duration),
+    });
+  } catch (e) {}
+}
+function initMediaSession() {
+  const ms = mediaSession();
+  if (!ms || typeof ms.setActionHandler !== "function") return;
+  const on = (action, handler) => {
+    try { ms.setActionHandler(action, handler); } catch (e) {}
+  };
+  on("play", () => {
+    if (current < 0) { if (tracks.length) playTrack(queue[0] != null ? queue[0] : 0); }
+    else audio.play().catch(() => setPlayingUI(false));
+  });
+  on("pause", () => audio.pause());
+  on("stop", () => { audio.pause(); audio.currentTime = 0; });
+  on("seekbackward", (details) => {
+    audio.currentTime = Math.max(0, audio.currentTime - ((details && details.seekOffset) || 15));
+  });
+  on("seekforward", (details) => {
+    audio.currentTime = Math.min(audio.duration || 0,
+      audio.currentTime + ((details && details.seekOffset) || 15));
+  });
+  on("seekto", (details) => {
+    if (details && isFinite(details.seekTime)) audio.currentTime = details.seekTime;
+  });
+  on("previoustrack", () => stepQueue(-1));
+  on("nexttrack", () => stepQueue(1));
 }
 
 function setPlayingUI(playing) {
@@ -356,6 +424,11 @@ function setPlayingUI(playing) {
   document.querySelectorAll(".card").forEach((c) =>
     c.classList.toggle("is-playing",
       Number(c.getAttribute("data-index")) === current && playing));
+  const ms = mediaSession();
+  if (ms) {
+    try { ms.playbackState = playing ? "playing" : "paused"; } catch (e) {}
+  }
+  updateMediaPosition(true);
 }
 
 /* Sleep timer: counts only while a track is playing, so pausing by
@@ -462,13 +535,19 @@ audio.addEventListener("ended", () => {
   if (pos >= 0 && pos < queue.length - 1) playTrack(queue[pos + 1]);
   else setPlayingUI(false);
 });
-audio.addEventListener("loadedmetadata", () => { $("totTime").textContent = fmt(audio.duration); });
+audio.addEventListener("loadedmetadata", () => {
+  $("totTime").textContent = fmt(audio.duration);
+  updateMediaPosition(true);
+});
+audio.addEventListener("seeked", () => updateMediaPosition(true));
+audio.addEventListener("ratechange", () => updateMediaPosition(true));
 audio.addEventListener("timeupdate", () => {
   $("curTime").textContent = fmt(audio.currentTime);
   if (isFinite(audio.duration) && audio.duration > 0) {
     $("seek").value = String(Math.round((audio.currentTime / audio.duration) * 1000));
     $("totTime").textContent = fmt(audio.duration);
   }
+  updateMediaPosition(false);
 });
 document.addEventListener("keydown", (e) => {
   if (/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
@@ -478,6 +557,8 @@ document.addEventListener("keydown", (e) => {
 });
 $("langPt").addEventListener("click", () => { lang = "pt"; applyLang(); });
 $("langEn").addEventListener("click", () => { lang = "en"; applyLang(); });
+
+initMediaSession();
 
 fetch("shelf.json")
   .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })

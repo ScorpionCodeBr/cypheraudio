@@ -146,7 +146,8 @@ var state = {
   audioCtx: null, osc: null, oscGain: null, oscFreq: 0,
   fileUrl: "", bookmarks: [], lastSave: 0,
   loaded: false, resumePending: false, applyingResume: false,
-  sleepRemaining: null, sleepLastTick: 0, sleepTimerId: 0
+  sleepRemaining: null, sleepLastTick: 0, sleepTimerId: 0,
+  mediaChapter: -1, mediaSecond: -1
 };
 
 function t(key) { return STRINGS[state.lang][key] || key; }
@@ -340,6 +341,93 @@ function setSpeed(v) {
 }
 function setStatus(msg) { els.status.textContent = msg || ""; }
 
+/* ---------- lock-screen / headset controls (Media Session) ----------
+   On a cheap Android the phone stays in a pocket while hands work:
+   the system notification and lock screen show the work and chapter,
+   and play/pause, seek and chapter jumps work without unlocking.
+   Everything is guarded: a browser without Media Session (or one
+   that rejects an action name) simply keeps the in-page controls. */
+function mediaSession() {
+  try {
+    return ("mediaSession" in navigator &&
+            typeof MediaMetadata !== "undefined")
+      ? navigator.mediaSession : null;
+  } catch (e) { return null; }
+}
+function updateMediaMetadata() {
+  var ms = mediaSession();
+  if (!ms) return;
+  var idx = chapterAt(getPosition()), ch = state.chapters[idx];
+  state.mediaChapter = idx;
+  var album = ch
+    ? t("chapterWord") + " " + (idx + 1) + t("chapterOf") +
+      state.chapters.length + " — " + chapterTitle(ch)
+    : "CypherAudio VOX";
+  var meta = {
+    title: els.workTitle.textContent || t("demoTitle"),
+    artist: "CypherAudio VOX",
+    album: album
+  };
+  /* Artwork paths only exist when served; the single-file player
+     (file:) must not point at files that are not there. */
+  if (window.location.protocol !== "file:") {
+    meta.artwork = [
+      { src: "icon-192.png", sizes: "192x192", type: "image/png" },
+      { src: "icon-512.png", sizes: "512x512", type: "image/png" }
+    ];
+  }
+  try { ms.metadata = new MediaMetadata(meta); } catch (e) {}
+}
+function updateMediaPosition(force) {
+  var ms = mediaSession();
+  if (!ms || typeof ms.setPositionState !== "function") return;
+  var total = totalDuration(), pos = getPosition();
+  if (!(total > 0) || !isFinite(pos)) return;
+  var second = Math.floor(pos);
+  if (!force && second === state.mediaSecond) return;
+  state.mediaSecond = second;
+  try {
+    ms.setPositionState({
+      duration: total,
+      playbackRate: state.speed,
+      position: Math.min(Math.max(pos, 0), total)
+    });
+  } catch (e) {}
+}
+function syncMediaPlaybackState() {
+  var ms = mediaSession();
+  if (!ms) return;
+  try { ms.playbackState = state.playing ? "playing" : "paused"; }
+  catch (e) {}
+  updateMediaPosition(true);
+}
+function initMediaSession() {
+  var ms = mediaSession();
+  if (!ms || typeof ms.setActionHandler !== "function") return;
+  function on(action, handler) {
+    try { ms.setActionHandler(action, handler); } catch (e) {}
+  }
+  on("play", function () { play(); });
+  on("pause", function () { pause(); });
+  on("stop", function () { pause(); setPosition(0); });
+  on("seekbackward", function (details) {
+    skip(-((details && details.seekOffset) || 15));
+  });
+  on("seekforward", function (details) {
+    skip((details && details.seekOffset) || 30);
+  });
+  on("seekto", function (details) {
+    if (details && isFinite(details.seekTime)) setPosition(details.seekTime);
+  });
+  on("previoustrack", function () {
+    var starts = chapterStarts(), pos = getPosition(), idx = chapterAt(pos);
+    if (pos - starts[idx] > 3) goChapter(idx); else goChapter(idx - 1);
+  });
+  on("nexttrack", function () { goChapter(chapterAt(getPosition()) + 1); });
+  updateMediaMetadata();
+  syncMediaPlaybackState();
+}
+
 /* ---------- sleep timer ----------
    Counts only while something is playing: pausing by hand freezes the
    countdown instead of letting it expire into silence, and resuming
@@ -393,6 +481,7 @@ function renderPlay() {
   els.playBtn.setAttribute("aria-label", state.playing ? t("pause") : t("play"));
   els.playBtn.setAttribute("aria-pressed", state.playing ? "true" : "false");
   document.body.classList.toggle("playing", state.playing);
+  syncMediaPlaybackState();
 }
 function renderProgress() {
   var pos = getPosition(), total = totalDuration();
@@ -419,6 +508,8 @@ function renderProgress() {
     }
   }
   markCurrentCue(pos);
+  if (idx !== state.mediaChapter) updateMediaMetadata();
+  updateMediaPosition(false);
 }
 function chapterTitle(ch) {
   if (state.mode === "demo") return ch[state.lang] || ch.pt;
@@ -601,6 +692,8 @@ function loadDemo(announce) {
   state.chapters = DEMO_CHAPTERS.slice();
   state.cues = DEMO_CUES.slice();
   els.workTitle.textContent = t("demoTitle");
+  state.mediaChapter = -1;
+  updateMediaMetadata();
   loadBookmarks();
   renderChapters(); renderBookmarks(); renderTranscript();
   state.loaded = true;
@@ -624,6 +717,8 @@ function loadAudioFile(file) {
   state.cues = state.pendingCues || [];
   state.pendingCues = null;
   els.workTitle.textContent = file.name.replace(/\.[^.]+$/, "");
+  state.mediaChapter = -1;
+  updateMediaMetadata();
   state.loaded = true;
   state.resumePending = true;
   els.audioEl.src = state.fileUrl;
@@ -681,6 +776,7 @@ function applyLanguage(lang) {
   if (state.mode === "demo") els.workTitle.textContent = t("demoTitle");
   try { localStorage.setItem("vox:lang", state.lang); } catch (e) {}
   renderPlay(); renderChapters(); renderBookmarks(); renderTranscript();
+  updateMediaMetadata();
 }
 
 /* ---------- events ---------- */
@@ -785,4 +881,5 @@ try { savedLang = localStorage.getItem("vox:lang") || "pt"; } catch (e) {}
 state.lang = savedLang === "en" ? "en" : "pt";
 loadDemo(false);
 applyLanguage(state.lang);
+initMediaSession();
 if (!els.status.textContent) setStatus(t("demoReady"));

@@ -116,7 +116,11 @@ transcript, also pick the `.vtt` file with the same name. To hear a real audio f
 use the player's file picker (audio plus an optional transcript). Try the controls:
 pause and resume, move between chapters, change the playback speed,
 set a bookmark, and arm the sleep timer (it counts only while playing,
-pauses by itself at zero, and keeps your place). Close the player,
+pauses by itself at zero, and keeps your place). On a phone, lock the
+screen while it plays: the work and chapter appear there, and the
+lock-screen and headset buttons play, pause, seek, and move between
+chapters (on the music shelf, between tracks) without unlocking.
+Close the player,
 open it again, and check that it
 remembers where you stopped — that resume position is yours, stored on
 your device, not on a server.

@@ -72,7 +72,10 @@ designed for that reality first:
   chapters and markers, remembers your position, and supports speed
   control and bookmarks, so listening fits around real life. Both
   players also have a sleep timer (5–60 minutes, counting only while
-  playing) that pauses by itself and keeps your place.
+  playing) that pauses by itself and keeps your place. On phones, both
+  players also answer the lock-screen and headset controls (work and
+  chapter shown, play/pause, seek, next/previous), so the phone can
+  stay in a pocket while your hands work.
 - **Searchable transcripts.** Where a transcript exists (WebVTT or SRT),
   you can search the text and jump straight to that minute of audio.
 - **Offline web player.** An installable player page with no account

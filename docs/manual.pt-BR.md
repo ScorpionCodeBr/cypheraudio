@@ -121,7 +121,10 @@ transcrição). Experimente
 os controles: pausar e continuar, passar de capítulo, mudar a
 velocidade da reprodução, marcar um marcador e ligar o temporizador
 para dormir (ele conta só enquanto toca, pausa sozinho ao zerar e
-guarda o seu lugar). Feche o tocador, abra
+guarda o seu lugar). No celular, bloqueie a tela enquanto toca: a obra
+e o capítulo aparecem nela, e os botões da tela de bloqueio e do fone
+tocam, pausam, voltam, avançam e passam de capítulo (na prateleira de
+músicas, de faixa) sem desbloquear. Feche o tocador, abra
 de novo e confira que ele lembra onde você parou — essa posição de
 retomada é sua, guardada no seu aparelho, não num servidor.
 
