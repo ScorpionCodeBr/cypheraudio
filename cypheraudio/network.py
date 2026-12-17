@@ -115,6 +115,7 @@ SYNC_INTERVAL_SECONDS = 300          # periodic mesh round
 PEERS_PER_ROUND = 8                  # bounded fan-out, round-robin
 ANNOUNCEMENT_LIFETIME = 3600         # re-announced every round
 MAX_ANNOUNCEMENT_LIFETIME = 7 * 24 * 3600
+MAX_ANNOUNCEMENT_MARKS = 2000        # replay high-water marks kept
 MAX_CLOCK_SKEW = 3600
 MAX_ADDRESSES = 8
 MAX_KNOWN_PEERS = 200
@@ -446,6 +447,52 @@ def validate_announcement(data: object, *, now: int | None = None,
     cleaned = dict(payload)
     cleaned["signature"] = signature
     return cleaned
+
+
+def record_announcement_mark(marks: dict[str, int], announcement: dict,
+                             *, now: int | None = None) -> bool:
+    """Replay gate: is this announcement new enough to accept?
+
+    ``marks`` is the caller's high-water mark per identity -- the
+    ``created_at`` of the newest announcement ever accepted from
+    it. Expiry alone never stopped a replay: anyone who had seen
+    an announcement could send it again inside its validity
+    window (an hour for an honest node, up to
+    ``MAX_ANNOUNCEMENT_LIFETIME`` for one signed that way) and
+    resurrect a dead address, overwrite the newer relay state, or
+    repoint a meeting point at where a shelf used to be. So,
+    exactly as catalogs already refused rollback, an announcement
+    strictly older than the mark is refused and the mark moves
+    only forward.
+
+    Equal timestamps are accepted on purpose: one round signs
+    several flavors (direct, one per meeting point, same-network)
+    often inside the same second, and ``created_at`` has
+    one-second grain. The price is declared: within one second,
+    last writer wins, and a node whose fast clock is corrected
+    looks older than its own mark until its clock reaches the
+    mark again -- at most ``MAX_CLOCK_SKEW``, because nothing
+    further in the future was ever accepted. A mark is forgotten
+    once every announcement it could refuse is necessarily
+    expired (mark + the maximum lifetime), and the table is
+    capped, oldest marks first, so invented identities cannot
+    grow it without bound. The wire format is unchanged: older
+    nodes still talk to newer ones, they just do not get this
+    protection themselves. The caller holds whatever lock guards
+    ``marks`` and persists it if it wants the gate across restarts.
+    """
+    moment = _now() if now is None else int(now)
+    for key in [key for key, mark in marks.items()
+                if mark + MAX_ANNOUNCEMENT_LIFETIME <= moment]:
+        del marks[key]
+    public_key = announcement["public_key"]
+    created = announcement["created_at"]
+    if created < marks.get(public_key, 0):
+        return False
+    marks[public_key] = max(created, marks.get(public_key, 0))
+    while len(marks) > MAX_ANNOUNCEMENT_MARKS:
+        del marks[min(marks, key=marks.get)]
+    return True
 
 
 # ---------------------------------------------------------------------------
@@ -1134,6 +1181,32 @@ class NetworkService:
             if isinstance(key, str) and _HEX64.match(key)
             and isinstance(value, str) and _HEX64.match(value)
         } if isinstance(seeded, dict) else {}
+        # Replay high-water marks (see record_announcement_mark),
+        # kept apart from the peer records so pruning a peer at the
+        # known-peers cap does not make its dead address
+        # replayable again. A mark further in the future than the
+        # accepted clock skew was never earned by a real
+        # announcement, so a hand-mangled file cannot lock an
+        # identity out for longer than that skew. Stored peer
+        # announcements seed the table too: a shelf written by a
+        # version without marks must not accept, on its first
+        # fixed run, an announcement older than the one it holds.
+        horizon = _now() + MAX_CLOCK_SKEW
+        self._announcement_marks: dict[str, int] = {
+            key: mark for key, mark in _clean_time_map(
+                state.get("announcement_marks"),
+                cap=MAX_ANNOUNCEMENT_MARKS).items()
+            if mark <= horizon}
+        for record in self.peers.values():
+            announcement = record.get("announcement")
+            if not isinstance(announcement, dict):
+                continue
+            key = announcement.get("public_key")
+            created = _clean_int(announcement.get("created_at"))
+            if isinstance(key, str) and _HEX64.match(key) \
+                    and created is not None and created <= horizon:
+                self._announcement_marks[key] = max(
+                    created, self._announcement_marks.get(key, 0))
         self.last_error: str | None = None
         # Kept apart from last_error: a successful sync round clears
         # that one, and must not silently erase "your switch choice
@@ -1180,6 +1253,7 @@ class NetworkService:
                 "downloaded_at": self.downloaded_at,
                 "removed_works": sorted(self.removed_works),
                 "seeded_starter": self.seeded_starter,
+                "announcement_marks": self._announcement_marks,
             })
 
     def _flush_saves(self) -> None:
@@ -1939,6 +2013,17 @@ class NetworkService:
             if not addresses and not announcement["relay"]:
                 return False
         with self._lock:
+            # Replay gate, before anything mutates: an announcement
+            # older than the newest ever accepted from this identity
+            # may not resurrect a dead address, overwrite newer
+            # relay state, or freshen last_seen. Only an announcement
+            # that reaches acceptance moves the mark -- a blocked
+            # curator or a same-network packet naming someone else
+            # returned above and leaves no trace.
+            mark_before = self._announcement_marks.get(public_key)
+            if not record_announcement_mark(
+                    self._announcement_marks, announcement):
+                return False
             for address in addresses:
                 existing = self.peers.get(address)
                 is_typed = _normalize_address(address) in typed
@@ -1987,6 +2072,8 @@ class NetworkService:
                 }
             self._prune_peers()
             self._save_peers()
+            if self._announcement_marks.get(public_key) != mark_before:
+                self._save_state()
         return True
 
     def _prune_peers(self) -> None:
@@ -1999,6 +2086,47 @@ class NetworkService:
         for address, _record in ranked[:len(self.peers)
                                          - MAX_KNOWN_PEERS]:
             del self.peers[address]
+
+    def _announcements_to_reshare(self) -> list[dict]:
+        """Known announcements that may travel onward.
+
+        Only ones whose every address (and relay) is publicly
+        dialable, unmutated -- the signature covers the address
+        list, and a home-network address learned at home must not
+        leak to the world or turn distant nodes into probes of that
+        network. And only the newest known per identity: local
+        records for an old address are kept (the flavors of an
+        identity are never retired on a guess), but re-serving a
+        superseded announcement next to its replacement was this
+        node doing the replay itself. When the newest known is a
+        same-network announcement, nothing for that identity
+        travels until a public one at least as new is learned --
+        in practice the next direct sync, which fetches a fresh
+        public announcement first. One announcement stored under
+        several addresses travels once.
+        """
+        with self._lock:
+            marks = dict(self._announcement_marks)
+        carried: list[dict] = []
+        seen: set[str] = set()
+        for record in self._peers_snapshot():
+            announcement = record.get("announcement")
+            if not announcement or not validate_announcement(
+                    announcement, allow_private=True):
+                continue
+            if announcement["created_at"] < marks.get(
+                    announcement["public_key"], 0):
+                continue
+            relay = announcement.get("relay") or ""
+            if not all(address_allowed(a)
+                       for a in announcement["addresses"]) or \
+                    (relay and not address_allowed(relay)):
+                continue
+            if announcement["signature"] in seen:
+                continue
+            seen.add(announcement["signature"])
+            carried.append(announcement)
+        return carried
 
     def ingest_catalog(self, data: object, *, source: str) -> int:
         """Accept a signed catalog under policy; return new-work count.
@@ -2158,20 +2286,10 @@ class NetworkService:
         announcements = []
         if self.public_key:
             announcements.append(self.my_announcement())
-        for record in self._peers_snapshot():
-            announcement = record.get("announcement")
-            if announcement and validate_announcement(
-                    announcement, allow_private=True):
-                # A directory file travels: only announcements whose
-                # every address (and relay) is publicly dialable go
-                # into it, unmutated. A LAN address learned at home
-                # must not leak into a file or turn the importing
-                # machine into a probe of someone else's network.
-                relay = announcement.get("relay") or ""
-                if all(address_allowed(a)
-                       for a in announcement["addresses"]) and \
-                        (not relay or address_allowed(relay)):
-                    announcements.append(announcement)
+        # A directory file travels: only publicly dialable, newest
+        # known announcements go into it (see
+        # _announcements_to_reshare).
+        announcements.extend(self._announcements_to_reshare())
         catalogs = []
         if self.public_key:
             catalogs.append(self.my_catalog().to_dict())
@@ -2301,20 +2419,9 @@ class NetworkService:
 
     def peers_payload(self) -> dict:
         announcements = [self.my_announcement()]
-        for record in self._peers_snapshot():
-            announcement = record.get("announcement")
-            if announcement and validate_announcement(
-                    announcement, allow_private=True):
-                # Re-serve only announcements whose every address is
-                # publicly dialable, unmutated (the signature covers
-                # the address list): a LAN address learned at home
-                # must not leak to the world or turn distant nodes
-                # into LAN probes.
-                relay = announcement.get("relay") or ""
-                if all(address_allowed(a)
-                       for a in announcement["addresses"]) and \
-                        (not relay or address_allowed(relay)):
-                    announcements.append(announcement)
+        # Re-serve only publicly dialable, newest known
+        # announcements (see _announcements_to_reshare).
+        announcements.extend(self._announcements_to_reshare())
         return {"announcements": announcements[:100]}
 
     # -- discovery ----------------------------------------------------------
