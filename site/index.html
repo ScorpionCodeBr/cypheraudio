@@ -197,6 +197,7 @@
       <input id="seek" type="range" min="0" max="1000" value="0" step="1" aria-label="Posição na música">
       <span id="totTime" class="time">0:00</span>
     </div>
+    <button id="transcriptBtn" type="button" class="btn-ghost transcript-btn" aria-expanded="false" aria-controls="transcriptPanel" hidden>Transcrição</button>
   </div>
   <div class="player-side" id="playerSide">
     <label class="speed"><span data-i18n="speed">Velocidade</span>
@@ -226,6 +227,23 @@
   </div>
   <audio id="audio" preload="metadata"></audio>
 </div>
+
+<section id="transcriptPanel" class="transcript" aria-labelledby="transcriptTitle" hidden>
+  <div class="transcript-head">
+    <div class="transcript-heading">
+      <h2 id="transcriptTitle">Transcrição</h2>
+      <p id="transcriptSub" class="transcript-sub"></p>
+    </div>
+    <button id="transcriptClose" type="button" class="btn-dl">Fechar</button>
+  </div>
+  <div id="transcriptChapters" class="chip-row transcript-chapters" role="group" aria-label="Capítulos com transcrição neste aparelho"></div>
+  <label class="transcript-search"><span id="transcriptSearchLabel">Buscar na transcrição</span>
+    <input id="transcriptSearch" type="search" autocomplete="off" placeholder="Uma palavra que você ouviu…"></label>
+  <p id="transcriptStatus" class="transcript-status" role="status" aria-live="polite"></p>
+  <p id="transcriptError" class="error transcript-error" role="alert" hidden></p>
+  <p class="transcript-retry-row"><button id="transcriptRetry" type="button" class="btn-dl" hidden>Tentar de novo</button></p>
+  <div id="transcriptList" class="transcript-list"></div>
+</section>
 
 <script src="app.js"></script>
 </body>
