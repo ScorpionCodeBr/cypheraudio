@@ -84,9 +84,13 @@ CATALOG_PER_ENTRY_CAP_BYTES = 384
 # modules, no heavy import-time work, stdlib-sized source.
 PACKAGE_MODULE_CAP = 32
 # Raised from 512 KiB when the opt-in mesh landed (network.py +
-# rendezvous.py: gossip sync, discovery, relay, local API). The cap
-# still bites on accidental bloat; it is a guardrail, not a target.
-PACKAGE_SOURCE_CAP_BYTES = 640 * 1024
+# rendezvous.py: gossip sync, discovery, relay, local API), and from
+# 640 KiB when cooperative download cancellation landed on top of
+# the mesh hardening that followed it (measured 661,163 bytes, of
+# which the cancel signal, its checks and its endpoint are ~7 KB,
+# comments included). The cap still bites on accidental bloat; it
+# is a guardrail, not a target.
+PACKAGE_SOURCE_CAP_BYTES = 672 * 1024
 PACKAGE_IMPORT_CAP_SECONDS = 5.0
 
 

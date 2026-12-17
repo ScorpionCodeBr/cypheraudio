@@ -166,6 +166,15 @@ class NetworkError(Exception):
     """A network problem with a message a person can act on (PT)."""
 
 
+class _DownloadCancelled(Exception):
+    """The user cancelled this download; internal control flow only.
+
+    Deliberately not a NetworkError: cancelling is the person's own
+    choice, not a failure, so it must never land in ``last_error``
+    or wear an error line on the card.
+    """
+
+
 # ---------------------------------------------------------------------------
 # small helpers
 # ---------------------------------------------------------------------------
@@ -1090,6 +1099,16 @@ class NetworkService:
         self._seeding = False
         self._downloads: dict[str, dict] = {}
         self._downloading: set[str] = set()
+        # One cancel signal per download in flight, created when the
+        # download registers and dropped when it ends, so a stale
+        # signal can never cancel a later attempt at the same work.
+        self._download_cancel: dict[str, threading.Event] = {}
+        # Works the user cancelled by hand this session. A followed
+        # curator's automatic download must not undo that choice at
+        # the next sync; asking for the work by name clears it, and
+        # it is session-only on purpose -- removal and blocking are
+        # the lasting ways to say no, cancel is "not now".
+        self._auto_download_declined: set[str] = set()
         self._round_budget: dict | None = None
         self._defer_saves = 0
         self._dirty_saves: set[str] = set()
@@ -2762,10 +2781,21 @@ class NetworkService:
                 continue
             if work["total_size_bytes"] > budget:
                 continue
+            with self._lock:
+                # Checked live, not from the round's snapshot: a
+                # work cancelled by hand while this round was
+                # already walking the catalog must not be restarted
+                # by the very sync the person just said no to.
+                declined = work["work_id"] in \
+                    self._auto_download_declined
+            if declined:
+                continue
             try:
-                self.download_work(work["work_id"])
+                result = self.download_work(work["work_id"])
                 budget -= work["total_size_bytes"]
-                downloaded += 1
+                if not (isinstance(result, dict)
+                        and result.get("cancelled")):
+                    downloaded += 1
             except NetworkError:
                 continue
         return downloaded
@@ -3054,6 +3084,12 @@ class NetworkService:
     def _fetch_chunk_anywhere(self, chunk_hash: str, work_id: str,
                               records: list[dict]) -> bytes:
         for record in list(records):
+            # Between peers too, not only between chunks: a chunk
+            # nobody serves well can pay several peer timeouts, and
+            # a cancel tapped meanwhile should not wait for all of
+            # them. The one request already in flight still ends on
+            # its own timeout -- that is the honest limit.
+            self._raise_if_cancelled(work_id)
             address = record["address"]
             if not address_allowed(
                     address,
@@ -3072,6 +3108,7 @@ class NetworkService:
                     records.append(record)
                 continue
         for relay, public_key in self._relay_targets_for(work_id):
+            self._raise_if_cancelled(work_id)
             try:
                 body = _http_get(
                     relay, f"/relay/fetch/{public_key}"
@@ -3127,6 +3164,44 @@ class NetworkService:
                  / chunk_hash).unlink(missing_ok=True)
         self._blocked_chunk_cache = None
 
+    def _raise_if_cancelled(self, work_id: str) -> None:
+        signal = self._download_cancel.get(work_id)
+        if signal is not None and signal.is_set():
+            raise _DownloadCancelled()
+
+    def cancel_download(self, work_id: str) -> dict:
+        """Ask a download in flight to stop; clean no-op otherwise.
+
+        Cooperative, never a killed thread: the download checks its
+        own signal between chunks, between peers, before writing a
+        chunk that just arrived, and before materializing, so no
+        half-written state is possible. The one request already in
+        flight finishes or times out first -- the state says
+        "cancelling" until the download really stops, then
+        "cancelled", never an error and never a work faked complete.
+
+        Cancelling keeps every chunk already verified (the resume
+        semantics an interrupted download always had), writes no
+        tombstone, and touches nothing else: a work already complete
+        or pinned stays exactly as it was, another work's download
+        never notices, and the same work can be downloaded again by
+        name at any time. What it does refuse is the automatic path
+        undoing the choice: a followed curator's work cancelled by
+        hand is not auto-downloaded again this session.
+        """
+        if not _HEX64.match(work_id or ""):
+            raise NetworkError("Obra inválida.")
+        with self._lock:
+            signal = self._download_cancel.get(work_id)
+            if work_id not in self._downloading or signal is None:
+                return {"work_id": work_id, "cancelling": False}
+            signal.set()
+            self._auto_download_declined.add(work_id)
+            state = self._downloads.get(work_id)
+            if state is not None:
+                state["cancelling"] = True
+        return {"work_id": work_id, "cancelling": True}
+
     def download_work(self, work_id: str) -> dict:
         """Download (or resume) a work, verifying every chunk.
 
@@ -3143,7 +3218,11 @@ class NetworkService:
         Portuguese. Whatever happens -- cap, disk full, corrupt
         chunk, network switched off -- the download state always
         leaves "downloading" (``finally`` semantics), so the
-        interface can never stick on "baixando".
+        interface can never stick on "baixando". A download the
+        user cancels (``cancel_download``) stops cooperatively and
+        returns ``{"cancelled": True}`` instead of raising: the
+        verified chunks stay for resume, nothing is pinned, and the
+        work is never presented as complete.
         """
         if not _HEX64.match(work_id or ""):
             raise NetworkError("Obra inválida.")
@@ -3158,10 +3237,19 @@ class NetworkService:
                 raise NetworkError(
                     "Esta obra já está baixando; aguarde terminar.")
             self._downloading.add(work_id)
+            self._download_cancel[work_id] = threading.Event()
+            # A download that really starts outranks an earlier
+            # cancel. The automatic path skips declined works before
+            # calling, so this only ever clears a person's own
+            # renewed ask -- and only once registration succeeded,
+            # never for a refused second download of the same work.
+            self._auto_download_declined.discard(work_id)
             self._downloads[work_id] = {
                 "done": 0, "total": 0, "error": None,
-                "finished": False}
+                "finished": False, "cancelling": False,
+                "cancelled": False}
         fetched: list[str] = []
+        cancelled = False
         try:
             if not self.config["enabled"] and \
                     not self.work_complete(work_id):
@@ -3169,6 +3257,9 @@ class NetworkService:
                     "A rede está desligada. Ligue “Conectar à rede” "
                     "para baixar esta obra.")
             manifest = self._fetch_manifest_anywhere(work_id)
+            # A cancel tapped while the manifest was travelling
+            # stops here, before a single chunk is asked for.
+            self._raise_if_cancelled(work_id)
             if manifest.total_size_bytes > MAX_WORK_BYTES:
                 raise NetworkError(
                     "Esta obra é grande demais para baixar.")
@@ -3213,6 +3304,7 @@ class NetworkService:
                               if c in existing_sizes])
                 raise space_error
             for chunk_hash in wanted:
+                self._raise_if_cancelled(work_id)
                 if self.store.has_chunk(chunk_hash):
                     try:
                         if self.store.get_chunk(chunk_hash) is not None:
@@ -3228,6 +3320,10 @@ class NetworkService:
                         "onde parou.")
                 data = self._fetch_chunk_anywhere(
                     chunk_hash, work_id, records)
+                # Cancelled while this chunk was in flight: it was
+                # allowed to arrive, but nothing is written after
+                # the person's choice -- resume asks for it again.
+                self._raise_if_cancelled(work_id)
                 # Cap on real bytes, before writing: declared size
                 # and the 2 GiB shelf limit both bind here.
                 replacing = chunk_hash in existing_sizes
@@ -3251,6 +3347,7 @@ class NetworkService:
             # Transcripts ride as chunks too, when declared; they
             # count against the same disk cap.
             for chapter in manifest.chapters:
+                self._raise_if_cancelled(work_id)
                 if chapter.transcript_hash and \
                         not self.store.has_chunk(
                             chapter.transcript_hash):
@@ -3259,12 +3356,16 @@ class NetworkService:
                             chapter.transcript_hash, work_id, records)
                     except NetworkError:
                         continue
+                    self._raise_if_cancelled(work_id)
                     if disk_used + len(data) > MAX_STORE_BYTES:
                         continue
                     self.store.put_chunk(chapter.transcript_hash,
                                          data)
                     fetched.append(chapter.transcript_hash)
                     disk_used += len(data)
+            # Last gate: a cancel that landed with the final chunk
+            # still wins over materializing and pinning the work.
+            self._raise_if_cancelled(work_id)
             paths = self.materialize(work_id)
             # Invalid audio must fail visibly here, not silently in
             # the player later.
@@ -3278,11 +3379,22 @@ class NetworkService:
                         "O áudio baixado não parece um áudio válido "
                         "e foi recusado. A obra continua no "
                         "catálogo; tente baixar de novo mais tarde.")
+        except _DownloadCancelled:
+            cancelled = True
         except NetworkError as exc:
-            with self._lock:
-                self._downloads[work_id].update(
-                    {"error": str(exc), "finished": True})
-            raise
+            signal = self._download_cancel.get(work_id)
+            if signal is not None and signal.is_set():
+                # The request in flight failed after the person
+                # already cancelled (a peer timed out, nobody else
+                # holds the chunk): their choice is the ending that
+                # counts, not an error line for a download they
+                # stopped on purpose.
+                cancelled = True
+            else:
+                with self._lock:
+                    self._downloads[work_id].update(
+                        {"error": str(exc), "finished": True})
+                raise
         except OSError:
             message = (
                 "Não consegui guardar esta obra neste aparelho. "
@@ -3303,6 +3415,20 @@ class NetworkService:
         finally:
             with self._lock:
                 self._downloading.discard(work_id)
+                self._download_cancel.pop(work_id, None)
+                if cancelled:
+                    # The final word the poll keeps showing: stopped
+                    # by choice, verified chunks kept, no error, and
+                    # nothing below -- no pin, no downloaded mark --
+                    # ever runs for a work that did not arrive.
+                    self._downloads[work_id].update(
+                        {"error": None, "finished": True,
+                         "cancelling": False, "cancelled": True})
+        if cancelled:
+            with self._lock:
+                state = dict(self._downloads[work_id])
+            return {"work_id": work_id, "cancelled": True,
+                    "chunks": state["done"], "total": state["total"]}
         with self._lock:
             self.downloaded_at[work_id] = _now()
             pins = set(self.config["pinned"])
@@ -4535,6 +4661,15 @@ def handle_local_api(service: NetworkService, handler) -> bool:
                     "para baixar esta obra.")
             service.download_async(work_id)
             _api_send(handler, 200, {"ok": True,
+                                     "status": service.status()})
+        elif path == "/api/rede/cancelar-download":
+            # Same gate as every mutation (loopback Host, X-VOX) and
+            # the same work-id validation as downloading. Cancelling
+            # a work that is not downloading answers cleanly with
+            # cancelling=False; it never deletes or tombstones.
+            result = service.cancel_download(
+                str(data.get("work_id") or ""))
+            _api_send(handler, 200, {"ok": True, "result": result,
                                      "status": service.status()})
         elif path == "/api/rede/fixar":
             service.set_pinned(str(data.get("work_id") or ""),
