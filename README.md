@@ -3,6 +3,34 @@
 **Knowledge no one can silence.**
 **Conhecimento que ninguém pode calar.**
 
+**VOX is an uncensorable audio library**: public-domain audiobooks and
+spoken knowledge replicated peer-to-peer, hash-verified per chapter,
+playable fully offline, with no accounts and no telemetry. If one copy
+disappears, the others still speak.
+
+**[▶ Listen now / Baixar — project site](https://scorpioncodebr.github.io/cypheraudio/)**
+· [Windows installer](https://scorpioncodebr.github.io/cypheraudio/#baixar)
+· [Manual](docs/manual.md) · [Manual em português](docs/manual.pt-BR.md)
+· [How to help](#how-to-help)
+
+![VOX track list](docs/vox-track-list.png)
+
+*Screenshot of the current app; the interface is being redesigned and
+may change.*
+
+**The network, in plain words:** VOX works offline by itself. If you
+choose to switch on "Connect to the network" (off by default, never
+switched on by an update), your copy starts talking to other people's
+copies: catalogs spread from person to person, so a work someone else
+added can appear in your library and download — verified piece by
+piece — from whoever is online holding it, even after the person who
+added it switches off. Nobody owns the network and there is no central
+server to take down. Honest limits: a living volunteer network does
+not exist yet — the mechanism is built and tested, but today there may
+be nobody else online; and some home internet connections (NAT) can
+make a node hard to reach directly, which is why replaceable meeting
+points exist. See [`docs/network.md`](docs/network.md).
+
 VOX is short on purpose. *Vox* is Latin for "voice," and it is the kind of
 nickname people actually say out loud — three letters, one syllable, no
 explanation needed once you have heard it. VOX is the sister project of
@@ -217,6 +245,29 @@ claim beyond that evidence is made here. Bad days and access budgets are documen
 - **No physical-hardware claims.** Behaviour on real cheap phones,
   real weak networks, and real device-to-device radios is emulated and
   labelled as emulation in tests; it is not field-proven.
+
+## How to help
+
+You do not need to be a programmer. Concrete ways to help, smallest
+first:
+
+- **Test the installer** on a real Windows computer and report what
+  happened (worked / failed / confusing), with your Windows version.
+  This is the single most useful report right now.
+- **Run a node:** install VOX, switch on "Connect to the network", and
+  leave it running sometimes. A living network is made of people doing
+  exactly this — today it barely exists, and every node counts.
+- **Record or donate audio** that is **full public domain or CC0
+  only** (never CC BY or other licenses): read a public-domain text
+  aloud, or point to a recording whose public-domain/CC0 status you can
+  document. Provenance matters — say where it came from and why it is
+  free. A recording can be protected even when the text is not.
+- **Translate** the manual or the interface, starting with the
+  Portuguese/English pair, or review a translation for plain language.
+- **Improve the help:** if a step in the manual confused you, that is a
+  bug in the manual — open an issue saying where you got stuck.
+- **Code:** see [`CONTRIBUTING.md`](CONTRIBUTING.md) and the
+  [good first issues](https://github.com/ScorpionCodeBr/cypheraudio/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22).
 
 ## Documentation
 
