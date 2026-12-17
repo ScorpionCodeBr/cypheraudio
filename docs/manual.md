@@ -150,7 +150,12 @@ appears at the top with where you stopped and how much is left, most
 recent first, and one tap resumes exactly there. The position is
 kept on that device only and is never sent anywhere; a track you
 finished (or nearly) is not offered back, and "Remove from list"
-forgets any entry.
+forgets any entry. In the installed app, works heard from the
+network are remembered the same way, chapter included: close VOX
+in chapter 12 and "Continue listening" returns you to chapter 12,
+where you stopped. Previous/next walk that work's chapters, and
+the play button always resumes what you were hearing. Blocking a
+curator or a work can also be undone in the same network section.
 
 ## 4. Add a recording of your own
 

@@ -125,7 +125,14 @@ retomada para a prateleira de música: o site e o aplicativo
 instalado lembram onde você parou em cada faixa (só neste aparelho,
 pelo hash de verificação da faixa) e oferecem de volta em
 "Continuar ouvindo", a mais recente primeiro, um toque para retomar,
-dispensável, faixa terminada limpa.
+dispensável, faixa terminada limpa. A versão 1.4.0 estende essa memória
+às obras da rede no aplicativo instalado (capítulo + posição, só
+neste aparelho), corrige o tocador em volta delas (tocar retoma a
+obra em vez de começar a prateleira, anterior/próximo andam pelos
+capítulos, troca de idioma e tela de bloqueio mantêm o nome da
+obra, o idioma escolhido fica) e torna o bloqueio reversível:
+curadores e obras bloqueados continuam listados, nomeados, com
+botão de desbloquear.
 
 ## Versão 1.1.0: rede com opt-in
 

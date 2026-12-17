@@ -130,7 +130,11 @@ desenhado para essa realidade primeiro:
   aplicativo instalado) também lembra onde você parou em cada faixa
   e oferece de volta em "Continuar ouvindo", a mais recente
   primeiro — guardado só naquele aparelho, nunca enviado para lugar
-  nenhum, e faixa terminada nunca retoma nos créditos.
+  nenhum, e faixa terminada nunca retoma nos créditos. Desde a
+  1.4.0 a mesma memória cobre as obras da rede no aplicativo
+  instalado — capítulo e posição dentro dele — e bloquear um
+  curador ou uma obra é reversível pela própria tela, nunca uma
+  porta de mão única.
 - **Transcrição pesquisável.** Onde existe transcrição (WebVTT ou SRT),
   você pode pesquisar o texto e pular direto para aquele minuto do
   áudio.

@@ -120,7 +120,13 @@ music shelf: the site and the installed app remember where you
 stopped in each track (this device only, keyed by the track's
 verification hash) and offer it back as "Continue listening", most
 recent first, one tap to resume, dismissable, finished tracks
-cleared.
+cleared. Version 1.4.0 extends that memory to network works in the
+installed app (chapter + position, this device only), fixes the
+player around them (play resumes the work instead of starting the
+shelf, previous/next walk chapters, language switch and the
+lock-screen keep the work's name, the chosen language persists),
+and makes blocking reversible: blocked curators and works stay
+listed, named, with an unblock button.
 
 ## Version 1.1.0: opt-in network
 

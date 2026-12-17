@@ -56,7 +56,14 @@ class El {
     const cacheKey = sel + "|" + this.allHtml().length + "|" + this.children.length;
     if (this._cache[cacheKey]) return this._cache[cacheKey];
     const attr = { "[data-play]": "data-play", "[data-chapter]": "data-chapter",
-                   "[data-author]": "data-author", "[data-back]": "data-back" }[sel];
+                   "[data-author]": "data-author", "[data-back]": "data-back",
+                   "[data-net-listen]": "data-net-listen",
+                   "[data-net-download]": "data-net-download",
+                   "[data-net-pin]": "data-net-pin",
+                   "[data-net-remove]": "data-net-remove",
+                   "[data-net-block]": "data-net-block",
+                   "[data-net-unblock]": "data-net-unblock",
+                   "[data-curator]": "data-curator" }[sel];
     const out = [];
     const walk = (el) => {
       if (el !== this) {
@@ -90,7 +97,7 @@ function makeStorage() {
 
 /* One page load. storage: a localStorage stand-in, "throwing", or
    undefined (no localStorage global at all). */
-async function loadPage(storage, clock, shelfData) {
+async function loadPage(storage, clock, shelfData, netStatus) {
   const byId = {};
   const audio = new El("audio");
   audio.paused = true; audio.readyState = 0; audio.duration = NaN;
@@ -109,12 +116,20 @@ async function loadPage(storage, clock, shelfData) {
     documentElement: {}, activeElement: { tagName: "BODY" }, hidden: false,
     getElementById: (id) => (byId[id] ||= new El()),
     createElement: (tag) => new El(tag),
-    querySelectorAll: (sel) => (sel === ".card" && byId.shelf
-      ? byId.shelf.querySelectorAll(".card") : []),
+    querySelectorAll: (sel) => {
+      if (sel === ".card") return byId.shelf ? byId.shelf.querySelectorAll(".card") : [];
+      if (sel.startsWith("[data-")) {
+        return ["redeObras", "redeCuradores"].flatMap(
+          (id) => (byId[id] ? byId[id].querySelectorAll(sel) : []));
+      }
+      return [];
+    },
     addEventListener: (ev, fn) => { (winListeners["doc:" + ev] ||= []).push(fn); },
   };
   const window = {
-    location: { hostname: "scorpioncodebr.github.io", protocol: "https:" },
+    location: netStatus
+      ? { hostname: "127.0.0.1", protocol: "http:" }
+      : { hostname: "scorpioncodebr.github.io", protocol: "https:" },
     addEventListener: (ev, fn) => { (winListeners[ev] ||= []).push(fn); },
     setInterval: (fn) => { intervals.push(fn); return intervals.length; },
     clearInterval: () => {},
@@ -124,6 +139,10 @@ async function loadPage(storage, clock, shelfData) {
     document, window, navigator: {}, console,
     Date: { now: () => clock.now },
     fetch: (url) => {
+      if (netStatus && String(url) === "/api/rede/status") {
+        return Promise.resolve({ ok: true,
+          json: () => Promise.resolve(JSON.parse(JSON.stringify(netStatus))) });
+      }
       assert(String(url) === "shelf.json", "no fetch beyond shelf.json, got " + url);
       return Promise.resolve({ ok: true, json: () => Promise.resolve(shelfData || shelf) });
     },
@@ -169,6 +188,26 @@ function playFromCard(page, i, chapter) {
   page.audio.fire("loadedmetadata");
 }
 function continueRows(page) { return page.$("continueList").children; }
+
+
+const NET_WORK = "a".repeat(64);
+function netFixture(over) {
+  return Object.assign({
+    enabled: false, peers_online: 0, downloads: {}, blocked_works: [],
+    works: [{ work_id: NET_WORK, title: "Dom Casmurro (áudio)",
+      author: "Machado de Assis", trust: "followed", local: true,
+      chapter_count: 3, total_size_bytes: 9000000,
+      license: "Public domain", curator_name: "Curadora", pinned: false }],
+    curators: [
+      { public_key: "b".repeat(64), name: "Curadora", trust: "followed", works: 1 },
+      { public_key: "c".repeat(64), name: "Barulhento", trust: "blocked", works: 4 },
+    ],
+  }, over || {});
+}
+function metadata(page, dur) {
+  page.audio.duration = dur; page.audio.readyState = 1;
+  page.audio.fire("loadedmetadata");
+}
 
 const scenario = process.argv[2];
 const clock = { now: 1_700_000_000_000 };
@@ -349,6 +388,106 @@ if (scenario === "roundtrip") {
   page.$("nextBtn").click();                   // walk the queue mid-track
   assert(stored(storage)[keyOf(shelf[0])].pos === 66,
     "leaving a track keeps its place");
+} else if (scenario === "net_resume") {
+  /* The declared 1.3.0 limit: a network work lost the listener's
+     place on every close. Chapter + position now survive, local
+     only, and Continue listening offers the work back. */
+  const storage = makeStorage();
+  let page = await loadPage(storage, clock, null, netFixture());
+  const listen = page.document.querySelectorAll("[data-net-listen]")[0];
+  assert(listen, "network work has a listen button");
+  listen.click();
+  assert(page.audio.src === "/api/rede/audio/" + NET_WORK + "/0", "chapter 1 plays locally");
+  metadata(page, 600);
+  page.audio.currentTime = 600; page.audio.fire("ended");   // auto-advance
+  assert(page.audio.src.endsWith("/1"), "chapter 2 follows by itself");
+  assert(stored(storage)["net:" + NET_WORK].chapter === 1,
+    "the new chapter is the saved place even at 0:00");
+  metadata(page, 700);
+  page.audio.currentTime = 123; page.audio.pause();
+  const e = stored(storage)["net:" + NET_WORK];
+  assert(e.chapter === 1 && e.pos === 123 && e.chapters === 3,
+    "pause saved chapter 2 at 2:03, got " + JSON.stringify(e));
+  assert(e.title.includes("Dom Casmurro"), "row can name the work");
+
+  page = await loadPage(storage, clock, null, netFixture());  // close, reopen
+  const rows = continueRows(page);
+  assert(rows.length === 1, "network work in Continue listening, got " + rows.length);
+  const html = rows[0].children[0].innerHTML;
+  assert(html.includes("Dom Casmurro") && html.includes("você parou em 2:03")
+    && html.includes("capítulo 2 de 3"), "row names work, place, chapter: " + html);
+  rows[0].children[0].click();
+  assert(page.audio.src.endsWith("/1"), "one tap returns to chapter 2");
+  metadata(page, 700);
+  assert(page.audio.currentTime === 123, "at 2:03, got " + page.audio.currentTime);
+  /* Pausing at the very end of a middle chapter resumes at the next. */
+  page.audio.currentTime = 695; page.audio.pause();
+  const e2 = stored(storage)["net:" + NET_WORK];
+  assert(e2.chapter === 2 && e2.pos === 0, "middle end -> next chapter, not nowhere");
+  /* Finishing the work clears it, and the shelf does not start by itself. */
+  page = await loadPage(storage, clock, null, netFixture());
+  continueRows(page)[0].children[0].click();
+  metadata(page, 500);
+  page.audio.currentTime = 500; page.audio.fire("ended");
+  assert(!stored(storage)["net:" + NET_WORK], "finished work cleared");
+  assert(page.audio.src.endsWith("/2"), "no surprise shelf track after the work ends");
+  /* A work the local status no longer lists (blocked/removed) drops out. */
+  storage.setItem(RESUME_KEY, JSON.stringify({ ["net:" + NET_WORK]:
+    { pos: 60, dur: 600, at: clock.now, chapter: 0, chapters: 3,
+      title: "Dom Casmurro (áudio)", author: "Machado de Assis" } }));
+  page = await loadPage(storage, clock, null, netFixture({ works: [], curators: [] }));
+  assert(continueRows(page).length === 0, "gone work offers no dead tap");
+  /* And the public site never shows network rows at all. */
+  page = await loadPage(storage, clock);
+  assert(continueRows(page).length === 0, "public site: no network rows");
+} else if (scenario === "net_player_flaws") {
+  /* Hidden flaws found 2026-12-17: pause a network work and press
+     play -> the music shelf started; next/previous dumped the
+     listener into the shelf; switching language wiped Now playing;
+     a followed curator's button said "Desbloquear"; blocked
+     curators/works had no way back in the interface. */
+  const storage = makeStorage();
+  const page = await loadPage(storage, clock, null, netFixture({
+    blocked_works: [{ work_id: "d".repeat(64), title: "Obra ruim", author: "Alguém" }] }));
+  const cur = page.$("redeCuradores").allHtml();
+  assert(cur.includes("Deixar de seguir"), "followed curator: unfollow, named honestly");
+  assert(cur.includes("Barulhento") && cur.includes("bloqueado"),
+    "blocked curator still listed and named");
+  assert(cur.includes("Obras bloqueadas") && cur.includes("Obra ruim"),
+    "blocked works listed with the way back");
+  assert(page.document.querySelectorAll("[data-net-unblock]").length === 1,
+    "unblock button exists");
+  page.document.querySelectorAll("[data-net-listen]")[0].click();
+  metadata(page, 600);
+  page.audio.currentTime = 90; page.audio.pause();
+  page.$("playBtn").click();
+  assert(!page.audio.paused && page.audio.src.includes(NET_WORK),
+    "play resumes the network work, never the shelf");
+  page.$("nextBtn").click();
+  assert(page.audio.src.endsWith("/1"), "next walks chapters");
+  metadata(page, 700);
+  page.audio.currentTime = 50;
+  page.$("prevBtn").click();
+  assert(page.audio.currentTime === 0 && page.audio.src.endsWith("/1"),
+    "previous first restarts the chapter");
+  page.$("prevBtn").click();
+  assert(page.audio.src.endsWith("/0"), "then goes to the chapter before");
+  page.$("langEn").click();
+  assert(page.$("nowTitle").textContent.includes("Dom Casmurro"),
+    "language switch keeps Now playing, got " + page.$("nowTitle").textContent);
+  assert(page.$("iconPause").hidden === false,
+    "and the pause icon still shows it is playing");
+} else if (scenario === "language_persists") {
+  const storage = makeStorage();
+  let page = await loadPage(storage, clock);
+  assert(page.$("langPt").attrs["aria-pressed"] === "true", "Portuguese first");
+  page.$("langEn").click();
+  page = await loadPage(storage, clock);
+  assert(page.$("langEn").attrs["aria-pressed"] === "true",
+    "the person's own choice survives a reload");
+  page.$("langPt").click();
+  page = await loadPage(storage, clock);
+  assert(page.$("langPt").attrs["aria-pressed"] === "true", "and back");
 } else {
   console.error("unknown scenario: " + scenario);
   process.exit(2);

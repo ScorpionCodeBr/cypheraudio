@@ -59,8 +59,12 @@ class TestMediaSessionBothPlayers(unittest.TestCase):
         self.assertIn('window.location.protocol !== "file:"', self.web)
 
     def test_site_metadata_names_track_and_composer(self):
-        self.assertIn("title: title(t)", self.site)
-        self.assertIn("artist: t.composer", self.site)
+        # Shelf track or network work: the lock screen names what
+        # is actually playing, never the previous shelf track.
+        self.assertIn("title: netPlay ? netPlay.title : title(t)",
+                      self.site)
+        self.assertIn("t.composer + (performer(t)", self.site)
+        self.assertIn("netPlay.author", self.site)
 
     def test_single_file_player_carries_it(self):
         single = read("packaging", "VOX.html")

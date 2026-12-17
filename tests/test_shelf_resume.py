@@ -20,6 +20,7 @@ SCENARIOS = [
     "roundtrip", "finished", "trivial_and_leave", "corrupt",
     "unavailable", "chapter_intent", "order_dismiss_language",
     "cap_pruning", "sleep_pause", "track_change",
+    "net_resume", "net_player_flaws", "language_persists",
 ]
 
 

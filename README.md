@@ -118,7 +118,10 @@ designed for that reality first:
   installed app alike) also remembers where you stopped in each
   track and offers it back as "Continue listening", most recent
   first — stored on that device only, never sent anywhere, and a
-  finished track never resumes at the credits.
+  finished track never resumes at the credits. Since 1.4.0 the same
+  memory covers works from the network in the installed app --
+  chapter and position inside it -- and blocking a curator or a
+  work is reversible from the interface, never a one-way door.
 - **Searchable transcripts.** Where a transcript exists (WebVTT or SRT),
   you can search the text and jump straight to that minute of audio.
 - **Offline web player.** An installable player page with no account

@@ -153,7 +153,13 @@ ouvindo" aparece no topo com onde você parou e quanto falta, a mais
 recente primeiro, e um toque retoma exatamente ali. A posição fica
 só naquele aparelho e nunca é enviada para lugar nenhum; faixa que
 você terminou (ou quase) não volta para a lista, e "Tirar da lista"
-esquece qualquer entrada.
+esquece qualquer entrada. No aplicativo instalado, as obras
+ouvidas da rede são lembradas do mesmo jeito, capítulo incluído:
+feche o VOX no capítulo 12 e "Continuar ouvindo" devolve você ao
+capítulo 12, onde parou. Anterior/próximo andam pelos capítulos
+daquela obra, e o botão de tocar sempre retoma o que você estava
+ouvindo. Bloquear um curador ou uma obra também pode ser desfeito
+na mesma seção da rede.
 
 ## 4. Adicione uma gravação sua
 

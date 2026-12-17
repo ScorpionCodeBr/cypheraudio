@@ -785,6 +785,10 @@ _DEFAULT_CONFIG = {
     # their catalog is dropped so already-downloaded works stay
     # hidden and unserved until the curator is unblocked.
     "blocked_curator_works": {},
+    # Display names of blocked curators, kept so the interface can
+    # still name them -- and offer the way back -- after their
+    # catalog is dropped. Blocking must never be a one-way door.
+    "blocked_curator_names": {},
     "blocked_works": [],
     "pinned": [],
     "bootstrap": DEFAULT_BOOTSTRAP,
@@ -864,6 +868,9 @@ class NetworkService:
         if not isinstance(self.config.get("blocked_curator_works"),
                           dict):
             self.config["blocked_curator_works"] = {}
+        if not isinstance(self.config.get("blocked_curator_names"),
+                          dict):
+            self.config["blocked_curator_names"] = {}
 
         peers = _read_json(self.root / "peers.json", {})
         self.peers: dict[str, dict] = peers if isinstance(peers, dict) \
@@ -1301,6 +1308,11 @@ class NetworkService:
                             isinstance(entry.get("work_id"), str):
                         known.add(entry["work_id"])
                 blocked_works[public_key] = sorted(known)
+                parsed = self._catalog_parsed(public_key, catalog) \
+                    if catalog else None
+                if parsed is not None:
+                    self.config["blocked_curator_names"][public_key] = \
+                        parsed.curator_name[:200]
                 self.catalogs.pop(public_key, None)
                 self._catalog_cache.pop(public_key, None)
                 self._save_catalogs()
@@ -1308,6 +1320,7 @@ class NetworkService:
                 blocked.discard(public_key)
                 followed.discard(public_key)
                 blocked_works.pop(public_key, None)
+                self.config["blocked_curator_names"].pop(public_key, None)
             else:
                 raise NetworkError("Ação desconhecida.")
             self.config["followed"] = sorted(followed)
@@ -1327,12 +1340,50 @@ class NetworkService:
             self._save_config()
 
     def block_work(self, work_id: str) -> None:
+        if not _HEX64.match(work_id or ""):
+            raise NetworkError("Obra inválida.")
         with self._lock:
             blocked = set(self.config["blocked_works"])
             blocked.add(work_id)
             self.config["blocked_works"] = sorted(blocked)
             self._blocked_chunk_cache = None
             self._save_config()
+
+    def unblock_work(self, work_id: str) -> None:
+        """The way back: a blocked work returns to the catalog."""
+        if not _HEX64.match(work_id or ""):
+            raise NetworkError("Obra inválida.")
+        with self._lock:
+            blocked = set(self.config["blocked_works"])
+            blocked.discard(work_id)
+            self.config["blocked_works"] = sorted(blocked)
+            self._blocked_chunk_cache = None
+            self._save_config()
+
+    def _blocked_works_view(self) -> list[dict]:
+        """Blocked works with the best name still known locally."""
+        view = []
+        for work_id in self.config["blocked_works"]:
+            if not isinstance(work_id, str):
+                continue
+            title = author = ""
+            manifest = self._manifest_of(work_id)
+            if manifest:
+                title, author = manifest.title, manifest.author
+            else:
+                for raw in self.catalogs.values():
+                    for entry in raw.get("entries") or []:
+                        if isinstance(entry, dict) and \
+                                entry.get("work_id") == work_id:
+                            title = str(entry.get("title") or "")[:300]
+                            author = str(entry.get("author") or "")[:300]
+                            break
+                    if title:
+                        break
+            view.append({"work_id": work_id,
+                         "title": title or f"Obra {work_id[:12]}…",
+                         "author": author})
+        return view
 
     def remove_work(self, work_id: str) -> None:
         """Remove a local work and garbage-collect unshared chunks."""
@@ -3141,6 +3192,18 @@ class NetworkService:
                 "public_key": key, "name": work["curator_name"],
                 "trust": work["trust"], "works": 0})
             entry["works"] += 1
+        # Blocked curators stay listed, named, with the way back:
+        # their catalog is gone, so without this the block was
+        # irreversible from the interface.
+        for key in self.config["blocked_curators"]:
+            if isinstance(key, str) and key not in curators:
+                curators[key] = {
+                    "public_key": key,
+                    "name": self.config["blocked_curator_names"].get(key)
+                    or f"Curador {key[:12]}…",
+                    "trust": "blocked",
+                    "works": len(self.config["blocked_curator_works"]
+                                 .get(key) or [])}
         fresh_after = _now() - max(2 * self.sync_interval, 900)
         peers_online = sum(
             1 for record in self.peers.values()
@@ -3166,6 +3229,7 @@ class NetworkService:
             "works": works,
             "curators": sorted(curators.values(),
                                key=lambda c: c["name"].casefold()),
+            "blocked_works": self._blocked_works_view(),
             "downloads": dict(self._downloads),
             "last_import": self.last_import,
             "last_error": self.last_error,
@@ -3362,6 +3426,10 @@ def handle_local_api(service: NetworkService, handler) -> bool:
                                      "status": service.status()})
         elif path == "/api/rede/bloquear-obra":
             service.block_work(str(data.get("work_id") or ""))
+            _api_send(handler, 200, {"ok": True,
+                                     "status": service.status()})
+        elif path == "/api/rede/desbloquear-obra":
+            service.unblock_work(str(data.get("work_id") or ""))
             _api_send(handler, 200, {"ok": True,
                                      "status": service.status()})
         elif path == "/api/rede/remover":
