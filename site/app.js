@@ -144,6 +144,24 @@ const STR = {
     exitDone: "O VOX foi fechado. Para abrir de novo, clique no ícone do VOX.",
     exitFail: "Não consegui fechar o VOX agora. Feche a janela e tente de novo pelo ícone.",
     redeRemoveOwnConfirm: (t) => "Remover “" + t + "” deste aparelho? É uma obra sua: ela sai da sua prateleira e você deixa de servi-la na rede.",
+    redePinned: "Fixada neste aparelho: ela fica guardada e o seu VOX serve os blocos para a rede.",
+    redeUnpinned: "Desfixada. Ela continua neste aparelho, mas pode ser apagada se faltar espaço.",
+    redeDownloadAsked: "Download pedido. O andamento aparece aqui no card.",
+    redeDownloadHere: "Já está neste aparelho, pronta para ouvir.",
+    redeListenWaiting: "Baixando para tocar: o play começa quando os blocos chegarem.",
+    redeRemoved: (t) => "“" + t + "” saiu deste aparelho. Ela continua no catálogo, para baixar de novo se você quiser.",
+    redeRemovedOwn: (t) => "“" + t + "” saiu da sua prateleira e você deixou de servi-la na rede.",
+    redeBlockedDone: (t) => "“" + t + "” foi bloqueada e saiu do catálogo. Para desfazer, use Desbloquear aqui.",
+    redeUnblockedDone: (t) => "“" + t + "” foi desbloqueada e volta ao catálogo.",
+    redeFollowedDone: (n) => "Você agora segue “" + n + "”: as próximas obras chegam direto.",
+    redeUnfollowedDone: (n) => "Você deixou de seguir “" + n + "”. O que já está neste aparelho continua aqui.",
+    redeCuratorBlockedDone: (n) => "As obras de “" + n + "” saem do seu catálogo. Para desfazer, use Desbloquear.",
+    redeCuratorUnblockedDone: (n) => "“" + n + "” voltou: as obras aparecem de novo no catálogo.",
+    redeDismiss: "Fechar aviso",
+    redeAddSending: (p) => "Enviando o arquivo para o VOX neste aparelho: " + p + "%",
+    redeAddSendingPlain: "Enviando o arquivo para o VOX neste aparelho…",
+    redeAddSaving: "Arquivo enviado. O VOX está conferindo e guardando o áudio — em arquivo grande, pode levar um pouco.",
+    redeAddSendFail: "Não consegui enviar o arquivo ao VOX neste aparelho. Tente de novo.",
   },
   en: {
     skip: "Skip to the shelf",
@@ -280,6 +298,24 @@ const STR = {
     exitDone: "VOX has closed. To open it again, click the VOX icon.",
     exitFail: "I could not close VOX just now. Close the window and try again from the icon.",
     redeRemoveOwnConfirm: (t) => "Remove “" + t + "” from this device? It is your own work: it leaves your shelf and you stop serving it on the network.",
+    redePinned: "Pinned on this device: it stays stored and your VOX serves its blocks to the network.",
+    redeUnpinned: "Unpinned. It stays on this device, but may be erased if space runs short.",
+    redeDownloadAsked: "Download requested. Progress shows here on the card.",
+    redeDownloadHere: "Already on this device, ready to hear.",
+    redeListenWaiting: "Downloading to play: playback starts when the blocks arrive.",
+    redeRemoved: (t) => "“" + t + "” left this device. It stays in the catalog, to download again if you like.",
+    redeRemovedOwn: (t) => "“" + t + "” left your shelf and you stopped serving it on the network.",
+    redeBlockedDone: (t) => "“" + t + "” was blocked and left the catalog. To undo it, use Unblock here.",
+    redeUnblockedDone: (t) => "“" + t + "” was unblocked and returns to the catalog.",
+    redeFollowedDone: (n) => "You now follow “" + n + "”: the next works arrive directly.",
+    redeUnfollowedDone: (n) => "You stopped following “" + n + "”. What is already on this device stays here.",
+    redeCuratorBlockedDone: (n) => "Works by “" + n + "” leave your catalog. To undo it, use Unblock.",
+    redeCuratorUnblockedDone: (n) => "“" + n + "” is back: the works appear in the catalog again.",
+    redeDismiss: "Dismiss",
+    redeAddSending: (p) => "Sending the file to VOX on this device: " + p + "%",
+    redeAddSendingPlain: "Sending the file to VOX on this device…",
+    redeAddSaving: "File sent. VOX is checking and storing the audio — a large file can take a little while.",
+    redeAddSendFail: "I could not send the file to VOX on this device. Try again.",
   },
 };
 
@@ -439,6 +475,7 @@ function applyLang() {
   renderContinue();
   renderPlayerError();
   renderNetFormMsgs();
+  renderNetUpload();
   renderShelf();
   renderNetwork();
   updateNow();
@@ -1600,17 +1637,59 @@ function netMsg(text) { const el = $("redeMsg"); if (el) el.textContent = text |
 const NET_FORM_MSGS = { add: "redeAddMsg", peer: "redePeerMsg",
                         point: "redePointMsg", dir: "redeDirMsg" };
 const netFormState = {};
+function netMsgText(msg) {
+  if (!msg) return "";
+  if (msg.text != null) return msg.text;
+  const value = STR[lang][msg.key];
+  return typeof value === "function"
+    ? value(...(msg.args || [])) : (value || "");
+}
 function renderNetFormMsgs() {
   Object.keys(NET_FORM_MSGS).forEach((form) => {
     const el = $(NET_FORM_MSGS[form]);
-    if (!el) return;
-    const msg = netFormState[form];
-    if (!msg) { el.textContent = ""; return; }
-    if (msg.text != null) { el.textContent = msg.text; return; }
-    const value = STR[lang][msg.key];
-    el.textContent = typeof value === "function"
-      ? value(...(msg.args || [])) : (value || "");
+    if (el) el.textContent = netMsgText(netFormState[form]);
   });
+}
+/* A card answers beside its own buttons too. Card and curator
+   actions (download, listen, pin, remove, block, follow) used to
+   send every refusal to the panel at the top of the section and
+   confirm no success at all, so a person screens below on a phone
+   tapped "Baixar" and met silence -- and the 5-second poll, which
+   rebuilds every card, overwrote even the top panel with any
+   general sync error. Messages are state keyed by the work or
+   curator they belong to, re-rendered with the card on every poll:
+   nothing vanishes before it is read, a new action on the same
+   card replaces the old word, and a language switch re-renders
+   ours while a backend error keeps the backend's own words. When
+   the action itself removes the card (your own work removed, a
+   work unblocked), the word stays as a closeable notice where the
+   cards were, never back at the top. */
+const netCardState = {};
+function netCardMsg(id, key, args) { netCardState[id] = { key, args }; }
+function netCardError(id, err) {
+  netCardState[id] = {
+    text: String((err && err.message) || err || ""), error: true };
+}
+function netCardMsgHtml(id) {
+  const msg = netCardState[id];
+  if (!msg) return "";
+  return '<p class="rede-card-msg' + (msg.error ? " is-error" : "")
+    + '" role="' + (msg.error ? "alert" : "status") + '">'
+    + esc(netMsgText(msg)) + "</p>";
+}
+/* Notices for messages whose card or row is gone this render. */
+function renderNetNotices(shown) {
+  const box = $("redeAvisos");
+  if (!box) return;
+  const orphans = Object.keys(netCardState)
+    .filter((id) => !shown.has(id));
+  box.innerHTML = orphans.map((id) =>
+    '<p class="rede-notice' + (netCardState[id].error ? " is-error" : "")
+    + '" role="' + (netCardState[id].error ? "alert" : "status") + '">'
+    + "<span>" + esc(netMsgText(netCardState[id])) + "</span>"
+    + '<button type="button" class="btn-dl" data-net-dismiss="'
+    + esc(id) + '">' + esc(STR[lang].redeDismiss) + "</button></p>"
+  ).join("");
 }
 function netFormMsg(form, key, args) {
   netFormState[form] = { key, args };
@@ -1742,7 +1821,8 @@ function renderNetwork() {
             '<li class="curator-row"><span class="curator-who"><strong>' + esc(c.name) + "</strong> · "
             + esc(d.redeWorksWord(c.works)) + " · " + esc(trustWord(c))
             + '</span><span class="curator-actions">' + curatorButtons(c)
-            + "</span></li>").join("") + "</ul>"
+            + "</span>" + netCardMsgHtml("curador:" + c.public_key)
+            + "</li>").join("") + "</ul>"
       : "")
     + (blockedWorks.length
       ? '<div class="category-head"><h3>' + esc(d.redeBlockedWorks) + "</h3></div>"
@@ -1754,8 +1834,19 @@ function renderNetwork() {
             + '</span><span class="curator-actions">'
             + '<button type="button" class="btn-dl" data-net-unblock="'
             + esc(w.work_id) + '">' + esc(d.redeUnblock)
-            + "</button></span></li>").join("") + "</ul>"
+            + "</button></span>" + netCardMsgHtml("obra:" + w.work_id)
+            + "</li>").join("") + "</ul>"
       : "");
+  /* A message whose card or row this render no longer shows (the
+     action removed it, or a sync did) stays readable as a notice
+     instead of vanishing with the card. */
+  renderNetNotices(new Set([
+    ...(st.works || [])
+      .filter((w) => groups.some(([trust]) => trust === w.trust))
+      .map((w) => "obra:" + w.work_id),
+    ...blockedWorks.map((w) => "obra:" + w.work_id),
+    ...curators.map((c) => "curador:" + c.public_key),
+  ]));
   wireNetworkButtons();
 }
 function netWorkCard(w, d) {
@@ -1795,7 +1886,8 @@ function netWorkCard(w, d) {
         ? '<button type="button" class="btn-dl" data-net-block="'
           + esc(w.work_id) + '">' + esc(d.redeBlockWork) + "</button>"
         : "")
-    + "</div>";
+    + "</div>"
+    + netCardMsgHtml("obra:" + w.work_id);
   return card;
 }
 function netWorkById(id) {
@@ -1854,67 +1946,200 @@ function listenNetWork(workId) {
     playNetChapter(place.chapter, place.pos);
   };
   if (work.local) { start(); return; }
+  /* The wait speaks on the card that was tapped: a remote listen
+     used to be silence until the play started, and a refusal went
+     to the panel screens above. */
+  netCardMsg("obra:" + workId, "redeListenWaiting");
+  renderNetwork();
   netApi("/api/rede/baixar", { work_id: workId })
     .then(() => {
       const wait = () => netRefresh().then(() => {
         const fresh = netWorkById(workId);
         const dl = (netStatus.downloads || {})[workId];
-        if (fresh && fresh.local) { start(); return; }
-        if (dl && dl.error) { netMsg(dl.error); return; }
+        if (fresh && fresh.local) {
+          delete netCardState["obra:" + workId];
+          renderNetwork();
+          start();
+          return;
+        }
+        if (dl && dl.error) {
+          /* The card already carries the download's own error line;
+             the waiting word just steps aside for it. */
+          delete netCardState["obra:" + workId];
+          renderNetwork();
+          return;
+        }
         window.setTimeout(wait, 1200);
       });
       wait();
     })
-    .catch((e) => netMsg(e.message));
+    .catch((e) => { netCardError("obra:" + workId, e); renderNetwork(); });
+}
+/* One card action, answered on that card: the success word is
+   state set before the refresh re-renders the cards, a refusal is
+   state too, so the 5-second poll keeps both standing. */
+function netCardAction(id, request, done) {
+  return request
+    .then((r) => { if (done) done(r); return netRefresh(); })
+    .catch((e) => { netCardError(id, e); renderNetwork(); });
 }
 function wireNetworkButtons() {
   document.querySelectorAll("[data-net-listen]").forEach((b) =>
     b.addEventListener("click", () =>
       listenNetWork(b.getAttribute("data-net-listen"))));
   document.querySelectorAll("[data-net-download]").forEach((b) =>
-    b.addEventListener("click", () =>
-      netApi("/api/rede/baixar",
-             { work_id: b.getAttribute("data-net-download") })
-        .then(netRefresh).catch((e) => netMsg(e.message))));
+    b.addEventListener("click", () => {
+      const workId = b.getAttribute("data-net-download");
+      const id = "obra:" + workId;
+      netApi("/api/rede/baixar", { work_id: workId })
+        .then(netRefresh)
+        .then(() => {
+          /* The card's own progress and error lines speak when the
+             download is really running or really failed; a word is
+             added only for the two states that would be silence. */
+          const fresh = netWorkById(workId);
+          const dl = (netStatus.downloads || {})[workId];
+          if (fresh && fresh.local) netCardMsg(id, "redeDownloadHere");
+          else if (!dl) netCardMsg(id, "redeDownloadAsked");
+          else delete netCardState[id];
+          renderNetwork();
+        })
+        .catch((e) => { netCardError(id, e); renderNetwork(); });
+    }));
   document.querySelectorAll("[data-net-pin]").forEach((b) =>
-    b.addEventListener("click", () =>
-      netApi("/api/rede/fixar", {
-        work_id: b.getAttribute("data-net-pin"),
-        fixado: b.getAttribute("data-pinned") !== "1",
-      }).then(netRefresh).catch((e) => netMsg(e.message))));
+    b.addEventListener("click", () => {
+      const pinning = b.getAttribute("data-pinned") !== "1";
+      const id = "obra:" + b.getAttribute("data-net-pin");
+      netCardAction(id, netApi("/api/rede/fixar", {
+        work_id: b.getAttribute("data-net-pin"), fixado: pinning,
+      }), () => netCardMsg(id, pinning ? "redePinned" : "redeUnpinned"));
+    }));
   document.querySelectorAll("[data-net-remove]").forEach((b) =>
     b.addEventListener("click", () => {
       /* Removing someone else's copy is one tap (it can come back);
          removing your OWN work leaves your shelf and the network,
          so that one asks first. */
-      const work = netWorkById(b.getAttribute("data-net-remove"));
+      const workId = b.getAttribute("data-net-remove");
+      const work = netWorkById(workId);
       if (work && work.trust === "own" && typeof window !== "undefined"
           && typeof window.confirm === "function"
           && !window.confirm(STR[lang].redeRemoveOwnConfirm(work.title))) {
         return;
       }
-      netApi("/api/rede/remover",
-             { work_id: b.getAttribute("data-net-remove") })
-        .then((r) => { forgetResume(netResumeKey(b.getAttribute("data-net-remove"))); return r; })
-        .then(netRefresh).catch((e) => netMsg(e.message));
+      const id = "obra:" + workId;
+      netCardAction(id, netApi("/api/rede/remover", { work_id: workId }),
+        () => {
+          forgetResume(netResumeKey(workId));
+          netCardMsg(id,
+            work && work.trust === "own" ? "redeRemovedOwn" : "redeRemoved",
+            [(work && work.title) || ""]);
+        });
     }));
   document.querySelectorAll("[data-net-block]").forEach((b) =>
-    b.addEventListener("click", () =>
-      netApi("/api/rede/bloquear-obra",
-             { work_id: b.getAttribute("data-net-block") })
-        .then((r) => { forgetResume(netResumeKey(b.getAttribute("data-net-block"))); return r; })
-        .then(netRefresh).catch((e) => netMsg(e.message))));
+    b.addEventListener("click", () => {
+      const workId = b.getAttribute("data-net-block");
+      const work = netWorkById(workId);
+      const id = "obra:" + workId;
+      netCardAction(id,
+        netApi("/api/rede/bloquear-obra", { work_id: workId }),
+        () => {
+          forgetResume(netResumeKey(workId));
+          netCardMsg(id, "redeBlockedDone", [(work && work.title) || ""]);
+        });
+    }));
   document.querySelectorAll("[data-net-unblock]").forEach((b) =>
-    b.addEventListener("click", () =>
-      netApi("/api/rede/desbloquear-obra",
-             { work_id: b.getAttribute("data-net-unblock") })
-        .then(netRefresh).catch((e) => netMsg(e.message))));
+    b.addEventListener("click", () => {
+      const workId = b.getAttribute("data-net-unblock");
+      const blocked = (netStatus.blocked_works || [])
+        .find((w) => w.work_id === workId);
+      const id = "obra:" + workId;
+      netCardAction(id,
+        netApi("/api/rede/desbloquear-obra", { work_id: workId }),
+        () => netCardMsg(id, "redeUnblockedDone",
+                         [(blocked && blocked.title) || ""]));
+    }));
   document.querySelectorAll("[data-curator]").forEach((b) =>
-    b.addEventListener("click", () =>
-      netApi("/api/rede/curador", {
-        public_key: b.getAttribute("data-curator"),
-        acao: b.getAttribute("data-acao"),
-      }).then(netRefresh).catch((e) => netMsg(e.message))));
+    b.addEventListener("click", () => {
+      const key = b.getAttribute("data-curator");
+      const action = b.getAttribute("data-acao");
+      const curator = (netStatus.curators || [])
+        .find((c) => c.public_key === key);
+      const id = "curador:" + key;
+      /* "desbloquear" is two different taps -- unfollow someone
+         followed, unblock someone blocked -- and each is
+         confirmed as what the person actually did. */
+      const done = action === "seguir" ? "redeFollowedDone"
+        : action === "bloquear" ? "redeCuratorBlockedDone"
+        : curator && curator.trust === "followed"
+          ? "redeUnfollowedDone" : "redeCuratorUnblockedDone";
+      netCardAction(id, netApi("/api/rede/curador", {
+        public_key: key, acao: action,
+      }), () => netCardMsg(id, done, [(curator && curator.name) || ""]));
+    }));
+  document.querySelectorAll("[data-net-dismiss]").forEach((b) =>
+    b.addEventListener("click", () => {
+      delete netCardState[b.getAttribute("data-net-dismiss")];
+      renderNetwork();
+    }));
+}
+/* Add-audio progress, honest about what is known. The file goes to
+   the VOX app on this same device, and only the browser knows how
+   much of it has been sent -- that real percentage is what the bar
+   shows (XMLHttpRequest upload events; fetch cannot report them).
+   Sent is not saved: the app then checks and stores the audio and
+   exposes no progress for that, so the bar goes indeterminate and
+   the words say exactly that, never an invented stage or number.
+   The button is held meanwhile, so a large file cannot be sent
+   twice by an impatient second tap. */
+let netUploadState = null; /* {phase:"sending", pct} | {phase:"saving"} */
+function renderNetUpload() {
+  const box = $("redeAddProgress");
+  if (!box) return;
+  box.hidden = !netUploadState;
+  if (!netUploadState) return;
+  const bar = $("redeAddBar");
+  const d = STR[lang];
+  if (netUploadState.phase === "saving") {
+    bar.removeAttribute("value"); /* indeterminate: not ours to number */
+    $("redeAddProgressText").textContent = d.redeAddSaving;
+  } else if (netUploadState.pct == null) {
+    bar.removeAttribute("value");
+    $("redeAddProgressText").textContent = d.redeAddSendingPlain;
+  } else {
+    bar.setAttribute("value", String(netUploadState.pct));
+    $("redeAddProgressText").textContent =
+      d.redeAddSending(netUploadState.pct);
+  }
+}
+function sendAudioFile(file, query) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", "/api/rede/adicionar-audio" + query);
+    xhr.setRequestHeader("X-VOX", "1");
+    xhr.setRequestHeader("Content-Type",
+                         file.type || "application/octet-stream");
+    xhr.upload.onprogress = (e) => {
+      netUploadState = { phase: "sending",
+        pct: e.lengthComputable && e.total
+          ? Math.min(100, Math.round(100 * e.loaded / e.total)) : null };
+      renderNetUpload();
+    };
+    xhr.upload.onload = () => {
+      netUploadState = { phase: "saving" };
+      renderNetUpload();
+    };
+    xhr.onload = () => {
+      let data = {};
+      try { data = JSON.parse(xhr.responseText || "{}"); } catch (e) { /* below */ }
+      if (xhr.status >= 200 && xhr.status < 300) resolve(data);
+      else reject(new Error(data.erro || STR[lang].redeAddSendFail));
+    };
+    xhr.onerror = () => reject(new Error(STR[lang].redeAddSendFail));
+    xhr.onabort = () => reject(new Error(STR[lang].redeAddSendFail));
+    netUploadState = { phase: "sending", pct: null };
+    renderNetUpload();
+    xhr.send(file);
+  });
 }
 function initNetwork() {
   if (!NET_LOCAL) return;
@@ -1966,20 +2191,23 @@ function initNetwork() {
     const title = $("redeAddTitleInput").value.trim();
     const author = $("redeAddAuthorInput").value.trim();
     if (!file || !title || !author) { netFormMsg("add", "redeAddMissing"); return; }
+    if (netUploadState) return; /* one file at a time */
     const query = "?titulo=" + encodeURIComponent(title)
       + "&autor=" + encodeURIComponent(author)
       + "&licenca=" + encodeURIComponent($("redeAddLicenseInput").value)
       + "&idioma=" + encodeURIComponent(lang === "pt" ? "pt-BR" : "en");
-    fetch("/api/rede/adicionar-audio" + query, {
-      method: "POST",
-      headers: { "X-VOX": "1",
-                 "Content-Type": file.type || "application/octet-stream" },
-      body: file,
-    }).then((r) => r.json().then((data) => {
-      if (!r.ok) throw new Error(data.erro || r.status);
-      netFormMsg("add", "redeAddDone");
-      return netRefresh();
-    })).catch((err) => netFormError("add", err));
+    $("redeAddBtn").disabled = true;
+    sendAudioFile(file, query)
+      .then(() => {
+        netFormMsg("add", "redeAddDone");
+        return netRefresh();
+      })
+      .catch((err) => netFormError("add", err))
+      .then(() => {
+        netUploadState = null;
+        renderNetUpload();
+        $("redeAddBtn").disabled = false;
+      });
   });
   netRefresh();
   window.setInterval(() => {

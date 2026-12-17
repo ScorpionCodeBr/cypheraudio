@@ -89,6 +89,7 @@
       <p data-i18n="redeLimit">A rede se atualiza continuamente enquanto houver nós ligados e alcançáveis: o catálogo viaja de nó em nó, mesmo que quem colocou o áudio já tenha desligado. O áudio em si baixa de quem estiver online segurando os blocos; se ninguém estiver, a obra fica no catálogo esperando um detentor voltar. Na primeira vez, o Windows pode perguntar se permite a conexão do VOX: permita em redes privadas.</p>
     </div>
     <div id="redeObras"></div>
+    <div id="redeAvisos"></div>
     <div id="redeCuradores"></div>
     <div class="rede-grid">
       <article>
@@ -107,6 +108,10 @@
             <option data-i18n="redeAddLicenseOwn">Minha obra, compartilho livremente</option>
           </select></label>
         <p><button type="button" id="redeAddBtn" class="btn-play" data-i18n="redeAddBtn">Colocar na minha prateleira</button></p>
+        <p id="redeAddProgress" class="rede-progress" hidden>
+          <progress id="redeAddBar" max="100"></progress>
+          <span id="redeAddProgressText" role="status" aria-live="polite"></span>
+        </p>
         <p id="redeAddMsg" class="rede-msg rede-form-msg" role="status" aria-live="polite"></p>
       </article>
       <article>

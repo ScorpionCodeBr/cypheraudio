@@ -144,9 +144,30 @@ async function loadSite(options) {
     clearInterval: () => {},
     setTimeout: (fn) => setTimeout(fn, 0),
   };
+  // Add-audio sends through XMLHttpRequest (only it reports real
+  // upload progress); route the stub to the same scenario API the
+  // fetch stub uses, firing the events a browser would fire.
+  class FakeXhr {
+    constructor() { this.upload = {}; this.headers = {}; }
+    open(method, url) { this.method = method; this.url = url; }
+    setRequestHeader(k, v) { this.headers[k] = v; }
+    send(body) {
+      const done = options.api
+        ? options.api(this.url, { method: this.method,
+                                  headers: this.headers, body })
+        : Promise.reject(new Error("unexpected xhr " + this.url));
+      Promise.resolve(done).then(async (r) => {
+        this.status = r.status || (r.ok ? 200 : 400);
+        this.responseText = JSON.stringify(await r.json());
+        if (this.upload.onload) this.upload.onload();
+        if (this.onload) this.onload();
+      });
+    }
+  }
   const ctx = {
     document, window, navigator: {}, console,
     localStorage: makeStorage(),
+    XMLHttpRequest: FakeXhr,
     fetch: (url, init) => {
       const u = String(url);
       if (u === "shelf.json") {
