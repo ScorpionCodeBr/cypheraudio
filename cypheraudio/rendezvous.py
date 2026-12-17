@@ -54,7 +54,36 @@ RATE_PER_MINUTE = 600
 MAX_CONNECTIONS = 256
 POLL_WAIT_SECONDS = 25
 FETCH_WAIT_SECONDS = 30
+# A relay proof is accepted this far either side of the meeting
+# point's clock (cheap devices drift). Freshness alone is not
+# single use, though: polling drains a shelf's queue, so one
+# captured poll proof replayed inside the window stole every
+# fetch queued for that shelf -- the shelf never saw them, the
+# requesters timed out, and the replayer learned which chunks
+# people asked for. Current nodes therefore sign a random nonce
+# into each poll and the nonce is spent on first use, before the
+# long wait, so a replay racing the genuine poll loses too.
+RELAY_PROOF_WINDOW_SECONDS = 300
+# Spent nonces live at most until their proof could no longer be
+# accepted (<= 600 s for a clock at the window's edge). The cap
+# fails closed -- a full registry refuses new nonce polls rather
+# than forgetting an unexpired nonce and quietly re-opening the
+# replay -- so a Sybil flood can delay nonce polling here, never
+# downgrade it. Rate and connection caps bound how fast anyone
+# can fill it: each entry costs a valid signature and a poll.
+MAX_USED_POLL_NONCES = 65536
+# Once an identity polls with a nonce here, legacy (nonce-less)
+# proofs for it are refused for this long after its last nonce
+# poll: a proof captured before the node upgraded, or squeezed
+# out of it by a fake refusal in flight, cannot be replayed at a
+# meeting point that has already seen the node do better. The
+# honest cost: downgrading VOX under the same identity waits out
+# this hour (or a meeting-point restart) before legacy polls
+# work again here. In memory like everything in this file.
+NONCE_PIN_SECONDS = 3600
+MAX_NONCE_PINS = 4096
 _HEX64 = re.compile(r"^[0-9a-f]{64}$")
+_HEX32 = re.compile(r"^[0-9a-f]{32}$")
 _RELAY_PATH = re.compile(
     r"^(/health|/vox/(announcement|catalog|catalogs|peers)"
     r"|/chunks/[0-9a-f]{64}|/manifests/[0-9a-f]{64}"
@@ -75,6 +104,18 @@ class _MeetingPoint:
         self.queues: dict[str, list[dict]] = {}
         self.pending: dict[str, dict] = {}
         self.rate: dict[str, list[float]] = {}
+        # This run's name, signed into every nonce poll (served at
+        # /health). Without it a poll captured at one meeting
+        # point was a fresh, unspent proof at every other point
+        # the shelf polls, renewable with each new poll; with it,
+        # a restart also retires every captured proof, because
+        # the new run has a new name and no spent-nonce memory
+        # is needed to refuse the old one's.
+        self.point_id = secrets.token_hex(16)
+        # (public_key, nonce) -> last second its proof is accepted
+        self.used_poll_nonces: dict[tuple[str, str], int] = {}
+        # public_key -> legacy proofs refused until this second
+        self.nonce_pins: dict[str, int] = {}
 
     def rate_ok(self, source: str) -> bool:
         now = time.monotonic()
@@ -148,6 +189,53 @@ class _MeetingPoint:
             self.condition.notify_all()
             return entry
 
+    def claim_poll_nonce(self, public_key: str, nonce: str,
+                         ts: int) -> str:
+        """Spend one verified poll nonce: "ok", "replay" or "full".
+
+        Called only after the signature verified, and before the
+        poll waits, so the genuine poll and a replay of it can
+        never both be inside. The entry is kept through the last
+        second the proof itself would be accepted
+        (``ts + RELAY_PROOF_WINDOW_SECONDS``); after that the
+        proof is stale on its own and the nonce means nothing.
+        """
+        now = int(time.time())
+        with self.lock:
+            key = (public_key, nonce)
+            spent_until = self.used_poll_nonces.get(key)
+            if spent_until is not None and spent_until >= now:
+                return "replay"
+            if spent_until is None and \
+                    len(self.used_poll_nonces) >= MAX_USED_POLL_NONCES:
+                self.used_poll_nonces = {
+                    item: until
+                    for item, until in self.used_poll_nonces.items()
+                    if until >= now}
+                if len(self.used_poll_nonces) >= MAX_USED_POLL_NONCES:
+                    return "full"
+            self.used_poll_nonces[key] = \
+                ts + RELAY_PROOF_WINDOW_SECONDS
+            self._pin_nonce_locked(public_key, now)
+            return "ok"
+
+    def _pin_nonce_locked(self, public_key: str, now: int) -> None:
+        if public_key not in self.nonce_pins and \
+                len(self.nonce_pins) >= MAX_NONCE_PINS:
+            self.nonce_pins = {
+                item: until for item, until in self.nonce_pins.items()
+                if until >= now}
+            if len(self.nonce_pins) >= MAX_NONCE_PINS:
+                # Pinning is the extra guard, single use is the
+                # load-bearing one: a flood of identities may go
+                # unpinned, but no nonce is ever spent twice.
+                return
+        self.nonce_pins[public_key] = now + NONCE_PIN_SECONDS
+
+    def legacy_poll_allowed(self, public_key: str) -> bool:
+        with self.lock:
+            return self.nonce_pins.get(public_key, 0) < int(time.time())
+
     def poll(self, public_key: str, wait: float) -> list[dict]:
         deadline = time.monotonic() + wait
         with self.condition:
@@ -166,6 +254,13 @@ class _MeetingPoint:
         with self.condition:
             entry = self.pending.get(request_id)
             if entry is None or entry["public_key"] != public_key:
+                return False
+            # First answer wins. Request ids are 128 random bits
+            # and the entry is dropped on delivery, so a captured
+            # respond proof cannot be replayed at another request
+            # or after this one -- but until the waiter woke, a
+            # second respond used to overwrite the genuine result.
+            if entry["result"] is not None:
                 return False
             entry["result"] = (status, body)
             self.condition.notify_all()
@@ -192,7 +287,7 @@ def _fresh_signature(public_key: str, message: str, ts: object,
         return False
     if isinstance(ts, bool) or not isinstance(ts, int):
         return False
-    if abs(int(time.time()) - ts) > 300:
+    if abs(int(time.time()) - ts) > RELAY_PROOF_WINDOW_SECONDS:
         return False
     if not isinstance(signature, str) or len(signature) != 128:
         return False
@@ -246,6 +341,7 @@ def make_rendezvous_server(host: str = "127.0.0.1", port: int = 8772):
             path = parsed.path
             if path == "/health":
                 self._send_json(200, {"status": "ok",
+                                      "point_id": point.point_id,
                                       "announcements":
                                       len(point.list_announcements())})
             elif path == "/announcements":
@@ -260,10 +356,41 @@ def make_rendezvous_server(host: str = "127.0.0.1", port: int = 8772):
                     ts = int(ts_text)
                 except ValueError:
                     ts = 0
-                if not _fresh_signature(
-                        public_key,
-                        f"vox-relay-poll:{public_key}:{ts}",
-                        ts, signature):
+                nonce = (query.get("nonce") or [""])[0]
+                if nonce:
+                    # Current proof: this run's name and the nonce
+                    # are inside the signed message, so a captured
+                    # proof cannot be re-aimed at a fresh nonce,
+                    # another meeting point, or this one after a
+                    # restart, and stripping the nonce leaves a
+                    # signature over the wrong message for the
+                    # legacy check below.
+                    if not _HEX32.match(nonce) or not _fresh_signature(
+                            public_key,
+                            f"vox-relay-poll/2:{point.point_id}:"
+                            f"{public_key}:{ts}:{nonce}",
+                            ts, signature):
+                        self._send_json(403, {"error": "bad proof"})
+                        return
+                    claim = point.claim_poll_nonce(
+                        public_key, nonce, ts)
+                    if claim == "replay":
+                        self._send_json(403, {
+                            "error": "proof already used"})
+                        return
+                    if claim == "full":
+                        self._send_json(503, {"error": "relay busy"})
+                        return
+                elif not point.legacy_poll_allowed(public_key) or \
+                        not _fresh_signature(
+                            public_key,
+                            f"vox-relay-poll:{public_key}:{ts}",
+                            ts, signature):
+                    # Nodes from before nonces still poll -- and
+                    # stay replayable inside the window, which is
+                    # why upgrading is the fix, not this branch --
+                    # unless this identity already polls with a
+                    # nonce here (see NONCE_PIN_SECONDS).
                     self._send_json(403, {"error": "bad proof"})
                     return
                 requests = point.poll(public_key, POLL_WAIT_SECONDS)
@@ -329,10 +456,25 @@ def make_rendezvous_server(host: str = "127.0.0.1", port: int = 8772):
                     self._send_json(400, {"error": "bad body"})
                     return
                 digest = hashlib.sha256(body).hexdigest()
-                if not _fresh_signature(
-                        public_key,
-                        f"vox-relay-respond:{request_id}:{digest}:{ts}",
-                        ts, signature):
+                proof_version = data.get("proof_version")
+                if proof_version == 2:
+                    # The status is signed too: it used to travel
+                    # outside the proof, so anyone holding a
+                    # genuine respond in flight could hand the
+                    # requester the shelf's real bytes under a 404
+                    # and make the shelf look empty. Hashes still
+                    # stop substitution; this stops the lie about
+                    # whether the shelf answered.
+                    message = (f"vox-relay-respond/2:{request_id}:"
+                               f"{status}:{digest}:{ts}")
+                elif proof_version is None:
+                    message = (f"vox-relay-respond:{request_id}:"
+                               f"{digest}:{ts}")
+                else:
+                    self._send_json(403, {"error": "bad proof"})
+                    return
+                if not _fresh_signature(public_key, message,
+                                        ts, signature):
                     self._send_json(403, {"error": "bad proof"})
                     return
                 if point.respond(public_key, request_id, status, body):
