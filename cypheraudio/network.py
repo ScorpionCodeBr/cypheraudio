@@ -79,6 +79,7 @@ import json
 import os
 import re
 import secrets
+import shutil
 import socket
 import ssl
 import struct
@@ -1391,8 +1392,21 @@ class NetworkService:
                            license_text: str, language: str,
                            duration: float | None,
                            created_at: str,
-                           validate_audio: bool = False) -> str:
-        """Chunk an audio file into the store as an own work."""
+                           validate_audio: bool = False,
+                           user_added: bool = False) -> str:
+        """Chunk an audio file into the store as an own work.
+
+        Nothing is written until the manifest is known to be valid
+        and the shelf disk cap is known to hold the result: the
+        file is hashed first, so an invalid title or a full shelf
+        refuses visibly instead of leaving orphan chunks behind or
+        an own work the player can never materialize. For audio
+        the user adds by hand the cap also reserves the playable
+        copy ``add_audio`` writes right after, and unpinned
+        downloads may be pruned to make room, exactly as a
+        download would; automatic starter seeding never prunes
+        anything and simply skips a track that does not fit.
+        """
         from .audio_probe import probe_bytes
         size = path.stat().st_size
         if size <= 0:
@@ -1416,16 +1430,22 @@ class NetworkService:
             # Display-only estimate at ~128 kbit/s; playback uses the
             # real file, the manifest number only guides the listener.
             duration = max(1.0, size * 8 / 128000)
+        # First pass hashes without writing: chunk identities,
+        # their real sizes, and the manifest are all known before
+        # a single byte lands in the store.
         hashes: list[str] = []
+        chunk_sizes: dict[str, int] = {}
         with path.open("rb") as handle:
             while True:
                 chunk = handle.read(DEFAULT_CHUNK_SIZE)
                 if not chunk:
                     break
                 digest = hashlib.sha256(chunk).hexdigest()
-                if not self.store.has_chunk(digest):
-                    self.store.put_chunk(digest, chunk)
                 hashes.append(digest)
+                chunk_sizes[digest] = len(chunk)
+        if sum(chunk_sizes[h] for h in hashes) != size:
+            raise NetworkError(
+                "O arquivo mudou enquanto era lido; tente de novo.")
         manifest = WorkManifest(
             title=title.strip(), author=author.strip(),
             language=language.strip() or "pt-BR",
@@ -1435,9 +1455,59 @@ class NetworkService:
                 duration_seconds=float(duration), chunk_hashes=hashes,
                 size_bytes=size, language=language.strip() or "pt-BR")],
             created_at=created_at)
-        manifest.validate()
+        try:
+            manifest.validate()
+        except ValueError:
+            raise NetworkError(
+                "Os dados desse áudio não são válidos: título, autor "
+                "ou licença longos demais ou com caracteres que não "
+                "dá para guardar. Encurte e tente de novo.")
         work_id = manifest.work_id
-        self.store.put_manifest(work_id, manifest.to_dict())
+        # Real new bytes only: chunks already held (the same audio
+        # added again, a shared chapter) cost nothing.
+        needed = sum(length for digest, length in chunk_sizes.items()
+                     if not self.store.has_chunk(digest))
+        if self._manifest_of(work_id) is None:
+            needed += len(json.dumps(manifest.to_dict()).encode())
+        if user_added:
+            # Reserve the playable copy too, minus what this work
+            # already occupies there (a re-add, or a stale file the
+            # rebuild replaces).
+            held = 0
+            try:
+                for child in (self.audio_dir / work_id).iterdir():
+                    if child.is_file():
+                        held += child.stat().st_size
+            except OSError:
+                held = 0
+            needed += max(0, size - held)
+            self._prune_unpinned(needed=needed)
+        if self._disk_used_bytes() + needed > MAX_STORE_BYTES:
+            raise NetworkError(
+                "Não há espaço reservado para este áudio na "
+                "prateleira da rede (o limite é de 2 GB, contando "
+                "os blocos e a cópia que toca). Nada foi guardado. "
+                "Remova obras baixadas que você não quer guardar e "
+                "tente de novo.")
+        written: list[str] = []
+        try:
+            with path.open("rb") as handle:
+                for digest in hashes:
+                    chunk = handle.read(DEFAULT_CHUNK_SIZE)
+                    if hashlib.sha256(chunk).hexdigest() != digest:
+                        raise NetworkError(
+                            "O arquivo mudou enquanto era guardado; "
+                            "nada foi guardado. Tente de novo.")
+                    if digest not in written and \
+                            not self.store.has_chunk(digest):
+                        self.store.put_chunk(digest, chunk)
+                        written.append(digest)
+            self.store.put_manifest(work_id, manifest.to_dict())
+        except BaseException:
+            # A failed add leaves no partial material behind;
+            # chunks another work references are spared.
+            self._cleanup_fetched(work_id, written)
+            raise
         with self._lock:
             self.own_work_ids.add(work_id)
             self.first_seen.setdefault(work_id, _now())
@@ -1457,7 +1527,7 @@ class NetworkService:
             Path(path), title=title, author=author,
             license_text=license_text, language=language,
             duration=None, created_at=_iso_now(),
-            validate_audio=True)
+            validate_audio=True, user_added=True)
         # The user adding it by hand outranks an earlier removal.
         self._clear_removed(work_id)
         self.materialize(work_id)
@@ -1729,13 +1799,24 @@ class NetworkService:
         auto-download) never bring the work back. Automatic
         eviction to make disk room passes ``_tombstone=False``:
         pruning is housekeeping, not a decision about the work.
+
+        Removal and materialization of the same work take the same
+        per-work lock, so deleting a work while a chapter is being
+        rebuilt for the player waits for the rebuild instead of
+        unlinking its temporary file under it (a crashed request)
+        or letting the rebuild recreate the folder afterwards
+        (the removed audio quietly back on disk). The user's
+        decision is persisted before any byte is deleted, and the
+        deletion itself is best-effort per file: a stray folder or
+        a locked file in the audio directory used to abort the
+        removal half-way, manifest gone but the tombstone never
+        saved, so the work returned as own on the next start.
+        Leftover unreferenced bytes, if any, are collected by the
+        next removal's sweep.
         """
         if not _HEX64.match(work_id or ""):
             raise NetworkError("Obra inválida.")
-        with self._lock:
-            manifest_path = self.root / "node" / "manifests" / \
-                f"{work_id}.json"
-            manifest_path.unlink(missing_ok=True)
+        with self._materialize_lock(work_id), self._lock:
             self.own_work_ids.discard(work_id)
             self.downloaded_at.pop(work_id, None)
             if _tombstone:
@@ -1743,11 +1824,19 @@ class NetworkService:
             pins = set(self.config["pinned"])
             pins.discard(work_id)
             self.config["pinned"] = sorted(pins)
-            audio_dir = self.audio_dir / work_id
-            if audio_dir.is_dir():
-                for child in audio_dir.iterdir():
-                    child.unlink(missing_ok=True)
-                audio_dir.rmdir()
+            self._save_own()
+            self._save_config()
+            self._save_state()
+            manifest_path = self.root / "node" / "manifests" / \
+                f"{work_id}.json"
+            try:
+                manifest_path.unlink(missing_ok=True)
+            except OSError:
+                pass
+            shutil.rmtree(self.audio_dir / work_id, ignore_errors=True)
+            for key in [k for k in self._verified_audio
+                        if k[0] == work_id]:
+                self._verified_audio.pop(key, None)
             referenced: set[str] = set()
             for other_id in self.store.manifest_ids():
                 manifest = self._manifest_of(other_id)
@@ -1758,11 +1847,12 @@ class NetworkService:
                             referenced.add(chapter.transcript_hash)
             for chunk in self.store.chunk_hashes():
                 if chunk not in referenced:
-                    (self.root / "node" / "chunks" / chunk).unlink(
-                        missing_ok=True)
-            self._save_own()
-            self._save_config()
-            self._save_state()
+                    try:
+                        (self.root / "node" / "chunks"
+                         / chunk).unlink(missing_ok=True)
+                    except OSError:
+                        pass
+            self._blocked_chunk_cache = None
 
     # -- ingest: announcements and catalogs (the gossip) ------------------
 
@@ -2646,7 +2736,14 @@ class NetworkService:
             catalog = self._catalog_parsed(public_key, raw)
             if catalog is None:
                 continue
-            for entry in catalog.entries[:500]:
+            # Every accepted entry is visible. The anti-abuse bounds
+            # live at ingest (at most MAX_CATALOG_ENTRIES signed
+            # entries per catalog, MAX_KNOWN_CATALOGS catalogs,
+            # MAX_CATALOG_BYTES each, per-round budgets); a second,
+            # smaller slice here used to make works past the 500th
+            # of a legitimate catalog vanish without a word, even
+            # for a curator the user chose to follow.
+            for entry in catalog.entries:
                 if entry.work_id in blocked_works:
                     continue
                 if entry.work_id in works:
@@ -3055,7 +3152,10 @@ class NetworkService:
                          name="vox-download").start()
 
     def _prune_unpinned(self, needed: int) -> None:
-        if self.store.stored_bytes() + needed <= MAX_STORE_BYTES:
+        # Real shelf bytes (chunks plus the playable copies), the
+        # same measure the cap is enforced with; counting chunks
+        # alone used to declare room that was not there.
+        if self._disk_used_bytes() + needed <= MAX_STORE_BYTES:
             return
         pinned = set(self.config["pinned"])
         with self._lock:
@@ -3065,7 +3165,7 @@ class NetworkService:
             ((ts, work_id) for work_id, ts in downloaded.items()
              if work_id not in pinned and work_id not in own))
         for _ts, work_id in candidates:
-            if self.store.stored_bytes() + needed <= MAX_STORE_BYTES:
+            if self._disk_used_bytes() + needed <= MAX_STORE_BYTES:
                 break
             self.remove_work(work_id, _tombstone=False)
 
@@ -3250,6 +3350,14 @@ class NetworkService:
         paths: list[Path] = []
         disk_used: int | None = None
         with self._materialize_lock(work_id):
+            # Removal takes this same lock, so a work deleted while
+            # this request waited is gone for good here: never
+            # rebuild its folder from the stale manifest above.
+            manifest = self._manifest_of(work_id)
+            if manifest is None:
+                raise NetworkError("Obra desconhecida neste aparelho.")
+            indexes = tuple(i for i in indexes
+                            if i < len(manifest.chapters))
             out_dir.mkdir(parents=True, exist_ok=True)
             for index in indexes:
                 chapter = manifest.chapters[index]
