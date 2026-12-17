@@ -4,21 +4,30 @@
 
 ## Para quem não é técnico (sem terminal)
 
-1. Baixe o arquivo de lançamento (`cypheraudio-vox-<versão>.zip`) e
-   descompacte onde você consiga achar depois.
-2. **Windows:** abra a pasta `packaging` e clique duas vezes em
-   `VOX-Windows.bat`. Ele encontra o Python para você, sobe o VOX só
-   neste computador (127.0.0.1) e abre o navegador. Sem ser
-   administrador, sem conta. Se faltar o Python 3.10+, a janela
-   explica em português e inglês como instalar, e fica aberta para
-   você ler.
-3. **Linux/macOS:** clique duas vezes ou execute
-   `packaging/VOX-Linux-mac.sh`.
-4. **Sem Python nenhum:** abra `packaging/VOX.html` em qualquer
+1. **Windows:** baixe o `CypherAudio-Setup-<versão>.exe` no site do
+   projeto (a impressão digital fica ao lado do botão) e siga o
+   assistente passo a passo em português. Sem ser administrador, sem
+   instalar Python, sem conta: tudo o que o VOX precisa vem dentro do
+   instalador, incluindo uma prateleira inicial de 8 faixas de
+   domínio público pleno ou CC0. Ele deixa o ícone "VOX — Áudio" na
+   área de trabalho e no menu Iniciar; um clique abre o tocador no
+   navegador, só neste computador, sem janela preta. Instalar uma
+   versão nova por cima preserva seus dados, e desinstalar remove o
+   programa e os atalhos, mas preserva sua pasta de dados
+   (`%LOCALAPPDATA%\CypherAudio`). O instalador não tem assinatura
+   paga, então o SmartScreen pode avisar na primeira vez ("Mais
+   informações" → "Executar assim mesmo"); a impressão digital
+   impressa confere os bytes exatos.
+2. **Linux/macOS:** baixe o arquivo de lançamento
+   (`cypheraudio-vox-<versão>.zip`), descompacte e clique duas vezes
+   ou execute `packaging/VOX-Linux-mac.sh`.
+3. **Sem Python nenhum:** abra `packaging/VOX.html` em qualquer
    navegador. É o tocador offline completo em um arquivo único — sons
    de demonstração, seus próprios áudios, capítulos, velocidade,
    marcadores, transcrições — com zero requisições externas.
-5. Para fechar o VOX, feche a janela do lançador (ou aperte Ctrl+C nela).
+4. Para fechar o VOX no Windows, feche a aba do navegador; o tocador
+   continua rodando quietinho para o próximo clique no ícone. No
+   Linux/macOS, feche a janela do lançador (ou aperte Ctrl+C nela).
 
 O arquivo pequeno não carrega os ~122 MB de áudio da prateleira de
 música; a prateleira toca no site do projeto, e o arquivo `-full`
@@ -56,9 +65,13 @@ nunca contém `.git`, caches, `node-data/`, segredos ou dados pessoais.
 
 ## Limites honestos
 
-- O lançador Windows é verificado por inspeção e executando o alvo
-  Python dele localmente; ele não rodou em um Windows físico neste
-  ambiente (emulação, rotulada como tal).
+- O instalador Windows e o lançador sem janela são verificados pela
+  suíte de testes, executando o conteúdo exato localmente como
+  usuário e compilando o assistente com NSIS; eles não rodaram em um
+  Windows físico neste ambiente (emulação, rotulada como tal). Gerar
+  o instalador pede NSIS (`makensis`, 3.x):
+  `python3 scripts/build_windows_installer.py`. O motor embutido é o
+  Python 3.12.10 amd64 embeddable oficial, fixado por SHA-256.
 - O tocador de arquivo único não usa service worker, então não se
   instala como aplicativo; a pasta `web/` servida localmente, sim.
 - Sem assinatura de instalador: os códigos provam que os bytes batem

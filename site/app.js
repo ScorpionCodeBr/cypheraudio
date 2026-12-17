@@ -45,6 +45,13 @@ const STR = {
     sleepCancelled: "Temporizador desligado.",
     sleepLeft: "pausa em ",
     sleepDone: "Temporizador: pausei para você descansar.",
+    downloadTitle: "Baixar o VOX, seu áudio descentralizado e colaborativo",
+    downloadWinT: "Para Windows",
+    downloadWin: "Instalador passo a passo em português, sem precisar ser administrador e sem instalar nenhum outro programa. Ele deixa o ícone “VOX — Áudio” na sua área de trabalho e já vem com uma prateleira inicial de 8 faixas livres para ouvir sem internet. Um clique no ícone e o tocador abre no seu navegador.",
+    downloadWinBtn: "Baixar o VOX para Windows · 28 MB",
+    downloadSmart: "O instalador ainda não tem assinatura digital paga, então o Windows SmartScreen pode mostrar um aviso azul na primeira vez: clique em “Mais informações” e depois em “Executar assim mesmo”. A impressão digital acima confere o arquivo byte a byte.",
+    downloadHowT: "Como funciona no seu computador",
+    downloadHow: "O VOX instalado mora na sua máquina: o tocador abre só nela, sem conta e sem servidor de uma grande empresa no meio. Desinstalar um dia remove o programa e os atalhos, mas preserva os seus dados. A prateleira completa, com 30 faixas, continua aqui no site para ouvir e baixar faixa a faixa.",
   },
   en: {
     eyebrow: "A free music shelf",
@@ -87,6 +94,13 @@ const STR = {
     sleepCancelled: "Sleep timer off.",
     sleepLeft: "pauses in ",
     sleepDone: "Sleep timer: I paused so you can rest.",
+    downloadTitle: "Download VOX, your decentralized, collaborative audio",
+    downloadWinT: "For Windows",
+    downloadWin: "A step-by-step installer in Portuguese, with no administrator rights and no other program to install. It leaves a “VOX — Áudio” icon on your desktop and carries a starter shelf of 8 free tracks to hear offline. One click on the icon and the player opens in your browser.",
+    downloadWinBtn: "Download VOX for Windows · 28 MB",
+    downloadSmart: "The installer has no paid digital signature yet, so Windows SmartScreen may show a blue warning the first time: click “More info”, then “Run anyway”. The fingerprint above verifies the file byte for byte.",
+    downloadHowT: "How it works on your computer",
+    downloadHow: "Installed VOX lives on your machine: the player opens only there, with no account and no big-company server in between. Uninstalling one day removes the program and shortcuts but preserves your data. The full 30-track shelf stays here on the site to hear and download track by track.",
   },
 };
 

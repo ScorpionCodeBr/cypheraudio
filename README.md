@@ -125,10 +125,15 @@ current list. A step-by-step guide for non-technical readers is in
 
 ## Install without a terminal
 
-Download the release zip, unzip it, and double-click
-`packaging/VOX-Windows.bat` (Windows) or `packaging/VOX-Linux-mac.sh`
-(Linux/macOS): VOX starts on your computer only and opens in your
-browser. With no Python at all, open `packaging/VOX.html` — the
+**Windows:** download the installer from the project site
+(`CypherAudio-Setup-<version>.exe`, sha256 printed beside the
+button) and follow the step-by-step wizard in Portuguese — no
+administrator rights, no Python to install. It leaves a
+"VOX — Áudio" desktop icon; one click opens the player in your
+browser, with a starter shelf of 8 free tracks playing offline.
+**Linux/macOS:** download the release zip, unzip it, and
+double-click `packaging/VOX-Linux-mac.sh`: VOX starts on your
+computer only and opens in your browser. With no Python at all, open `packaging/VOX.html` — the
 complete offline player in a single file. Checksums, reproducible
 builds, and honest limits: [`docs/release.md`](docs/release.md).
 

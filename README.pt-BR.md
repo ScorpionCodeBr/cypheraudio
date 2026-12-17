@@ -135,9 +135,15 @@ lista atual. Um guia passo a passo para leitores não técnicos está em
 
 ## Instalar sem terminal
 
-Baixe o zip de lançamento, descompacte e clique duas vezes em
-`packaging/VOX-Windows.bat` (Windows) ou `packaging/VOX-Linux-mac.sh`
-(Linux/macOS): o VOX sobe só no seu computador e abre no navegador.
+**Windows:** baixe o instalador no site do projeto
+(`CypherAudio-Setup-<versão>.exe`, com a impressão digital ao lado
+do botão) e siga o assistente passo a passo em português — sem
+precisar ser administrador e sem instalar Python. Ele deixa o
+ícone "VOX — Áudio" na área de trabalho; um clique abre o tocador
+no navegador, com uma prateleira inicial de 8 faixas livres
+tocando sem internet. **Linux/macOS:** baixe o zip de lançamento,
+descompacte e clique duas vezes em `packaging/VOX-Linux-mac.sh`:
+o VOX sobe só no seu computador e abre no navegador.
 Sem Python nenhum, abra `packaging/VOX.html` — o tocador offline
 completo em um arquivo único. Códigos de verificação, geração
 reprodutível e limites honestos: [`docs/release.pt-BR.md`](docs/release.pt-BR.md).
