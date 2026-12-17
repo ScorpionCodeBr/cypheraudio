@@ -151,7 +151,11 @@ desenhado para essa realidade primeiro:
   reabre a versão velha ainda na memória, "Sair do VOX" no
   aplicativo instalado sai mesmo, e o tocador cabe num celular de
   360px, com a música brasileira primeiro no aplicativo e busca
-  que entende "choro" e "orquestra".
+  que entende "choro" e "orquestra". Desde a 1.6.1, arquivo de
+  capítulo no disco nunca é confiado só pelo tamanho: os bytes são
+  provados contra o manifesto antes de tocar, bytes corrompidos são
+  refeitos a partir de blocos verificados, e arrastar a posição não
+  varre mais a prateleira inteira.
 - **Transcrição pesquisável.** Onde existe transcrição (WebVTT ou SRT),
   você pode pesquisar o texto e pular direto para aquele minuto do
   áudio.

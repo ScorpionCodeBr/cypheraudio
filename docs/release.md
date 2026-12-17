@@ -155,7 +155,21 @@ answer. The player fits a 360px phone (secondary controls behind
 instead of a dead download offer, Brazilian music leads its shelf,
 one tap plays the shelf, external links never expel you from the
 app window, and search understands "choro", "brasileira" and
-"orquestra".
+"orquestra". Version 1.6.1 is a patch fixing
+materialized chapter audio: an existing chapter file is no longer
+trusted by size alone -- the first access in a process proves its
+bytes against the manifest's chunk hashes (a digest recorded at
+materialization stands in only when a chunk is missing locally),
+bytes that fail are rebuilt from hash-verified chunks or refused,
+never served, and later requests pay one stat. Parallel Range
+requests during a rebuild share a per-work lock, unique temporary
+names and an atomic rename instead of crashing on each other's
+rename, the file is measured through the open handle, abusive
+Range headers on the network path get a clean 400, the shelf-wide
+disk scan runs only when bytes are about to be written (measured
+median 482.27 ms per request with 4,000 files before, 0.27 ms
+cached after), and playing one chapter touches only that chapter.
+No interface change, no new audio, network still off by default.
 
 ## Version 1.1.0: opt-in network
 

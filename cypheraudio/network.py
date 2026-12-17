@@ -987,6 +987,12 @@ class NetworkService:
 
         self._lock = threading.RLock()
         self._sync_lock = threading.Lock()
+        # Per-work materialization locks and the stat signatures of
+        # chapter files whose bytes this process has already proven
+        # against the manifest (see _materialize_chapters).
+        self._materialize_locks: dict[str, threading.Lock] = {}
+        self._materialize_locks_guard = threading.Lock()
+        self._verified_audio: dict[tuple[str, int], tuple] = {}
         self._stop = threading.Event()
         self._server = None
         self._threads: list[threading.Thread] = []
@@ -3083,64 +3089,285 @@ class NetworkService:
             return ".aac"
         return ".audio"
 
-    def materialize(self, work_id: str) -> list[Path]:
-        """Write chapter audio files from verified chunks.
+    # Extensions _sniff_extension can produce; only these names are
+    # ever considered chapter audio, so a stray file in the folder
+    # can neither be served nor force a rewrite on every request
+    # (a short "0.audio" sorting before the real "0.wav" used to do
+    # exactly that).
+    _AUDIO_EXTENSIONS = (".ogg", ".wav", ".flac", ".mp3", ".m4a",
+                         ".aac", ".audio")
 
-        Streamed chunk by chunk (never the whole chapter in memory)
-        with the disk cap enforced on real bytes written; a chapter
-        whose real size disagrees with the manifest, or that would
-        cross the cap, aborts and its partial file is removed.
+    def _materialize_lock(self, work_id: str) -> threading.Lock:
+        with self._materialize_locks_guard:
+            return self._materialize_locks.setdefault(
+                work_id, threading.Lock())
+
+    @staticmethod
+    def _chapter_fingerprint(chapter) -> str:
+        """Identity of what the manifest says this chapter is."""
+        return hashlib.sha256(
+            ("\n".join(chapter.chunk_hashes)
+             + f":{chapter.size_bytes}").encode()).hexdigest()
+
+    @staticmethod
+    def _stat_signature(info) -> tuple:
+        return (info.st_ino, info.st_size, info.st_mtime_ns,
+                info.st_ctime_ns)
+
+    def _verify_chapter_bytes(self, path: Path, chapter,
+                              proof_digest: str | None) -> str | None:
+        """Full integrity check of a materialized chapter.
+
+        Returns the whole-file SHA-256 when the bytes are proven
+        good, else ``None``. The strong path needs no trust in any
+        sidecar: the file is streamed once and each segment is
+        hashed against the manifest's own chunk hashes (segment
+        lengths come from the stored chunk files, whose bytes are
+        not read). Only when a chunk is missing locally does the
+        digest recorded at materialization time -- computed then
+        from hash-verified chunks -- stand in. Size alone proves
+        nothing: a same-size corrupted or swapped file used to be
+        served as the work.
+        """
+        boundaries: list[int] | None = []
+        for chunk_hash in chapter.chunk_hashes:
+            try:
+                boundaries.append(
+                    (self.root / "node" / "chunks" / chunk_hash)
+                    .stat().st_size)
+            except OSError:
+                boundaries = None
+                break
+        if boundaries is not None and \
+                sum(boundaries) != chapter.size_bytes:
+            boundaries = None
+        if boundaries is None and proof_digest is None:
+            return None
+        whole = hashlib.sha256()
+        try:
+            with path.open("rb") as handle:
+                if boundaries is None:
+                    while piece := handle.read(262144):
+                        whole.update(piece)
+                    digest = whole.hexdigest()
+                    return digest if digest == proof_digest else None
+                for chunk_hash, length in zip(chapter.chunk_hashes,
+                                              boundaries):
+                    segment = hashlib.sha256()
+                    remaining = length
+                    while remaining > 0:
+                        piece = handle.read(min(262144, remaining))
+                        if not piece:
+                            return None
+                        segment.update(piece)
+                        whole.update(piece)
+                        remaining -= len(piece)
+                    if segment.hexdigest() != chunk_hash:
+                        return None
+                if handle.read(1):
+                    return None  # longer than the manifest says
+        except OSError:
+            return None
+        return whole.hexdigest()
+
+    @staticmethod
+    def _read_audio_proof(out_dir: Path, index: int,
+                          fingerprint: str) -> dict | None:
+        try:
+            raw = (out_dir / f".{index}.proof.json").read_bytes()
+            proof = json.loads(raw.decode("utf-8"))
+        except (OSError, ValueError, UnicodeDecodeError):
+            return None
+        if not isinstance(proof, dict) or \
+                proof.get("fingerprint") != fingerprint or \
+                not _HEX64.match(str(proof.get("sha256") or "")):
+            return None
+        return proof
+
+    def _remember_verified(self, work_id: str, index: int,
+                           fingerprint: str, path: Path,
+                           digest: str) -> None:
+        """Record the proof on disk and the cheap in-process check.
+
+        The sidecar carries only the manifest fingerprint and the
+        whole-file digest proven just now -- deliberately no stat
+        data, so a fresh process always re-verifies the bytes once
+        (silent disk corruption does not move timestamps) and only
+        then trusts the stat signature for later requests.
+        """
+        proof_path = path.parent / f".{index}.proof.json"
+        try:
+            tmp = path.parent / \
+                f".{index}.{secrets.token_hex(6)}.proof.tmp"
+            tmp.write_text(json.dumps({
+                "version": 1, "fingerprint": fingerprint,
+                "file": path.name, "sha256": digest}), encoding="utf-8")
+            os.replace(tmp, proof_path)
+        except OSError:
+            pass  # next process re-verifies against the chunks anyway
+        try:
+            signature = self._stat_signature(path.stat())
+        except OSError:
+            return
+        self._verified_audio[(work_id, index)] = (
+            fingerprint, path.name, signature)
+
+    def materialize(self, work_id: str) -> list[Path]:
+        """Write every chapter audio file from verified chunks."""
+        return self._materialize_chapters(work_id, None)
+
+    def _materialize_chapters(self, work_id: str,
+                              indexes: tuple[int, ...] | None
+                              ) -> list[Path]:
+        """Materialize (or re-prove) chapter audio for the player.
+
+        Integrity: an existing file is never trusted by size. The
+        first access in a process streams it once against the
+        manifest's chunk hashes; later requests pay one ``stat``
+        and re-verify only if the signature moved. Bytes that fail
+        are rebuilt from the hash-verified chunks, never served.
+
+        Concurrency: one lock per work, a unique temporary name and
+        an atomic rename, so parallel Range requests during a
+        rebuild wait for the finished file instead of truncating a
+        shared ``.tmp``, reading a partial chapter or crashing on
+        a rename the other thread already did. The lock is
+        in-process; a second process on the same data folder still
+        gets atomic renames, never a half-written chapter.
+
+        Cost: the shelf-wide disk scan runs only when bytes are
+        actually about to be written, not on every seek, and
+        playing one chapter touches only that chapter.
         """
         manifest = self._manifest_of(work_id)
         if manifest is None:
             raise NetworkError("Obra desconhecida neste aparelho.")
+        if indexes is None:
+            indexes = tuple(range(len(manifest.chapters)))
+        indexes = tuple(i for i in indexes
+                        if 0 <= i < len(manifest.chapters))
         out_dir = self.audio_dir / work_id
-        out_dir.mkdir(parents=True, exist_ok=True)
         paths: list[Path] = []
-        disk_used = self._disk_used_bytes()
-        for index, chapter in enumerate(manifest.chapters):
-            existing = sorted(out_dir.glob(f"{index}.*"))
-            if existing and existing[0].stat().st_size == \
-                    chapter.size_bytes:
-                paths.append(existing[0])
-                continue
-            tmp = out_dir / f".{index}.tmp"
-            written = 0
-            head = b""
-            try:
-                with tmp.open("wb") as handle:
-                    for chunk_hash in chapter.chunk_hashes:
-                        data = self.store.get_chunk(chunk_hash)
-                        if data is None:
-                            raise NetworkError(
-                                "Esta obra ainda não baixou por "
-                                "completo.")
-                        if not head:
-                            head = data[:16]
-                        if written + len(data) > chapter.size_bytes \
-                                or disk_used + len(data) > \
-                                MAX_STORE_BYTES:
-                            raise NetworkError(
-                                "Não há espaço reservado para esta "
-                                "obra na prateleira da rede, ou o "
-                                "tamanho anunciado não confere com "
-                                "os blocos recebidos. Remova obras "
-                                "baixadas que você não quer guardar "
-                                "e tente de novo.")
-                        handle.write(data)
-                        written += len(data)
-                        disk_used += len(data)
-                if written != chapter.size_bytes:
-                    raise NetworkError(
-                        "O áudio baixado não confere com o tamanho "
-                        "anunciado; ele foi recusado.")
-            except BaseException:
-                tmp.unlink(missing_ok=True)
-                raise
-            extension = self._sniff_extension(head)
-            path = out_dir / f"{index}{extension}"
-            os.replace(tmp, path)
-            paths.append(path)
+        disk_used: int | None = None
+        with self._materialize_lock(work_id):
+            out_dir.mkdir(parents=True, exist_ok=True)
+            for index in indexes:
+                chapter = manifest.chapters[index]
+                fingerprint = self._chapter_fingerprint(chapter)
+                cached = self._verified_audio.get((work_id, index))
+                if cached is not None and cached[0] == fingerprint:
+                    candidate = out_dir / cached[1]
+                    try:
+                        if self._stat_signature(candidate.stat()) == \
+                                cached[2]:
+                            paths.append(candidate)
+                            continue
+                    except OSError:
+                        pass
+                    self._verified_audio.pop((work_id, index), None)
+                proof = self._read_audio_proof(out_dir, index,
+                                               fingerprint)
+                names = [f"{index}{ext}"
+                         for ext in self._AUDIO_EXTENSIONS]
+                if proof is not None and proof.get("file") in names:
+                    names.remove(proof["file"])
+                    names.insert(0, proof["file"])
+                proven: Path | None = None
+                stale_bytes = 0
+                for name in names:
+                    candidate = out_dir / name
+                    try:
+                        info = candidate.stat()
+                    except OSError:
+                        continue
+                    if not candidate.is_file():
+                        continue
+                    stale_bytes += info.st_size
+                    if proven is not None or \
+                            info.st_size != chapter.size_bytes:
+                        continue
+                    digest = self._verify_chapter_bytes(
+                        candidate, chapter,
+                        proof["sha256"] if proof is not None
+                        and proof.get("file") == name else None)
+                    if digest is not None:
+                        proven = candidate
+                        stale_bytes -= info.st_size
+                        self._remember_verified(
+                            work_id, index, fingerprint, candidate,
+                            digest)
+                if proven is not None:
+                    # Siblings from an older format or a stray copy
+                    # are not this chapter; leaving them used to
+                    # shadow the real file on every request.
+                    for name in names:
+                        if name != proven.name:
+                            try:
+                                (out_dir / name).unlink(missing_ok=True)
+                            except OSError:
+                                pass
+                    if disk_used is not None:
+                        disk_used -= stale_bytes
+                    paths.append(proven)
+                    continue
+                if disk_used is None:
+                    disk_used = self._disk_used_bytes()
+                # Files this rebuild replaces must not count against
+                # the cap twice, or a nearly full shelf could never
+                # repair a chapter it already holds.
+                disk_used -= stale_bytes
+                tmp = out_dir / f".{index}.{secrets.token_hex(6)}.tmp"
+                written = 0
+                head = b""
+                whole = hashlib.sha256()
+                try:
+                    with tmp.open("wb") as handle:
+                        for chunk_hash in chapter.chunk_hashes:
+                            # get_chunk re-hashes the stored bytes, so
+                            # only manifest-true chunks are written.
+                            data = self.store.get_chunk(chunk_hash)
+                            if data is None:
+                                raise NetworkError(
+                                    "Esta obra ainda não baixou por "
+                                    "completo.")
+                            if not head:
+                                head = data[:16]
+                            if written + len(data) > \
+                                    chapter.size_bytes \
+                                    or disk_used + len(data) > \
+                                    MAX_STORE_BYTES:
+                                raise NetworkError(
+                                    "Não há espaço reservado para esta "
+                                    "obra na prateleira da rede, ou o "
+                                    "tamanho anunciado não confere com "
+                                    "os blocos recebidos. Remova obras "
+                                    "baixadas que você não quer guardar "
+                                    "e tente de novo.")
+                            handle.write(data)
+                            whole.update(data)
+                            written += len(data)
+                            disk_used += len(data)
+                        handle.flush()
+                        os.fsync(handle.fileno())
+                    if written != chapter.size_bytes:
+                        raise NetworkError(
+                            "O áudio baixado não confere com o tamanho "
+                            "anunciado; ele foi recusado.")
+                except BaseException:
+                    tmp.unlink(missing_ok=True)
+                    raise
+                path = out_dir / \
+                    f"{index}{self._sniff_extension(head)}"
+                os.replace(tmp, path)
+                for name in names:
+                    if name != path.name:
+                        try:
+                            (out_dir / name).unlink(missing_ok=True)
+                        except OSError:
+                            pass
+                self._remember_verified(work_id, index, fingerprint,
+                                        path, whole.hexdigest())
+                paths.append(path)
         return paths
 
     def chapter_file(self, work_id: str, index: int) -> Path | None:
@@ -3149,12 +3376,12 @@ class NetworkService:
         if work_id in self._serving_blocked_ids():
             return None
         try:
-            paths = self.materialize(work_id)
+            # Only the chapter being played: a seek must not verify
+            # or rebuild a whole audiobook first.
+            paths = self._materialize_chapters(work_id, (index,))
         except (NetworkError, ValueError, OSError):
             return None
-        if index >= len(paths):
-            return None
-        return paths[index]
+        return paths[0] if paths else None
 
     # -- serving the shelf (rate/concurrency/bandwidth capped) --------------
 
@@ -3657,7 +3884,10 @@ _AUDIO_TYPES = {
     ".flac": "audio/flac", ".m4a": "audio/mp4", ".aac": "audio/aac",
     ".audio": "application/octet-stream",
 }
-_RANGE_RE = re.compile(r"^bytes=(\d*)-(\d*)$")
+# Digit-capped like the player server: an unbounded \d* fed int()
+# a thousands-of-digits Range. 18 digits covers any real file.
+_RANGE_RE = re.compile(r"^bytes=(\d{0,18})-(\d{0,18})$")
+_RANGE_MAX_LENGTH = 64
 
 
 def _api_send(handler, status: int, payload: object) -> None:
@@ -3874,40 +4104,55 @@ def handle_local_api(service: NetworkService, handler) -> bool:
 
 
 def _serve_audio_file(handler, path: Path) -> None:
-    """Local chapter audio with Range, so seeking works in-player."""
-    size = path.stat().st_size
+    """Local chapter audio with Range, so seeking works in-player.
+
+    The file is opened first and measured through that handle, so a
+    chapter repaired by atomic rename between the integrity check
+    and this request can never pair one file's size with another
+    file's bytes.
+    """
     content_type = _AUDIO_TYPES.get(path.suffix.lower(),
                                     "application/octet-stream")
-    start, end, status = 0, size - 1, 200
-    range_header = handler.headers.get("Range")
-    if range_header:
-        match = _RANGE_RE.match(range_header.strip())
-        if match:
-            start_text, end_text = match.groups()
-            if start_text:
-                start = int(start_text)
-                end = int(end_text) if end_text else size - 1
-            elif end_text:
-                start = max(0, size - int(end_text))
-                end = size - 1
-            if start >= size or end < start:
-                handler.send_response(416)
-                handler.send_header("Content-Range", f"bytes */{size}")
-                handler.send_header("Content-Length", "0")
-                handler.end_headers()
-                return
-            end = min(end, size - 1)
-            status = 206
-    length = end - start + 1
-    handler.send_response(status)
-    handler.send_header("Content-Type", content_type)
-    handler.send_header("Accept-Ranges", "bytes")
-    if status == 206:
-        handler.send_header("Content-Range",
-                            f"bytes {start}-{end}/{size}")
-    handler.send_header("Content-Length", str(length))
-    handler.end_headers()
     with path.open("rb") as handle:
+        size = os.fstat(handle.fileno()).st_size
+        start, end, status = 0, size - 1, 200
+        range_header = handler.headers.get("Range")
+        if range_header:
+            if len(range_header) > _RANGE_MAX_LENGTH:
+                # Abuse, not a seek: a clean 400 instead of feeding
+                # thousands of digits to int().
+                _api_send(handler, 400, {"erro": "Pedido inválido."})
+                return
+            match = _RANGE_RE.match(range_header.strip())
+            # An unparseable or empty range ("bytes=-", multi-range)
+            # is ignored and the whole chapter is served, which is
+            # what HTTP asks for and what players recover from.
+            if match and any(match.groups()):
+                start_text, end_text = match.groups()
+                if start_text:
+                    start = int(start_text)
+                    end = int(end_text) if end_text else size - 1
+                else:  # suffix range: last N bytes
+                    start = max(0, size - int(end_text))
+                    end = size - 1
+                if start >= size or end < start:
+                    handler.send_response(416)
+                    handler.send_header("Content-Range",
+                                        f"bytes */{size}")
+                    handler.send_header("Content-Length", "0")
+                    handler.end_headers()
+                    return
+                end = min(end, size - 1)
+                status = 206
+        length = max(0, end - start + 1) if size else 0
+        handler.send_response(status)
+        handler.send_header("Content-Type", content_type)
+        handler.send_header("Accept-Ranges", "bytes")
+        if status == 206:
+            handler.send_header("Content-Range",
+                                f"bytes {start}-{end}/{size}")
+        handler.send_header("Content-Length", str(length))
+        handler.end_headers()
         handle.seek(start)
         remaining = length
         while remaining > 0:

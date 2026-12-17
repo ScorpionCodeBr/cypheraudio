@@ -163,7 +163,22 @@ aplicativo instalado mostra a versão dele e o site oficial em vez
 de uma oferta de download morta, a música brasileira abre a
 prateleira dele, um toque toca a prateleira, link externo nunca
 expulsa você da janela do aplicativo, e a busca entende "choro",
-"brasileira" e "orquestra".
+"brasileira" e "orquestra". A versão 1.6.1 é uma correção do
+áudio de capítulo materializado: arquivo de capítulo existente não
+é mais confiado só pelo tamanho — o primeiro acesso no processo
+prova os bytes contra os hashes dos blocos do manifesto (uma
+impressão digital registrada na materialização só substitui quando
+falta um bloco local), bytes que falham são refeitos a partir de
+blocos verificados ou recusados, nunca servidos, e os pedidos
+seguintes custam um stat. Pedidos Range paralelos durante uma
+reconstrução dividem uma trava por obra, nomes temporários únicos e
+renomeação atômica em vez de quebrar na renomeação do outro, o
+arquivo é medido pelo handle aberto, cabeçalho Range abusivo no
+caminho da rede recebe um 400 limpo, a varredura de disco da
+prateleira só roda quando bytes vão ser escritos (mediana medida de
+482,27 ms por pedido com 4.000 arquivos antes, 0,27 ms em cache
+depois), e tocar um capítulo mexe só naquele capítulo. Sem mudança
+de interface, sem áudio novo, rede ainda desligada por padrão.
 
 ## Versão 1.1.0: rede com opt-in
 

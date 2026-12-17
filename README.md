@@ -137,7 +137,10 @@ designed for that reality first:
   old version still in memory, "Sair do VOX" in the installed app
   actually quits, and the player fits a 360px phone with Brazilian
   music first in the app and search that understands "choro" and
-  "orquestra".
+  "orquestra". Since 1.6.1 a chapter file on disk is never trusted
+  by size alone: its bytes are proven against the manifest before
+  playing, corrupted bytes are rebuilt from verified chunks, and
+  seeking no longer rescans the whole shelf.
 - **Searchable transcripts.** Where a transcript exists (WebVTT or SRT),
   you can search the text and jump straight to that minute of audio.
 - **Offline web player.** An installable player page with no account
