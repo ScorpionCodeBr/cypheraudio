@@ -8,6 +8,8 @@
 <meta name="description" content="CypherAudio VOX — conhecimento que ninguém pode calar. Ouça músicas de domínio público direto nesta página, sem conta e sem baixar nada.">
 <title>VOX — Áudio</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
 <link rel="stylesheet" href="style.css">
 </head>
 <body id="page">
@@ -246,5 +248,26 @@
 </section>
 
 <script src="app.js"></script>
+<script>
+/* Offline shell for the public site only (see sw.js): after one
+   online visit the page and the catalog open with no connection;
+   the music itself still needs a connection, a download, or the
+   installed VOX. Never on loopback: this same page is the installed
+   app, served on 127.0.0.1, already offline by construction, and a
+   leftover worker answering with an older script after an upgrade
+   would be a real failure. Public HTTPS, or nothing. */
+(function () {
+  var host = window.location.hostname;
+  var loopback = host === "" || host === "localhost" ||
+    host.endsWith(".localhost") || host === "::1" || host === "[::1]" ||
+    host === "0.0.0.0" ||
+    /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(host);
+  if (window.location.protocol !== "https:" || loopback ||
+      !("serviceWorker" in navigator)) return;
+  window.addEventListener("load", function () {
+    navigator.serviceWorker.register("sw.js").catch(function () {});
+  });
+})();
+</script>
 </body>
 </html>
