@@ -192,14 +192,14 @@ h2{font-family:var(--sans);font-weight:720;letter-spacing:-.015em;font-size:1.75
   border:1px solid var(--player-line);border-radius:22px;
   box-shadow:0 22px 48px rgba(20,12,34,.4);
   padding:14px 18px;display:flex;gap:20px;align-items:center;z-index:10}
-.player-info{display:flex;gap:13px;align-items:center;min-width:0;flex:1 1 240px}
+.player-info{display:flex;gap:13px;align-items:center;min-width:0;flex:1 1 270px}
 .player-cover{flex:0 0 52px;width:52px;height:52px;border-radius:50%;display:grid;place-items:center;
   font-weight:700;letter-spacing:.05em;
   background:linear-gradient(145deg,#4a2680,#1d1033);color:#ffffff;
   border:1px solid rgba(255,255,255,.25)}
 .now-title{margin:0;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .now-sub{margin:1px 0 0;color:var(--player-sub);font-size:.88rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.player-center{flex:2 1 360px;display:flex;flex-direction:column;gap:7px}
+.player-center{flex:2 1 320px;min-width:0;display:flex;flex-direction:column;gap:7px}
 .controls{display:flex;justify-content:center;align-items:center;gap:10px}
 .ctl{background:transparent;border:0;color:var(--player-sub);min-width:44px;height:44px;
   display:grid;place-items:center;border-radius:50%;padding:0 6px}
@@ -214,7 +214,8 @@ h2{font-family:var(--sans);font-weight:720;letter-spacing:-.015em;font-size:1.75
 .seek-row{display:flex;align-items:center;gap:10px}
 .time{font-variant-numeric:tabular-nums;color:var(--player-sub);font-size:.88rem;min-width:38px;text-align:center}
 input[type=range]{flex:1;min-width:0;accent-color:var(--gold-soft);height:32px;cursor:pointer}
-.player-side{display:flex;align-items:center;gap:14px;flex:0 0 auto;flex-wrap:wrap;justify-content:flex-end}
+.player-side{display:flex;align-items:center;gap:10px 14px;flex:0 1 auto;min-width:0;max-width:396px;flex-wrap:wrap;justify-content:flex-end}
+.player .player-more{display:none;flex:none;background:transparent;font:inherit}
 .sleep-left{font-variant-numeric:tabular-nums;font-weight:700;color:var(--gold-pale);font-size:.9rem}
 .visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .speed{display:flex;align-items:center;gap:8px;color:var(--player-sub);font-size:.9rem;font-weight:600}
@@ -230,18 +231,32 @@ button.btn-ghost:disabled:hover{border-color:var(--player-line);color:var(--play
 .share-msg{margin:3px 0 0;color:var(--gold-pale);font-size:.85rem;line-height:1.35;overflow-wrap:anywhere}
 .share-msg:empty{display:none}
 @media (max-width:820px){
-  body{padding-bottom:216px}
+  /* Fallback only: app.js measures the fixed player and sets the
+     exact space (syncPlayerSpace), Mais open or closed. */
+  body{padding-bottom:280px}
   .hero-text{padding-top:36px}
-  .player{flex-wrap:wrap;gap:10px;padding:12px 14px}
-  .player-info{flex:1 1 100%}
-  .player-center{flex:1 1 100%;order:3}
-  .player-side{margin-left:auto}
+  .player{flex-wrap:wrap;gap:8px 12px;padding:12px 14px}
+  .player-info{flex:1 1 100%;min-width:0}
+  .player-meta{flex:1 1 auto}
+  .player-center{flex:1 1 100%;order:2}
+  /* Secondary controls behind "Mais": laid out in the open they ran
+     to x=560 on a 360px phone, share button entirely off screen.
+     Open, the row is the full width and wraps for real. */
+  .player .player-more{display:inline-flex}
+  .player-side{display:none;flex:1 1 100%;min-width:0;max-width:none;
+    order:3;margin-left:0;flex-wrap:wrap;justify-content:flex-start;
+    gap:8px 12px;padding-top:4px;border-top:1px solid var(--player-line)}
+  .player.is-open .player-side{display:flex}
+  .player-cover{flex-basis:44px;width:44px;height:44px}
+  .player-side{align-items:flex-end}
+  .speed{flex-direction:column;align-items:flex-start;gap:3px;font-size:.82rem}
+  .player-side .btn-ghost{padding:9px 13px}
 }
 @media (max-width:560px){
   .shelf,.author-grid{grid-template-columns:1fr}
   main,.hero{padding-left:14px;padding-right:14px}
   .search-box{max-width:none}
-  .player-side{margin-left:0;justify-content:flex-start}
+  .brand{font-size:.92rem;gap:7px;white-space:nowrap}
 }
 @media (max-width:380px){
   body{font-size:16px}
@@ -329,3 +344,24 @@ button.btn-ghost:disabled:hover{border-color:var(--player-line);color:var(--play
   .continue-main .cover{flex-basis:40px;width:40px;height:40px}
   .continue-go{font-size:.9rem}
 }
+
+/* First screen: one tap to music; installed, a compact hero */
+.hero-actions{margin:22px 0 0}
+.hero-actions .btn-play{flex:0 1 auto;padding-left:28px;padding-right:28px;
+  box-shadow:var(--shadow-lift)}
+.app-version{color:var(--faint);font-size:.88rem;font-weight:600;
+  font-variant-numeric:tabular-nums}
+.app-version:empty{display:none}
+/* The installed app is for listening, not for selling itself: the
+   pitch note and the badges step aside, the title shrinks, and the
+   search and the first authors arrive on the first screen. */
+body.installed .hero{padding-top:18px}
+body.installed .hero-text{padding:16px 0 0}
+body.installed .hero-note,body.installed .hero-badges,body.installed .hero-text .eyebrow{display:none}
+body.installed .shelf-tools{margin-top:12px}
+body.installed h1{font-size:clamp(1.55rem,3.6vw,2.15rem);margin-bottom:8px}
+body.installed .lede{font-size:1.02rem;margin-bottom:0}
+body.installed .hero-actions{margin-top:16px}
+body.installed .hero-rule{margin:18px 0 0}
+body.installed h2{margin-top:18px}
+body.installed .category{margin-top:24px}

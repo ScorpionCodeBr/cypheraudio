@@ -3,13 +3,18 @@
    beyond this site's own shelf.json and audio files.
    Navigation: category -> author card (alphabetical) -> that author's
    tracks only, with a clear way back. */
+/* The official site, for the person inside the installed app: a plain
+   link they may choose to open, never a request this page makes (the
+   page still fetches only its own shelf.json and, installed, its own
+   loopback API). */
+const SITE_URL = "https://scorpioncodebr.github.io/cypheraudio/";
 const STR = {
   pt: {
     skip: "Ir direto à prateleira",
     badgeFree: "Domínio público e CC0", badgeNoAccount: "Sem conta",
     badgeHere: "Toca nesta página", badgeOffline: "Baixe e ouça sem internet",
     searchLabel: "Buscar na prateleira",
-    searchPlaceholder: "Autor, obra ou intérprete…",
+    searchPlaceholder: "Autor, obra, choro, orquestra…",
     catAll: "Tudo", categoriesLabel: "Categorias",
     searchResults: (n) => (n === 1 ? "1 música encontrada" : n + " músicas encontradas"),
     searchNone: "Nenhuma música com esse nome por aqui. Tente outro autor ou limpe a busca para ver a prateleira inteira.",
@@ -26,7 +31,7 @@ const STR = {
     classicalNote: "Os grandes mestres, em gravações livres de qualquer direito.",
     brazilian: "Música brasileira antiga",
     brazilianNote: "Choro e maxixe nas gravações mecânicas do início do século XX.",
-    authors: "autores",
+    authors: (n) => (n === 1 ? "1 autor" : n + " autores"),
     tracksWord: (n) => (n === 1 ? "1 música" : n + " músicas"),
     seeTracks: "Ver as músicas",
     back: "Voltar para os autores",
@@ -43,7 +48,7 @@ const STR = {
     listen: "Ouvir aqui",
     pause: "Pausar",
     play: "Tocar",
-    count: (n, mins) => n + " músicas livres · " + mins + " min no total",
+    count: (n, mins) => (n === 1 ? "1 música livre" : n + " músicas livres") + " · " + mins + " min no total",
     loadError: "Não consegui carregar a prateleira agora. Confira a conexão e recarregue a página.",
     audioError: "Não consegui tocar este áudio: o arquivo pode estar inválido ou incompleto. Tente baixar a obra de novo ou escolha outra faixa.",
     license: "Licença da gravação",
@@ -68,7 +73,7 @@ const STR = {
     linkCopied: (pos) => pos
       ? "Link copiado: quem abrir cai nesta música em " + pos + "."
       : "Link copiado: quem abrir cai nesta música.",
-    linkLocalNote: " Atenção: este endereço é só deste aparelho; para mandar para outra pessoa, copie o link pelo site do VOX.",
+    linkLocalNote: " Atenção: este endereço é só deste aparelho; para mandar para outra pessoa, copie o link pelo site do VOX: " + SITE_URL + ".",
     linkManual: (url) => "Não consegui copiar sozinho. Copie este link: " + url,
     linkReady: (pos) => pos
       ? "Link aberto: aperte o play e a música começa em " + pos + "."
@@ -89,7 +94,7 @@ const STR = {
     redeSyncNow: "Sincronizar agora",
     redeOff: "Rede desligada. Nada é anunciado, servido ou sincronizado.",
     redeUnavailable: "A rede do VOX não está disponível nesta instalação: o tocador local não respondeu à parte da rede. Feche e abra o VOX pelo lançador dele (no Linux/macOS, VOX-Linux-mac.sh); se continuar assim, esta cópia está incompleta ou antiga. A prateleira local continua funcionando.",
-    redeOn: (peers, last, news) => "Conectado à rede · " + peers + " par(es) conhecido(s) online" + (last ? " · última sincronização às " + last : " · sincronizando…") + (news ? " · " + news + " obra(s) nova(s) da rede na última sincronização" : ""),
+    redeOn: (peers, last, news) => "Conectado à rede · " + (peers === 1 ? "1 par conhecido online" : peers + " pares conhecidos online") + (last ? " · última sincronização às " + last : " · sincronizando…") + (news ? " · " + (news === 1 ? "1 obra nova" : news + " obras novas") + " da rede na última sincronização" : ""),
     redeSeeding: "Preparando sua prateleira inicial para servir…",
     redeOwn: "Na minha prateleira", redeFollowed: "De curadores que você segue",
     redeNew: "Novos na rede (aguardando sua confiança)",
@@ -118,18 +123,31 @@ const STR = {
     redePointLabel: "Ponto de encontro (opcional, substituível)",
     redePointBtn: "Adicionar ponto de encontro",
     redeDirLabel: "Arquivo de diretório", redeDirExport: "Exportar meu diretório",
-    redeDirDone: (a, c) => "Diretório importado: " + a + " anúncio(s), " + c + " catálogo(s).",
+    redeDirDone: (a, c) => "Diretório importado: " + (a === 1 ? "1 anúncio" : a + " anúncios") + ", " + (c === 1 ? "1 catálogo" : c + " catálogos") + ".",
     redeDirQueued: "Importando o diretório em segundo plano; as obras aparecem aqui em instantes.",
     redeEmpty: "Nenhuma obra da rede ainda. Conecte-se e aguarde a sincronização — ou adicione um par manualmente.",
     redeChapter: (i, n) => "Capítulo " + i + " de " + n,
     downloadHow: "O VOX instalado mora na sua máquina: o tocador abre só nela, sem conta e sem servidor de uma grande empresa no meio. Desinstalar um dia remove o programa e os atalhos, mas preserva os seus dados. A prateleira completa, com 30 faixas, continua aqui no site para ouvir e baixar faixa a faixa.",
+    playShelf: "Tocar a prateleira",
+    more: "Mais", less: "Menos",
+    moreLabel: "Mais controles do tocador: velocidade, temporizador e copiar link",
+    licensePublicDomain: "Domínio público",
+    installedTitle: (v) => "Você já tem o VOX" + (v ? " " + v : ""),
+    installedSiteT: "O site oficial",
+    installedText: "Este é o VOX instalado no seu computador — não precisa baixar nada de novo. No site oficial fica a prateleira completa, com as 30 faixas para ouvir e baixar faixa a faixa, e é lá que sai cada atualização do VOX.",
+    installedSiteBtn: "Abrir o site oficial do VOX",
+    installedHow: "O tocador abre só na sua máquina, sem conta e sem servidor de uma grande empresa no meio. A rede vem desligada e só liga quando você aperta o botão. Desinstalar um dia remove o programa e os atalhos, mas preserva os seus dados.",
+    exitBtn: "Sair do VOX",
+    exitDone: "O VOX foi fechado. Para abrir de novo, clique no ícone do VOX.",
+    exitFail: "Não consegui fechar o VOX agora. Feche a janela e tente de novo pelo ícone.",
+    redeRemoveOwnConfirm: (t) => "Remover “" + t + "” deste aparelho? É uma obra sua: ela sai da sua prateleira e você deixa de servi-la na rede.",
   },
   en: {
     skip: "Skip to the shelf",
     badgeFree: "Public domain and CC0", badgeNoAccount: "No account",
     badgeHere: "Plays on this page", badgeOffline: "Download and listen offline",
     searchLabel: "Search the shelf",
-    searchPlaceholder: "Composer, work, or performer…",
+    searchPlaceholder: "Composer, work, choro, orchestra…",
     catAll: "All", categoriesLabel: "Categories",
     searchResults: (n) => (n === 1 ? "1 track found" : n + " tracks found"),
     searchNone: "No track by that name here. Try another composer, or clear the search to see the whole shelf.",
@@ -146,7 +164,7 @@ const STR = {
     classicalNote: "The great masters, in recordings free of any rights.",
     brazilian: "Early Brazilian music",
     brazilianNote: "Choro and maxixe in acoustic recordings from the early twentieth century.",
-    authors: "composers",
+    authors: (n) => (n === 1 ? "1 composer" : n + " composers"),
     tracksWord: (n) => (n === 1 ? "1 track" : n + " tracks"),
     seeTracks: "See the tracks",
     back: "Back to the composers",
@@ -163,7 +181,7 @@ const STR = {
     listen: "Listen here",
     pause: "Pause",
     play: "Play",
-    count: (n, mins) => n + " free tracks · " + mins + " min in total",
+    count: (n, mins) => (n === 1 ? "1 free track" : n + " free tracks") + " · " + mins + " min in total",
     loadError: "I could not load the shelf right now. Check your connection and reload the page.",
     audioError: "I could not play this audio: the file may be invalid or incomplete. Try downloading the work again or choose another track.",
     license: "Recording license",
@@ -188,7 +206,7 @@ const STR = {
     linkCopied: (pos) => pos
       ? "Link copied: whoever opens it lands on this track at " + pos + "."
       : "Link copied: whoever opens it lands on this track.",
-    linkLocalNote: " Note: this address only works on this device; to send it to someone else, copy the link from the VOX site.",
+    linkLocalNote: " Note: this address only works on this device; to send it to someone else, copy the link from the VOX site: " + SITE_URL + ".",
     linkManual: (url) => "I could not copy it by myself. Copy this link: " + url,
     linkReady: (pos) => pos
       ? "Link opened: press play and the track starts at " + pos + "."
@@ -209,7 +227,7 @@ const STR = {
     redeSyncNow: "Sync now",
     redeOff: "Network off. Nothing is announced, served, or synced.",
     redeUnavailable: "The VOX network is not available in this install: the local player did not answer the network part. Close VOX and reopen it through its launcher (on Linux/macOS, VOX-Linux-mac.sh); if it stays this way, this copy is incomplete or old. The local shelf keeps working.",
-    redeOn: (peers, last, news) => "Connected · " + peers + " known peer(s) online" + (last ? " · last sync at " + last : " · syncing…") + (news ? " · " + news + " new work(s) from the network at last sync" : ""),
+    redeOn: (peers, last, news) => "Connected · " + (peers === 1 ? "1 known peer online" : peers + " known peers online") + (last ? " · last sync at " + last : " · syncing…") + (news ? " · " + (news === 1 ? "1 new work" : news + " new works") + " from the network at last sync" : ""),
     redeSeeding: "Preparing your starter shelf to serve…",
     redeOwn: "On my shelf", redeFollowed: "From curators you follow",
     redeNew: "New on the network (waiting for your trust)",
@@ -238,11 +256,24 @@ const STR = {
     redePointLabel: "Meeting point (optional, replaceable)",
     redePointBtn: "Add meeting point",
     redeDirLabel: "Directory file", redeDirExport: "Export my directory",
-    redeDirDone: (a, c) => "Directory imported: " + a + " announcement(s), " + c + " catalog(s).",
+    redeDirDone: (a, c) => "Directory imported: " + (a === 1 ? "1 announcement" : a + " announcements") + ", " + (c === 1 ? "1 catalog" : c + " catalogs") + ".",
     redeDirQueued: "Importing the directory in the background; works will appear here shortly.",
     redeEmpty: "No network works yet. Connect and wait for sync — or add a peer manually.",
     redeChapter: (i, n) => "Chapter " + i + " of " + n,
     downloadHow: "Installed VOX lives on your machine: the player opens only there, with no account and no big-company server in between. Uninstalling one day removes the program and shortcuts but preserves your data. The full 30-track shelf stays here on the site to hear and download track by track.",
+    playShelf: "Play the shelf",
+    more: "More", less: "Less",
+    moreLabel: "More player controls: speed, sleep timer, and copy link",
+    licensePublicDomain: "Public domain",
+    installedTitle: (v) => "You already have VOX" + (v ? " " + v : ""),
+    installedSiteT: "The official site",
+    installedText: "This is VOX installed on your computer — there is nothing to download again. The official site holds the full shelf, all 30 tracks to hear and download track by track, and every VOX update comes out there.",
+    installedSiteBtn: "Open the official VOX site",
+    installedHow: "The player opens only on your machine, with no account and no big-company server in between. The network starts off and only turns on when you press the button. Uninstalling one day removes the program and shortcuts but preserves your data.",
+    exitBtn: "Quit VOX",
+    exitDone: "VOX has closed. To open it again, click the VOX icon.",
+    exitFail: "I could not close VOX just now. Close the window and try again from the icon.",
+    redeRemoveOwnConfirm: (t) => "Remove “" + t + "” from this device? It is your own work: it leaves your shelf and you stop serving it on the network.",
   },
 };
 
@@ -255,6 +286,27 @@ const CATEGORIES = [
   { id: "brazilian", title: "brazilian", note: "brazilianNote",
     match: (t) => BRAZILIAN.has(t.composer) },
 ];
+
+/* Installed app (loopback) or a local file copy, as opposed to the
+   public site -- the same loopback test the network section and the
+   share-link note use, plus file:. Installed, the page must never
+   offer its own installer (a dead end: no download/ travels inside
+   the install), the hero shrinks so the music comes first, and
+   Brazilian music leads the shelf of a Portuguese-first product. */
+const IS_LOCAL_PAGE = typeof window !== "undefined" && !!window.location
+  && (window.location.protocol === "file:"
+      || ["127.0.0.1", "localhost", "[::1]", "::1"]
+        .includes(window.location.hostname));
+/* Narrower: served by the installed app's own loopback server
+   (not a file: copy), the only context with a process to quit. */
+const IS_LOOPBACK_PAGE = typeof window !== "undefined" && !!window.location
+  && (window.location.protocol === "http:" || window.location.protocol === "https:")
+  && ["127.0.0.1", "localhost", "[::1]", "::1"].includes(window.location.hostname);
+function categoryOrder() {
+  if (!IS_LOCAL_PAGE) return CATEGORIES;
+  return CATEGORIES.slice().sort((a, b) =>
+    (a.id === "brazilian" ? 0 : 1) - (b.id === "brazilian" ? 0 : 1));
+}
 
 let lang = "pt"; /* Portuguese first; only the person's own tap changes it */
 try { if (localStorage.getItem("vox:site-lang") === "en") lang = "en"; } catch (e) {}
@@ -296,6 +348,16 @@ function shortName(composer) {
 }
 function initials(name) {
   return (name || "?").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
+}
+/* The shelf data says "Public domain"; a Portuguese page must not
+   show an English badge (nor an English page a Portuguese one from
+   the network). CC0 and people's own license words pass through. */
+function licenseWord(license) {
+  const s = String(license || "");
+  if (/^(public domain|domínio público)$/i.test(s.trim())) {
+    return STR[lang].licensePublicDomain;
+  }
+  return s;
 }
 function esc(s) {
   return String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({
@@ -344,11 +406,101 @@ function applyLang() {
     opt.textContent = opt.value === "0" ? d.sleepOff : opt.value + " min";
   });
   renderSleep();
+  renderInstalled();
+  renderMore();
   renderContinue();
   renderShelf();
   renderNetwork();
   updateNow();
   setPlayingUI(!audio.paused && (current >= 0 || !!netPlay));
+  syncPlayerSpace();
+}
+
+/* ---- Installed app: you already have VOX ------------------------------
+   The installer copies this very page, without download/. Offering
+   "Baixar o VOX" inside the app was a 404 dead end with no site
+   address anywhere and no version shown. Locally the section says
+   what the person has and where the full shelf and the updates
+   live; on the public site nothing changes. The version is read
+   from the installer link already on the page, so a release bump
+   there is the only edit a new version ever needs. */
+let pageVersion = null;
+function installedVersion() {
+  if (pageVersion !== null) return pageVersion;
+  const link = $("downloadExe");
+  const href = link && link.getAttribute ? (link.getAttribute("href") || "") : "";
+  const m = /Setup-([0-9][0-9A-Za-z.+-]*)\.exe/.exec(href);
+  pageVersion = m ? m[1] : "";
+  return pageVersion;
+}
+function renderInstalled() {
+  if (!IS_LOCAL_PAGE) return;
+  const d = STR[lang];
+  const version = installedVersion();   /* before the section is replaced */
+  const body = $("page");
+  if (body && body.classList) body.classList.add("installed");
+  $("appVersion").textContent = version;
+  $("baixar").innerHTML =
+    '<h2 id="downloadTitle">' + esc(d.installedTitle(version)) + "</h2>"
+    + '<div class="how-grid"><article>'
+    + "<h3>" + esc(d.installedSiteT) + "</h3>"
+    + "<p>" + esc(d.installedText) + "</p>"
+    + '<p class="download-action"><a class="btn-play" href="' + SITE_URL
+    + '" target="_blank" rel="noopener">' + esc(d.installedSiteBtn) + "</a></p>"
+    + '<p class="meta"><a href="' + SITE_URL + '" target="_blank" rel="noopener">'
+    + SITE_URL + "</a></p>"
+    + "</article><article>"
+    + "<h3>" + esc(d.downloadHowT) + "</h3>"
+    + "<p>" + esc(d.installedHow) + "</p>"
+    /* A real exit, only where the local server exists: loopback
+       http(s), never the public site and never a file: copy (there
+       is no process to ask). Closing the window alone leaves VOX
+       running quietly; this button is how a person actually
+       quits, guarded server-side like every local mutation
+       (loopback bind and Host, X-VOX header). */
+    + (IS_LOOPBACK_PAGE
+        ? '<p class="download-action"><button id="voxExitBtn" type="button" class="btn-ghost">'
+          + esc(d.exitBtn) + '</button></p><p id="voxExitMsg" role="status" aria-live="polite"></p>'
+        : "")
+    + "</article></div>";
+  const exitBtn = IS_LOOPBACK_PAGE ? $("voxExitBtn") : null;
+  if (exitBtn) exitBtn.addEventListener("click", async () => {
+    exitBtn.disabled = true;
+    try {
+      const res = await fetch("/api/vox/sair",
+        { method: "POST", headers: { "X-VOX": "1" } });
+      if (!res.ok) throw new Error("sair " + res.status);
+      if (audio && audio.pause) audio.pause();
+      $("voxExitMsg").textContent = STR[lang].exitDone;
+    } catch (e) {
+      exitBtn.disabled = false;
+      $("voxExitMsg").textContent = STR[lang].exitFail;
+    }
+  });
+}
+
+/* ---- Player space and the narrow-screen "Mais" ------------------------
+   The fixed player changes height (narrow screen, Mais open, a share
+   message); a guessed padding-bottom once hid the end of the page
+   behind it, so the space is measured from the player itself. On a
+   narrow screen the secondary controls (speed, sleep timer, copy
+   link, download) live behind "Mais" instead of running off the
+   edge of a 360px phone, as they measurably did. */
+let playerOpen = false;
+function renderMore() {
+  const btn = $("moreBtn");
+  if (!btn) return;
+  btn.textContent = playerOpen ? STR[lang].less : STR[lang].more;
+  btn.setAttribute("aria-expanded", String(playerOpen));
+  btn.setAttribute("aria-label", STR[lang].moreLabel);
+  const player = $("player");
+  if (player && player.classList) player.classList.toggle("is-open", playerOpen);
+}
+function syncPlayerSpace() {
+  const player = $("player");
+  const body = $("page");
+  if (!player || !body || !body.style || !player.offsetHeight) return;
+  body.style.paddingBottom = (player.offsetHeight + 28) + "px";
 }
 
 /* Accent-insensitive matching so "nazare" finds "Nazareth" and
@@ -362,8 +514,20 @@ function categoryOf(t) {
 function matchesQuery(t) {
   const q = fold(query.trim());
   if (!q) return true;
-  const hay = fold([t.composer, title(t), t.title_pt, t.title_en,
-                    performer(t)].join(" "));
+  /* People search the way they think -- "choro", "brasileira",
+     "orquestra", "piano" -- not only by composer and title. So the
+     haystack carries the notes and the category (title and note) in
+     both languages, plus the plain Portuguese word for the English
+     ensemble names the sources credit ("Czech National Symphony
+     Orchestra" must answer to "orquestra"). */
+  const cat = categoryOf(t);
+  let hay = fold([t.composer, t.title_pt, t.title_en, t.performer,
+                  t.performer_en, t.notes_pt, t.notes_en,
+                  STR.pt[cat.title], STR.pt[cat.note],
+                  STR.en[cat.title], STR.en[cat.note]].join(" "));
+  if (hay.includes("orchestra")) hay += " orquestra";
+  if (/\bband\b/.test(hay)) hay += " banda";
+  if (hay.includes("strings")) hay += " cordas";
   return q.split(/\s+/).every((word) => hay.includes(word));
 }
 
@@ -373,6 +537,7 @@ function renderShelf() {
   box.innerHTML = "";
   const totalMin = Math.round(tracks.reduce((a, t) => a + (t.duration_seconds || 0), 0) / 60);
   $("shelfCount").textContent = tracks.length ? d.count(tracks.length, totalMin) : "";
+  $("playShelfBtn").hidden = !tracks.length;
   if (!tracks.length) {
     $("searchStatus").textContent = "";
     box.innerHTML = '<div class="empty-state"><p class="empty-mark" aria-hidden="true">♪</p><p>'
@@ -406,7 +571,7 @@ function renderSearch(box, d) {
 }
 
 function renderHome(box, d) {
-  CATEGORIES.forEach((cat) => {
+  categoryOrder().forEach((cat) => {
     if (catFilter !== "all" && cat.id !== catFilter) return;
     const authors = authorsOf(cat);
     if (!authors.length) return;
@@ -416,7 +581,7 @@ function renderHome(box, d) {
     const trackCount = authors.reduce((a, x) => a + x.indexes.length, 0);
     section.innerHTML =
       '<div class="category-head"><h3>' + esc(d[cat.title]) + "</h3>" +
-      '<p class="category-meta">' + authors.length + " " + esc(d.authors) +
+      '<p class="category-meta">' + esc(d.authors(authors.length)) +
       " · " + esc(d.tracksWord(trackCount)) + "</p></div>" +
       '<p class="category-note">' + esc(d[cat.note]) + "</p>";
     const grid = document.createElement("div");
@@ -485,7 +650,10 @@ function trackCard(t, i, d) {
   const meta = [
     attribution(t) ? esc(attribution(t)) : "",
     t.source_page
-      ? '<a href="' + esc(t.source_page) + '" rel="noopener">'
+      /* A new tab, always: in the installed app's own window (no
+         address bar, no back button) a same-window link would
+         expel the person from VOX and stop the music. */
+      ? '<a href="' + esc(t.source_page) + '" target="_blank" rel="noopener">'
         + esc(d.source) + "</a>"
       : "",
     esc(d.hash) + ": " + esc((t.sha256 || "").slice(0, 16)) + "…",
@@ -497,7 +665,7 @@ function trackCard(t, i, d) {
     + (performer(t) ? " · " + esc(performer(t)) : "") + "</p></div></div>" +
     '<p class="badge-row"><span class="badge badge-cat">' + esc(d[categoryOf(t).title]) + "</span>" +
     '<span class="badge">' + fmt(t.duration_seconds) + "</span>" +
-    '<span class="badge">' + esc(t.license) + "</span></p>" +
+    '<span class="badge">' + esc(licenseWord(t.license)) + "</span></p>" +
     (notes(t) ? '<p class="notes">' + esc(notes(t)) + "</p>" : "") +
     (chapters.length
       ? '<div class="chapters">' + chapters.map((c) =>
@@ -1192,6 +1360,26 @@ $("forwardBtn").addEventListener("click", () => {
   audio.currentTime = Math.min(audio.duration || 0, audio.currentTime + 30);
 });
 $("shareBtn").addEventListener("click", copyTrackLink);
+$("moreBtn").addEventListener("click", () => {
+  playerOpen = !playerOpen;
+  renderMore();
+  syncPlayerSpace();
+});
+/* Music on the first screen: one tap plays the shelf in the order
+   the page shows it (Brazilian first, installed), instead of making
+   a hurried person scroll, open an author, and only then hear a note. */
+$("playShelfBtn").addEventListener("click", () => {
+  if (!tracks.length) return;
+  queue = categoryOrder().flatMap((cat) =>
+    authorsOf(cat).flatMap((a) => a.indexes));
+  if (queue.length) playTrack(queue[0]);
+});
+if (typeof window !== "undefined" && window.addEventListener) {
+  window.addEventListener("resize", syncPlayerSpace);
+}
+if (typeof ResizeObserver !== "undefined" && $("player")) {
+  new ResizeObserver(syncPlayerSpace).observe($("player"));
+}
 $("shelfSearch").addEventListener("input", (e) => {
   query = e.target.value;
   renderShelf();
@@ -1465,7 +1653,7 @@ function netWorkCard(w, d) {
     + '<p class="badge-row"><span class="badge rede-badge">'
     + esc(w.local ? d.redeLocal : d.redeAvailable) + "</span>"
     + '<span class="badge">' + fmtBytes(w.total_size_bytes) + "</span>"
-    + '<span class="badge">' + esc(w.license) + "</span></p>"
+    + '<span class="badge">' + esc(licenseWord(w.license)) + "</span></p>"
     + (w.curator_name
         ? '<p class="meta">' + esc(w.curator_name) + "</p>" : "")
     + (downloading ? '<p class="meta" role="status">'
@@ -1577,11 +1765,21 @@ function wireNetworkButtons() {
         fixado: b.getAttribute("data-pinned") !== "1",
       }).then(netRefresh).catch((e) => netMsg(e.message))));
   document.querySelectorAll("[data-net-remove]").forEach((b) =>
-    b.addEventListener("click", () =>
+    b.addEventListener("click", () => {
+      /* Removing someone else's copy is one tap (it can come back);
+         removing your OWN work leaves your shelf and the network,
+         so that one asks first. */
+      const work = netWorkById(b.getAttribute("data-net-remove"));
+      if (work && work.trust === "own" && typeof window !== "undefined"
+          && typeof window.confirm === "function"
+          && !window.confirm(STR[lang].redeRemoveOwnConfirm(work.title))) {
+        return;
+      }
       netApi("/api/rede/remover",
              { work_id: b.getAttribute("data-net-remove") })
         .then((r) => { forgetResume(netResumeKey(b.getAttribute("data-net-remove"))); return r; })
-        .then(netRefresh).catch((e) => netMsg(e.message))));
+        .then(netRefresh).catch((e) => netMsg(e.message));
+    }));
   document.querySelectorAll("[data-net-block]").forEach((b) =>
     b.addEventListener("click", () =>
       netApi("/api/rede/bloquear-obra",
