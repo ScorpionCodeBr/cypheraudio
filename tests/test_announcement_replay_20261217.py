@@ -210,7 +210,16 @@ class NodeReplayTest(ReplayBase):
 class MeetingPointReplayTest(ReplayBase):
     def setUp(self):
         super().setUp()
-        self.server = make_rendezvous_server("127.0.0.1", 0)
+        # The meeting point's wall clock, held still until a test
+        # moves it. Reading the real clock here flaked under load:
+        # an announcement with about a second of life left could
+        # expire before its own POST was served, and the test then
+        # failed on the machine's mood, not on the rule. Waits and
+        # rate limits inside the server stay monotonic, so holding
+        # this still cannot hang a request.
+        self.clock = [float(self.now)]
+        self.server = make_rendezvous_server(
+            "127.0.0.1", 0, clock=lambda: self.clock[0])
         threading.Thread(target=self.server.serve_forever,
                          daemon=True).start()
         self.addCleanup(self.server.shutdown)
@@ -252,8 +261,14 @@ class MeetingPointReplayTest(ReplayBase):
         short_new = make_announcement(
             self.private, [NEW_ADDRESS], lifetime=121,
             now=self.now - 120)
+        # One second of life left on the meeting point's clock,
+        # however long this machine takes to serve the POST.
         self.assertEqual(self.announce(short_new), 200)
-        time.sleep(max(0.0, short_new["expires_at"] - time.time()) + 1.5)
+        self.assertEqual([a["addresses"] for a in self.served()],
+                         [[NEW_ADDRESS]])
+        # Move that clock past the expiry instead of sleeping
+        # through it: same pruning, no window to lose a race with.
+        self.clock[0] = short_new["expires_at"] + 1
         self.assertEqual(self.served(), [])
         long_old = make_announcement(
             self.private, [OLD_ADDRESS], lifetime=7 * 24 * 3600,
