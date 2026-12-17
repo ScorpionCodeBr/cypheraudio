@@ -1,0 +1,109 @@
+# The VOX network (opt-in mesh)
+
+Portuguese: [`network.pt-BR.md`](network.pt-BR.md)
+
+The installed VOX can connect to a peer mesh so audio other people
+put on their shelves appears in your catalog to listen and download.
+It is **off by default** — an update never switches it on — and the
+button in the app ("Conectar à rede" / "Connect to the network")
+explains, before you press it, that your shelf becomes visible to
+other nodes, your IP address becomes visible to peers and meeting
+points, the catalog syncs by itself, and your VOX serves your audio
+within disk and bandwidth limits. No account, no personal data.
+Switching off stops announcing, serving, and syncing; the choice
+persists between openings.
+
+## How the mesh converges
+
+This is gossip, not all-to-all (which would not scale):
+
+- Each connected node holds an Ed25519 identity generated locally.
+  It publishes a **signed, expiring announcement** (where its shelf
+  is reachable, until when) and a **signed catalog** of its own
+  works. Catalogs are metadata only.
+- Every 5 minutes (and on connect, and on "sync now") a node syncs
+  with up to 8 known peers in rotation, least-recently-synced first.
+  From each peer it learns that peer's announcement and catalog,
+  **the third-party catalogs that peer knows, and the announcements
+  that peer knows** — and re-serves them onward.
+- So a work added by A reaches C through B even after A switches
+  off. C downloads the audio from whoever is online holding the
+  verified chunks (B, if B downloaded/pinned it). **The catalog can
+  converge while the audio waits for a holder to come back**; the
+  app says so in plain language instead of failing silently.
+- Audio itself is never bulk-downloaded: it moves on demand (you
+  press listen/download) or automatically only for curators you
+  follow, byte-capped per round. Downloads verify every chunk by
+  hash, resume where they stopped, try several peers per chunk, and
+  fall back to a meeting-point relay.
+
+## Discovery without an owner
+
+No central server of ours exists, and no single point is
+indispensable:
+
+1. **Same network**: UDP broadcast discovery finds VOX shelves on
+   your home Wi-Fi with zero infrastructure.
+2. **Public distributed hash table**: several replaceable public
+   bootstrap addresses (in config) introduce nodes over the
+   internet. Any subset may be down or removed; discovery degrades,
+   nothing breaks.
+3. **Meeting points** ("pontos de encontro"): small HTTP services
+   anyone can run (`python3 -m cypheraudio rendezvous`) that carry
+   signed announcements and relay fetches for nodes behind
+   carrier-grade NAT. None is configured by default and none is
+   ours; add several if people you trust run them — each is
+   replaceable, and a meeting point cannot forge announcements or
+   substitute audio (signatures and hashes are checked end to end).
+4. **Manual reserve**: type a peer address, or import/export a
+   directory file of announcements and catalogs (pen drive, e-mail,
+   chat — the file carries no personal data).
+
+Reachability, honestly: behind a home router the app asks the
+router to forward its port (UPnP, best effort; Windows may ask you
+to allow the connection on private networks the first time).
+Behind carrier-grade NAT no inbound connection is possible at all;
+then a meeting-point relay is the path for being reached, and
+without one the node still syncs and downloads outbound — it just
+cannot be dialed directly. There is no live volunteer network to
+promise today: the mesh is as alive as the nodes people switch on.
+
+## Trust and anti-spam policy
+
+- Catalogs and announcements must be signed and fresh; a newer
+  catalog replaces an older one per curator, never the reverse
+  (no rollback). Counts, entries, and bytes are capped.
+- **New curators are deferred**: their works appear in a separate
+  "new on the network (waiting for your trust)" group, nothing
+  downloads from them automatically, and you choose to follow or
+  block. Blocked curators are dropped and never re-served onward.
+- Works can be blocked individually; downloaded works are pinned
+  (kept and served) until you unpin or remove them.
+- Serving is capped: concurrency, per-address request rate, and
+  aggregate upload pacing; the network shelf has a disk cap and
+  unpinned downloads are evicted before it bites. Peers cannot
+  upload anything to your node — the shelf is read-only for them.
+- Announcements from the open network may not point at loopback or
+  private addresses, so a hostile announcement cannot turn your
+  node into a probe of your home network. Private addresses are
+  accepted only from same-network discovery or addresses you typed.
+  A relay is dialed only if it is publicly addressed or a meeting
+  point you configured.
+
+## Trying it with another person
+
+1. Both install VOX and open it.
+2. Both press **"Conectar à rede"** and read the explanation.
+3. On the same Wi-Fi, each should see the other's shelf within a
+   sync round (or press "Sincronizar agora"). Across the internet,
+   discovery uses the public distributed network; if a router or
+   carrier blocks inbound connections, exchange a peer address
+   manually (shown in the network section) or add the same meeting
+   point on both sides.
+4. One person puts audio on their shelf ("Colocar um áudio na
+   minha prateleira": file, title, author, license). After the next
+   sync it appears on the other side under "Novos na rede"; press
+   **Ouvir** or **Baixar** — blocks are hash-verified as they
+   arrive, and playback starts from the downloaded file with seek.
+5. Follow the curator if you want their future works to arrive
+   (and download) by themselves.

@@ -103,6 +103,15 @@ The archive is an allowlist (code, `web/`, site pages, docs, packaging,
 tests, tools, README/LICENSE). It never contains `.git`, caches,
 `node-data/`, secrets, or personal data.
 
+## Version 1.1.0: opt-in network
+
+The installer now carries the opt-in mesh (`cypheraudio/network.py`
++ `cypheraudio/rendezvous.py`): off by default, switched on only by
+the user in the app, gossip catalog sync every 5 minutes with up to
+8 peers per round, ownerless discovery, verified downloads, capped
+serving. The Windows firewall may prompt on first connect (allow on
+private networks). Design and limits: [`network.md`](network.md).
+
 ## Honest limits
 
 - The Windows installer and its windowless launcher are verified by

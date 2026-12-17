@@ -1,0 +1,2556 @@
+"""Opt-in network for VOX: automatic mesh sync of signed catalogs.
+
+Until now the installed app was a local player: the node could serve
+chunks and fetch a work when an operator typed an address, but nothing
+announced, discovered, or synchronized by itself. This module is the
+mesh the user switches on with "Conectar à rede" -- off by default,
+never switched on by an update, no account, no personal data.
+
+How the mesh converges (gossip, not all-to-all):
+
+* Every node that opts in holds an Ed25519 identity generated locally.
+  It publishes a signed, expiring **announcement** ("this shelf is
+  reachable at these addresses until this time") and a signed
+  **catalog** of its own works (metadata only; audio moves per chunk,
+  hash-verified, only on demand or for followed curators).
+* Periodically (and on switch-on, and on the "sincronizar agora"
+  button) a node syncs with several known peers in rotation -- a
+  bounded handful per round, least-recently-synced first. From each
+  peer it learns that peer's announcement and catalog, the
+  third-party catalogs that peer knows, and the announcements that
+  peer knows. Learned catalogs and announcements are re-served
+  onward, so a work announced by A reaches C through B even after A
+  switches off; C can then download the audio from whoever is online
+  holding the chunks (B, if B pinned/downloaded it). The catalog can
+  converge while the audio itself waits for a holder to come back.
+* Propagation is bounded so it cannot become a flood: catalogs must
+  be signed and fresh, newer replaces older per curator (no
+  rollback), counts/entries/bytes are capped, blocked curators are
+  dropped and never re-served, new curators land in a deferred
+  "aguardando sua confiança" group (visible, downloadable, never
+  auto-downloaded), and serving is rate-, concurrency- and
+  bandwidth-capped.
+
+Discovery has no owner and no indispensable point:
+
+* same-network discovery by UDP broadcast (works on home Wi-Fi with
+  zero infrastructure);
+* a public distributed hash table bootstrap (several replaceable
+  public bootstrap addresses in config below; any subset may be down
+  or removed -- discovery degrades, nothing breaks);
+* meeting points ("pontos de encontro"): simple HTTP services anyone
+  can run (see :mod:`cypheraudio.rendezvous`) that carry signed
+  announcements and can relay chunk fetches for nodes behind carrier
+  NAT. None is configured by default and none is ours; the user may
+  add several, and each is replaceable;
+* manual reserve paths: type a peer address, or import/export a
+  directory file of announcements and catalogs.
+
+Reachability, honestly: a node behind a home router tries to ask the
+router to forward its port (UPnP, best effort). Behind carrier-grade
+NAT no inbound connection is possible at all; then a meeting point
+relay is the path, and without one the node can still download and
+sync catalogs outbound, it just cannot be dialed. Content integrity
+never depends on any of this: chunks and manifests are verified by
+hash, catalogs and announcements by signature, whoever carried them.
+
+Safety: announcements/catalogs from the open network may not point
+at loopback/private/reserved addresses (a hostile announcement must
+not turn your node into a probe of your own LAN); private addresses
+are accepted only from same-network discovery or from addresses the
+user typed/imported explicitly. The node serves only its shelf --
+no uploads are accepted from peers -- and nothing in an announcement
+or catalog carries a local path or personal data.
+"""
+
+from __future__ import annotations
+
+import base64
+import hashlib
+import ipaddress
+import json
+import os
+import re
+import socket
+import struct
+import threading
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from datetime import datetime, timezone
+from pathlib import Path
+
+from .catalog import CatalogEntry, SignedCatalog
+from .chunks import DEFAULT_CHUNK_SIZE
+from .manifest import Chapter, WorkManifest, canonical_json
+from .node import NodeStore, fetch_chunk, fetch_manifest
+from .signing import generate_keypair, public_from_private, sign, verify
+
+__all__ = [
+    "NetworkService",
+    "NetworkError",
+    "make_announcement",
+    "validate_announcement",
+    "address_allowed",
+    "handle_local_api",
+]
+
+# -- tunables (sane defaults for a cheap machine on a home link) ------
+DEFAULT_NODE_PORT = 8770
+DEFAULT_LAN_PORT = 8771
+SYNC_INTERVAL_SECONDS = 300          # periodic mesh round
+PEERS_PER_ROUND = 8                  # bounded fan-out, round-robin
+ANNOUNCEMENT_LIFETIME = 3600         # re-announced every round
+MAX_ANNOUNCEMENT_LIFETIME = 7 * 24 * 3600
+MAX_CLOCK_SKEW = 3600
+MAX_ADDRESSES = 8
+MAX_KNOWN_PEERS = 200
+MAX_KNOWN_CATALOGS = 200
+MAX_CATALOG_ENTRIES = 2000           # accepted from the network
+MAX_CATALOG_BYTES = 2 * 1024 * 1024
+MAX_CATALOG_AGE_DAYS = 365
+MAX_WORK_BYTES = 4 * 1024 * 1024 * 1024
+MAX_STORE_BYTES = 2 * 1024 * 1024 * 1024     # network shelf disk cap
+AUTO_DOWNLOAD_BYTES_PER_ROUND = 256 * 1024 * 1024
+MAX_UPLOAD_BYTES = 1024 * 1024 * 1024        # add-audio cap
+SERVE_MAX_CONCURRENT = 16
+SERVE_RATE_PER_MINUTE = 240          # requests per source address
+SERVE_BYTES_PER_SECOND = 4 * 1024 * 1024     # aggregate upload pacing
+FETCH_TIMEOUT = 15.0
+
+# Public bootstrap addresses of the global distributed hash table used
+# for ownerless discovery. These are addresses, not dependencies:
+# several are listed, none is indispensable, any may be replaced or
+# removed in config, and the mesh keeps working through same-network
+# discovery, meeting points, and manual addresses without them.
+DEFAULT_BOOTSTRAP = [
+    ["router.bittorrent.com", 6881],
+    ["dht.transmissionbt.com", 6881],
+    ["router.utorrent.com", 6881],
+    ["dht.libtorrent.org", 25401],
+]
+_DHT_INFOHASH = hashlib.sha1(b"cypheraudio-vox-network-v1").digest()
+
+_HEX64 = re.compile(r"^[0-9a-f]{64}$")
+_ANNOUNCEMENT_FORMAT = "cypheraudio-announcement/1"
+
+
+class NetworkError(Exception):
+    """A network problem with a message a person can act on (PT)."""
+
+
+# ---------------------------------------------------------------------------
+# small helpers
+# ---------------------------------------------------------------------------
+
+def _now() -> int:
+    return int(time.time())
+
+
+def _iso_now() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _parse_iso(text: object) -> int | None:
+    if not isinstance(text, str) or not text:
+        return None
+    try:
+        parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return int(parsed.timestamp())
+
+
+def _atomic_write_json(path: Path, payload: object) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(json.dumps(payload, ensure_ascii=False, indent=1),
+                   encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def _read_json(path: Path, default):
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return default
+
+
+def _is_global_ip(text: str) -> bool | None:
+    """True/False for an IP literal, None if ``text`` is a hostname."""
+    try:
+        addr = ipaddress.ip_address(text)
+    except ValueError:
+        return None
+    return bool(addr.is_global)
+
+
+def address_allowed(address: object, *, allow_private: bool = False,
+                    resolve: bool = False) -> bool:
+    """Whether a peer/meeting-point address may be dialed.
+
+    http(s) only, no credentials, no query/fragment. Loopback,
+    private, link-local, reserved and multicast literals are refused
+    unless ``allow_private`` (same-network discovery, or an address
+    the user typed). With ``resolve``, a hostname must resolve only
+    to global addresses -- an announcement must not smuggle a LAN
+    target behind a public-looking name. (Resolution is checked at
+    ingest and again at dial time by the caller; a name that flips
+    between the two is a documented residual, and content stays
+    hash/signature-verified regardless.)
+    """
+    if not isinstance(address, str) or not address or len(address) > 500:
+        return False
+    if any(ord(c) <= 0x20 or ord(c) == 0x7F for c in address):
+        return False
+    try:
+        parts = urllib.parse.urlsplit(address)
+        _ = parts.port
+    except ValueError:
+        return False
+    if parts.scheme not in ("http", "https"):
+        return False
+    if not parts.hostname or parts.username or parts.password:
+        return False
+    if parts.query or parts.fragment:
+        return False
+    global_ip = _is_global_ip(parts.hostname)
+    if global_ip is not None:
+        return global_ip or allow_private
+    if parts.hostname.lower() in ("localhost",) or \
+            parts.hostname.lower().endswith(".local"):
+        return allow_private
+    if resolve and not allow_private:
+        try:
+            infos = socket.getaddrinfo(parts.hostname, parts.port or 80,
+                                       proto=socket.IPPROTO_TCP)
+        except OSError:
+            return False
+        for info in infos:
+            ip = info[4][0]
+            if _is_global_ip(ip) is not True:
+                return False
+    return True
+
+
+def _normalize_address(address: str) -> str:
+    return address.rstrip("/")
+
+
+# ---------------------------------------------------------------------------
+# announcements: signed, expiring "my shelf is reachable here"
+# ---------------------------------------------------------------------------
+
+def make_announcement(private_hex: str, addresses: list[str], *,
+                      relay: str = "", works: int = 0,
+                      lifetime: int = ANNOUNCEMENT_LIFETIME,
+                      now: int | None = None) -> dict:
+    created = _now() if now is None else int(now)
+    payload = {
+        "format": _ANNOUNCEMENT_FORMAT,
+        "public_key": public_from_private(private_hex),
+        "addresses": list(addresses)[:MAX_ADDRESSES],
+        "relay": relay or "",
+        "works": int(works),
+        "created_at": created,
+        "expires_at": created + int(lifetime),
+    }
+    payload["signature"] = sign(private_hex, canonical_json(payload))
+    return payload
+
+
+def validate_announcement(data: object, *, now: int | None = None,
+                          allow_private: bool = False,
+                          allow_private_relay: bool = False
+                          ) -> dict | None:
+    """Return the announcement if well-formed, fresh and signed.
+
+    Anything else returns None: a hostile or stale announcement is
+    dropped, never half-trusted. Addresses are filtered to dialable
+    ones under the caller's private-address policy; an announcement
+    left with no address and no relay is useless and dropped.
+    """
+    if not isinstance(data, dict):
+        return None
+    if set(data) != {"format", "public_key", "addresses", "relay",
+                     "works", "created_at", "expires_at", "signature"}:
+        return None
+    if data["format"] != _ANNOUNCEMENT_FORMAT:
+        return None
+    public_key = data["public_key"]
+    if not isinstance(public_key, str) or not _HEX64.match(public_key):
+        return None
+    created, expires = data["created_at"], data["expires_at"]
+    if isinstance(created, bool) or isinstance(expires, bool) or \
+            not isinstance(created, int) or not isinstance(expires, int):
+        return None
+    moment = _now() if now is None else int(now)
+    if created > moment + MAX_CLOCK_SKEW or expires <= moment:
+        return None
+    if expires - created <= 0 or \
+            expires - created > MAX_ANNOUNCEMENT_LIFETIME:
+        return None
+    if isinstance(data["works"], bool) or \
+            not isinstance(data["works"], int) or \
+            not 0 <= data["works"] <= 1_000_000:
+        return None
+    if not isinstance(data["addresses"], list) or \
+            len(data["addresses"]) > MAX_ADDRESSES:
+        return None
+    relay = data["relay"]
+    if not isinstance(relay, str) or \
+            (relay and not address_allowed(
+                relay,
+                allow_private=allow_private or allow_private_relay)):
+        return None
+    # The signed payload is never mutated: filtering happens when
+    # dialing or re-serving, or the signature would stop verifying.
+    # Here we only require at least one dialable address (or a relay)
+    # under the caller's policy.
+    dialable = [address for address in data["addresses"]
+                if address_allowed(address,
+                                   allow_private=allow_private)]
+    if not dialable and not relay:
+        return None
+    signature = data["signature"]
+    if not isinstance(signature, str) or len(signature) != 128:
+        return None
+    payload = {key: data[key] for key in data if key != "signature"}
+    try:
+        if not verify(public_key, canonical_json(payload), signature):
+            return None
+    except Exception:
+        return None
+    cleaned = dict(payload)
+    cleaned["signature"] = signature
+    return cleaned
+
+
+# ---------------------------------------------------------------------------
+# bounded HTTP client (peer answers are untrusted input)
+# ---------------------------------------------------------------------------
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+_OPENER = urllib.request.build_opener(_NoRedirect)
+
+
+def _http_get(address: str, path: str, *, cap: int,
+              timeout: float = FETCH_TIMEOUT) -> bytes:
+    url = _normalize_address(address) + path
+    request = urllib.request.Request(
+        url, headers={"User-Agent": "CypherAudioNode",
+                      "Accept-Encoding": "identity"})
+    with _OPENER.open(request, timeout=timeout) as response:
+        if response.status != 200:
+            raise OSError(f"HTTP {response.status}")
+        body = response.read(cap + 1)
+    if len(body) > cap:
+        raise ValueError("resposta grande demais; recusada")
+    return body
+
+
+def _http_get_json(address: str, path: str, *, cap: int,
+                   timeout: float = FETCH_TIMEOUT):
+    body = _http_get(address, path, cap=cap, timeout=timeout)
+    return json.loads(body.decode("utf-8"))
+
+
+def _http_post_json(address: str, path: str, payload: object, *,
+                    cap: int = 65536,
+                    timeout: float = FETCH_TIMEOUT):
+    url = _normalize_address(address) + path
+    data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+    request = urllib.request.Request(
+        url, data=data, method="POST",
+        headers={"User-Agent": "CypherAudioNode",
+                 "Content-Type": "application/json",
+                 "Accept-Encoding": "identity"})
+    with _OPENER.open(request, timeout=timeout) as response:
+        body = response.read(cap + 1)
+    if len(body) > cap:
+        raise ValueError("resposta grande demais; recusada")
+    return json.loads(body.decode("utf-8")) if body else {}
+
+
+# ---------------------------------------------------------------------------
+# public distributed hash table bootstrap (ownerless discovery)
+# ---------------------------------------------------------------------------
+
+def _bencode(value) -> bytes:
+    if isinstance(value, int):
+        return b"i" + str(value).encode() + b"e"
+    if isinstance(value, bytes):
+        return str(len(value)).encode() + b":" + value
+    if isinstance(value, list):
+        return b"l" + b"".join(_bencode(item) for item in value) + b"e"
+    if isinstance(value, dict):
+        items = sorted(value.items())
+        return b"d" + b"".join(_bencode(k) + _bencode(v)
+                               for k, v in items) + b"e"
+    raise TypeError(type(value).__name__)
+
+
+def _bdecode(data: bytes, _depth: int = 0):
+    """Bounded bencode decode; ValueError on anything malformed."""
+    if _depth > 20 or len(data) > 65536:
+        raise ValueError("bencode too large/deep")
+
+    def parse(pos: int, depth: int):
+        if pos >= len(data) or depth > 20:
+            raise ValueError("bencode truncated")
+        token = data[pos:pos + 1]
+        if token == b"i":
+            end = data.index(b"e", pos)
+            return int(data[pos + 1:end]), end + 1
+        if token == b"l":
+            items, pos = [], pos + 1
+            while data[pos:pos + 1] != b"e":
+                item, pos = parse(pos, depth + 1)
+                items.append(item)
+                if len(items) > 1000:
+                    raise ValueError("bencode list too long")
+            return items, pos + 1
+        if token == b"d":
+            items, pos = {}, pos + 1
+            while data[pos:pos + 1] != b"e":
+                key, pos = parse(pos, depth + 1)
+                if not isinstance(key, bytes):
+                    raise ValueError("bencode key not bytes")
+                value, pos = parse(pos, depth + 1)
+                items[key] = value
+                if len(items) > 1000:
+                    raise ValueError("bencode dict too long")
+            return items, pos + 1
+        if token.isdigit():
+            colon = data.index(b":", pos)
+            length = int(data[pos:colon])
+            if length < 0 or length > 65536:
+                raise ValueError("bencode string too long")
+            start = colon + 1
+            if start + length > len(data):
+                raise ValueError("bencode truncated")
+            return data[start:start + length], start + length
+        raise ValueError("bencode malformed")
+
+    value, pos = parse(0, _depth)
+    if pos != len(data):
+        raise ValueError("bencode trailing bytes")
+    return value
+
+
+def dht_discover(bootstrap: list, node_id: bytes, node_port: int, *,
+                 timeout: float = 3.0, max_queries: int = 24,
+                 announce: bool = True, sock=None) -> list[str]:
+    """Find VOX peers through the public DHT; announce ourselves.
+
+    Best effort by design: every failure (no UDP, bootstrap down,
+    hostile answers) returns what was found so far, possibly empty.
+    Returned addresses are ``http://<global-ip>:<port>`` candidates;
+    the caller still verifies the signed announcement at each one
+    before trusting or syncing anything.
+    """
+    own_sock = sock is None
+    if own_sock:
+        try:
+            sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        except OSError:
+            return []
+    peers: list[str] = []
+    seen_peers: set[str] = set()
+    queue: list[tuple[str, int]] = []
+    for entry in bootstrap or []:
+        try:
+            host, port = entry[0], int(entry[1])
+            ip = socket.gethostbyname(str(host))
+            queue.append((ip, port))
+        except (OSError, ValueError, IndexError, TypeError):
+            continue
+    queried: set[tuple[str, int]] = set()
+    tokens: list[tuple[str, int, bytes]] = []
+    try:
+        sock.settimeout(timeout)
+        while queue and len(queried) < max_queries:
+            target = queue.pop(0)
+            if target in queried:
+                continue
+            queried.add(target)
+            query = _bencode({
+                b"t": b"vx", b"y": b"q", b"q": b"get_peers",
+                b"a": {b"id": node_id, b"info_hash": _DHT_INFOHASH},
+            })
+            try:
+                sock.sendto(query, target)
+                data, _addr = sock.recvfrom(65536)
+                reply = _bdecode(data)
+            except (OSError, ValueError):
+                continue
+            if not isinstance(reply, dict):
+                continue
+            body = reply.get(b"r")
+            if not isinstance(body, dict):
+                continue
+            token = body.get(b"token")
+            if isinstance(token, bytes) and token:
+                tokens.append((target[0], target[1], token))
+            values = body.get(b"values")
+            if isinstance(values, list):
+                for compact in values[:100]:
+                    if not isinstance(compact, bytes) or len(compact) != 6:
+                        continue
+                    ip = socket.inet_ntoa(compact[:4])
+                    port = struct.unpack(">H", compact[4:])[0]
+                    if not port or _is_global_ip(ip) is not True:
+                        continue
+                    address = f"http://{ip}:{port}"
+                    if address not in seen_peers:
+                        seen_peers.add(address)
+                        peers.append(address)
+            nodes = body.get(b"nodes")
+            if isinstance(nodes, bytes):
+                for offset in range(0, len(nodes) - 25, 26):
+                    compact = nodes[offset + 20:offset + 26]
+                    ip = socket.inet_ntoa(compact[:4])
+                    port = struct.unpack(">H", compact[4:])[0]
+                    if port and _is_global_ip(ip) is True and \
+                            (ip, port) not in queried:
+                        queue.append((ip, port))
+        if announce and node_port:
+            for ip, port, token in tokens[:16]:
+                message = _bencode({
+                    b"t": b"vx", b"y": b"q", b"q": b"announce_peer",
+                    b"a": {b"id": node_id, b"info_hash": _DHT_INFOHASH,
+                           b"port": int(node_port),
+                           b"implied_port": 0, b"token": token},
+                })
+                try:
+                    sock.sendto(message, (ip, port))
+                except OSError:
+                    pass
+    finally:
+        if own_sock:
+            sock.close()
+    return peers
+
+
+# ---------------------------------------------------------------------------
+# router port forwarding (UPnP, best effort, no vendor names)
+# ---------------------------------------------------------------------------
+
+def _upnp_parse_location(response: bytes) -> str | None:
+    for line in response.decode("utf-8", "replace").splitlines():
+        if line.lower().startswith("location:"):
+            location = line.split(":", 1)[1].strip()
+            if address_allowed(location, allow_private=True):
+                return location
+    return None
+
+
+def _upnp_control_url(device_xml: str, base: str) -> str | None:
+    for service in ("WANIPConnection", "WANPPPConnection"):
+        marker = device_xml.find(service)
+        if marker < 0:
+            continue
+        match = re.search(r"<controlURL>([^<]+)</controlURL>",
+                          device_xml[marker:marker + 4000])
+        if match:
+            return urllib.parse.urljoin(base, match.group(1).strip())
+    return None
+
+
+def _upnp_soap(control_url: str, action: str, args: dict,
+               timeout: float = 4.0) -> str:
+    service = "urn:schemas-upnp-org:service:WANIPConnection:1"
+    inner = "".join(f"<{k}>{v}</{k}>" for k, v in args.items())
+    body = ('<?xml version="1.0"?>'
+            '<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"'
+            ' s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">'
+            f'<s:Body><u:{action} xmlns:u="{service}">{inner}'
+            f"</u:{action}></s:Body></s:Envelope>").encode("utf-8")
+    request = urllib.request.Request(
+        control_url, data=body, method="POST",
+        headers={"Content-Type": 'text/xml; charset="utf-8"',
+                 "SOAPAction": f'"{service}#{action}"'})
+    with _OPENER.open(request, timeout=timeout) as response:
+        return response.read(65536).decode("utf-8", "replace")
+
+
+def upnp_map_port(node_port: int, *, timeout: float = 3.0,
+                  ssdp_target: tuple[str, int] = ("239.255.255.250", 1900),
+                  local_ip: str | None = None) -> str | None:
+    """Ask the home router to forward ``node_port``; return public
+    address (``http://<external-ip>:<port>``) or None. Best effort:
+    many routers have this off, and carrier NAT defeats it entirely;
+    failure only means "not directly dialable", never an error."""
+    try:
+        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        sock.settimeout(timeout)
+        search = (
+            "M-SEARCH * HTTP/1.1\r\n"
+            f"HOST: {ssdp_target[0]}:{ssdp_target[1]}\r\n"
+            'MAN: "ssdp:discover"\r\nMX: 2\r\n'
+            "ST: urn:schemas-upnp-org:device:InternetGatewayDevice:1\r\n"
+            "\r\n").encode("utf-8")
+        sock.sendto(search, ssdp_target)
+        location = None
+        while location is None:
+            data, _addr = sock.recvfrom(8192)
+            location = _upnp_parse_location(data)
+        sock.close()
+        with _OPENER.open(location, timeout=timeout) as response:
+            device_xml = response.read(262144).decode("utf-8", "replace")
+        control = _upnp_control_url(device_xml, location)
+        if not control:
+            return None
+        if local_ip is None:
+            probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            probe.connect(("8.8.8.8", 80))
+            local_ip = probe.getsockname()[0]
+            probe.close()
+        _upnp_soap(control, "AddPortMapping", {
+            "NewRemoteHost": "", "NewExternalPort": node_port,
+            "NewProtocol": "TCP", "NewInternalPort": node_port,
+            "NewInternalClient": local_ip, "NewEnabled": 1,
+            "NewPortMappingDescription": "VOX",
+            "NewLeaseDuration": 86400,
+        }, timeout=timeout)
+        reply = _upnp_soap(control, "GetExternalIPAddress", {},
+                           timeout=timeout)
+        match = re.search(r"<NewExternalIPAddress>([^<]+)"
+                          r"</NewExternalIPAddress>", reply)
+        if not match:
+            return None
+        external = match.group(1).strip()
+        if _is_global_ip(external) is not True:
+            return None
+        return f"http://{external}:{node_port}"
+    except Exception:
+        return None
+
+
+def local_addresses(node_port: int) -> list[str]:
+    """This machine's LAN addresses for the node port (announced so
+    same-network peers can dial; filtered by policy at receivers)."""
+    found: list[str] = []
+    try:
+        infos = socket.getaddrinfo(socket.gethostname(), node_port,
+                                   socket.AF_INET,
+                                   socket.SOCK_STREAM)
+        for info in infos:
+            ip = info[4][0]
+            if _is_global_ip(ip) is False and \
+                    not ipaddress.ip_address(ip).is_loopback:
+                address = f"http://{ip}:{node_port}"
+                if address not in found:
+                    found.append(address)
+    except OSError:
+        pass
+    if not found:
+        try:
+            probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            probe.connect(("8.8.8.8", 80))
+            ip = probe.getsockname()[0]
+            probe.close()
+            if not ipaddress.ip_address(ip).is_loopback:
+                found.append(f"http://{ip}:{node_port}")
+        except OSError:
+            pass
+    return found
+
+
+# ---------------------------------------------------------------------------
+# the service
+# ---------------------------------------------------------------------------
+
+_DEFAULT_CONFIG = {
+    "enabled": False,
+    "manual_peers": [],
+    "meeting_points": [],
+    "followed": [],
+    "blocked_curators": [],
+    "blocked_works": [],
+    "pinned": [],
+    "bootstrap": DEFAULT_BOOTSTRAP,
+}
+
+
+class NetworkService:
+    """One node's opt-in mesh presence. Thread-safe; UI-facing.
+
+    ``data_dir`` holds everything under ``network/``; ``app_root``
+    locates the starter shelf (``site/shelf.json`` + audio) seeded
+    into the shelf when the user first connects. Nothing here touches
+    the network until :meth:`set_enabled` (or a persisted enabled
+    choice at app start) -- constructing the service is offline.
+    """
+
+    def __init__(self, data_dir, app_root=None, *,
+                 node_port: int = DEFAULT_NODE_PORT,
+                 lan_port: int = DEFAULT_LAN_PORT,
+                 sync_interval: float = SYNC_INTERVAL_SECONDS,
+                 enable_lan: bool = True,
+                 enable_dht: bool = True,
+                 enable_upnp: bool = True,
+                 seed_starter: bool = True):
+        self.data_dir = Path(data_dir)
+        self.root = self.data_dir / "network"
+        self.root.mkdir(parents=True, exist_ok=True)
+        self.app_root = Path(app_root) if app_root else None
+        self.node_port = int(node_port)
+        self.lan_port = int(lan_port)
+        self.sync_interval = float(sync_interval)
+        self.enable_lan = enable_lan
+        self.enable_dht = enable_dht
+        self.enable_upnp = enable_upnp
+        self.seed_starter = seed_starter
+
+        self.store = NodeStore(self.root / "node")
+        self.audio_dir = self.root / "audio"
+        self.audio_dir.mkdir(parents=True, exist_ok=True)
+
+        self._lock = threading.RLock()
+        self._sync_lock = threading.Lock()
+        self._stop = threading.Event()
+        self._server = None
+        self._threads: list[threading.Thread] = []
+        self._identity: dict | None = None
+        self._public_address: str | None = None
+        self._seeding = False
+        self._downloads: dict[str, dict] = {}
+        self._serve_semaphore = threading.BoundedSemaphore(
+            SERVE_MAX_CONCURRENT)
+        self._rate: dict[str, list[float]] = {}
+        self._bandwidth_lock = threading.Lock()
+        self._bandwidth_next = 0.0
+
+        config = _read_json(self.root / "config.json", {})
+        self.config = dict(_DEFAULT_CONFIG)
+        if isinstance(config, dict):
+            for key in _DEFAULT_CONFIG:
+                if key in config:
+                    self.config[key] = config[key]
+        # Opt-in means opt-in: anything but an explicit True is off,
+        # so a corrupt or future config can never switch the network
+        # on by itself.
+        self.config["enabled"] = self.config["enabled"] is True
+
+        peers = _read_json(self.root / "peers.json", {})
+        self.peers: dict[str, dict] = peers if isinstance(peers, dict) \
+            else {}
+        catalogs = _read_json(self.root / "catalogs.json", {})
+        self.catalogs: dict[str, dict] = catalogs \
+            if isinstance(catalogs, dict) else {}
+        own = _read_json(self.root / "own.json", [])
+        self.own_work_ids: set[str] = set(own) if isinstance(own, list) \
+            else set()
+        state = _read_json(self.root / "state.json", {})
+        if not isinstance(state, dict):
+            state = {}
+        self.last_sync_at = state.get("last_sync_at")
+        self.new_works_last_sync = int(state.get("new_works_last_sync") or 0)
+        self.first_seen: dict[str, int] = state.get("first_seen") or {}
+        self.downloaded_at: dict[str, int] = \
+            state.get("downloaded_at") or {}
+        self.last_error: str | None = None
+
+    # -- persistence ----------------------------------------------------
+
+    def _save_config(self) -> None:
+        _atomic_write_json(self.root / "config.json", self.config)
+
+    def _save_peers(self) -> None:
+        _atomic_write_json(self.root / "peers.json", self.peers)
+
+    def _save_catalogs(self) -> None:
+        _atomic_write_json(self.root / "catalogs.json", self.catalogs)
+
+    def _save_own(self) -> None:
+        _atomic_write_json(self.root / "own.json",
+                           sorted(self.own_work_ids))
+
+    def _save_state(self) -> None:
+        _atomic_write_json(self.root / "state.json", {
+            "last_sync_at": self.last_sync_at,
+            "new_works_last_sync": self.new_works_last_sync,
+            "first_seen": self.first_seen,
+            "downloaded_at": self.downloaded_at,
+        })
+
+    # -- identity ---------------------------------------------------------
+
+    def ensure_identity(self) -> dict:
+        with self._lock:
+            if self._identity:
+                return self._identity
+            stored = _read_json(self.root / "identity.json", None)
+            if isinstance(stored, dict) and \
+                    isinstance(stored.get("private_key"), str):
+                try:
+                    public = public_from_private(stored["private_key"])
+                    self._identity = {
+                        "private_key": stored["private_key"],
+                        "public_key": public,
+                    }
+                    return self._identity
+                except Exception:
+                    pass
+            private_hex, public_hex = generate_keypair()
+            self._identity = {"private_key": private_hex,
+                              "public_key": public_hex}
+            path = self.root / "identity.json"
+            _atomic_write_json(path, self._identity)
+            try:
+                os.chmod(path, 0o600)
+            except OSError:
+                pass
+            return self._identity
+
+    @property
+    def public_key(self) -> str | None:
+        stored = _read_json(self.root / "identity.json", None)
+        if isinstance(stored, dict) and \
+                isinstance(stored.get("public_key"), str):
+            return stored["public_key"]
+        return self._identity["public_key"] if self._identity else None
+
+    def curator_name(self) -> str:
+        key = self.public_key or ""
+        return "Prateleira VOX " + (key[:8] if key else "local")
+
+    # -- own shelf ---------------------------------------------------------
+
+    def _manifest_of(self, work_id: str) -> WorkManifest | None:
+        try:
+            raw = self.store.get_manifest(work_id)
+        except (ValueError, OSError):
+            return None
+        if raw is None:
+            return None
+        try:
+            return WorkManifest.from_dict(raw)
+        except (ValueError, TypeError):
+            return None
+
+    def work_complete(self, work_id: str) -> bool:
+        manifest = self._manifest_of(work_id)
+        if manifest is None:
+            return False
+        return all(self.store.has_chunk(chunk)
+                   for chapter in manifest.chapters
+                   for chunk in chapter.chunk_hashes)
+
+    def my_catalog(self) -> SignedCatalog:
+        identity = self.ensure_identity()
+        entries = []
+        for work_id in sorted(self.own_work_ids):
+            manifest = self._manifest_of(work_id)
+            if manifest is None:
+                continue
+            entries.append(CatalogEntry(
+                work_id=work_id, title=manifest.title,
+                author=manifest.author, language=manifest.language,
+                license=manifest.license,
+                total_size_bytes=manifest.total_size_bytes,
+                chapter_count=len(manifest.chapters),
+                manifest_hash=work_id))
+        catalog = SignedCatalog(
+            curator_name=self.curator_name(),
+            public_key=identity["public_key"], entries=entries,
+            issued_at=_iso_now())
+        catalog.sign(identity["private_key"])
+        return catalog
+
+    def my_addresses(self) -> list[str]:
+        port = self.actual_node_port()
+        addresses = local_addresses(port)
+        if self._public_address:
+            public = self._public_address.rsplit(":", 1)[0] + f":{port}"
+            if public not in addresses:
+                addresses.append(public)
+        return addresses[:MAX_ADDRESSES]
+
+    def actual_node_port(self) -> int:
+        if self._server is not None:
+            return int(self._server.server_address[1])
+        return self.node_port
+
+    def my_announcement(self, relay: str = "",
+                        public_only: bool = False) -> dict:
+        identity = self.ensure_identity()
+        addresses = self.my_addresses()
+        if public_only:
+            # Announcements handed to a meeting point travel far;
+            # home-network addresses stay home.
+            addresses = [a for a in addresses if address_allowed(a)]
+        return make_announcement(
+            identity["private_key"], addresses, relay=relay,
+            works=len(self.own_work_ids))
+
+    def _ingest_audio_file(self, path: Path, *, title: str, author: str,
+                           license_text: str, language: str,
+                           duration: float | None,
+                           created_at: str) -> str:
+        """Chunk an audio file into the store as an own work."""
+        from .audio_probe import probe_file
+        if duration is None or duration <= 0:
+            try:
+                duration = probe_file(path).duration_seconds
+            except Exception:
+                duration = None
+        size = path.stat().st_size
+        if size <= 0:
+            raise NetworkError("O arquivo de áudio está vazio.")
+        if not duration or duration <= 0:
+            # Display-only estimate at ~128 kbit/s; playback uses the
+            # real file, the manifest number only guides the listener.
+            duration = max(1.0, size * 8 / 128000)
+        hashes: list[str] = []
+        with path.open("rb") as handle:
+            while True:
+                chunk = handle.read(DEFAULT_CHUNK_SIZE)
+                if not chunk:
+                    break
+                digest = hashlib.sha256(chunk).hexdigest()
+                if not self.store.has_chunk(digest):
+                    self.store.put_chunk(digest, chunk)
+                hashes.append(digest)
+        manifest = WorkManifest(
+            title=title.strip(), author=author.strip(),
+            language=language.strip() or "pt-BR",
+            license=license_text.strip(),
+            chapters=[Chapter(
+                id="capitulo-1", title=title.strip(), start_seconds=0,
+                duration_seconds=float(duration), chunk_hashes=hashes,
+                size_bytes=size, language=language.strip() or "pt-BR")],
+            created_at=created_at)
+        manifest.validate()
+        work_id = manifest.work_id
+        self.store.put_manifest(work_id, manifest.to_dict())
+        with self._lock:
+            self.own_work_ids.add(work_id)
+            self.first_seen.setdefault(work_id, _now())
+            self._save_own()
+            self._save_state()
+        return work_id
+
+    def add_audio(self, path, *, title: str, author: str,
+                  license_text: str, language: str = "pt-BR") -> str:
+        """Add the user's own audio to their shelf (announced when
+        the network is on; stored locally either way)."""
+        if not title.strip() or not author.strip() or \
+                not license_text.strip():
+            raise NetworkError(
+                "Preencha título, autor e licença do áudio.")
+        work_id = self._ingest_audio_file(
+            Path(path), title=title, author=author,
+            license_text=license_text, language=language,
+            duration=None, created_at=_iso_now())
+        self.materialize(work_id)
+        return work_id
+
+    def seed_starter_shelf(self) -> int:
+        """Seed the bundled starter shelf as own works (idempotent).
+
+        Deterministic manifests (no creation date) mean every install
+        announces the same starter work ids, so the mesh deduplicates
+        them instead of flooding catalogs with copies.
+        """
+        if self.app_root is None:
+            return 0
+        shelf_path = self.app_root / "site" / "shelf.json"
+        try:
+            shelf = json.loads(shelf_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return 0
+        seeded = 0
+        for track in shelf if isinstance(shelf, list) else []:
+            try:
+                audio = self.app_root / "site" / track["file"]
+                if not audio.is_file():
+                    continue
+                data_hash = hashlib.sha256(audio.read_bytes()).hexdigest()
+                if track.get("sha256") and data_hash != track["sha256"]:
+                    continue
+                title = track.get("title_pt") or track.get("title_en") \
+                    or track["id"]
+                before = len(self.own_work_ids)
+                self._ingest_audio_file(
+                    audio, title=title,
+                    author=track.get("composer") or "Autor desconhecido",
+                    license_text=track.get("license") or "Domínio público",
+                    language="pt-BR",
+                    duration=float(track.get("duration_seconds") or 0),
+                    created_at="")
+                if len(self.own_work_ids) > before:
+                    seeded += 1
+            except Exception:
+                continue
+        return seeded
+
+    # -- policy: trust, block, pin ---------------------------------------
+
+    def curator_trust(self, public_key: str) -> str:
+        if public_key and public_key == self.public_key:
+            return "own"
+        if public_key in self.config["blocked_curators"]:
+            return "blocked"
+        if public_key in self.config["followed"]:
+            return "followed"
+        return "new"
+
+    def set_curator_trust(self, public_key: str, action: str) -> None:
+        if not _HEX64.match(public_key or ""):
+            raise NetworkError("Curador inválido.")
+        with self._lock:
+            followed = set(self.config["followed"])
+            blocked = set(self.config["blocked_curators"])
+            if action == "seguir":
+                followed.add(public_key)
+                blocked.discard(public_key)
+            elif action == "bloquear":
+                blocked.add(public_key)
+                followed.discard(public_key)
+                self.catalogs.pop(public_key, None)
+                self._save_catalogs()
+            elif action == "desbloquear":
+                blocked.discard(public_key)
+                followed.discard(public_key)
+            else:
+                raise NetworkError("Ação desconhecida.")
+            self.config["followed"] = sorted(followed)
+            self.config["blocked_curators"] = sorted(blocked)
+            self._save_config()
+
+    def set_pinned(self, work_id: str, pinned: bool) -> None:
+        with self._lock:
+            pins = set(self.config["pinned"])
+            if pinned:
+                pins.add(work_id)
+            else:
+                pins.discard(work_id)
+            self.config["pinned"] = sorted(pins)
+            self._save_config()
+
+    def block_work(self, work_id: str) -> None:
+        with self._lock:
+            blocked = set(self.config["blocked_works"])
+            blocked.add(work_id)
+            self.config["blocked_works"] = sorted(blocked)
+            self._save_config()
+
+    def remove_work(self, work_id: str) -> None:
+        """Remove a local work and garbage-collect unshared chunks."""
+        if not _HEX64.match(work_id or ""):
+            raise NetworkError("Obra inválida.")
+        with self._lock:
+            manifest_path = self.root / "node" / "manifests" / \
+                f"{work_id}.json"
+            manifest_path.unlink(missing_ok=True)
+            self.own_work_ids.discard(work_id)
+            self.downloaded_at.pop(work_id, None)
+            pins = set(self.config["pinned"])
+            pins.discard(work_id)
+            self.config["pinned"] = sorted(pins)
+            audio_dir = self.audio_dir / work_id
+            if audio_dir.is_dir():
+                for child in audio_dir.iterdir():
+                    child.unlink(missing_ok=True)
+                audio_dir.rmdir()
+            referenced: set[str] = set()
+            for other_id in self.store.manifest_ids():
+                manifest = self._manifest_of(other_id)
+                if manifest:
+                    for chapter in manifest.chapters:
+                        referenced.update(chapter.chunk_hashes)
+                        if chapter.transcript_hash:
+                            referenced.add(chapter.transcript_hash)
+            for chunk in self.store.chunk_hashes():
+                if chunk not in referenced:
+                    (self.root / "node" / "chunks" / chunk).unlink(
+                        missing_ok=True)
+            self._save_own()
+            self._save_config()
+            self._save_state()
+
+    # -- ingest: announcements and catalogs (the gossip) ------------------
+
+    def _relay_usable(self, relay: str) -> bool:
+        """A relay may be dialed when it is publicly addressed or is
+        a meeting point the user configured themselves. A hostile
+        announcement naming a LAN relay is ignored, never dialed."""
+        return bool(relay) and (
+            address_allowed(relay)
+            or relay in self.config["meeting_points"])
+
+    def ingest_announcement(self, data: object, *, source: str,
+                            allow_private: bool = False,
+                            source_ip: str | None = None) -> bool:
+        relay_hint = data.get("relay") if isinstance(data, dict) else ""
+        announcement = validate_announcement(
+            data, allow_private=allow_private,
+            allow_private_relay=bool(
+                relay_hint
+                and relay_hint in self.config["meeting_points"]))
+        if announcement is None:
+            return False
+        public_key = announcement["public_key"]
+        if public_key == self.public_key:
+            return False
+        if self.curator_trust(public_key) == "blocked":
+            return False
+        addresses = [a for a in announcement["addresses"]
+                      if address_allowed(
+                          a, allow_private=allow_private)]
+        if source_ip is not None:
+            # Same-network announcements must name the sender itself:
+            # a LAN packet may not point us at a third machine.
+            addresses = [a for a in addresses
+                         if urllib.parse.urlsplit(a).hostname
+                         == source_ip]
+            if not addresses and not announcement["relay"]:
+                return False
+        with self._lock:
+            for address in addresses:
+                existing = self.peers.get(address)
+                if existing and existing.get("public_key") and \
+                        existing["public_key"] != public_key:
+                    # Address changed hands; the signed announcement
+                    # is the fresher claim, but keep manual trust.
+                    if existing.get("source") == "manual":
+                        continue
+                record = existing or {}
+                record.update({
+                    "address": address,
+                    "public_key": public_key,
+                    "source": record.get("source")
+                    if record.get("source") == "manual" else source,
+                    "allow_private": bool(
+                        record.get("allow_private") or allow_private),
+                    "last_seen": _now(),
+                    "announcement": announcement,
+                })
+                record.setdefault("failures", 0)
+                record.setdefault("last_sync", 0)
+                record.setdefault("last_ok", 0)
+                self.peers[address] = record
+            if not addresses and announcement["relay"]:
+                key = f"relay:{public_key}"
+                self.peers[key] = {
+                    "address": "", "public_key": public_key,
+                    "source": source, "allow_private": allow_private,
+                    "last_seen": _now(), "announcement": announcement,
+                    "failures": 0, "last_sync": 0, "last_ok": 0,
+                }
+            self._prune_peers()
+            self._save_peers()
+        return True
+
+    def _prune_peers(self) -> None:
+        if len(self.peers) <= MAX_KNOWN_PEERS:
+            return
+        ranked = sorted(
+            self.peers.items(),
+            key=lambda item: (item[1].get("source") == "manual",
+                              item[1].get("last_seen") or 0))
+        for address, _record in ranked[:len(self.peers)
+                                         - MAX_KNOWN_PEERS]:
+            del self.peers[address]
+
+    def ingest_catalog(self, data: object, *, source: str) -> int:
+        """Accept a signed catalog under policy; return new-work count.
+
+        Blocked curators are dropped (and therefore never re-served);
+        new curators are stored as deferred; oversize, unsigned,
+        stale, or rolled-back catalogs are refused. Stored catalogs
+        are exactly what this node re-serves onward -- that re-serving
+        is the transitive propagation that converges the mesh.
+        """
+        if not isinstance(data, dict):
+            return 0
+        try:
+            raw = json.dumps(data, ensure_ascii=False).encode("utf-8")
+        except (TypeError, ValueError):
+            return 0
+        if len(raw) > MAX_CATALOG_BYTES:
+            return 0
+        try:
+            catalog = SignedCatalog.from_dict(data)
+        except (ValueError, TypeError):
+            return 0
+        if len(catalog.entries) > MAX_CATALOG_ENTRIES:
+            return 0
+        if catalog.public_key == self.public_key:
+            return 0
+        if self.curator_trust(catalog.public_key) == "blocked":
+            return 0
+        issued = _parse_iso(catalog.issued_at)
+        if issued is None or issued > _now() + MAX_CLOCK_SKEW:
+            return 0
+        if issued < _now() - MAX_CATALOG_AGE_DAYS * 86400:
+            return 0
+        if any(entry.total_size_bytes > MAX_WORK_BYTES
+               for entry in catalog.entries):
+            return 0
+        if not catalog.verify():
+            return 0
+        with self._lock:
+            existing = self.catalogs.get(catalog.public_key)
+            if existing:
+                existing_issued = _parse_iso(existing.get("issued_at"))
+                if existing_issued is not None and \
+                        issued < existing_issued:
+                    return 0  # rollback: never replace newer with older
+            if catalog.public_key not in self.catalogs and \
+                    len(self.catalogs) >= MAX_KNOWN_CATALOGS:
+                # Keep followed curators; evict the stalest deferred.
+                evictable = [
+                    (key, _parse_iso(value.get("issued_at")) or 0)
+                    for key, value in self.catalogs.items()
+                    if self.curator_trust(key) == "new"]
+                if not evictable:
+                    return 0
+                evictable.sort(key=lambda item: item[1])
+                del self.catalogs[evictable[0][0]]
+            self.catalogs[catalog.public_key] = catalog.to_dict()
+            new_works = 0
+            blocked_works = set(self.config["blocked_works"])
+            for entry in catalog.entries:
+                if entry.work_id in blocked_works:
+                    continue
+                if entry.work_id not in self.first_seen:
+                    self.first_seen[entry.work_id] = _now()
+                    if not self.work_complete(entry.work_id):
+                        new_works += 1
+            if len(self.first_seen) > 20000:
+                oldest = sorted(self.first_seen.items(),
+                                key=lambda item: item[1])[:5000]
+                for work_id, _ts in oldest:
+                    del self.first_seen[work_id]
+            self._save_catalogs()
+            self._save_state()
+            return new_works
+
+    # -- manual reserve paths ----------------------------------------------
+
+    def add_manual_peer(self, address: str) -> None:
+        address = _normalize_address((address or "").strip())
+        if address and "://" not in address:
+            address = "http://" + address
+        if not address_allowed(address, allow_private=True):
+            raise NetworkError(
+                "Endereço inválido. Use algo como "
+                "http://192.168.0.10:8770 ou http://exemplo.org:8770.")
+        with self._lock:
+            manual = list(self.config["manual_peers"])
+            if address not in manual:
+                manual.append(address)
+                self.config["manual_peers"] = manual[-50:]
+                self._save_config()
+            record = self.peers.get(address) or {}
+            record.update({"address": address, "source": "manual",
+                           "allow_private": True, "last_seen": _now()})
+            record.setdefault("public_key", "")
+            record.setdefault("failures", 0)
+            record.setdefault("last_sync", 0)
+            record.setdefault("last_ok", 0)
+            self.peers[address] = record
+            self._save_peers()
+
+    def add_meeting_point(self, address: str) -> None:
+        address = _normalize_address((address or "").strip())
+        if address and "://" not in address:
+            address = "http://" + address
+        if not address_allowed(address, allow_private=True):
+            raise NetworkError(
+                "Endereço do ponto de encontro inválido. Use algo "
+                "como https://exemplo.org:8772.")
+        with self._lock:
+            points = list(self.config["meeting_points"])
+            if address not in points:
+                points.append(address)
+                self.config["meeting_points"] = points[-20:]
+                self._save_config()
+
+    def export_directory(self) -> dict:
+        """A directory file: my announcement + catalogs I know.
+
+        Anyone can carry this file to another machine (pen drive,
+        e-mail, chat) and import it there -- the reserve path when
+        no discovery channel is available.
+        """
+        announcements = []
+        if self.public_key:
+            announcements.append(self.my_announcement())
+        for record in self.peers.values():
+            announcement = record.get("announcement")
+            if announcement and validate_announcement(
+                    announcement, allow_private=True):
+                announcements.append(announcement)
+        catalogs = []
+        if self.public_key:
+            catalogs.append(self.my_catalog().to_dict())
+        catalogs.extend(self.catalogs.values())
+        return {"format": "cypheraudio-directory/1",
+                "announcements": announcements[:MAX_KNOWN_PEERS],
+                "catalogs": catalogs[:MAX_KNOWN_CATALOGS]}
+
+    def import_directory(self, text: str) -> dict:
+        try:
+            data = json.loads(text)
+        except (ValueError, TypeError):
+            raise NetworkError(
+                "Esse arquivo de diretório não é um JSON válido.")
+        if not isinstance(data, dict):
+            raise NetworkError("Arquivo de diretório inválido.")
+        announcements = data.get("announcements") or []
+        catalogs = data.get("catalogs") or []
+        peers = data.get("peers") or []
+        accepted_announcements = 0
+        for item in announcements[:MAX_KNOWN_PEERS]:
+            # A directory is user-carried but still untrusted content:
+            # private addresses inside it are refused; typing a LAN
+            # address by hand is the explicit path for those.
+            if self.ingest_announcement(item, source="directory"):
+                accepted_announcements += 1
+        new_works = 0
+        accepted_catalogs = 0
+        for item in catalogs[:MAX_KNOWN_CATALOGS]:
+            before = len(self.catalogs)
+            new_works += self.ingest_catalog(item, source="directory")
+            if len(self.catalogs) >= before and isinstance(item, dict) \
+                    and item.get("public_key") in self.catalogs:
+                accepted_catalogs += 1
+        for address in peers[:50]:
+            if isinstance(address, str) and \
+                    address_allowed(address):
+                self.add_manual_peer(address)
+        return {"announcements": accepted_announcements,
+                "catalogs": accepted_catalogs, "new_works": new_works}
+
+    # -- what this node re-serves (propagation payloads) -------------------
+
+    def catalogs_payload(self) -> dict:
+        """Own catalog + known third-party catalogs, byte-bounded.
+
+        Blocked curators are absent by construction (never stored).
+        Newest first so a bounded response carries the freshest mesh
+        state; the receiver applies its own trust policy.
+        """
+        catalogs = [self.my_catalog().to_dict()]
+        known = sorted(
+            self.catalogs.values(),
+            key=lambda c: _parse_iso(c.get("issued_at")) or 0,
+            reverse=True)
+        budget = 3 * 1024 * 1024
+        used = len(json.dumps(catalogs[0]).encode("utf-8"))
+        for catalog in known[:40]:
+            size = len(json.dumps(catalog).encode("utf-8"))
+            if used + size > budget:
+                continue
+            catalogs.append(catalog)
+            used += size
+        return {"catalogs": catalogs}
+
+    def peers_payload(self) -> dict:
+        announcements = [self.my_announcement()]
+        for record in self.peers.values():
+            announcement = record.get("announcement")
+            if announcement and validate_announcement(
+                    announcement, allow_private=True):
+                # Re-serve only announcements whose every address is
+                # publicly dialable, unmutated (the signature covers
+                # the address list): a LAN address learned at home
+                # must not leak to the world or turn distant nodes
+                # into LAN probes.
+                if all(address_allowed(a)
+                       for a in announcement["addresses"]):
+                    announcements.append(announcement)
+        return {"announcements": announcements[:100]}
+
+    # -- discovery ----------------------------------------------------------
+
+    def _discover_meeting_points(self) -> None:
+        for point in list(self.config["meeting_points"]):
+            try:
+                _http_post_json(point, "/announce",
+                                {"announcement": self.my_announcement(
+                                    relay=point, public_only=True)},
+                                timeout=8)
+                data = _http_get_json(point, "/announcements",
+                                      cap=1024 * 1024, timeout=8)
+                for item in (data.get("announcements") or [])[:200]:
+                    self.ingest_announcement(item, source="meeting")
+            except Exception:
+                continue
+
+    def _discover_dht(self) -> None:
+        if not self.enable_dht:
+            return
+        identity = self.ensure_identity()
+        node_id = hashlib.sha1(
+            bytes.fromhex(identity["public_key"])).digest()
+        candidates = dht_discover(
+            self.config.get("bootstrap") or DEFAULT_BOOTSTRAP,
+            node_id, self.actual_node_port(),
+            timeout=1.5, max_queries=16)
+        for address in candidates[:32]:
+            if address in self.peers:
+                continue
+            try:
+                data = _http_get_json(address, "/vox/announcement",
+                                      cap=65536, timeout=6)
+                self.ingest_announcement(data, source="dht")
+            except Exception:
+                continue
+
+    def _lan_query(self, target: tuple[str, int] | None = None) -> None:
+        if not self.enable_lan:
+            return
+        message = json.dumps({
+            "format": "cypheraudio-lan/1", "type": "query",
+            "announcement": self.my_announcement(),
+        }).encode("utf-8")
+        try:
+            sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+            sock.settimeout(2)
+            sock.sendto(message, target or ("255.255.255.255",
+                                            self.lan_port))
+            sock.close()
+        except OSError:
+            pass
+
+    def _lan_loop(self, sock=None) -> None:
+        try:
+            sock = sock or socket.socket(socket.AF_INET,
+                                         socket.SOCK_DGRAM)
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            if hasattr(socket, "SO_REUSEPORT"):
+                try:
+                    sock.setsockopt(socket.SOL_SOCKET,
+                                    socket.SO_REUSEPORT, 1)
+                except OSError:
+                    pass
+            sock.bind(("0.0.0.0", self.lan_port))
+            sock.settimeout(1.0)
+        except OSError:
+            return
+        seen: dict[str, list[float]] = {}
+        while not self._stop.is_set() and self.config["enabled"]:
+            try:
+                data, addr = sock.recvfrom(65536)
+            except (socket.timeout, TimeoutError):
+                continue
+            except OSError:
+                break
+            now = time.monotonic()
+            bucket = [t for t in seen.get(addr[0], [])
+                      if now - t < 60]
+            if len(bucket) >= 30:
+                continue
+            bucket.append(now)
+            seen[addr[0]] = bucket
+            try:
+                message = json.loads(data.decode("utf-8"))
+            except (ValueError, UnicodeDecodeError):
+                continue
+            if not isinstance(message, dict) or \
+                    message.get("format") != "cypheraudio-lan/1":
+                continue
+            announcement = message.get("announcement")
+            if isinstance(announcement, dict) and \
+                    announcement.get("public_key") == self.public_key:
+                continue
+            self.ingest_announcement(
+                announcement, source="lan", allow_private=True,
+                source_ip=addr[0])
+            if message.get("type") == "query":
+                reply = json.dumps({
+                    "format": "cypheraudio-lan/1", "type": "announce",
+                    "announcement": self.my_announcement(),
+                }).encode("utf-8")
+                try:
+                    sock.sendto(reply, addr)
+                except OSError:
+                    pass
+        sock.close()
+
+    # -- sync round (gossip with several peers, round-robin) ---------------
+
+    def _relay_get_json(self, relay: str, public_key: str, path: str,
+                        cap: int):
+        body = _http_get(relay, f"/relay/fetch/{public_key}{path}",
+                         cap=cap, timeout=35)
+        return json.loads(body.decode("utf-8"))
+
+    def _sync_peer(self, record: dict) -> int:
+        """Sync catalogs/announcements with one peer; new-work count.
+
+        Direct when the peer is dialable; through its meeting-point
+        relay when it is not (carrier NAT) -- the catalogs and
+        announcements are signed either way.
+        """
+        address = record.get("address") or ""
+        announcement = record.get("announcement") or {}
+        relay = announcement.get("relay") or ""
+        if not self._relay_usable(relay):
+            relay = ""
+        public_key = record.get("public_key") or ""
+        if address:
+            if not address_allowed(
+                    address,
+                    allow_private=bool(record.get("allow_private")),
+                    resolve=True):
+                raise NetworkError("endereço recusado pela política")
+
+            def fetch(path, cap, timeout=8):
+                return _http_get_json(address, path, cap=cap,
+                                      timeout=timeout)
+        elif relay and public_key:
+            def fetch(path, cap, timeout=8):
+                return self._relay_get_json(relay, public_key, path,
+                                            cap)
+        else:
+            return 0
+        new_works = 0
+        fresh = fetch("/vox/announcement", 65536)
+        self.ingest_announcement(
+            fresh, source=record.get("source") or "gossip",
+            allow_private=bool(record.get("allow_private")))
+        catalog = fetch("/vox/catalog", MAX_CATALOG_BYTES)
+        new_works += self.ingest_catalog(catalog, source="peer")
+        bundle = fetch("/vox/catalogs", 4 * 1024 * 1024, timeout=10)
+        for item in (bundle.get("catalogs") or [])[:40]:
+            new_works += self.ingest_catalog(item, source="gossip")
+        peers = fetch("/vox/peers", 1024 * 1024)
+        for item in (peers.get("announcements") or [])[:100]:
+            self.ingest_announcement(item, source="gossip")
+        return new_works
+
+    def sync_now(self) -> dict:
+        """One mesh round: discovery + gossip with several peers.
+
+        Bounded fan-out (``PEERS_PER_ROUND``), least-recently-synced
+        first, so over successive rounds the catalog converges with
+        the whole reachable mesh without all-to-all traffic.
+        """
+        if not self.config["enabled"]:
+            return {"enabled": False, "peers": 0, "new_works": 0}
+        if not self._sync_lock.acquire(blocking=False):
+            return {"running": True, "peers": 0, "new_works": 0}
+        try:
+            self.ensure_identity()
+            self._lan_query()
+            self._discover_meeting_points()
+            self._discover_dht()
+            with self._lock:
+                candidates = [r for r in self.peers.values()
+                              if r.get("address")
+                              or (r.get("announcement") or {}).get(
+                                  "relay")]
+                candidates.sort(key=lambda r: (
+                    r.get("source") != "manual",
+                    r.get("last_sync") or 0))
+                selected = candidates[:PEERS_PER_ROUND]
+                keys = {id(record): key
+                        for key, record in self.peers.items()}
+            synced = 0
+            new_works = 0
+            for record in selected:
+                if self._stop.is_set() or not self.config["enabled"]:
+                    break
+                try:
+                    new_works += self._sync_peer(record)
+                    synced += 1
+                    with self._lock:
+                        current = self.peers.get(keys.get(id(record)))
+                        if current is not None:
+                            current["last_sync"] = _now()
+                            current["last_ok"] = _now()
+                            current["failures"] = 0
+                except Exception:
+                    with self._lock:
+                        current = self.peers.get(keys.get(id(record)))
+                        if current is not None:
+                            current["last_sync"] = _now()
+                            current["failures"] = \
+                                int(current.get("failures") or 0) + 1
+                with self._lock:
+                    self._save_peers()
+            auto = self._auto_download_followed()
+            with self._lock:
+                self.last_sync_at = _now()
+                self.new_works_last_sync = new_works
+                self.last_error = None
+                self._save_state()
+            return {"enabled": True, "peers": synced,
+                    "new_works": new_works, "auto_downloaded": auto}
+        finally:
+            self._sync_lock.release()
+
+    def sync_async(self) -> None:
+        threading.Thread(target=self._sync_guarded, daemon=True,
+                         name="vox-sync").start()
+
+    def _sync_guarded(self) -> None:
+        try:
+            self.sync_now()
+        except Exception as exc:  # surfaced in status, never silent
+            self.last_error = f"A sincronização falhou: {exc}"
+
+    def _auto_download_followed(self) -> int:
+        """Audio for followed curators only, byte-capped per round."""
+        budget = AUTO_DOWNLOAD_BYTES_PER_ROUND
+        downloaded = 0
+        for work in self.network_works():
+            if budget <= 0 or self._stop.is_set() or \
+                    not self.config["enabled"]:
+                break
+            if work["trust"] != "followed" or work["local"]:
+                continue
+            if work["total_size_bytes"] > budget:
+                continue
+            try:
+                self.download_work(work["work_id"])
+                budget -= work["total_size_bytes"]
+                downloaded += 1
+            except NetworkError:
+                continue
+        return downloaded
+
+    # -- works listing -------------------------------------------------------
+
+    def network_works(self) -> list[dict]:
+        """Catalog view: own + followed + deferred-new works."""
+        blocked_works = set(self.config["blocked_works"])
+        pinned = set(self.config["pinned"])
+        works: dict[str, dict] = {}
+        own_manifests = {}
+        for work_id in self.own_work_ids:
+            manifest = self._manifest_of(work_id)
+            if manifest:
+                own_manifests[work_id] = manifest
+        for work_id, manifest in own_manifests.items():
+            works[work_id] = {
+                "work_id": work_id, "title": manifest.title,
+                "author": manifest.author, "language": manifest.language,
+                "license": manifest.license,
+                "total_size_bytes": manifest.total_size_bytes,
+                "chapter_count": len(manifest.chapters),
+                "curator": self.public_key or "",
+                "curator_name": self.curator_name(), "trust": "own",
+                "local": self.work_complete(work_id),
+                "pinned": work_id in pinned or True,
+                "first_seen": self.first_seen.get(work_id),
+            }
+        for public_key, raw in self.catalogs.items():
+            trust = self.curator_trust(public_key)
+            if trust == "blocked":
+                continue
+            try:
+                catalog = SignedCatalog.from_dict(raw)
+            except (ValueError, TypeError):
+                continue
+            for entry in catalog.entries[:500]:
+                if entry.work_id in blocked_works:
+                    continue
+                if entry.work_id in works:
+                    continue
+                works[entry.work_id] = {
+                    "work_id": entry.work_id, "title": entry.title,
+                    "author": entry.author, "language": entry.language,
+                    "license": entry.license,
+                    "total_size_bytes": entry.total_size_bytes,
+                    "chapter_count": entry.chapter_count,
+                    "curator": public_key,
+                    "curator_name": catalog.curator_name,
+                    "trust": trust,
+                    "local": self.work_complete(entry.work_id),
+                    "pinned": entry.work_id in pinned,
+                    "first_seen": self.first_seen.get(entry.work_id),
+                }
+        # Downloaded works whose catalog aged out stay visible/local.
+        for work_id in list(self.downloaded_at):
+            if work_id in works or work_id in blocked_works:
+                continue
+            manifest = self._manifest_of(work_id)
+            if manifest:
+                works[work_id] = {
+                    "work_id": work_id, "title": manifest.title,
+                    "author": manifest.author,
+                    "language": manifest.language,
+                    "license": manifest.license,
+                    "total_size_bytes": manifest.total_size_bytes,
+                    "chapter_count": len(manifest.chapters),
+                    "curator": "", "curator_name": "",
+                    "trust": "followed",
+                    "local": self.work_complete(work_id),
+                    "pinned": work_id in pinned,
+                    "first_seen": self.first_seen.get(work_id),
+                }
+        order = {"own": 0, "followed": 1, "new": 2}
+        return sorted(works.values(),
+                      key=lambda w: (order.get(w["trust"], 3),
+                                     w["author"].casefold(),
+                                     w["title"].casefold()))
+
+    # -- download: verified, resumable, multi-peer, relay fallback ---------
+
+    def _peer_addresses_for(self, work_id: str) -> list[dict]:
+        """Peer records to try for a work: curator first, then mesh."""
+        curator = ""
+        for public_key, raw in self.catalogs.items():
+            entries = raw.get("entries") or []
+            if any(isinstance(e, dict) and e.get("work_id") == work_id
+                   for e in entries):
+                curator = public_key
+                break
+        records = [r for r in self.peers.values() if r.get("address")]
+        records.sort(key=lambda r: (
+            r.get("public_key") != curator,
+            -(r.get("last_ok") or 0)))
+        return records
+
+    def _relay_targets_for(self, work_id: str) -> list[tuple[str, str]]:
+        """(relay, public_key) pairs that might carry this work."""
+        targets: list[tuple[str, str]] = []
+        curator = ""
+        for public_key, raw in self.catalogs.items():
+            entries = raw.get("entries") or []
+            if any(isinstance(e, dict) and e.get("work_id") == work_id
+                   for e in entries):
+                curator = public_key
+                break
+        records = list(self.peers.values())
+        records.sort(key=lambda r: r.get("public_key") != curator)
+        for record in records:
+            announcement = record.get("announcement") or {}
+            relay = announcement.get("relay") or ""
+            public_key = record.get("public_key") or ""
+            if relay and self._relay_usable(relay) and public_key and \
+                    (relay, public_key) not in targets:
+                targets.append((relay, public_key))
+        return targets
+
+    def _fetch_manifest_anywhere(self, work_id: str) -> WorkManifest:
+        local = self._manifest_of(work_id)
+        if local is not None:
+            return local
+        for record in self._peer_addresses_for(work_id):
+            address = record["address"]
+            if not address_allowed(
+                    address,
+                    allow_private=bool(record.get("allow_private")),
+                    resolve=True):
+                continue
+            try:
+                raw = fetch_manifest(address, work_id,
+                                     timeout=FETCH_TIMEOUT)
+                manifest = WorkManifest.from_dict(raw)
+                if manifest.work_id == work_id:
+                    self.store.put_manifest(work_id, manifest.to_dict())
+                    return manifest
+            except Exception:
+                continue
+        for relay, public_key in self._relay_targets_for(work_id):
+            try:
+                body = _http_get(
+                    relay, f"/relay/fetch/{public_key}"
+                           f"/manifests/{work_id}",
+                    cap=1024 * 1024, timeout=35)
+                raw = json.loads(body.decode("utf-8"))
+                manifest = WorkManifest.from_dict(raw)
+                if manifest.work_id == work_id:
+                    self.store.put_manifest(work_id, manifest.to_dict())
+                    return manifest
+            except Exception:
+                continue
+        raise NetworkError(
+            "Nenhum aparelho ligado está servindo esta obra agora. "
+            "O catálogo dela já chegou até você; o áudio baixa quando "
+            "alguém que o guarda estiver online. Tente de novo mais "
+            "tarde ou peça para a pessoa ligar o VOX dela.")
+
+    def _fetch_chunk_anywhere(self, chunk_hash: str, work_id: str,
+                              records: list[dict]) -> bytes:
+        for record in records:
+            address = record["address"]
+            if not address_allowed(
+                    address,
+                    allow_private=bool(record.get("allow_private")),
+                    resolve=True):
+                continue
+            try:
+                return fetch_chunk(address, chunk_hash,
+                                   timeout=FETCH_TIMEOUT)
+            except Exception:
+                continue
+        for relay, public_key in self._relay_targets_for(work_id):
+            try:
+                body = _http_get(
+                    relay, f"/relay/fetch/{public_key}"
+                           f"/chunks/{chunk_hash}",
+                    cap=4 * 1024 * 1024, timeout=35)
+                if hashlib.sha256(body).hexdigest() == chunk_hash:
+                    return body
+            except Exception:
+                continue
+        raise NetworkError(
+            "Nenhum aparelho ligado está servindo esta obra agora. "
+            "O que já baixou ficou guardado e a próxima tentativa "
+            "continua de onde parou.")
+
+    def download_work(self, work_id: str) -> dict:
+        """Download (or resume) a work, verifying every chunk.
+
+        Chunks already held are skipped, so an interrupted download
+        resumes; each missing chunk is tried against several peers
+        in turn and then through a meeting-point relay, so the
+        origin switching off mid-download is survivable whenever
+        another holder is online.
+        """
+        if not _HEX64.match(work_id or ""):
+            raise NetworkError("Obra inválida.")
+        if work_id in self.config["blocked_works"]:
+            raise NetworkError("Esta obra está bloqueada por você.")
+        manifest = self._fetch_manifest_anywhere(work_id)
+        if manifest.total_size_bytes > MAX_WORK_BYTES:
+            raise NetworkError("Esta obra é grande demais para baixar.")
+        self._prune_unpinned(needed=manifest.total_size_bytes)
+        if self.store.stored_bytes() + manifest.total_size_bytes > \
+                MAX_STORE_BYTES and not self.work_complete(work_id):
+            raise NetworkError(
+                "Não há espaço reservado para esta obra na prateleira "
+                "da rede. Remova obras baixadas que você não quer "
+                "guardar e tente de novo.")
+        wanted = list(dict.fromkeys(
+            chunk for chapter in manifest.chapters
+            for chunk in chapter.chunk_hashes))
+        records = self._peer_addresses_for(work_id)
+        done = sum(1 for chunk in wanted if self.store.has_chunk(chunk))
+        with self._lock:
+            self._downloads[work_id] = {
+                "done": done, "total": len(wanted), "error": None,
+                "finished": False}
+        try:
+            for chunk_hash in wanted:
+                if self.store.has_chunk(chunk_hash):
+                    try:
+                        if self.store.get_chunk(chunk_hash) is not None:
+                            continue
+                    except ValueError:
+                        pass  # corrupted local copy: refetch replaces
+                data = self._fetch_chunk_anywhere(
+                    chunk_hash, work_id, records)
+                self.store.put_chunk(chunk_hash, data)
+                done += 1
+                with self._lock:
+                    self._downloads[work_id]["done"] = done
+            # Transcripts ride as chunks too, when declared.
+            for chapter in manifest.chapters:
+                if chapter.transcript_hash and \
+                        not self.store.has_chunk(chapter.transcript_hash):
+                    try:
+                        data = self._fetch_chunk_anywhere(
+                            chapter.transcript_hash, work_id, records)
+                        self.store.put_chunk(chapter.transcript_hash,
+                                             data)
+                    except NetworkError:
+                        pass
+        except NetworkError as exc:
+            with self._lock:
+                self._downloads[work_id]["error"] = str(exc)
+            raise
+        self.materialize(work_id)
+        with self._lock:
+            self.downloaded_at[work_id] = _now()
+            pins = set(self.config["pinned"])
+            pins.add(work_id)
+            self.config["pinned"] = sorted(pins)
+            self._downloads[work_id]["finished"] = True
+            self._save_config()
+            self._save_state()
+        return {"work_id": work_id, "chunks": len(wanted),
+                "title": manifest.title}
+
+    def download_async(self, work_id: str) -> None:
+        def run():
+            try:
+                self.download_work(work_id)
+            except NetworkError as exc:
+                self.last_error = str(exc)
+        threading.Thread(target=run, daemon=True,
+                         name="vox-download").start()
+
+    def _prune_unpinned(self, needed: int) -> None:
+        if self.store.stored_bytes() + needed <= MAX_STORE_BYTES:
+            return
+        pinned = set(self.config["pinned"])
+        candidates = sorted(
+            ((ts, work_id) for work_id, ts in self.downloaded_at.items()
+             if work_id not in pinned
+             and work_id not in self.own_work_ids))
+        for _ts, work_id in candidates:
+            if self.store.stored_bytes() + needed <= MAX_STORE_BYTES:
+                break
+            self.remove_work(work_id)
+
+    # -- materialize for the player -------------------------------------------
+
+    @staticmethod
+    def _sniff_extension(data: bytes) -> str:
+        if data[:4] == b"OggS":
+            return ".ogg"
+        if data[:4] == b"RIFF":
+            return ".wav"
+        if data[:4] == b"fLaC":
+            return ".flac"
+        if data[:3] == b"ID3" or data[:2] in (b"\xff\xfb", b"\xff\xf3",
+                                              b"\xff\xf2"):
+            return ".mp3"
+        if len(data) > 8 and data[4:8] == b"ftyp":
+            return ".m4a"
+        return ".audio"
+
+    def materialize(self, work_id: str) -> list[Path]:
+        """Write chapter audio files from verified chunks."""
+        manifest = self._manifest_of(work_id)
+        if manifest is None:
+            raise NetworkError("Obra desconhecida neste aparelho.")
+        out_dir = self.audio_dir / work_id
+        out_dir.mkdir(parents=True, exist_ok=True)
+        paths: list[Path] = []
+        for index, chapter in enumerate(manifest.chapters):
+            existing = sorted(out_dir.glob(f"{index}.*"))
+            if existing and existing[0].stat().st_size == \
+                    chapter.size_bytes:
+                paths.append(existing[0])
+                continue
+            parts: list[bytes] = []
+            for chunk_hash in chapter.chunk_hashes:
+                data = self.store.get_chunk(chunk_hash)
+                if data is None:
+                    raise NetworkError(
+                        "Esta obra ainda não baixou por completo.")
+                parts.append(data)
+            blob = b"".join(parts)
+            if len(blob) != chapter.size_bytes:
+                raise NetworkError(
+                    "O áudio baixado não confere com o tamanho "
+                    "anunciado; ele foi recusado.")
+            extension = self._sniff_extension(blob[:16])
+            path = out_dir / f"{index}{extension}"
+            tmp = out_dir / f".{index}.tmp"
+            tmp.write_bytes(blob)
+            os.replace(tmp, path)
+            paths.append(path)
+        return paths
+
+    def chapter_file(self, work_id: str, index: int) -> Path | None:
+        if not _HEX64.match(work_id or "") or index < 0 or index > 10000:
+            return None
+        try:
+            paths = self.materialize(work_id)
+        except (NetworkError, ValueError, OSError):
+            return None
+        if index >= len(paths):
+            return None
+        return paths[index]
+
+    # -- serving the shelf (rate/concurrency/bandwidth capped) --------------
+
+    def _rate_ok(self, source_ip: str) -> bool:
+        now = time.monotonic()
+        with self._lock:
+            bucket = [t for t in self._rate.get(source_ip, [])
+                      if now - t < 60]
+            if len(bucket) >= SERVE_RATE_PER_MINUTE:
+                self._rate[source_ip] = bucket
+                return False
+            bucket.append(now)
+            self._rate[source_ip] = bucket
+            if len(self._rate) > 10000:
+                self._rate = {source_ip: bucket}
+            return True
+
+    def _pace(self, byte_count: int) -> None:
+        """Aggregate upload pacing: a shelf must not saturate the
+        home link or cook a cheap machine."""
+        with self._bandwidth_lock:
+            now = time.monotonic()
+            start = max(now, self._bandwidth_next)
+            self._bandwidth_next = start + \
+                byte_count / SERVE_BYTES_PER_SECOND
+            delay = start - now
+        if delay > 0:
+            time.sleep(min(delay, 10.0))
+
+    def serve_bytes(self, path: str) -> tuple[int, bytes, str]:
+        """Answer one peer request path from the shelf.
+
+        Shared by the direct HTTP server and the relay client, so a
+        relayed fetch gets exactly the same bytes (and the requester
+        verifies hashes/signatures either way). No uploads, no
+        directory listing, no local paths in any answer.
+        """
+        if path == "/health":
+            body = {"status": "ok",
+                    "chunks": len(self.store.chunk_hashes()),
+                    "manifests": len(self.store.manifest_ids())}
+            return 200, canonical_json(body), "application/json"
+        if path == "/vox/announcement":
+            return 200, canonical_json(self.my_announcement()), \
+                "application/json"
+        if path == "/vox/catalog":
+            return 200, canonical_json(
+                self.my_catalog().to_dict()), "application/json"
+        if path == "/vox/catalogs":
+            return 200, canonical_json(self.catalogs_payload()), \
+                "application/json"
+        if path == "/vox/peers":
+            return 200, canonical_json(self.peers_payload()), \
+                "application/json"
+        if path.startswith("/chunks/"):
+            chunk_hash = path[len("/chunks/"):]
+            if not _HEX64.match(chunk_hash):
+                return 404, b'{"error":"not found"}', "application/json"
+            try:
+                data = self.store.get_chunk(chunk_hash)
+            except (ValueError, OSError):
+                return 500, b'{"error":"corrupted"}', "application/json"
+            if data is None:
+                return 404, b'{"error":"not found"}', "application/json"
+            return 200, data, "application/octet-stream"
+        if path.startswith("/manifests/"):
+            work_id = path[len("/manifests/"):]
+            if not _HEX64.match(work_id):
+                return 404, b'{"error":"not found"}', "application/json"
+            try:
+                manifest = self.store.get_manifest(work_id)
+            except (ValueError, OSError):
+                return 500, b'{"error":"corrupted"}', "application/json"
+            if manifest is None:
+                return 404, b'{"error":"not found"}', "application/json"
+            return 200, canonical_json(manifest), "application/json"
+        if path.startswith("/vox/have/"):
+            work_id = path[len("/vox/have/"):]
+            have = bool(_HEX64.match(work_id)) and \
+                self._manifest_of(work_id) is not None
+            complete = have and self.work_complete(work_id)
+            return 200, canonical_json(
+                {"have": have, "complete": complete}), \
+                "application/json"
+        return 404, b'{"error":"not found"}', "application/json"
+
+    def make_node_server(self):
+        import http.server
+        service = self
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            server_version = "CypherAudioNode"
+            sys_version = ""
+            protocol_version = "HTTP/1.1"
+            timeout = 10
+
+            def version_string(self):
+                return "CypherAudioNode"
+
+            def log_message(self, format, *args):  # noqa: A002
+                pass
+
+            def _answer(self, head_only=False):
+                if not service.config["enabled"]:
+                    body = b'{"error":"network off"}'
+                    self._send(503, body, "application/json", head_only)
+                    return
+                if not service._rate_ok(self.client_address[0]):
+                    self._send(429, b'{"error":"too many requests"}',
+                               "application/json", head_only)
+                    return
+                if not service._serve_semaphore.acquire(
+                        blocking=False):
+                    self._send(503, b'{"error":"busy"}',
+                               "application/json", head_only)
+                    return
+                try:
+                    path = urllib.parse.urlsplit(self.path).path
+                    status, body, content_type = \
+                        service.serve_bytes(path)
+                    if status == 200 and len(body) > 65536:
+                        service._pace(len(body))
+                    self._send(status, body, content_type, head_only)
+                except (OSError, ValueError):
+                    pass
+                finally:
+                    service._serve_semaphore.release()
+
+            def _send(self, status, body, content_type, head_only):
+                self.send_response(status)
+                self.send_header("Content-Type", content_type)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                if body and not head_only:
+                    self.wfile.write(body)
+
+            def do_GET(self):
+                self._answer()
+
+            def do_HEAD(self):
+                self._answer(head_only=True)
+
+            def _refuse(self):
+                # The shelf is read-only for peers: no uploads, so a
+                # hostile peer cannot fill this disk.
+                self.close_connection = True
+                self._send(405, b'{"error":"method not allowed"}',
+                           "application/json", False)
+
+            do_POST = _refuse
+            do_PUT = _refuse
+            do_DELETE = _refuse
+            do_PATCH = _refuse
+
+        class Server(http.server.ThreadingHTTPServer):
+            daemon_threads = True
+
+            def handle_error(self, request, client_address):
+                pass
+
+        last_error: OSError | None = None
+        ports = [self.node_port] + [self.node_port + offset
+                                    for offset in range(1, 10)] \
+            if self.node_port else [0]
+        for port in ports:
+            try:
+                return Server(("0.0.0.0", port), Handler)
+            except OSError as exc:
+                last_error = exc
+                continue
+        raise NetworkError(
+            "Não consegui abrir a porta da rede "
+            f"({self.node_port}). Outro programa pode estar usando "
+            "as portas vizinhas; feche-o e tente de novo.") \
+            from last_error
+
+    # -- relay client (meeting point carries fetches for NATted nodes) ------
+
+    def _relay_loop(self, point: str) -> None:
+        identity = self.ensure_identity()
+        private_hex = identity["private_key"]
+        public_key = identity["public_key"]
+        while not self._stop.is_set() and self.config["enabled"]:
+            try:
+                _http_post_json(point, "/announce", {
+                    "announcement": self.my_announcement(
+                        relay=point, public_only=True)},
+                    timeout=8)
+                ts = _now()
+                signature = sign(
+                    private_hex,
+                    f"vox-relay-poll:{public_key}:{ts}".encode())
+                query = urllib.parse.urlencode({
+                    "public_key": public_key, "ts": ts,
+                    "signature": signature})
+                data = _http_get_json(
+                    point, f"/relay/poll?{query}", cap=262144,
+                    timeout=35)
+                for request in (data.get("requests") or [])[:32]:
+                    path = request.get("path") or ""
+                    request_id = request.get("id") or ""
+                    if not isinstance(path, str) or \
+                            not isinstance(request_id, str):
+                        continue
+                    status, body, _type = self.serve_bytes(path)
+                    if len(body) > 4 * 1024 * 1024:
+                        status, body = 413, b'{"error":"too large"}'
+                    ts = _now()
+                    digest = hashlib.sha256(body).hexdigest()
+                    signature = sign(
+                        private_hex,
+                        f"vox-relay-respond:{request_id}:{digest}:{ts}"
+                        .encode())
+                    _http_post_json(point, "/relay/respond", {
+                        "public_key": public_key, "id": request_id,
+                        "status": status,
+                        "body_b64": base64.b64encode(body).decode(),
+                        "ts": ts, "signature": signature,
+                    }, timeout=15)
+            except Exception:
+                self._stop.wait(10)
+
+    # -- lifecycle -------------------------------------------------------------
+
+    def set_enabled(self, enabled: bool) -> dict:
+        """The opt-in switch. Persisted; off stops announce/serve/sync."""
+        with self._lock:
+            self.config["enabled"] = bool(enabled)
+            self._save_config()
+        if enabled:
+            self.ensure_identity()
+            self._start_runtime()
+            self.sync_async()
+        else:
+            self._stop_runtime()
+        return self.status()
+
+    def start_if_enabled(self) -> None:
+        """App start: resume only a choice the user already made."""
+        if self.config["enabled"]:
+            self.ensure_identity()
+            self._start_runtime()
+            self.sync_async()
+
+    def _start_runtime(self) -> None:
+        with self._lock:
+            if self._server is not None:
+                return
+            self._stop.clear()
+            self._server = self.make_node_server()
+            server = self._server
+        thread = threading.Thread(target=server.serve_forever,
+                                  daemon=True, name="vox-node")
+        thread.start()
+        self._threads.append(thread)
+        if self.enable_lan:
+            lan = threading.Thread(target=self._lan_loop, daemon=True,
+                                   name="vox-lan")
+            lan.start()
+            self._threads.append(lan)
+        periodic = threading.Thread(target=self._periodic_loop,
+                                    daemon=True, name="vox-periodic")
+        periodic.start()
+        self._threads.append(periodic)
+        for point in list(self.config["meeting_points"]):
+            relay = threading.Thread(target=self._relay_loop,
+                                     args=(point,), daemon=True,
+                                     name="vox-relay")
+            relay.start()
+            self._threads.append(relay)
+        if self.seed_starter and not self._seeding:
+            self._seeding = True
+
+            def seed():
+                try:
+                    self.seed_starter_shelf()
+                finally:
+                    self._seeding = False
+            threading.Thread(target=seed, daemon=True,
+                             name="vox-seed").start()
+        if self.enable_upnp:
+            def map_port():
+                address = upnp_map_port(self.actual_node_port())
+                if address:
+                    self._public_address = address
+            threading.Thread(target=map_port, daemon=True,
+                             name="vox-upnp").start()
+
+    def _periodic_loop(self) -> None:
+        while not self._stop.wait(self.sync_interval):
+            if not self.config["enabled"]:
+                return
+            self._sync_guarded()
+
+    def _stop_runtime(self) -> None:
+        self._stop.set()
+        with self._lock:
+            server, self._server = self._server, None
+        if server is not None:
+            server.shutdown()
+            server.server_close()
+
+    def stop(self) -> None:
+        """App closing: stop runtime, keep the persisted choice."""
+        self._stop_runtime()
+
+    # -- status for the interface ----------------------------------------------
+
+    def status(self) -> dict:
+        enabled = bool(self.config["enabled"])
+        works = self.network_works()
+        curators: dict[str, dict] = {}
+        for work in works:
+            key = work["curator"]
+            if not key:
+                continue
+            entry = curators.setdefault(key, {
+                "public_key": key, "name": work["curator_name"],
+                "trust": work["trust"], "works": 0})
+            entry["works"] += 1
+        fresh_after = _now() - max(2 * self.sync_interval, 900)
+        peers_online = sum(
+            1 for record in self.peers.values()
+            if (record.get("last_ok") or 0) >= fresh_after
+            or ((record.get("announcement") or {}).get("expires_at")
+                or 0) > _now())
+        return {
+            "enabled": enabled,
+            "connected": enabled and self._server is not None,
+            "seeding": self._seeding,
+            "peers_online": peers_online,
+            "peers_known": len(self.peers),
+            "last_sync_at": self.last_sync_at,
+            "new_works_last_sync": self.new_works_last_sync,
+            "own_works": len(self.own_work_ids),
+            "network_works_count": sum(
+                1 for w in works if w["trust"] != "own"),
+            "my_addresses": self.my_addresses() if enabled else [],
+            "public_key": self.public_key,
+            "curator_name": self.curator_name(),
+            "manual_peers": list(self.config["manual_peers"]),
+            "meeting_points": list(self.config["meeting_points"]),
+            "works": works,
+            "curators": sorted(curators.values(),
+                               key=lambda c: c["name"].casefold()),
+            "downloads": dict(self._downloads),
+            "last_error": self.last_error,
+            "sync_interval_seconds": self.sync_interval,
+            "peers_per_round": PEERS_PER_ROUND,
+        }
+
+
+# ---------------------------------------------------------------------------
+# local API for the installed app's interface (loopback only)
+# ---------------------------------------------------------------------------
+
+_AUDIO_TYPES = {
+    ".ogg": "audio/ogg", ".mp3": "audio/mpeg", ".wav": "audio/wav",
+    ".flac": "audio/flac", ".m4a": "audio/mp4",
+    ".audio": "application/octet-stream",
+}
+_RANGE_RE = re.compile(r"^bytes=(\d*)-(\d*)$")
+
+
+def _api_send(handler, status: int, payload: object) -> None:
+    body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+    handler.send_response(status)
+    handler.send_header("Content-Type", "application/json; charset=utf-8")
+    handler.send_header("Content-Length", str(len(body)))
+    handler.send_header("Cache-Control", "no-store")
+    handler.end_headers()
+    handler.wfile.write(body)
+
+
+def _api_read_json(handler, cap: int = 4 * 1024 * 1024) -> dict:
+    length = int(handler.headers.get("Content-Length") or 0)
+    if length <= 0 or length > cap:
+        raise NetworkError("Pedido inválido.")
+    raw = handler.rfile.read(length)
+    data = json.loads(raw.decode("utf-8"))
+    if not isinstance(data, dict):
+        raise NetworkError("Pedido inválido.")
+    return data
+
+
+def handle_local_api(service: NetworkService, handler) -> bool:
+    """Serve ``/api/rede/*`` on the loopback player server.
+
+    Returns True when the path was an API path. Mutations require the
+    ``X-VOX`` header (a cross-site form cannot set it, so a random
+    website in the user's browser cannot switch the network on) and
+    a loopback Host. Errors are Portuguese and actionable.
+    """
+    parsed = urllib.parse.urlsplit(handler.path)
+    path = parsed.path
+    if not path.startswith("/api/rede/"):
+        return False
+    host = (handler.headers.get("Host") or "").split(":")[0].lower()
+    if host not in ("127.0.0.1", "localhost", "[::1]", "::1"):
+        _api_send(handler, 403, {"erro": "Acesso recusado."})
+        return True
+    try:
+        if handler.command == "GET" and path == "/api/rede/status":
+            _api_send(handler, 200, service.status())
+            return True
+        if handler.command == "GET" and \
+                path == "/api/rede/exportar-diretorio":
+            body = json.dumps(service.export_directory(),
+                              ensure_ascii=False, indent=1).encode()
+            handler.send_response(200)
+            handler.send_header("Content-Type", "application/json")
+            handler.send_header(
+                "Content-Disposition",
+                'attachment; filename="vox-diretorio.json"')
+            handler.send_header("Content-Length", str(len(body)))
+            handler.end_headers()
+            handler.wfile.write(body)
+            return True
+        if handler.command == "GET" and \
+                path.startswith("/api/rede/audio/"):
+            parts = path.split("/")
+            if len(parts) != 6:
+                _api_send(handler, 404, {"erro": "Obra não encontrada."})
+                return True
+            work_id, index_text = parts[4], parts[5]
+            try:
+                index = int(index_text)
+            except ValueError:
+                _api_send(handler, 404, {"erro": "Capítulo inválido."})
+                return True
+            audio_path = service.chapter_file(work_id, index)
+            if audio_path is None:
+                _api_send(handler, 404, {
+                    "erro": "Esta obra ainda não está neste aparelho. "
+                            "Baixe-a da rede primeiro."})
+                return True
+            _serve_audio_file(handler, audio_path)
+            return True
+        if handler.command != "POST":
+            _api_send(handler, 405, {"erro": "Método não permitido."})
+            return True
+        if handler.headers.get("X-VOX") != "1":
+            _api_send(handler, 403, {"erro": "Acesso recusado."})
+            return True
+        if path == "/api/rede/adicionar-audio":
+            query = urllib.parse.parse_qs(parsed.query)
+            title = (query.get("titulo") or [""])[0][:500]
+            author = (query.get("autor") or [""])[0][:500]
+            license_text = (query.get("licenca") or [""])[0][:500]
+            language = (query.get("idioma") or ["pt-BR"])[0][:50]
+            length = int(handler.headers.get("Content-Length") or 0)
+            if length <= 0 or length > MAX_UPLOAD_BYTES:
+                raise NetworkError(
+                    "O arquivo de áudio é grande demais ou está vazio.")
+            tmp = service.root / f".upload-{os.getpid()}-" \
+                f"{threading.get_ident()}.tmp"
+            remaining = length
+            with tmp.open("wb") as handle:
+                while remaining > 0:
+                    piece = handler.rfile.read(min(remaining, 262144))
+                    if not piece:
+                        break
+                    handle.write(piece)
+                    remaining -= len(piece)
+            try:
+                if remaining > 0:
+                    raise NetworkError(
+                        "O envio do áudio foi interrompido; tente "
+                        "de novo.")
+                work_id = service.add_audio(
+                    tmp, title=title, author=author,
+                    license_text=license_text, language=language)
+            finally:
+                tmp.unlink(missing_ok=True)
+            _api_send(handler, 200, {"ok": True, "work_id": work_id,
+                                     "status": service.status()})
+            return True
+        data = _api_read_json(handler)
+        if path == "/api/rede/ligar":
+            status = service.set_enabled(data.get("ligado") is True)
+            _api_send(handler, 200, {"ok": True, "status": status})
+        elif path == "/api/rede/sincronizar":
+            if not service.config["enabled"]:
+                raise NetworkError(
+                    "A rede está desligada. Ligue “Conectar à rede” "
+                    "para sincronizar.")
+            service.sync_async()
+            _api_send(handler, 200, {"ok": True,
+                                     "status": service.status()})
+        elif path == "/api/rede/par":
+            service.add_manual_peer(str(data.get("endereco") or ""))
+            if service.config["enabled"]:
+                service.sync_async()
+            _api_send(handler, 200, {"ok": True,
+                                     "status": service.status()})
+        elif path == "/api/rede/ponto-encontro":
+            service.add_meeting_point(str(data.get("endereco") or ""))
+            if service.config["enabled"]:
+                service.sync_async()
+            _api_send(handler, 200, {"ok": True,
+                                     "status": service.status()})
+        elif path == "/api/rede/diretorio":
+            result = service.import_directory(
+                str(data.get("texto") or ""))
+            if service.config["enabled"]:
+                service.sync_async()
+            _api_send(handler, 200, {"ok": True, "result": result,
+                                     "status": service.status()})
+        elif path == "/api/rede/curador":
+            service.set_curator_trust(
+                str(data.get("public_key") or ""),
+                str(data.get("acao") or ""))
+            _api_send(handler, 200, {"ok": True,
+                                     "status": service.status()})
+        elif path == "/api/rede/baixar":
+            work_id = str(data.get("work_id") or "")
+            if not service.config["enabled"] and \
+                    not service.work_complete(work_id):
+                raise NetworkError(
+                    "A rede está desligada. Ligue “Conectar à rede” "
+                    "para baixar esta obra.")
+            service.download_async(work_id)
+            _api_send(handler, 200, {"ok": True,
+                                     "status": service.status()})
+        elif path == "/api/rede/fixar":
+            service.set_pinned(str(data.get("work_id") or ""),
+                               data.get("fixado") is True)
+            _api_send(handler, 200, {"ok": True,
+                                     "status": service.status()})
+        elif path == "/api/rede/bloquear-obra":
+            service.block_work(str(data.get("work_id") or ""))
+            _api_send(handler, 200, {"ok": True,
+                                     "status": service.status()})
+        elif path == "/api/rede/remover":
+            service.remove_work(str(data.get("work_id") or ""))
+            _api_send(handler, 200, {"ok": True,
+                                     "status": service.status()})
+        else:
+            _api_send(handler, 404, {"erro": "Pedido desconhecido."})
+        return True
+    except NetworkError as exc:
+        _api_send(handler, 400, {"erro": str(exc)})
+        return True
+    except (ValueError, TypeError, OSError) as exc:
+        _api_send(handler, 400, {
+            "erro": f"Não consegui completar isso agora ({exc})."})
+        return True
+
+
+def _serve_audio_file(handler, path: Path) -> None:
+    """Local chapter audio with Range, so seeking works in-player."""
+    size = path.stat().st_size
+    content_type = _AUDIO_TYPES.get(path.suffix.lower(),
+                                    "application/octet-stream")
+    start, end, status = 0, size - 1, 200
+    range_header = handler.headers.get("Range")
+    if range_header:
+        match = _RANGE_RE.match(range_header.strip())
+        if match:
+            start_text, end_text = match.groups()
+            if start_text:
+                start = int(start_text)
+                end = int(end_text) if end_text else size - 1
+            elif end_text:
+                start = max(0, size - int(end_text))
+                end = size - 1
+            if start >= size or end < start:
+                handler.send_response(416)
+                handler.send_header("Content-Range", f"bytes */{size}")
+                handler.send_header("Content-Length", "0")
+                handler.end_headers()
+                return
+            end = min(end, size - 1)
+            status = 206
+    length = end - start + 1
+    handler.send_response(status)
+    handler.send_header("Content-Type", content_type)
+    handler.send_header("Accept-Ranges", "bytes")
+    if status == 206:
+        handler.send_header("Content-Range",
+                            f"bytes {start}-{end}/{size}")
+    handler.send_header("Content-Length", str(length))
+    handler.end_headers()
+    with path.open("rb") as handle:
+        handle.seek(start)
+        remaining = length
+        while remaining > 0:
+            piece = handle.read(min(65536, remaining))
+            if not piece:
+                break
+            handler.wfile.write(piece)
+            remaining -= len(piece)

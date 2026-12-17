@@ -37,6 +37,55 @@
     <div id="shelf"></div>
   </section>
 
+
+  <section class="how rede" id="rede" aria-labelledby="redeTitle" hidden>
+    <h2 id="redeTitle" data-i18n="redeTitle">Rede VOX: áudios de outras prateleiras</h2>
+    <p data-i18n="redeExplain">Ao conectar, sua prateleira fica visível para outros nós da rede, seu endereço de internet (IP) fica visível para os pares e pontos de encontro, o catálogo sincroniza sozinho e os áudios colocados por outras pessoas aparecem aqui para ouvir e baixar. Seu VOX também serve os seus áudios para os outros, dentro de limites de disco e de banda. Sem conta e sem dado pessoal. A rede vem desligada: só liga quando você aperta o botão, e desligar para de anunciar, servir e sincronizar.</p>
+    <p data-i18n="redeLimit">A rede se atualiza continuamente enquanto houver nós ligados e alcançáveis: o catálogo viaja de nó em nó, mesmo que quem colocou o áudio já tenha desligado. O áudio em si baixa de quem estiver online segurando os blocos; se ninguém estiver, a obra fica no catálogo esperando um detentor voltar. Na primeira vez, o Windows pode perguntar se permite a conexão do VOX: permita em redes privadas.</p>
+    <p class="rede-actions">
+      <button type="button" id="redeToggle" class="btn-play" aria-pressed="false" data-i18n="redeConnect">Conectar à rede</button>
+      <button type="button" id="redeSync" class="btn-dl" hidden data-i18n="redeSyncNow">Sincronizar agora</button>
+    </p>
+    <p id="redeStatus" class="meta" role="status"></p>
+    <p id="redeMsg" class="meta" role="status" aria-live="polite"></p>
+    <div id="redeObras"></div>
+    <div id="redeCuradores"></div>
+    <div class="rede-grid">
+      <article>
+        <h3 data-i18n="redeAddTitle">Colocar um áudio na minha prateleira</h3>
+        <p data-i18n="redeAddText">Escolha um áudio seu, livre para compartilhar. Ele entra na sua prateleira e, com a rede ligada, aparece no catálogo das outras pessoas.</p>
+        <label><span data-i18n="redeAddFile">Arquivo de áudio</span>
+          <input type="file" id="redeAddFile" accept="audio/*,.mp3,.ogg,.oga,.wav,.m4a,.opus,.flac"></label>
+        <label><span data-i18n="redeAddWorkTitle">Título</span>
+          <input type="text" id="redeAddTitleInput" maxlength="500"></label>
+        <label><span data-i18n="redeAddAuthor">Autor</span>
+          <input type="text" id="redeAddAuthorInput" maxlength="500"></label>
+        <label><span data-i18n="redeAddLicense">Licença</span>
+          <select id="redeAddLicenseInput">
+            <option>Domínio público</option>
+            <option>CC0</option>
+            <option>CC BY</option>
+            <option>CC BY-SA</option>
+            <option data-i18n="redeAddLicenseOwn">Minha obra, compartilho livremente</option>
+          </select></label>
+        <p><button type="button" id="redeAddBtn" class="btn-play" data-i18n="redeAddBtn">Colocar na minha prateleira</button></p>
+      </article>
+      <article>
+        <h3 data-i18n="redeManualTitle">Encontrar alguém manualmente</h3>
+        <p data-i18n="redeManualText">A descoberta automática já procura pares na sua rede de casa e na rede distribuída pública. Se quiser, adicione o endereço de um par ou de um ponto de encontro que alguém te passou, ou importe um arquivo de diretório.</p>
+        <label><span data-i18n="redePeerLabel">Endereço de um par</span>
+          <input type="text" id="redePeerInput" placeholder="192.168.0.10:8770"></label>
+        <p><button type="button" id="redePeerBtn" class="btn-dl" data-i18n="redePeerBtn">Adicionar par</button></p>
+        <label><span data-i18n="redePointLabel">Ponto de encontro (opcional, substituível)</span>
+          <input type="text" id="redePointInput" placeholder="exemplo.org:8772"></label>
+        <p><button type="button" id="redePointBtn" class="btn-dl" data-i18n="redePointBtn">Adicionar ponto de encontro</button></p>
+        <label><span data-i18n="redeDirLabel">Arquivo de diretório</span>
+          <input type="file" id="redeDirFile" accept=".json,application/json"></label>
+        <p><a class="btn-dl" href="/api/rede/exportar-diretorio" download data-i18n="redeDirExport">Exportar meu diretório</a></p>
+      </article>
+    </div>
+  </section>
+
   <section class="how" aria-labelledby="howTitle">
     <h2 id="howTitle" data-i18n="howTitle">Guardar e passar adiante, sem servidor</h2>
     <div class="how-grid">
@@ -50,7 +99,7 @@
       </article>
       <article>
         <h3 data-i18n="how3t">Passe de aparelho em aparelho</h3>
-        <p data-i18n="how3">Com o VOX instalado, obras viajam em pacotes verificados de um aparelho para outro — sem conta, sem servidor no meio, mesmo sem internet.</p>
+        <p data-i18n="how3">Com o VOX instalado, você pode conectar à rede (só se quiser: vem desligada) e os áudios de outras prateleiras aparecem no seu catálogo, sincronizando de nó em nó sem servidor central. Pacotes verificados também viajam de aparelho para aparelho, mesmo sem internet.</p>
       </article>
     </div>
   </section>
@@ -61,9 +110,9 @@
       <article>
         <h3 data-i18n="downloadWinT">Para Windows</h3>
         <p data-i18n="downloadWin">Instalador passo a passo em português, sem precisar ser administrador e sem instalar nenhum outro programa. Ele deixa o ícone “VOX — Áudio” na sua área de trabalho e já vem com uma prateleira inicial de 8 faixas livres para ouvir sem internet. Um clique no ícone e o VOX abre na janela própria dele — sem virar aba do navegador —, já com a prateleira inicial pronta para ouvir.</p>
-        <p class="download-action"><a class="btn-play" href="download/CypherAudio-Setup-1.0.0.exe" download data-i18n="downloadWinBtn">Baixar o VOX para Windows · 28 MB</a></p>
-        <p class="meta">CypherAudio-Setup-1.0.0.exe · 27.635.111 bytes<br>
-        sha256 <span class="hash">deab1902cc737cc6eb3b4daf0d3531a5c399ca353073cd34d9c7b3741ffcefc7</span></p>
+        <p class="download-action"><a class="btn-play" href="download/CypherAudio-Setup-1.1.0.exe" download data-i18n="downloadWinBtn">Baixar o VOX para Windows · 28 MB</a></p>
+        <p class="meta">CypherAudio-Setup-1.1.0.exe · 27.662.078 bytes<br>
+        sha256 <span class="hash">e00473dba26fb126c814865d33a38dc72e4d62fb4c47f9e0594809c8942343d5</span></p>
         <p data-i18n="downloadSmart">O instalador ainda não tem assinatura digital paga, então o Windows SmartScreen pode mostrar um aviso azul na primeira vez: clique em “Mais informações” e depois em “Executar assim mesmo”. A impressão digital acima confere o arquivo byte a byte.</p>
       </article>
       <article>

@@ -319,6 +319,22 @@ audio check runs when the manifest sits inside its node directory
 even without `--root`. Verifying a manifest copied on its own,
 with no `chunks/` beside it and no `--root`, checks only the
 manifest — the command says plainly that the audio was not checked.
+## The network in the installed app (opt-in)
+
+Open VOX and find **"Rede VOX"** below the shelf. The network is off
+until you press **"Conectar à rede"**; the text above the button
+explains what connecting means (your shelf and IP become visible to
+peers, the catalog syncs by itself, your audio is served within
+limits, no account). Once connected, audio other people added
+appears under "Novos na rede" — press **Ouvir** or **Baixar**; every
+block is hash-verified. Put your own audio on your shelf with
+"Colocar um áudio na minha prateleira". Follow a curator to receive
+their future works automatically; block curators or works you do not
+want. If automatic discovery cannot reach someone (router or
+carrier NAT), add their peer address or a shared meeting point
+manually in the same section. Full design and honest limits:
+[`network.md`](network.md).
+
 ## Safety notes
 
 - **No account, no telemetry.** If anything claiming to be VOX asks you

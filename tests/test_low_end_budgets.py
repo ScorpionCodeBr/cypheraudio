@@ -83,7 +83,10 @@ CATALOG_PER_ENTRY_CAP_BYTES = 384
 # The Python package must stay importable on modest hardware: few
 # modules, no heavy import-time work, stdlib-sized source.
 PACKAGE_MODULE_CAP = 32
-PACKAGE_SOURCE_CAP_BYTES = 512 * 1024
+# Raised from 512 KiB when the opt-in mesh landed (network.py +
+# rendezvous.py: gossip sync, discovery, relay, local API). The cap
+# still bites on accidental bloat; it is a guardrail, not a target.
+PACKAGE_SOURCE_CAP_BYTES = 640 * 1024
 PACKAGE_IMPORT_CAP_SECONDS = 5.0
 
 

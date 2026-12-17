@@ -160,12 +160,32 @@ class _PlayerHandler(http.server.SimpleHTTPRequestHandler):
     subclass serves the requested byte slice for plain files and
     falls back to the parent behaviour for everything else. It also
     stays quiet: request lines belong in no user's log.
+
+    When a network service is attached, ``/api/rede/*`` is the local
+    interface API for the opt-in mesh (see cypheraudio.network);
+    this server binds loopback only, so the API is reachable solely
+    from this machine, and mutations require a custom header a
+    cross-site page cannot set.
     """
+
+    network_service = None
 
     def log_message(self, format, *args):  # noqa: A002 - stdlib name
         pass
 
+    def _api(self) -> bool:
+        if self.network_service is None:
+            return False
+        from .network import handle_local_api
+        return handle_local_api(self.network_service, self)
+
+    def do_POST(self):
+        if not self._api():
+            self.send_error(404)
+
     def do_GET(self):
+        if self._api():
+            return
         range_header = self.headers.get("Range")
         if range_header:
             match = _RANGE_RE.match(range_header.strip())
@@ -210,9 +230,15 @@ class _PlayerHandler(http.server.SimpleHTTPRequestHandler):
                 remaining -= len(chunk)
 
 
-def make_player_server(root: Path, host: str, port: int):
+def make_player_server(root: Path, host: str, port: int,
+                       network_service=None):
     """Threading static server for the player, loopback only."""
-    handler = functools.partial(_PlayerHandler, directory=str(root))
+    handler_class = _PlayerHandler
+    if network_service is not None:
+        handler_class = type(
+            "_PlayerHandlerWithNetwork", (_PlayerHandler,),
+            {"network_service": network_service})
+    handler = functools.partial(handler_class, directory=str(root))
     return http.server.ThreadingHTTPServer((host, port), handler)
 
 
@@ -483,6 +509,7 @@ def main(argv: list[str] | None = None, *,
     show = message_box if show is None else show
     data = data_dir(env)
     root = app_root(env)
+    network_service = None
     _redirect_streams(data)
     try:
         data.mkdir(parents=True, exist_ok=True)
@@ -509,8 +536,21 @@ def main(argv: list[str] | None = None, *,
                 f"arquivos do tocador não encontrados em {root}; "
                 "a instalação parece incompleta")
         if server_factory is None:
+            # The opt-in mesh: constructed offline; it only touches
+            # the network when the user switched it on (a persisted
+            # choice resumes, an update never switches it on).
+            try:
+                from .network import NetworkService
+                network_service = NetworkService(data, app_root=root)
+                network_service.start_if_enabled()
+            except Exception:
+                _append_log(
+                    data / LOG_NAME,
+                    f"[{_stamp()}] A rede do VOX não iniciou; o "
+                    "tocador local continua funcionando.\n")
+                network_service = None
             server_factory = lambda host, port: make_player_server(  # noqa: E731
-                root, host, port)
+                root, host, port, network_service=network_service)
 
         server = None
         last_error: OSError | None = None
@@ -561,6 +601,8 @@ def main(argv: list[str] | None = None, *,
         except KeyboardInterrupt:
             pass
         finally:
+            if network_service is not None:
+                network_service.stop()
             server.shutdown()
             server.server_close()
             try:

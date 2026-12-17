@@ -107,6 +107,17 @@ O arquivo é uma lista de permissão (código, `web/`, páginas do site,
 documentos, empacotamento, testes, ferramentas, README/LICENSE). Ele
 nunca contém `.git`, caches, `node-data/`, segredos ou dados pessoais.
 
+## Versão 1.1.0: rede com opt-in
+
+O instalador agora carrega a malha com opt-in
+(`cypheraudio/network.py` + `cypheraudio/rendezvous.py`): desligada
+por padrão, ligada só pelo usuário no aplicativo, sincronização de
+catálogos por propagação a cada 5 minutos com até 8 pares por
+rodada, descoberta sem dono, downloads verificados, servir com
+tetos. O firewall do Windows pode perguntar na primeira conexão
+(permita em redes privadas). Desenho e limites:
+[`network.pt-BR.md`](network.pt-BR.md).
+
 ## Limites honestos
 
 - O instalador Windows e o lançador sem janela são verificados pela

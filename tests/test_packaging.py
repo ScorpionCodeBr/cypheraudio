@@ -121,7 +121,13 @@ class TestSiteShelf(unittest.TestCase):
             self.assertNotRegex(text, r"https?://", name)
             self.assertNotIn("@import", text, name)
         js = (ROOT / "site/app.js").read_text(encoding="utf-8")
-        self.assertEqual(re.findall(r'fetch\("([^"]+)"\)', js), ["shelf.json"])
+        # Zero external requests: the shelf, plus the installed
+        # app's same-origin loopback API (network section, hidden
+        # and never probed on the public site).
+        for target in re.findall(r'fetch\("([^"]+)"\)', js):
+            self.assertTrue(
+                target == "shelf.json"
+                or target.startswith("/api/rede/"), target)
 
     def test_shelf_only_full_public_domain_or_cc0_and_hashes_match(self):
         tracks = json.loads((ROOT / "site/shelf.json").read_text())

@@ -69,6 +69,18 @@ desenhado para essa realidade primeiro:
   manifestos e blocos. A busca é conferida por hash, então um nó não
   consegue trocar o áudio silenciosamente: bytes errados falham na
   verificação.
+- **Malha com opt-in (aplicativo instalado).** "Conectar à rede" —
+  desligado por padrão, nunca ligado por uma atualização — torna sua
+  prateleira visível para outros nós e sincroniza catálogos
+  automaticamente numa malha de propagação: a cada 5 minutos seu nó
+  sincroniza com vários pares em rodízio e re-serve os catálogos de
+  terceiros que aprende, então uma obra colocada por outra pessoa
+  aparece no seu catálogo (e baixa, verificada por hash, de quem
+  estiver online segurando os blocos) mesmo depois que ela desliga.
+  A descoberta não tem dono: broadcast na rede de casa, bootstrap da
+  rede distribuída pública, pontos de encontro substituíveis que
+  qualquer pessoa pode rodar e reserva manual de par/diretório. Veja
+  [`docs/network.pt-BR.md`](docs/network.pt-BR.md).
 - **Pacotes, de celular para celular.** Uma obra pode ser exportada
   como pacote e importada em outro aparelho — por cabo, cartão de
   memória, rede local ou qualquer transferência de arquivo — totalmente
@@ -193,9 +205,16 @@ acesso estão documentados em
 
 ## Limites honestos
 
-- **Uma rede viva de voluntários é pós-1.0.** A v1.0 é software que
-  pode ser construído e testado sem adoção; se muitas pessoas vão rodar
-  nós é um fato social posterior, não uma afirmação do software.
+- **Uma rede viva de voluntários é um fato social, não uma afirmação
+  do software.** Desde a 1.1.0 o aplicativo instalado traz a malha
+  com opt-in (anunciar, descobrir, sincronizar catálogos por
+  propagação, baixar verificado, servir com tetos); se muitas
+  pessoas vão ligá-la é adoção, e o catálogo pode convergir enquanto
+  o áudio de uma obra ainda espera um detentor voltar. NAT de
+  operadora pode tornar um nó não-discável sem um retransmissor de
+  ponto de encontro; nenhum ponto de encontro vem configurado por
+  padrão e nenhum é nosso. Veja
+  [`docs/network.pt-BR.md`](docs/network.pt-BR.md).
 - **A revisão externa independente é pós-1.0.** Até lá, trate a
   criptografia e o protocolo como não revisados por especialistas de
   fora. O pacote de revisão de segurança em
@@ -222,6 +241,10 @@ acesso estão documentados em
 
 - [`docs/manual.pt-BR.md`](docs/manual.pt-BR.md) — manual de instalação
   do zero (inglês: [`docs/manual.md`](docs/manual.md))
+- [`docs/network.pt-BR.md`](docs/network.pt-BR.md) — a malha com
+  opt-in: convergência por propagação, descoberta sem dono, política
+  de confiança, limites honestos (inglês:
+  [`docs/network.md`](docs/network.md))
 - [`docs/spec-v1.md`](docs/spec-v1.md) — especificação e denominador da v1.0
 - [`docs/security.md`](docs/security.md) — pacote de revisão de segurança
 - [`docs/threat-model.md`](docs/threat-model.md) — adversários, mitigações,

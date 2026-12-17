@@ -62,6 +62,17 @@ designed for that reality first:
 - **Volunteer nodes.** Anyone can run a node that serves manifests and
   chunks. Fetching is hash-checked, so a node cannot silently substitute
   different audio: wrong bytes fail verification.
+- **Opt-in mesh (installed app).** "Connect to the network" — off by
+  default, never switched on by an update — makes your shelf visible
+  to other nodes and syncs catalogs automatically in a gossip mesh:
+  every 5 minutes your node syncs with several peers in rotation and
+  re-serves the third-party catalogs it learns, so a work added by
+  someone else appears in your catalog (and downloads, hash-verified,
+  from whoever is online holding it) even after they switch off.
+  Discovery has no owner: same-network broadcast, a public
+  distributed hash table bootstrap, replaceable meeting points anyone
+  can run, and manual peer/directory reserve paths. See
+  [`docs/network.md`](docs/network.md).
 - **Bundles, phone to phone.** A work can be exported as a bundle and
   imported on another device — by cable, memory card, local network, or
   any file transfer — fully hash-verified on arrival, no server needed.
@@ -179,9 +190,15 @@ claim beyond that evidence is made here. Bad days and access budgets are documen
 
 ## Honest limits
 
-- **A living volunteer network is post-1.0.** v1.0 is software that can
-  be built and tested without adoption; whether many people run nodes
-  is a later, social fact, not a software claim.
+- **A living volunteer network is a social fact, not a software
+  claim.** Since 1.1.0 the installed app ships the opt-in mesh
+  (announce, discover, gossip-sync catalogs, verified download,
+  capped serving); whether many people switch it on is adoption, and
+  the catalog can converge while a work's audio still waits for a
+  holder to come back online. Carrier-grade NAT can make a node
+  undialable without a meeting-point relay; no meeting point is
+  configured by default and none is ours. See
+  [`docs/network.md`](docs/network.md).
 - **Independent external review is post-1.0.** Until then, treat the
   cryptography and protocol as unreviewed by outside experts. The
   security-review package in [`docs/security.md`](docs/security.md) and
@@ -205,6 +222,9 @@ claim beyond that evidence is made here. Bad days and access budgets are documen
 
 - [`docs/manual.md`](docs/manual.md) — install-from-zero manual
   (Portuguese: [`docs/manual.pt-BR.md`](docs/manual.pt-BR.md))
+- [`docs/network.md`](docs/network.md) — the opt-in mesh: gossip
+  convergence, ownerless discovery, trust policy, honest limits
+  (Portuguese: [`docs/network.pt-BR.md`](docs/network.pt-BR.md))
 - [`docs/spec-v1.md`](docs/spec-v1.md) — v1.0 specification and denominator
 - [`docs/security.md`](docs/security.md) — security-review package
 - [`docs/threat-model.md`](docs/threat-model.md) — adversaries, mitigations,

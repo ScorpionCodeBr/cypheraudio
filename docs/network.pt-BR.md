@@ -1,0 +1,116 @@
+# A rede do VOX (malha com opt-in)
+
+English: [`network.md`](network.md)
+
+O VOX instalado pode se conectar a uma malha de pares para que os
+áudios colocados por outras pessoas nas prateleiras delas apareçam
+no seu catálogo, para ouvir e baixar. Ela vem **desligada por
+padrão** — nenhuma atualização liga a rede sozinha — e o botão no
+aplicativo ("Conectar à rede") explica, antes de você apertar, que
+sua prateleira fica visível para outros nós, seu endereço de
+internet (IP) fica visível para pares e pontos de encontro, o
+catálogo sincroniza sozinho e seu VOX serve seus áudios dentro de
+limites de disco e banda. Sem conta, sem dado pessoal. Desligar
+para de anunciar, servir e sincronizar; a escolha persiste entre
+aberturas.
+
+## Como a malha converge
+
+É propagação de nó em nó (gossip), não todos-com-todos (que não
+escala):
+
+- Cada nó conectado tem uma identidade Ed25519 gerada no próprio
+  aparelho. Ele publica um **anúncio assinado e com validade**
+  (onde a prateleira dele é alcançável, até quando) e um **catálogo
+  assinado** das próprias obras. Catálogo é só metadado.
+- A cada 5 minutos (e ao conectar, e no botão "sincronizar agora")
+  um nó sincroniza com até 8 pares conhecidos em rodízio, começando
+  pelos sincronizados há mais tempo. De cada par ele aprende o
+  anúncio e o catálogo daquele par, **os catálogos de terceiros que
+  aquele par conhece e os anúncios que ele conhece** — e re-serve
+  tudo adiante.
+- Assim, uma obra colocada por A chega a C passando por B, mesmo
+  depois que A desliga. C baixa o áudio de quem estiver online
+  segurando os blocos verificados (B, se B baixou/fixou a obra).
+  **O catálogo pode convergir enquanto o áudio espera um detentor
+  voltar**; o aplicativo diz isso em português simples em vez de
+  falhar em silêncio.
+- O áudio em si nunca baixa em massa: ele se move sob demanda (você
+  aperta ouvir/baixar) ou automaticamente só de curadores que você
+  segue, com teto de bytes por rodada. Todo download verifica cada
+  bloco por hash, retoma de onde parou, tenta vários pares por
+  bloco e cai para um retransmissor de ponto de encontro se preciso.
+
+## Descoberta sem dono
+
+Não existe servidor central nosso, e nenhum ponto é indispensável:
+
+1. **Mesma rede de casa**: descoberta por broadcast UDP encontra
+   prateleiras VOX no seu Wi-Fi sem infraestrutura nenhuma.
+2. **Rede distribuída pública (tabela hash)**: vários endereços
+   públicos de bootstrap substituíveis (na configuração) apresentam
+   nós pela internet. Qualquer parte deles pode cair ou ser
+   removida; a descoberta degrada, nada quebra.
+3. **Pontos de encontro**: serviços HTTP pequenos que qualquer
+   pessoa pode rodar (`python3 -m cypheraudio rendezvous`), que
+   carregam anúncios assinados e retransmitem buscas para nós atrás
+   de NAT de operadora. Nenhum vem configurado por padrão e nenhum
+   é nosso; adicione vários, se pessoas em quem você confia os
+   rodarem — cada um é substituível, e um ponto de encontro não
+   consegue forjar anúncios nem trocar áudio (assinaturas e hashes
+   são conferidos de ponta a ponta).
+4. **Reserva manual**: digite o endereço de um par, ou importe/
+   exporte um arquivo de diretório com anúncios e catálogos (pen
+   drive, e-mail, conversa — o arquivo não carrega dado pessoal).
+
+Alcance, com honestidade: atrás de um roteador doméstico, o
+aplicativo pede ao roteador para encaminhar a porta dele (UPnP,
+melhor esforço; o Windows pode pedir para você permitir a conexão
+em redes privadas na primeira vez). Atrás de NAT de operadora,
+nenhuma conexão de entrada é possível; aí o retransmissor de um
+ponto de encontro é o caminho para ser alcançado, e sem ele o nó
+continua sincronizando e baixando para fora — só não pode ser
+discado diretamente. Não há uma rede viva de voluntários para
+prometer hoje: a malha vive dos nós que as pessoas ligarem.
+
+## Confiança e política anti-spam
+
+- Catálogos e anúncios precisam ser assinados e recentes; um
+  catálogo mais novo substitui o mais velho do mesmo curador, nunca
+  o contrário (sem retrocesso). Contagens, itens e bytes têm tetos.
+- **Curadores novos são diferidos**: as obras deles aparecem num
+  grupo separado, "Novos na rede (aguardando sua confiança)", nada
+  baixa deles automaticamente, e você escolhe seguir ou bloquear.
+  Curador bloqueado é descartado e nunca re-servido adiante.
+- Obras podem ser bloqueadas uma a uma; obras baixadas ficam
+  fixadas (guardadas e servidas) até você desfixar ou remover.
+- Servir tem tetos: concorrência, taxa de pedidos por endereço e
+  ritmo agregado de envio; a prateleira da rede tem teto de disco
+  e downloads não fixados são removidos antes de ele apertar.
+  Pares não conseguem enviar nada para o seu nó — a prateleira é
+  só leitura para eles.
+- Anúncios vindos da rede aberta não podem apontar para endereços
+  locais ou privados, para um anúncio hostil não transformar seu
+  nó numa sonda da sua rede de casa. Endereços privados só são
+  aceitos da descoberta na mesma rede ou de endereços que você
+  digitou. Um retransmissor só é discado se tiver endereço público
+  ou for um ponto de encontro que você configurou.
+
+## Testar com outra pessoa
+
+1. Os dois instalam o VOX e abrem o aplicativo.
+2. Os dois apertam **"Conectar à rede"** e leem a explicação.
+3. No mesmo Wi-Fi, cada um deve ver a prateleira do outro dentro de
+   uma rodada de sincronização (ou aperte "Sincronizar agora").
+   Pela internet, a descoberta usa a rede distribuída pública; se
+   um roteador ou operadora bloquear conexões de entrada, troquem
+   um endereço de par manualmente (ele aparece na seção da rede) ou
+   adicionem o mesmo ponto de encontro dos dois lados.
+4. Uma pessoa coloca um áudio na prateleira dela ("Colocar um
+   áudio na minha prateleira": arquivo, título, autor, licença).
+   Na sincronização seguinte ele aparece do outro lado em "Novos
+   na rede"; aperte **Ouvir** ou **Baixar** — os blocos são
+   verificados por hash ao chegar, e a reprodução começa do
+   arquivo baixado, com busca na faixa.
+5. Siga o curador se quiser que as próximas obras dele cheguem (e
+   baixem) sozinhas.

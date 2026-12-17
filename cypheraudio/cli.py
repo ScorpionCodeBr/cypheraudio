@@ -1706,6 +1706,19 @@ def cmd_catalog_search(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_rendezvous(args: argparse.Namespace) -> int:
+    """Run a meeting point (announcements + relay); see rendezvous.py."""
+    from .rendezvous import serve_rendezvous
+
+    if isinstance(args.port, bool) or not 1 <= args.port <= 65535:
+        raise ValueError(
+            f"port {clean_terminal(args.port)} is out of range; "
+            "use a port between 1 and 65535")
+    if not str(args.host).strip():
+        raise ValueError("host must not be empty")
+    return serve_rendezvous(args.host, args.port)
+
+
 # ---------------------------------------------------------------------------
 # Parser and entry point
 # ---------------------------------------------------------------------------
@@ -1810,6 +1823,16 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("file", help="transcript file (.vtt or .srt)")
     p.add_argument("query", nargs="+", help="word or phrase to find")
     p.set_defaults(func=cmd_transcript_search)
+
+    p = sub.add_parser(
+        "rendezvous",
+        help="run a meeting point anyone can host: carries signed "
+             "announcements and relays fetches for NATted shelves")
+    p.add_argument("--port", type=int, default=8772,
+                   help="port (default: 8772)")
+    p.add_argument("--host", default="0.0.0.0",
+                   help="address to listen on (default: 0.0.0.0)")
+    p.set_defaults(func=cmd_rendezvous)
 
     p = sub.add_parser("catalog-search", help="search a curator catalog")
     p.add_argument("catalog", help="catalog JSON file")

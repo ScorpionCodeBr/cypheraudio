@@ -327,6 +327,23 @@ roda quando o manifesto está dentro da pasta do nó, mesmo sem o
 `--root`. Verificar um manifesto copiado sozinho, sem a pasta
 `chunks/` ao lado e sem `--root`, confere só o manifesto — o comando
 avisa claramente que o áudio não foi conferido.
+## A rede no aplicativo instalado (opt-in)
+
+Abra o VOX e encontre **"Rede VOX"** abaixo da prateleira. A rede
+fica desligada até você apertar **"Conectar à rede"**; o texto acima
+do botão explica o que conectar significa (sua prateleira e seu IP
+ficam visíveis para pares, o catálogo sincroniza sozinho, seu áudio
+é servido dentro de limites, sem conta). Conectado, os áudios
+colocados por outras pessoas aparecem em "Novos na rede" — aperte
+**Ouvir** ou **Baixar**; cada bloco é verificado por hash. Coloque
+um áudio seu na prateleira com "Colocar um áudio na minha
+prateleira". Siga um curador para receber as próximas obras dele
+automaticamente; bloqueie curadores ou obras que você não quer. Se a
+descoberta automática não alcançar alguém (roteador ou NAT de
+operadora), adicione o endereço do par ou um ponto de encontro
+compartilhado manualmente, na mesma seção. Desenho completo e
+limites honestos: [`network.pt-BR.md`](network.pt-BR.md).
+
 ## Notas de segurança
 
 - **Sem conta, sem telemetria.** Se algo que diz ser o VOX pedir
