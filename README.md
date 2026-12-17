@@ -151,7 +151,12 @@ designed for that reality first:
   newer one (a dead address stays dead), chapters appear only
   when a work really has them -- on the shelf and in the offline
   player -- and each network form answers beside its own button
-  instead of screens away.
+  instead of screens away. Since 1.6.4, a captured relay poll
+  cannot be replayed to steal a shelf's queue (fresh nonce bound
+  to the meeting point, signed status, first answer wins), each
+  network card answers beside its own buttons, and adding audio
+  shows the real sent percentage, then an honest indeterminate
+  phase while the app checks the file.
 - **Searchable transcripts.** Where a transcript exists (WebVTT or SRT),
   you can search the text and jump straight to that minute of audio.
 - **Offline web player.** An installable player page with no account

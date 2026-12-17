@@ -167,6 +167,12 @@ desenhado para essa realidade primeiro:
   morto), capítulos aparecem só quando a obra tem capítulos de
   verdade — na prateleira e no tocador offline — e cada formulário
   de rede responde ao lado do botão dele, não a telas de distância.
+  Desde a 1.6.4, uma consulta capturada do relay não pode ser
+  repetida para roubar a fila de uma prateleira (nonce novo preso ao
+  ponto de encontro, status assinado, a primeira resposta vence),
+  cada card de rede responde ao lado dos botões dele, e adicionar
+  áudio mostra a porcentagem real enviada, depois uma fase
+  indeterminada honesta enquanto o aplicativo confere o arquivo.
 - **Transcrição pesquisável.** Onde existe transcrição (WebVTT ou SRT),
   você pode pesquisar o texto e pular direto para aquele minuto do
   áudio.

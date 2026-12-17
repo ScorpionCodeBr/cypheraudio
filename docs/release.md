@@ -201,6 +201,21 @@ answers beside its own button, as state the status poll never
 overwrites. No new audio; the opt-in network stays off by default,
 there is still no live volunteer network, and NAT limits are
 declared in the network docs.
+Version 1.6.4 is a patch from rigorous hidden-client review: relay
+proofs are single use -- a current node signs a fresh random nonce
+and the meeting point's own run name into every poll, the point
+spends the nonce on first use and refuses legacy proofs for an
+identity once it has polled with a nonce there, the respond status
+is signed and the first answer wins, so a captured poll can no
+longer steal a shelf's queue (legacy sides stay replayable inside
+the window, as declared in the network docs). Each network card
+and curator action answers beside its own buttons, as state the
+status poll never erases, with a closeable notice when the action
+removes the card; adding audio shows the browser's real sent
+percentage, then an indeterminate bar while the local app checks
+and stores the file -- nothing is invented. No new audio; the
+opt-in network stays off by default, there is still no live
+volunteer network, and NAT limits are declared in the network docs.
 
 ## Version 1.1.0: opt-in network
 

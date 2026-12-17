@@ -211,6 +211,22 @@ consulta de status nunca sobrescreve. Sem áudio novo; a rede
 opcional continua desligada por padrão, ainda não existe rede viva
 de voluntários, e os limites de NAT estão declarados nos documentos
 da rede.
+A versão 1.6.4 é uma correção vinda de clientes ocultos rigorosos:
+as provas do relay são de uso único — um nó atual assina um nonce
+aleatório novo e o nome da execução do próprio ponto de encontro em
+cada consulta, o ponto gasta o nonce no primeiro uso e recusa provas
+antigas de uma identidade depois que ela consultou com nonce ali, o
+status da resposta é assinado e a primeira resposta vence, então uma
+consulta capturada não rouba mais a fila de uma prateleira (lados
+antigos continuam repetíveis dentro da janela, como declarado nos
+documentos da rede). Cada card de rede e ação de curador responde ao
+lado dos botões dele, como estado que a consulta de status nunca
+apaga, com aviso fechável quando a ação tira o card; adicionar áudio
+mostra a porcentagem real enviada pelo navegador, depois uma barra
+indeterminada enquanto o aplicativo local confere e guarda o arquivo
+— nada é inventado. Sem áudio novo; a rede opcional continua
+desligada por padrão, ainda não existe rede viva de voluntários, e os
+limites de NAT estão declarados nos documentos da rede.
 
 ## Versão 1.1.0: rede com opt-in
 
