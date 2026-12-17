@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self' blob:; connect-src 'none'; worker-src 'self'; manifest-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#171310">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#171021">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f6f0e4">
 <meta name="description" content="CypherAudio VOX — conhecimento que ninguém pode calar. Tocador de áudio offline, sem conta.">
 <title>VOX — Áudio</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -23,6 +24,11 @@
   </div>
   <h1 data-i18n="slogan">conhecimento que ninguém pode calar</h1>
   <p class="sister" data-i18n="sister">LIV guarda os livros; VOX fala — para você aprender ouvindo, mesmo sem internet.</p>
+  <ul class="hero-badges">
+    <li data-i18n="badgeOffline">Funciona sem internet</li>
+    <li data-i18n="badgeNoAccount">Sem conta</li>
+    <li data-i18n="badgePosition">Sua posição fica neste aparelho</li>
+  </ul>
   <div class="wave" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
 </header>
 
@@ -47,31 +53,40 @@
       <button id="nextChapterBtn" type="button" class="ctl" aria-label="Próximo capítulo">&#9197;</button>
     </div>
 
-    <div class="row wrap">
-      <label class="speed-label" for="speedSelect" data-i18n="speed">Velocidade</label>
-      <select id="speedSelect" aria-label="Velocidade de reprodução">
-        <option value="0.5">0.5x</option>
-        <option value="0.75">0.75x</option>
-        <option value="1" selected>1x</option>
-        <option value="1.25">1.25x</option>
-        <option value="1.5">1.5x</option>
-        <option value="1.75">1.75x</option>
-        <option value="2">2x</option>
-        <option value="2.5">2.5x</option>
-        <option value="3">3x</option>
-      </select>
-      <button id="bookmarkBtn" type="button" class="btn" aria-label="Marcar este ponto">&#9733; <span data-i18n="bookmark">Marcar ponto</span></button>
-      <label class="speed-label" for="sleepSelect" data-i18n="sleep">Temporizador</label>
-      <select id="sleepSelect" aria-label="Temporizador para dormir: pausa sozinho depois do tempo escolhido">
-        <option value="0" selected>Desligado</option>
-        <option value="5">5 min</option>
-        <option value="10">10 min</option>
-        <option value="15">15 min</option>
-        <option value="30">30 min</option>
-        <option value="45">45 min</option>
-        <option value="60">60 min</option>
-      </select>
-      <span id="sleepLeft" class="sleep-left"></span>
+    <div class="player-tools">
+      <div class="tool-group">
+        <label class="speed-label" for="speedSelect" data-i18n="speed">Velocidade</label>
+        <select id="speedSelect" aria-label="Velocidade de reprodução">
+          <option value="0.5">0.5x</option>
+          <option value="0.75">0.75x</option>
+          <option value="1" selected>1x</option>
+          <option value="1.25">1.25x</option>
+          <option value="1.5">1.5x</option>
+          <option value="1.75">1.75x</option>
+          <option value="2">2x</option>
+          <option value="2.5">2.5x</option>
+          <option value="3">3x</option>
+        </select>
+      </div>
+      <div class="tool-group">
+        <span class="speed-label" aria-hidden="true" data-i18n="bookmarkGroup">Guardar o trecho</span>
+        <button id="bookmarkBtn" type="button" class="btn" aria-label="Marcar este ponto">&#9733; <span data-i18n="bookmark">Marcar ponto</span></button>
+      </div>
+      <div class="tool-group">
+        <label class="speed-label" for="sleepSelect" data-i18n="sleep">Temporizador</label>
+        <span class="tool-inline">
+          <select id="sleepSelect" aria-label="Temporizador para dormir: pausa sozinho depois do tempo escolhido">
+            <option value="0" selected>Desligado</option>
+            <option value="5">5 min</option>
+            <option value="10">10 min</option>
+            <option value="15">15 min</option>
+            <option value="30">30 min</option>
+            <option value="45">45 min</option>
+            <option value="60">60 min</option>
+          </select>
+          <span id="sleepLeft" class="sleep-left"></span>
+        </span>
+      </div>
     </div>
 
     <p id="status" class="status" role="status" aria-live="polite"></p>
@@ -98,7 +113,7 @@
 
   <section class="card" aria-labelledby="bookmarksTitle">
     <h2 id="bookmarksTitle" data-i18n="bookmarks">Pontos marcados</h2>
-    <p id="bookmarkEmpty" class="muted" data-i18n="bookmarkEmpty">Nenhum ponto marcado ainda. Toque em “Marcar ponto” para voltar a um trecho.</p>
+    <p id="bookmarkEmpty" class="empty-state" data-i18n="bookmarkEmpty">Nenhum ponto marcado ainda. Toque em “Marcar ponto” para voltar a um trecho.</p>
     <ul id="bookmarkList" class="bookmark-list"></ul>
   </section>
 
@@ -114,7 +129,7 @@
 </main>
 
 <footer>
-  <p data-i18n="footer">VOX funciona offline e guarda sua posição só neste aparelho. LIV guarda, VOX fala.</p>
+  <p data-i18n="footer">VOX funciona offline e guarda sua posição só neste aparelho.</p>
 </footer>
 <script src="app.js"></script>
 </body>

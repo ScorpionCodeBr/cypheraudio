@@ -78,17 +78,30 @@ promise today: the mesh is as alive as the nodes people switch on.
   downloads from them automatically, and you choose to follow or
   block. Blocked curators are dropped and never re-served onward.
 - Works can be blocked individually; downloaded works are pinned
-  (kept and served) until you unpin or remove them.
+  (kept and served) until you unpin or remove them. Blocking a
+  work directly wins always: it leaves your list, stops being
+  served and announced onward, and cannot be downloaded, whoever
+  offers it. Blocking a curator is weaker on purpose: a work
+  another, non-blocked curator also offers stays available.
 - Serving is capped: concurrency, per-address request rate, and
   aggregate upload pacing; the network shelf has a disk cap and
   unpinned downloads are evicted before it bites. Peers cannot
   upload anything to your node — the shelf is read-only for them.
+  Every server also drops a request whose headers do not arrive
+  complete within 10 seconds, dripping included, so a flood of
+  incomplete connections can occupy the connection cap for at
+  most that long; the honest limit is that a sustained local
+  flood can still delay the interface while it lasts, but it
+  cannot trap it — slots return on their own.
 - Announcements from the open network may not point at loopback or
   private addresses, so a hostile announcement cannot turn your
   node into a probe of your home network. Private addresses are
-  accepted only from same-network discovery or addresses you typed.
-  A relay is dialed only if it is publicly addressed or a meeting
-  point you configured.
+  accepted only from same-network discovery or the exact address
+  you typed: a typed peer's announcement cannot redirect your
+  node to any other private or loopback address, and extra
+  addresses it names are accepted only when public. A relay is
+  dialed only if it is publicly addressed or a meeting point you
+  configured.
 
 ## Trying it with another person
 

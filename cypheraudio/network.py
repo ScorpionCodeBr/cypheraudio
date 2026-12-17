@@ -57,8 +57,14 @@ hash, catalogs and announcements by signature, whoever carried them.
 Safety: announcements/catalogs from the open network may not point
 at loopback/private/reserved addresses (a hostile announcement must
 not turn your node into a probe of your own LAN); private addresses
-are accepted only from same-network discovery or from addresses the
-user typed/imported explicitly. The node serves only its shelf --
+are accepted only from same-network discovery or from an address
+the user typed by hand. An imported directory file is untrusted
+content, not the user's typing: nothing in it becomes a trusted
+manual peer and private/loopback addresses inside it are refused,
+exactly as in gossip. Own announcements handed to peers, meeting
+points, or directory files carry public addresses only; the home
+address travels solely in same-network discovery. The node serves
+only its shelf --
 no uploads are accepted from peers -- and nothing in an announcement
 or catalog carries a local path or personal data.
 """
@@ -84,7 +90,9 @@ from pathlib import Path
 from .catalog import CatalogEntry, SignedCatalog
 from .chunks import DEFAULT_CHUNK_SIZE
 from .manifest import Chapter, WorkManifest, canonical_json
-from .node import NodeStore, fetch_chunk, fetch_manifest
+from .node import (MAX_CHUNK_BYTES, BoundedThreadingHTTPServer,
+                   HeaderDeadlineMixin, NodeStore, fetch_chunk,
+                   fetch_manifest)
 from .signing import generate_keypair, public_from_private, sign, verify
 
 __all__ = [
@@ -115,9 +123,18 @@ MAX_STORE_BYTES = 2 * 1024 * 1024 * 1024     # network shelf disk cap
 AUTO_DOWNLOAD_BYTES_PER_ROUND = 256 * 1024 * 1024
 MAX_UPLOAD_BYTES = 1024 * 1024 * 1024        # add-audio cap
 SERVE_MAX_CONCURRENT = 16
+SERVE_MAX_CONNECTIONS = 32           # simultaneous sockets, hard cap
 SERVE_RATE_PER_MINUTE = 240          # requests per source address
 SERVE_BYTES_PER_SECOND = 4 * 1024 * 1024     # aggregate upload pacing
 FETCH_TIMEOUT = 15.0
+# Per-round ingest budget: one sync round (or one directory import)
+# may only introduce so much new material, however many peers spam
+# catalogs at it. Without this, a round could verify/store hundreds
+# of 2 MiB catalogs and freeze the interface on a cheap machine.
+MAX_NEW_CURATORS_PER_ROUND = 20
+MAX_CATALOG_ENTRIES_PER_ROUND = 5000
+MAX_CATALOG_BYTES_PER_ROUND = 8 * 1024 * 1024
+MAX_ANNOUNCEMENTS_PER_ROUND = 100
 
 # Public bootstrap addresses of the global distributed hash table used
 # for ownerless discovery. These are addresses, not dependencies:
@@ -264,7 +281,8 @@ def make_announcement(private_hex: str, addresses: list[str], *,
 
 def validate_announcement(data: object, *, now: int | None = None,
                           allow_private: bool = False,
-                          allow_private_relay: bool = False
+                          allow_private_relay: bool = False,
+                          allow_private_addresses=()
                           ) -> dict | None:
     """Return the announcement if well-formed, fresh and signed.
 
@@ -310,9 +328,16 @@ def validate_announcement(data: object, *, now: int | None = None,
     # dialing or re-serving, or the signature would stop verifying.
     # Here we only require at least one dialable address (or a relay)
     # under the caller's policy.
+    exact_private = {_normalize_address(a)
+                     for a in allow_private_addresses
+                     if isinstance(a, str) and a}
     dialable = [address for address in data["addresses"]
-                if address_allowed(address,
-                                   allow_private=allow_private)]
+                if address_allowed(
+                    address,
+                    allow_private=allow_private or (
+                        isinstance(address, str)
+                        and _normalize_address(address)
+                        in exact_private))]
     if not dialable and not relay:
         return None
     signature = data["signature"]
@@ -543,16 +568,47 @@ def dht_discover(bootstrap: list, node_id: bytes, node_port: int, *,
 # router port forwarding (UPnP, best effort, no vendor names)
 # ---------------------------------------------------------------------------
 
-def _upnp_parse_location(response: bytes) -> str | None:
+def _is_router_ip(text: str) -> bool:
+    """A plausible home-router address: a private IP literal.
+
+    Loopback, link-local, multicast, reserved, and public addresses
+    are not the gateway description we may fetch or POST SOAP to.
+    """
+    try:
+        addr = ipaddress.ip_address(text)
+    except ValueError:
+        return False
+    return bool(addr.is_private and not addr.is_loopback
+                and not addr.is_link_local and not addr.is_multicast
+                and not addr.is_reserved and not addr.is_unspecified)
+
+
+def _upnp_parse_location(response: bytes,
+                         source_ip: str | None = None) -> str | None:
+    """Location of the router description, origin-validated.
+
+    SSDP answers arrive by UDP from anyone on the network, so the
+    answer is only trusted when it comes from the very machine the
+    LOCATION names, and that machine is a private-address router.
+    Without this, any LAN device (or a spoofed packet) could point
+    the node at an arbitrary URL and have it fetch/POST there.
+    """
     for line in response.decode("utf-8", "replace").splitlines():
         if line.lower().startswith("location:"):
             location = line.split(":", 1)[1].strip()
-            if address_allowed(location, allow_private=True):
-                return location
+            if not address_allowed(location, allow_private=True):
+                return None
+            host = urllib.parse.urlsplit(location).hostname or ""
+            if not _is_router_ip(host):
+                return None
+            if source_ip is not None and host != source_ip:
+                return None
+            return location
     return None
 
 
 def _upnp_control_url(device_xml: str, base: str) -> str | None:
+    base_host = urllib.parse.urlsplit(base).hostname
     for service in ("WANIPConnection", "WANPPPConnection"):
         marker = device_xml.find(service)
         if marker < 0:
@@ -560,7 +616,15 @@ def _upnp_control_url(device_xml: str, base: str) -> str | None:
         match = re.search(r"<controlURL>([^<]+)</controlURL>",
                           device_xml[marker:marker + 4000])
         if match:
-            return urllib.parse.urljoin(base, match.group(1).strip())
+            control = urllib.parse.urljoin(base, match.group(1).strip())
+            # The control endpoint must stay on the router itself;
+            # a description pointing SOAP at a third machine is
+            # refused, never POSTed to.
+            if urllib.parse.urlsplit(control).hostname != base_host:
+                return None
+            if not address_allowed(control, allow_private=True):
+                return None
+            return control
     return None
 
 
@@ -581,13 +645,35 @@ def _upnp_soap(control_url: str, action: str, args: dict,
         return response.read(65536).decode("utf-8", "replace")
 
 
-def upnp_map_port(node_port: int, *, timeout: float = 3.0,
-                  ssdp_target: tuple[str, int] = ("239.255.255.250", 1900),
-                  local_ip: str | None = None) -> str | None:
-    """Ask the home router to forward ``node_port``; return public
-    address (``http://<external-ip>:<port>``) or None. Best effort:
-    many routers have this off, and carrier NAT defeats it entirely;
-    failure only means "not directly dialable", never an error."""
+def upnp_unmap_port(control_url: str, node_port: int, *,
+                    timeout: float = 2.0) -> bool:
+    """Remove a mapping made by :func:`upnp_map_port_detailed`.
+
+    Switching the network off must close the hole it opened in the
+    router, not leave it forwarding for the lease duration. Best
+    effort: a router that does not answer keeps the lease expiry as
+    the backstop, and that is reported by the False return.
+    """
+    host = urllib.parse.urlsplit(control_url or "").hostname or ""
+    if not _is_router_ip(host):
+        return False
+    try:
+        _upnp_soap(control_url, "DeletePortMapping", {
+            "NewRemoteHost": "", "NewExternalPort": int(node_port),
+            "NewProtocol": "TCP",
+        }, timeout=timeout)
+        return True
+    except Exception:
+        return False
+
+
+def upnp_map_port_detailed(node_port: int, *, timeout: float = 3.0,
+                           ssdp_target: tuple[str, int] =
+                           ("239.255.255.250", 1900),
+                           local_ip: str | None = None):
+    """Map ``node_port``; return (public address, control URL, port)
+    or None. The control URL is kept so switching off can delete
+    exactly this mapping again."""
     try:
         sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         sock.settimeout(timeout)
@@ -599,10 +685,14 @@ def upnp_map_port(node_port: int, *, timeout: float = 3.0,
             "\r\n").encode("utf-8")
         sock.sendto(search, ssdp_target)
         location = None
-        while location is None:
-            data, _addr = sock.recvfrom(8192)
-            location = _upnp_parse_location(data)
+        attempts = 0
+        while location is None and attempts < 16:
+            data, addr = sock.recvfrom(8192)
+            attempts += 1
+            location = _upnp_parse_location(data, source_ip=addr[0])
         sock.close()
+        if location is None:
+            return None
         with _OPENER.open(location, timeout=timeout) as response:
             device_xml = response.read(262144).decode("utf-8", "replace")
         control = _upnp_control_url(device_xml, location)
@@ -628,10 +718,27 @@ def upnp_map_port(node_port: int, *, timeout: float = 3.0,
             return None
         external = match.group(1).strip()
         if _is_global_ip(external) is not True:
+            # Mapping was created but is not publicly usable; remove
+            # it again instead of leaving a dangling forward.
+            upnp_unmap_port(control, node_port, timeout=timeout)
             return None
-        return f"http://{external}:{node_port}"
+        return (f"http://{external}:{node_port}", control,
+                int(node_port))
     except Exception:
         return None
+
+
+def upnp_map_port(node_port: int, *, timeout: float = 3.0,
+                  ssdp_target: tuple[str, int] = ("239.255.255.250", 1900),
+                  local_ip: str | None = None) -> str | None:
+    """Ask the home router to forward ``node_port``; return public
+    address (``http://<external-ip>:<port>``) or None. Best effort:
+    many routers have this off, and carrier NAT defeats it entirely;
+    failure only means "not directly dialable", never an error."""
+    detailed = upnp_map_port_detailed(
+        node_port, timeout=timeout, ssdp_target=ssdp_target,
+        local_ip=local_ip)
+    return detailed[0] if detailed else None
 
 
 def local_addresses(node_port: int) -> list[str]:
@@ -674,6 +781,10 @@ _DEFAULT_CONFIG = {
     "meeting_points": [],
     "followed": [],
     "blocked_curators": [],
+    # Works known to belong to a blocked curator, remembered after
+    # their catalog is dropped so already-downloaded works stay
+    # hidden and unserved until the curator is unblocked.
+    "blocked_curator_works": {},
     "blocked_works": [],
     "pinned": [],
     "bootstrap": DEFAULT_BOOTSTRAP,
@@ -721,8 +832,19 @@ class NetworkService:
         self._threads: list[threading.Thread] = []
         self._identity: dict | None = None
         self._public_address: str | None = None
+        self._upnp_mapping: tuple[str, int] | None = None
+        self._runtime_generation = 0
         self._seeding = False
         self._downloads: dict[str, dict] = {}
+        self._downloading: set[str] = set()
+        self._round_budget: dict | None = None
+        self._defer_saves = 0
+        self._dirty_saves: set[str] = set()
+        self._catalog_cache: dict[str, tuple[int, SignedCatalog]] = {}
+        self._my_catalog_cache: tuple | None = None
+        self._relay_cache: dict[str, tuple[float, bool]] = {}
+        self._blocked_chunk_cache: tuple | None = None
+        self.last_import: dict | None = None
         self._serve_semaphore = threading.BoundedSemaphore(
             SERVE_MAX_CONCURRENT)
         self._rate: dict[str, list[float]] = {}
@@ -739,10 +861,32 @@ class NetworkService:
         # so a corrupt or future config can never switch the network
         # on by itself.
         self.config["enabled"] = self.config["enabled"] is True
+        if not isinstance(self.config.get("blocked_curator_works"),
+                          dict):
+            self.config["blocked_curator_works"] = {}
 
         peers = _read_json(self.root / "peers.json", {})
         self.peers: dict[str, dict] = peers if isinstance(peers, dict) \
             else {}
+        # Private-address trust is re-derived on every load, never
+        # taken from the file: only an address the user typed (still
+        # in manual_peers) or one learned by same-network discovery
+        # may be dialed privately. A peer record claiming "manual"
+        # for an address the user never typed -- the redirect a
+        # hostile announcement once planted -- is demoted here, so
+        # an already-poisoned peers.json heals itself at startup.
+        typed = {_normalize_address(a)
+                 for a in self.config.get("manual_peers") or []
+                 if isinstance(a, str)}
+        for address, record in list(self.peers.items()):
+            if not isinstance(record, dict):
+                del self.peers[address]
+                continue
+            is_typed = _normalize_address(str(address)) in typed
+            if record.get("source") == "manual" and not is_typed:
+                record["source"] = "gossip"
+            if not is_typed and record.get("source") != "lan":
+                record["allow_private"] = False
         catalogs = _read_json(self.root / "catalogs.json", {})
         self.catalogs: dict[str, dict] = catalogs \
             if isinstance(catalogs, dict) else {}
@@ -765,9 +909,15 @@ class NetworkService:
         _atomic_write_json(self.root / "config.json", self.config)
 
     def _save_peers(self) -> None:
+        if self._defer_saves:
+            self._dirty_saves.add("peers")
+            return
         _atomic_write_json(self.root / "peers.json", self.peers)
 
     def _save_catalogs(self) -> None:
+        if self._defer_saves:
+            self._dirty_saves.add("catalogs")
+            return
         _atomic_write_json(self.root / "catalogs.json", self.catalogs)
 
     def _save_own(self) -> None:
@@ -775,12 +925,57 @@ class NetworkService:
                            sorted(self.own_work_ids))
 
     def _save_state(self) -> None:
+        if self._defer_saves:
+            self._dirty_saves.add("state")
+            return
         _atomic_write_json(self.root / "state.json", {
             "last_sync_at": self.last_sync_at,
             "new_works_last_sync": self.new_works_last_sync,
             "first_seen": self.first_seen,
             "downloaded_at": self.downloaded_at,
         })
+
+    def _flush_saves(self) -> None:
+        dirty, self._dirty_saves = self._dirty_saves, set()
+        if "peers" in dirty:
+            _atomic_write_json(self.root / "peers.json", self.peers)
+        if "catalogs" in dirty:
+            _atomic_write_json(self.root / "catalogs.json",
+                               self.catalogs)
+        if "state" in dirty:
+            self._save_state()
+
+    def _ingest_budget(self):
+        """Context manager: cap one round's ingest + batch its saves.
+
+        A sync round or directory import runs inside this: new
+        curators, catalog entries, catalog bytes, and announcements
+        are budgeted, and peers/catalogs/state are written once at
+        the end instead of after every single item (rewriting a
+        multi-megabyte catalogs file per spam catalog was the UI
+        freeze). Nested use keeps the outer budget.
+        """
+        service = self
+
+        class _Budget:
+            def __enter__(self):
+                self.outer = service._round_budget
+                if self.outer is None:
+                    service._round_budget = {
+                        "new_curators": 0, "entries": 0,
+                        "bytes": 0, "announcements": 0}
+                service._defer_saves += 1
+                return service
+
+            def __exit__(self, *exc):
+                service._defer_saves -= 1
+                if self.outer is None:
+                    service._round_budget = None
+                if service._defer_saves == 0:
+                    service._flush_saves()
+                return False
+
+        return _Budget()
 
     # -- identity ---------------------------------------------------------
 
@@ -847,8 +1042,17 @@ class NetworkService:
 
     def my_catalog(self) -> SignedCatalog:
         identity = self.ensure_identity()
+        cache_key = (identity["public_key"],
+                     tuple(sorted(self.own_work_ids)),
+                     tuple(sorted(self._direct_blocked_ids())))
+        cached = self._my_catalog_cache
+        if cached and cached[0] == cache_key and \
+                time.monotonic() - cached[1] < 60:
+            return cached[2]
         entries = []
         for work_id in sorted(self.own_work_ids):
+            if work_id in self._direct_blocked_ids():
+                continue  # a direct block is never announced
             manifest = self._manifest_of(work_id)
             if manifest is None:
                 continue
@@ -864,6 +1068,7 @@ class NetworkService:
             public_key=identity["public_key"], entries=entries,
             issued_at=_iso_now())
         catalog.sign(identity["private_key"])
+        self._my_catalog_cache = (cache_key, time.monotonic(), catalog)
         return catalog
 
     def my_addresses(self) -> list[str]:
@@ -881,31 +1086,64 @@ class NetworkService:
         return self.node_port
 
     def my_announcement(self, relay: str = "",
-                        public_only: bool = False) -> dict:
+                        public_only: bool = True) -> dict:
         identity = self.ensure_identity()
         addresses = self.my_addresses()
         if public_only:
-            # Announcements handed to a meeting point travel far;
-            # home-network addresses stay home.
+            # Announcements handed to peers, meeting points, or a
+            # directory file travel far; the home-network address
+            # stays home. Only same-network discovery passes
+            # public_only=False, where the receiver is by definition
+            # on that same network.
             addresses = [a for a in addresses if address_allowed(a)]
         return make_announcement(
             identity["private_key"], addresses, relay=relay,
             works=len(self.own_work_ids))
 
+    @staticmethod
+    def _audio_head_ok(head: bytes) -> bool:
+        """True when the first bytes are a playable audio format.
+
+        Detection is by content, never by file name: a text file
+        renamed to .wav is refused here, visibly, instead of being
+        catalogued and then failing silently in the player.
+        """
+        from .audio_probe import probe_bytes
+        if len(head) > 8 and head[4:8] == b"ftyp":
+            return True  # m4a/mp4 audio container
+        if len(head) >= 2 and head[0] == 0xFF and \
+                (head[1] & 0xF6) == 0xF0:
+            return True  # AAC (ADTS) frame sync, layer bits zero
+        try:
+            return probe_bytes(head).format != "unknown"
+        except Exception:
+            return False
+
     def _ingest_audio_file(self, path: Path, *, title: str, author: str,
                            license_text: str, language: str,
                            duration: float | None,
-                           created_at: str) -> str:
+                           created_at: str,
+                           validate_audio: bool = False) -> str:
         """Chunk an audio file into the store as an own work."""
-        from .audio_probe import probe_file
-        if duration is None or duration <= 0:
-            try:
-                duration = probe_file(path).duration_seconds
-            except Exception:
-                duration = None
+        from .audio_probe import probe_bytes
         size = path.stat().st_size
         if size <= 0:
             raise NetworkError("O arquivo de áudio está vazio.")
+        # Probe only the head: reading a whole (up to 1 GiB) upload
+        # into memory just to learn its format would freeze a cheap
+        # machine.
+        with path.open("rb") as handle:
+            head = handle.read(1024 * 1024)
+        if validate_audio and not self._audio_head_ok(head):
+            raise NetworkError(
+                "Esse arquivo não parece um áudio válido (formatos "
+                "aceitos: MP3, OGG, WAV, FLAC, M4A ou AAC). Confira "
+                "se você escolheu o arquivo certo e tente de novo.")
+        if duration is None or duration <= 0:
+            try:
+                duration = probe_bytes(head).duration_seconds
+            except Exception:
+                duration = None
         if not duration or duration <= 0:
             # Display-only estimate at ~128 kbit/s; playback uses the
             # real file, the manifest number only guides the listener.
@@ -950,7 +1188,8 @@ class NetworkService:
         work_id = self._ingest_audio_file(
             Path(path), title=title, author=author,
             license_text=license_text, language=language,
-            duration=None, created_at=_iso_now())
+            duration=None, created_at=_iso_now(),
+            validate_audio=True)
         self.materialize(work_id)
         return work_id
 
@@ -974,7 +1213,14 @@ class NetworkService:
                 audio = self.app_root / "site" / track["file"]
                 if not audio.is_file():
                     continue
-                data_hash = hashlib.sha256(audio.read_bytes()).hexdigest()
+                hasher = hashlib.sha256()
+                with audio.open("rb") as handle:
+                    while True:
+                        piece = handle.read(262144)
+                        if not piece:
+                            break
+                        hasher.update(piece)
+                data_hash = hasher.hexdigest()
                 if track.get("sha256") and data_hash != track["sha256"]:
                     continue
                 title = track.get("title_pt") or track.get("title_en") \
@@ -1004,27 +1250,70 @@ class NetworkService:
             return "followed"
         return "new"
 
+    def _direct_blocked_ids(self) -> set[str]:
+        """Works the user blocked by name ("Bloquear obra").
+
+        A direct block wins always -- over any curator catalog,
+        followed or not, and over a downloaded copy: the work
+        leaves the list, is not served, is not announced onward,
+        and downloading it is refused. Nothing rescues it.
+        """
+        return {w for w in self.config.get("blocked_works") or []
+                if isinstance(w, str)}
+
+    def _blocked_work_ids(self) -> set[str]:
+        """Works that must stay hidden and unserved: works the user
+        blocked directly plus works of blocked curators (remembered
+        after their catalog is dropped, so an already-downloaded
+        work does not stay visible/served after blocking). Only the
+        curator-derived part spares the user's own works."""
+        blocked = self._direct_blocked_ids()
+        curator_blocked: set[str] = set()
+        for public_key in self.config.get("blocked_curators") or []:
+            works = (self.config.get("blocked_curator_works")
+                     or {}).get(public_key) or []
+            curator_blocked.update(
+                w for w in works if isinstance(w, str))
+        return blocked | (curator_blocked - self.own_work_ids)
+
     def set_curator_trust(self, public_key: str, action: str) -> None:
         if not _HEX64.match(public_key or ""):
             raise NetworkError("Curador inválido.")
         with self._lock:
             followed = set(self.config["followed"])
             blocked = set(self.config["blocked_curators"])
+            blocked_works = dict(
+                self.config.get("blocked_curator_works") or {})
             if action == "seguir":
                 followed.add(public_key)
                 blocked.discard(public_key)
+                blocked_works.pop(public_key, None)
             elif action == "bloquear":
                 blocked.add(public_key)
                 followed.discard(public_key)
+                # Remember this curator's works before dropping the
+                # catalog: downloaded copies must be hidden and stop
+                # being served, not just disappear from the catalog.
+                known = set(blocked_works.get(public_key) or [])
+                catalog = self.catalogs.get(public_key) or {}
+                for entry in catalog.get("entries") or []:
+                    if isinstance(entry, dict) and \
+                            isinstance(entry.get("work_id"), str):
+                        known.add(entry["work_id"])
+                blocked_works[public_key] = sorted(known)
                 self.catalogs.pop(public_key, None)
+                self._catalog_cache.pop(public_key, None)
                 self._save_catalogs()
             elif action == "desbloquear":
                 blocked.discard(public_key)
                 followed.discard(public_key)
+                blocked_works.pop(public_key, None)
             else:
                 raise NetworkError("Ação desconhecida.")
             self.config["followed"] = sorted(followed)
             self.config["blocked_curators"] = sorted(blocked)
+            self.config["blocked_curator_works"] = blocked_works
+            self._blocked_chunk_cache = None
             self._save_config()
 
     def set_pinned(self, work_id: str, pinned: bool) -> None:
@@ -1042,6 +1331,7 @@ class NetworkService:
             blocked = set(self.config["blocked_works"])
             blocked.add(work_id)
             self.config["blocked_works"] = sorted(blocked)
+            self._blocked_chunk_cache = None
             self._save_config()
 
     def remove_work(self, work_id: str) -> None:
@@ -1083,20 +1373,56 @@ class NetworkService:
     def _relay_usable(self, relay: str) -> bool:
         """A relay may be dialed when it is publicly addressed or is
         a meeting point the user configured themselves. A hostile
-        announcement naming a LAN relay is ignored, never dialed."""
-        return bool(relay) and (
-            address_allowed(relay)
-            or relay in self.config["meeting_points"])
+        announcement naming a LAN relay is ignored, never dialed --
+        including a public-looking name that resolves into the LAN
+        (checked with resolution, cached briefly so a fetch loop
+        does not hammer DNS)."""
+        if not relay:
+            return False
+        if relay in self.config["meeting_points"]:
+            return True
+        if not address_allowed(relay):
+            return False
+        now = time.monotonic()
+        cached = self._relay_cache.get(relay)
+        if cached and now - cached[0] < 300:
+            return cached[1]
+        usable = address_allowed(relay, resolve=True)
+        if len(self._relay_cache) > 1000:
+            self._relay_cache = {}
+        self._relay_cache[relay] = (now, usable)
+        return usable
 
     def ingest_announcement(self, data: object, *, source: str,
                             allow_private: bool = False,
-                            source_ip: str | None = None) -> bool:
+                            source_ip: str | None = None,
+                            private_address: str | None = None) -> bool:
+        """Ingest one signed announcement under the private policy.
+
+        ``allow_private`` is only for same-network discovery, where
+        ``source_ip`` also pins every address to the sender itself.
+        ``private_address`` is the one exact address already trusted
+        privately -- the address the user typed, or the LAN address
+        discovery found -- when syncing with that peer: its signed
+        announcement may confirm that exact address and may add
+        public addresses, but it may not redirect this node to any
+        other private/loopback address. Extra addresses never
+        inherit manual trust or ``allow_private``.
+        """
+        budget = self._round_budget
+        if budget is not None:
+            if budget["announcements"] >= \
+                    MAX_ANNOUNCEMENTS_PER_ROUND:
+                return False
+            budget["announcements"] += 1
         relay_hint = data.get("relay") if isinstance(data, dict) else ""
         announcement = validate_announcement(
             data, allow_private=allow_private,
             allow_private_relay=bool(
                 relay_hint
-                and relay_hint in self.config["meeting_points"]))
+                and relay_hint in self.config["meeting_points"]),
+            allow_private_addresses=(
+                [private_address] if private_address else []))
         if announcement is None:
             return False
         public_key = announcement["public_key"]
@@ -1104,9 +1430,20 @@ class NetworkService:
             return False
         if self.curator_trust(public_key) == "blocked":
             return False
+        exact_private = _normalize_address(private_address) \
+            if private_address else None
+        typed = {_normalize_address(a)
+                 for a in self.config.get("manual_peers") or []
+                 if isinstance(a, str)}
+
+        def private_ok(address: str) -> bool:
+            return bool(allow_private
+                        or _normalize_address(address) == exact_private
+                        or _normalize_address(address) in typed)
+
         addresses = [a for a in announcement["addresses"]
                       if address_allowed(
-                          a, allow_private=allow_private)]
+                          a, allow_private=private_ok(a))]
         if source_ip is not None:
             # Same-network announcements must name the sender itself:
             # a LAN packet may not point us at a third machine.
@@ -1118,20 +1455,34 @@ class NetworkService:
         with self._lock:
             for address in addresses:
                 existing = self.peers.get(address)
+                is_typed = _normalize_address(address) in typed
                 if existing and existing.get("public_key") and \
                         existing["public_key"] != public_key:
                     # Address changed hands; the signed announcement
-                    # is the fresher claim, but keep manual trust.
-                    if existing.get("source") == "manual":
+                    # is the fresher claim, but keep manual trust
+                    # for the exact address the user typed.
+                    if is_typed:
                         continue
                 record = existing or {}
+                if is_typed:
+                    record_source = "manual"
+                elif record.get("source") == "lan" and \
+                        record.get("allow_private"):
+                    record_source = "lan"
+                elif source == "manual":
+                    # Learned from a manual peer's announcement is
+                    # gossip, not something the user typed.
+                    record_source = "gossip"
+                else:
+                    record_source = source
                 record.update({
                     "address": address,
                     "public_key": public_key,
-                    "source": record.get("source")
-                    if record.get("source") == "manual" else source,
+                    "source": record_source,
                     "allow_private": bool(
-                        record.get("allow_private") or allow_private),
+                        private_ok(address)
+                        or (record_source == "lan"
+                            and record.get("allow_private"))),
                     "last_seen": _now(),
                     "announcement": announcement,
                 })
@@ -1143,7 +1494,8 @@ class NetworkService:
                 key = f"relay:{public_key}"
                 self.peers[key] = {
                     "address": "", "public_key": public_key,
-                    "source": source, "allow_private": allow_private,
+                    "source": "gossip" if source == "manual" else source,
+                    "allow_private": bool(allow_private),
                     "last_seen": _now(), "announcement": announcement,
                     "failures": 0, "last_sync": 0, "last_ok": 0,
                 }
@@ -1173,12 +1525,36 @@ class NetworkService:
         """
         if not isinstance(data, dict):
             return 0
+        # Round budget is charged on attempt, before parsing or
+        # signature verification, so spam costs the spammer's slot
+        # in the budget rather than this machine's CPU unboundedly.
+        budget = self._round_budget
+        entries_hint = data.get("entries")
+        entry_count = len(entries_hint) \
+            if isinstance(entries_hint, list) else 0
+        public_hint = data.get("public_key")
+        is_new_curator = isinstance(public_hint, str) and \
+            public_hint not in self.catalogs and \
+            self.curator_trust(public_hint) == "new"
+        if budget is not None:
+            if is_new_curator and budget["new_curators"] >= \
+                    MAX_NEW_CURATORS_PER_ROUND:
+                return 0
+            if budget["entries"] + entry_count > \
+                    MAX_CATALOG_ENTRIES_PER_ROUND:
+                return 0
         try:
             raw = json.dumps(data, ensure_ascii=False).encode("utf-8")
         except (TypeError, ValueError):
             return 0
         if len(raw) > MAX_CATALOG_BYTES:
             return 0
+        if budget is not None:
+            if budget["bytes"] + len(raw) > \
+                    MAX_CATALOG_BYTES_PER_ROUND:
+                return 0
+            budget["bytes"] += len(raw)
+            budget["entries"] += entry_count
         try:
             catalog = SignedCatalog.from_dict(data)
         except (ValueError, TypeError):
@@ -1217,15 +1593,24 @@ class NetworkService:
                     return 0
                 evictable.sort(key=lambda item: item[1])
                 del self.catalogs[evictable[0][0]]
+                self._catalog_cache.pop(evictable[0][0], None)
+            if budget is not None and is_new_curator:
+                budget["new_curators"] += 1
             self.catalogs[catalog.public_key] = catalog.to_dict()
+            self._catalog_cache.pop(catalog.public_key, None)
             new_works = 0
             blocked_works = set(self.config["blocked_works"])
+            # One directory listing instead of a manifest load per
+            # entry: spam catalogs must not turn ingest into disk
+            # work proportional to their entry count.
+            local_manifests = set(self.store.manifest_ids())
             for entry in catalog.entries:
                 if entry.work_id in blocked_works:
                     continue
                 if entry.work_id not in self.first_seen:
                     self.first_seen[entry.work_id] = _now()
-                    if not self.work_complete(entry.work_id):
+                    if entry.work_id not in local_manifests or \
+                            not self.work_complete(entry.work_id):
                         new_works += 1
             if len(self.first_seen) > 20000:
                 oldest = sorted(self.first_seen.items(),
@@ -1291,11 +1676,24 @@ class NetworkService:
             announcement = record.get("announcement")
             if announcement and validate_announcement(
                     announcement, allow_private=True):
-                announcements.append(announcement)
+                # A directory file travels: only announcements whose
+                # every address (and relay) is publicly dialable go
+                # into it, unmutated. A LAN address learned at home
+                # must not leak into a file or turn the importing
+                # machine into a probe of someone else's network.
+                relay = announcement.get("relay") or ""
+                if all(address_allowed(a)
+                       for a in announcement["addresses"]) and \
+                        (not relay or address_allowed(relay)):
+                    announcements.append(announcement)
         catalogs = []
         if self.public_key:
             catalogs.append(self.my_catalog().to_dict())
-        catalogs.extend(self.catalogs.values())
+        # A catalog naming a directly blocked work is not carried
+        # onward (it is signed; the entry cannot be edited out).
+        catalogs.extend(
+            catalog for catalog in self.catalogs.values()
+            if not self._announces_direct_blocked(catalog))
         return {"format": "cypheraudio-directory/1",
                 "announcements": announcements[:MAX_KNOWN_PEERS],
                 "catalogs": catalogs[:MAX_KNOWN_CATALOGS]}
@@ -1311,27 +1709,81 @@ class NetworkService:
         announcements = data.get("announcements") or []
         catalogs = data.get("catalogs") or []
         peers = data.get("peers") or []
+        if not isinstance(announcements, list) or \
+                not isinstance(catalogs, list) or \
+                not isinstance(peers, list):
+            raise NetworkError("Arquivo de diretório inválido.")
         accepted_announcements = 0
-        for item in announcements[:MAX_KNOWN_PEERS]:
-            # A directory is user-carried but still untrusted content:
-            # private addresses inside it are refused; typing a LAN
-            # address by hand is the explicit path for those.
-            if self.ingest_announcement(item, source="directory"):
-                accepted_announcements += 1
         new_works = 0
         accepted_catalogs = 0
-        for item in catalogs[:MAX_KNOWN_CATALOGS]:
-            before = len(self.catalogs)
-            new_works += self.ingest_catalog(item, source="directory")
-            if len(self.catalogs) >= before and isinstance(item, dict) \
-                    and item.get("public_key") in self.catalogs:
-                accepted_catalogs += 1
-        for address in peers[:50]:
-            if isinstance(address, str) and \
-                    address_allowed(address):
-                self.add_manual_peer(address)
-        return {"announcements": accepted_announcements,
-                "catalogs": accepted_catalogs, "new_works": new_works}
+        # Same per-round budget as gossip: a hostile directory file
+        # cannot make the interface verify/store unbounded catalogs.
+        with self._ingest_budget():
+            for item in announcements[:MAX_KNOWN_PEERS]:
+                # A directory is user-carried but still untrusted
+                # content: private addresses inside it are refused;
+                # typing a LAN address by hand is the explicit path.
+                if self.ingest_announcement(item, source="directory"):
+                    accepted_announcements += 1
+            for item in catalogs[:MAX_KNOWN_CATALOGS]:
+                before = len(self.catalogs)
+                new_works += self.ingest_catalog(
+                    item, source="directory")
+                if len(self.catalogs) >= before and \
+                        isinstance(item, dict) and \
+                        item.get("public_key") in self.catalogs:
+                    accepted_catalogs += 1
+            for address in peers[:50]:
+                if not isinstance(address, str):
+                    continue
+                address = _normalize_address(address.strip())
+                # Imported peers are NOT manual peers: the file is
+                # not the user typing. Private/loopback literals are
+                # refused, and allow_private stays False so a
+                # public-looking name that resolves into the home
+                # network is still refused at dial time. Only an
+                # address typed by hand earns manual trust.
+                if not address_allowed(address):
+                    continue
+                with self._lock:
+                    existing = self.peers.get(address)
+                    if existing and \
+                            existing.get("source") == "manual":
+                        continue
+                    record = existing or {}
+                    record.update({
+                        "address": address, "source": "directory",
+                        "allow_private": False,
+                        "last_seen": _now()})
+                    record.setdefault("public_key", "")
+                    record.setdefault("failures", 0)
+                    record.setdefault("last_sync", 0)
+                    record.setdefault("last_ok", 0)
+                    self.peers[address] = record
+                    self._prune_peers()
+                    self._save_peers()
+        result = {"announcements": accepted_announcements,
+                  "catalogs": accepted_catalogs,
+                  "new_works": new_works}
+        self.last_import = result
+        return result
+
+    def import_directory_async(self, text: str) -> None:
+        """Import off the interface path; result lands in status."""
+        def run():
+            try:
+                self.import_directory(text)
+                if self.config["enabled"]:
+                    self.sync_async()
+            except NetworkError as exc:
+                self.last_error = str(exc)
+            except Exception:
+                self.last_error = (
+                    "Não consegui importar esse arquivo de diretório. "
+                    "Confira se ele é um diretório do VOX e tente "
+                    "de novo.")
+        threading.Thread(target=run, daemon=True,
+                         name="vox-import").start()
 
     # -- what this node re-serves (propagation payloads) -------------------
 
@@ -1339,12 +1791,16 @@ class NetworkService:
         """Own catalog + known third-party catalogs, byte-bounded.
 
         Blocked curators are absent by construction (never stored).
+        A catalog naming a directly blocked work is not re-served
+        either: it is signed, so the entry cannot be edited out,
+        and a direct block means this node stops announcing it.
         Newest first so a bounded response carries the freshest mesh
         state; the receiver applies its own trust policy.
         """
         catalogs = [self.my_catalog().to_dict()]
         known = sorted(
-            self.catalogs.values(),
+            (catalog for catalog in self.catalogs.values()
+             if not self._announces_direct_blocked(catalog)),
             key=lambda c: _parse_iso(c.get("issued_at")) or 0,
             reverse=True)
         budget = 3 * 1024 * 1024
@@ -1368,8 +1824,10 @@ class NetworkService:
                 # the address list): a LAN address learned at home
                 # must not leak to the world or turn distant nodes
                 # into LAN probes.
+                relay = announcement.get("relay") or ""
                 if all(address_allowed(a)
-                       for a in announcement["addresses"]):
+                       for a in announcement["addresses"]) and \
+                        (not relay or address_allowed(relay)):
                     announcements.append(announcement)
         return {"announcements": announcements[:100]}
 
@@ -1377,6 +1835,8 @@ class NetworkService:
 
     def _discover_meeting_points(self) -> None:
         for point in list(self.config["meeting_points"]):
+            if self._stop.is_set() or not self.config["enabled"]:
+                return
             try:
                 _http_post_json(point, "/announce",
                                 {"announcement": self.my_announcement(
@@ -1400,6 +1860,8 @@ class NetworkService:
             node_id, self.actual_node_port(),
             timeout=1.5, max_queries=16)
         for address in candidates[:32]:
+            if self._stop.is_set() or not self.config["enabled"]:
+                return
             if address in self.peers:
                 continue
             try:
@@ -1414,7 +1876,9 @@ class NetworkService:
             return
         message = json.dumps({
             "format": "cypheraudio-lan/1", "type": "query",
-            "announcement": self.my_announcement(),
+            # Same-network only: this is the one place the home
+            # address is announced, to receivers on that network.
+            "announcement": self.my_announcement(public_only=False),
         }).encode("utf-8")
         try:
             sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -1426,7 +1890,7 @@ class NetworkService:
         except OSError:
             pass
 
-    def _lan_loop(self, sock=None) -> None:
+    def _lan_loop(self, sock=None, generation: int | None = None) -> None:
         try:
             sock = sock or socket.socket(socket.AF_INET,
                                          socket.SOCK_DGRAM)
@@ -1442,7 +1906,9 @@ class NetworkService:
         except OSError:
             return
         seen: dict[str, list[float]] = {}
-        while not self._stop.is_set() and self.config["enabled"]:
+        while not self._stop.is_set() and self.config["enabled"] and \
+                (generation is None
+                 or generation == self._runtime_generation):
             try:
                 data, addr = sock.recvfrom(65536)
             except (socket.timeout, TimeoutError):
@@ -1473,7 +1939,8 @@ class NetworkService:
             if message.get("type") == "query":
                 reply = json.dumps({
                     "format": "cypheraudio-lan/1", "type": "announce",
-                    "announcement": self.my_announcement(),
+                    "announcement": self.my_announcement(
+                        public_only=False),
                 }).encode("utf-8")
                 try:
                     sock.sendto(reply, addr)
@@ -1518,17 +1985,34 @@ class NetworkService:
                                             cap)
         else:
             return 0
+        if public_key and \
+                self.curator_trust(public_key) == "blocked":
+            return 0
         new_works = 0
+        # Switching off stops the round at the next step, not only
+        # between peers: no further fetch or ingest after that.
         fresh = fetch("/vox/announcement", 65536)
+        if self._stop.is_set() or not self.config["enabled"]:
+            return new_works
+        # Only the exact address already trusted privately (typed
+        # by the user, or found by LAN discovery) keeps that trust;
+        # other addresses in its announcement must be public.
         self.ingest_announcement(
             fresh, source=record.get("source") or "gossip",
-            allow_private=bool(record.get("allow_private")))
+            private_address=address
+            if record.get("allow_private") else None)
         catalog = fetch("/vox/catalog", MAX_CATALOG_BYTES)
+        if self._stop.is_set() or not self.config["enabled"]:
+            return new_works
         new_works += self.ingest_catalog(catalog, source="peer")
         bundle = fetch("/vox/catalogs", 4 * 1024 * 1024, timeout=10)
+        if self._stop.is_set() or not self.config["enabled"]:
+            return new_works
         for item in (bundle.get("catalogs") or [])[:40]:
             new_works += self.ingest_catalog(item, source="gossip")
         peers = fetch("/vox/peers", 1024 * 1024)
+        if self._stop.is_set() or not self.config["enabled"]:
+            return new_works
         for item in (peers.get("announcements") or [])[:100]:
             self.ingest_announcement(item, source="gossip")
         return new_works
@@ -1545,52 +2029,71 @@ class NetworkService:
         if not self._sync_lock.acquire(blocking=False):
             return {"running": True, "peers": 0, "new_works": 0}
         try:
-            self.ensure_identity()
-            self._lan_query()
-            self._discover_meeting_points()
-            self._discover_dht()
-            with self._lock:
-                candidates = [r for r in self.peers.values()
-                              if r.get("address")
-                              or (r.get("announcement") or {}).get(
-                                  "relay")]
-                candidates.sort(key=lambda r: (
-                    r.get("source") != "manual",
-                    r.get("last_sync") or 0))
-                selected = candidates[:PEERS_PER_ROUND]
-                keys = {id(record): key
-                        for key, record in self.peers.items()}
-            synced = 0
-            new_works = 0
-            for record in selected:
-                if self._stop.is_set() or not self.config["enabled"]:
-                    break
-                try:
-                    new_works += self._sync_peer(record)
-                    synced += 1
-                    with self._lock:
-                        current = self.peers.get(keys.get(id(record)))
-                        if current is not None:
-                            current["last_sync"] = _now()
-                            current["last_ok"] = _now()
-                            current["failures"] = 0
-                except Exception:
-                    with self._lock:
-                        current = self.peers.get(keys.get(id(record)))
-                        if current is not None:
-                            current["last_sync"] = _now()
-                            current["failures"] = \
-                                int(current.get("failures") or 0) + 1
+            with self._ingest_budget():
+                self.ensure_identity()
+                self._lan_query()
+                self._discover_meeting_points()
+                self._discover_dht()
                 with self._lock:
-                    self._save_peers()
-            auto = self._auto_download_followed()
-            with self._lock:
-                self.last_sync_at = _now()
-                self.new_works_last_sync = new_works
-                self.last_error = None
-                self._save_state()
-            return {"enabled": True, "peers": synced,
-                    "new_works": new_works, "auto_downloaded": auto}
+                    candidates = [
+                        r for r in self.peers.values()
+                        if (r.get("address")
+                            or (r.get("announcement") or {}).get("relay"))
+                        and self.curator_trust(
+                            r.get("public_key") or "") != "blocked"]
+                    # Fair rotation: least-recently-synced first for
+                    # everyone. Manual peers used to sort first every
+                    # round, so a handful of dead manual addresses
+                    # filled every slot and starved gossip forever.
+                    # Peers that keep failing also back off (1 min,
+                    # doubling to 1 h) so live peers get the slots;
+                    # manual only breaks ties.
+                    moment = _now()
+
+                    def rotation_key(record):
+                        failures = int(record.get("failures") or 0)
+                        backoff = min(3600, 60 * 2 ** min(failures - 1, 6)) \
+                            if failures else 0
+                        due = (record.get("last_sync") or 0) + backoff \
+                            <= moment
+                        return (not due, record.get("last_sync") or 0,
+                                record.get("source") != "manual")
+
+                    candidates.sort(key=rotation_key)
+                    selected = candidates[:PEERS_PER_ROUND]
+                    keys = {id(record): key
+                            for key, record in self.peers.items()}
+                synced = 0
+                new_works = 0
+                for record in selected:
+                    if self._stop.is_set() or not self.config["enabled"]:
+                        break
+                    try:
+                        new_works += self._sync_peer(record)
+                        synced += 1
+                        with self._lock:
+                            current = self.peers.get(keys.get(id(record)))
+                            if current is not None:
+                                current["last_sync"] = _now()
+                                current["last_ok"] = _now()
+                                current["failures"] = 0
+                    except Exception:
+                        with self._lock:
+                            current = self.peers.get(keys.get(id(record)))
+                            if current is not None:
+                                current["last_sync"] = _now()
+                                current["failures"] = \
+                                    int(current.get("failures") or 0) + 1
+                    with self._lock:
+                        self._save_peers()
+                auto = self._auto_download_followed()
+                with self._lock:
+                    self.last_sync_at = _now()
+                    self.new_works_last_sync = new_works
+                    self.last_error = None
+                    self._save_state()
+                return {"enabled": True, "peers": synced,
+                        "new_works": new_works, "auto_downloaded": auto}
         finally:
             self._sync_lock.release()
 
@@ -1626,13 +2129,90 @@ class NetworkService:
 
     # -- works listing -------------------------------------------------------
 
+    def _catalog_parsed(self, public_key: str,
+                        raw: dict) -> SignedCatalog | None:
+        """Parsed catalog, cached by identity of the stored dict.
+
+        ``status()`` runs on every interface poll; re-parsing up to
+        200 catalogs (thousands of entries) each time is exactly
+        how curator spam froze the interface. The stored dict is
+        replaced wholesale on ingest, so identity is a sound key.
+        """
+        cached = self._catalog_cache.get(public_key)
+        if cached and cached[0] == id(raw):
+            return cached[1]
+        try:
+            catalog = SignedCatalog.from_dict(raw)
+        except (ValueError, TypeError):
+            return None
+        self._catalog_cache[public_key] = (id(raw), catalog)
+        return catalog
+
+    def _serving_blocked_ids(self) -> set[str]:
+        """Blocked works that must not be shown or served.
+
+        Two different blocks, two different strengths. A work the
+        user blocked directly stays blocked no matter whose
+        catalog offers it -- applying the curator rule to it once
+        made a downloaded, directly-blocked work reappear as
+        "followed" and keep being served. Only a curator-derived
+        block is rescued by another, non-blocked curator offering
+        the same work: blocking one curator must not censor a work
+        the user can legitimately get from someone else.
+        """
+        direct = self._direct_blocked_ids()
+        blocked = self._blocked_work_ids()
+        if blocked == direct:
+            return blocked
+        for public_key, raw in self.catalogs.items():
+            if self.curator_trust(public_key) == "blocked":
+                continue
+            for entry in raw.get("entries") or []:
+                if isinstance(entry, dict) and \
+                        entry.get("work_id") not in direct:
+                    blocked.discard(entry.get("work_id"))
+        return blocked
+
+    def _announces_direct_blocked(self, catalog: object) -> bool:
+        """True when a signed catalog names a directly blocked work.
+
+        Catalogs travel signed and unmutated, so a blocked entry
+        cannot be edited out; the only way not to announce the
+        work onward is not to re-serve that catalog at all while
+        the block stands.
+        """
+        direct = self._direct_blocked_ids()
+        if not direct or not isinstance(catalog, dict):
+            return False
+        return any(isinstance(entry, dict)
+                   and entry.get("work_id") in direct
+                   for entry in catalog.get("entries") or [])
+
     def network_works(self) -> list[dict]:
         """Catalog view: own + followed + deferred-new works."""
         blocked_works = set(self.config["blocked_works"])
+        hidden = self._serving_blocked_ids()
         pinned = set(self.config["pinned"])
         works: dict[str, dict] = {}
+        # One snapshot of what is on disk; per-entry manifest loads
+        # and chunk stats made this O(catalog spam) in disk work.
+        local_manifests = set(self.store.manifest_ids())
+        local_chunks = set(self.store.chunk_hashes())
+
+        def is_local(work_id: str) -> bool:
+            if work_id not in local_manifests:
+                return False
+            manifest = self._manifest_of(work_id)
+            if manifest is None:
+                return False
+            return all(chunk in local_chunks
+                       for chapter in manifest.chapters
+                       for chunk in chapter.chunk_hashes)
+
         own_manifests = {}
         for work_id in self.own_work_ids:
+            if work_id in hidden:
+                continue  # directly blocked: hidden even when own
             manifest = self._manifest_of(work_id)
             if manifest:
                 own_manifests[work_id] = manifest
@@ -1645,7 +2225,7 @@ class NetworkService:
                 "chapter_count": len(manifest.chapters),
                 "curator": self.public_key or "",
                 "curator_name": self.curator_name(), "trust": "own",
-                "local": self.work_complete(work_id),
+                "local": is_local(work_id),
                 "pinned": work_id in pinned or True,
                 "first_seen": self.first_seen.get(work_id),
             }
@@ -1653,9 +2233,8 @@ class NetworkService:
             trust = self.curator_trust(public_key)
             if trust == "blocked":
                 continue
-            try:
-                catalog = SignedCatalog.from_dict(raw)
-            except (ValueError, TypeError):
+            catalog = self._catalog_parsed(public_key, raw)
+            if catalog is None:
                 continue
             for entry in catalog.entries[:500]:
                 if entry.work_id in blocked_works:
@@ -1671,13 +2250,14 @@ class NetworkService:
                     "curator": public_key,
                     "curator_name": catalog.curator_name,
                     "trust": trust,
-                    "local": self.work_complete(entry.work_id),
+                    "local": is_local(entry.work_id),
                     "pinned": entry.work_id in pinned,
                     "first_seen": self.first_seen.get(entry.work_id),
                 }
-        # Downloaded works whose catalog aged out stay visible/local.
+        # Downloaded works whose catalog aged out stay visible/local,
+        # unless their curator was blocked after the download.
         for work_id in list(self.downloaded_at):
-            if work_id in works or work_id in blocked_works:
+            if work_id in works or work_id in hidden:
                 continue
             manifest = self._manifest_of(work_id)
             if manifest:
@@ -1690,7 +2270,7 @@ class NetworkService:
                     "chapter_count": len(manifest.chapters),
                     "curator": "", "curator_name": "",
                     "trust": "followed",
-                    "local": self.work_complete(work_id),
+                    "local": is_local(work_id),
                     "pinned": work_id in pinned,
                     "first_seen": self.first_seen.get(work_id),
                 }
@@ -1711,9 +2291,13 @@ class NetworkService:
                    for e in entries):
                 curator = public_key
                 break
-        records = [r for r in self.peers.values() if r.get("address")]
+        records = [r for r in self.peers.values()
+                   if r.get("address")
+                   and self.curator_trust(
+                       r.get("public_key") or "") != "blocked"]
         records.sort(key=lambda r: (
             r.get("public_key") != curator,
+            int(r.get("failures") or 0),
             -(r.get("last_ok") or 0)))
         return records
 
@@ -1733,6 +2317,9 @@ class NetworkService:
             announcement = record.get("announcement") or {}
             relay = announcement.get("relay") or ""
             public_key = record.get("public_key") or ""
+            if public_key and \
+                    self.curator_trust(public_key) == "blocked":
+                continue
             if relay and self._relay_usable(relay) and public_key and \
                     (relay, public_key) not in targets:
                 targets.append((relay, public_key))
@@ -1779,7 +2366,7 @@ class NetworkService:
 
     def _fetch_chunk_anywhere(self, chunk_hash: str, work_id: str,
                               records: list[dict]) -> bytes:
-        for record in records:
+        for record in list(records):
             address = record["address"]
             if not address_allowed(
                     address,
@@ -1790,6 +2377,12 @@ class NetworkService:
                 return fetch_chunk(address, chunk_hash,
                                    timeout=FETCH_TIMEOUT)
             except Exception:
+                # A peer that just failed goes to the back of the
+                # queue, so the next chunk does not pay its timeout
+                # first again.
+                if record in records:
+                    records.remove(record)
+                    records.append(record)
                 continue
         for relay, public_key in self._relay_targets_for(work_id):
             try:
@@ -1806,6 +2399,47 @@ class NetworkService:
             "O que já baixou ficou guardado e a próxima tentativa "
             "continua de onde parou.")
 
+    def _disk_used_bytes(self) -> int:
+        """Real bytes this shelf occupies: chunks/manifests plus the
+        materialized chapter files the player reads."""
+        total = self.store.stored_bytes()
+        try:
+            for path in self.audio_dir.rglob("*"):
+                if path.is_file():
+                    try:
+                        total += path.stat().st_size
+                    except OSError:
+                        pass
+        except OSError:
+            pass
+        return total
+
+    def _cleanup_fetched(self, work_id: str,
+                         fetched: list[str]) -> None:
+        """Remove chunks fetched in an aborted attempt.
+
+        Chunks another local work also references stay; only the
+        partial material of the aborted work goes, so a lying or
+        oversize manifest cannot leave the disk filled behind it.
+        """
+        if not fetched:
+            return
+        referenced: set[str] = set()
+        for other_id in self.store.manifest_ids():
+            if other_id == work_id:
+                continue
+            manifest = self._manifest_of(other_id)
+            if manifest:
+                for chapter in manifest.chapters:
+                    referenced.update(chapter.chunk_hashes)
+                    if chapter.transcript_hash:
+                        referenced.add(chapter.transcript_hash)
+        for chunk_hash in fetched:
+            if chunk_hash not in referenced:
+                (self.root / "node" / "chunks"
+                 / chunk_hash).unlink(missing_ok=True)
+        self._blocked_chunk_cache = None
+
     def download_work(self, work_id: str) -> dict:
         """Download (or resume) a work, verifying every chunk.
 
@@ -1814,31 +2448,79 @@ class NetworkService:
         in turn and then through a meeting-point relay, so the
         origin switching off mid-download is survivable whenever
         another holder is online.
+
+        The disk cap is enforced on real bytes as they are written,
+        never on the manifest's declared size alone: a manifest
+        that declares 10 bytes and delivers gigabytes aborts, its
+        partial chunks are cleaned up, and the error is plain
+        Portuguese. Whatever happens -- cap, disk full, corrupt
+        chunk, network switched off -- the download state always
+        leaves "downloading" (``finally`` semantics), so the
+        interface can never stick on "baixando".
         """
         if not _HEX64.match(work_id or ""):
             raise NetworkError("Obra inválida.")
-        if work_id in self.config["blocked_works"]:
+        if work_id in self._serving_blocked_ids():
             raise NetworkError("Esta obra está bloqueada por você.")
-        manifest = self._fetch_manifest_anywhere(work_id)
-        if manifest.total_size_bytes > MAX_WORK_BYTES:
-            raise NetworkError("Esta obra é grande demais para baixar.")
-        self._prune_unpinned(needed=manifest.total_size_bytes)
-        if self.store.stored_bytes() + manifest.total_size_bytes > \
-                MAX_STORE_BYTES and not self.work_complete(work_id):
-            raise NetworkError(
-                "Não há espaço reservado para esta obra na prateleira "
-                "da rede. Remova obras baixadas que você não quer "
-                "guardar e tente de novo.")
-        wanted = list(dict.fromkeys(
-            chunk for chapter in manifest.chapters
-            for chunk in chapter.chunk_hashes))
-        records = self._peer_addresses_for(work_id)
-        done = sum(1 for chunk in wanted if self.store.has_chunk(chunk))
         with self._lock:
+            if work_id in self._downloading:
+                raise NetworkError(
+                    "Esta obra já está baixando; aguarde terminar.")
+            self._downloading.add(work_id)
             self._downloads[work_id] = {
-                "done": done, "total": len(wanted), "error": None,
+                "done": 0, "total": 0, "error": None,
                 "finished": False}
+        fetched: list[str] = []
         try:
+            if not self.config["enabled"] and \
+                    not self.work_complete(work_id):
+                raise NetworkError(
+                    "A rede está desligada. Ligue “Conectar à rede” "
+                    "para baixar esta obra.")
+            manifest = self._fetch_manifest_anywhere(work_id)
+            if manifest.total_size_bytes > MAX_WORK_BYTES:
+                raise NetworkError(
+                    "Esta obra é grande demais para baixar.")
+            for chapter in manifest.chapters:
+                if chapter.size_bytes > \
+                        len(chapter.chunk_hashes) * MAX_CHUNK_BYTES:
+                    raise NetworkError(
+                        "O tamanho anunciado desta obra não confere "
+                        "com os blocos dela; o download foi recusado.")
+            self._prune_unpinned(needed=manifest.total_size_bytes)
+            wanted = list(dict.fromkeys(
+                chunk for chapter in manifest.chapters
+                for chunk in chapter.chunk_hashes))
+            records = self._peer_addresses_for(work_id)
+            done = sum(1 for chunk in wanted
+                       if self.store.has_chunk(chunk))
+            with self._lock:
+                self._downloads[work_id].update(
+                    {"done": done, "total": len(wanted)})
+            disk_used = self._disk_used_bytes()
+            # Real audio bytes already held for this work count
+            # against its declared size from the start.
+            audio_seen = 0
+            existing_sizes: dict[str, int] = {}
+            for chunk_hash in wanted:
+                path = self.root / "node" / "chunks" / chunk_hash
+                try:
+                    existing_sizes[chunk_hash] = path.stat().st_size
+                    audio_seen += existing_sizes[chunk_hash]
+                except OSError:
+                    pass
+            space_error = NetworkError(
+                "Não há espaço reservado para esta obra na "
+                "prateleira da rede (o limite é de 2 GB e o "
+                "tamanho anunciado não confere com os blocos "
+                "recebidos, ou a prateleira está cheia). Remova "
+                "obras baixadas que você não quer guardar e tente "
+                "de novo.")
+            if audio_seen > manifest.total_size_bytes:
+                self._cleanup_fetched(
+                    work_id, [c for c in wanted
+                              if c in existing_sizes])
+                raise space_error
             for chunk_hash in wanted:
                 if self.store.has_chunk(chunk_hash):
                     try:
@@ -1846,45 +2528,115 @@ class NetworkService:
                             continue
                     except ValueError:
                         pass  # corrupted local copy: refetch replaces
+                if self._stop.is_set() or \
+                        not self.config["enabled"]:
+                    raise NetworkError(
+                        "A rede foi desligada e o download parou. "
+                        "O que já baixou ficou guardado; ligue a "
+                        "rede e baixe de novo para continuar de "
+                        "onde parou.")
                 data = self._fetch_chunk_anywhere(
                     chunk_hash, work_id, records)
+                # Cap on real bytes, before writing: declared size
+                # and the 2 GiB shelf limit both bind here.
+                replacing = chunk_hash in existing_sizes
+                replaced_bytes = existing_sizes.get(chunk_hash, 0)
+                if audio_seen - replaced_bytes + len(data) > \
+                        manifest.total_size_bytes or \
+                        disk_used - replaced_bytes + len(data) > \
+                        MAX_STORE_BYTES:
+                    self._cleanup_fetched(work_id, fetched)
+                    fetched = []
+                    raise space_error
                 self.store.put_chunk(chunk_hash, data)
+                if not replacing:
+                    fetched.append(chunk_hash)
+                disk_used += len(data) - replaced_bytes
+                audio_seen += len(data) - replaced_bytes
+                existing_sizes[chunk_hash] = len(data)
                 done += 1
                 with self._lock:
                     self._downloads[work_id]["done"] = done
-            # Transcripts ride as chunks too, when declared.
+            # Transcripts ride as chunks too, when declared; they
+            # count against the same disk cap.
             for chapter in manifest.chapters:
                 if chapter.transcript_hash and \
-                        not self.store.has_chunk(chapter.transcript_hash):
+                        not self.store.has_chunk(
+                            chapter.transcript_hash):
                     try:
                         data = self._fetch_chunk_anywhere(
                             chapter.transcript_hash, work_id, records)
-                        self.store.put_chunk(chapter.transcript_hash,
-                                             data)
                     except NetworkError:
-                        pass
+                        continue
+                    if disk_used + len(data) > MAX_STORE_BYTES:
+                        continue
+                    self.store.put_chunk(chapter.transcript_hash,
+                                         data)
+                    fetched.append(chapter.transcript_hash)
+                    disk_used += len(data)
+            paths = self.materialize(work_id)
+            # Invalid audio must fail visibly here, not silently in
+            # the player later.
+            for path in paths:
+                with path.open("rb") as handle:
+                    head = handle.read(65536)
+                if not self._audio_head_ok(head):
+                    for materialized in paths:
+                        materialized.unlink(missing_ok=True)
+                    raise NetworkError(
+                        "O áudio baixado não parece um áudio válido "
+                        "e foi recusado. A obra continua no "
+                        "catálogo; tente baixar de novo mais tarde.")
         except NetworkError as exc:
             with self._lock:
-                self._downloads[work_id]["error"] = str(exc)
+                self._downloads[work_id].update(
+                    {"error": str(exc), "finished": True})
             raise
-        self.materialize(work_id)
+        except OSError:
+            message = (
+                "Não consegui guardar esta obra neste aparelho. "
+                "Confira se há espaço livre no disco e tente de "
+                "novo; o que já baixou ficou guardado.")
+            with self._lock:
+                self._downloads[work_id].update(
+                    {"error": message, "finished": True})
+            raise NetworkError(message)
+        except Exception:
+            message = (
+                "Não consegui baixar esta obra agora. O que já "
+                "baixou ficou guardado; tente de novo mais tarde.")
+            with self._lock:
+                self._downloads[work_id].update(
+                    {"error": message, "finished": True})
+            raise NetworkError(message)
+        finally:
+            with self._lock:
+                self._downloading.discard(work_id)
         with self._lock:
             self.downloaded_at[work_id] = _now()
             pins = set(self.config["pinned"])
             pins.add(work_id)
             self.config["pinned"] = sorted(pins)
-            self._downloads[work_id]["finished"] = True
+            self._downloads[work_id].update(
+                {"error": None, "finished": True})
             self._save_config()
             self._save_state()
         return {"work_id": work_id, "chunks": len(wanted),
                 "title": manifest.title}
 
     def download_async(self, work_id: str) -> None:
+        if work_id in self._downloading:
+            return
+
         def run():
             try:
                 self.download_work(work_id)
             except NetworkError as exc:
                 self.last_error = str(exc)
+            except Exception:
+                self.last_error = (
+                    "Não consegui baixar esta obra agora. Tente de "
+                    "novo mais tarde.")
         threading.Thread(target=run, daemon=True,
                          name="vox-download").start()
 
@@ -1916,44 +2668,75 @@ class NetworkService:
             return ".mp3"
         if len(data) > 8 and data[4:8] == b"ftyp":
             return ".m4a"
+        if len(data) >= 2 and data[0] == 0xFF and \
+                (data[1] & 0xF6) == 0xF0:
+            return ".aac"
         return ".audio"
 
     def materialize(self, work_id: str) -> list[Path]:
-        """Write chapter audio files from verified chunks."""
+        """Write chapter audio files from verified chunks.
+
+        Streamed chunk by chunk (never the whole chapter in memory)
+        with the disk cap enforced on real bytes written; a chapter
+        whose real size disagrees with the manifest, or that would
+        cross the cap, aborts and its partial file is removed.
+        """
         manifest = self._manifest_of(work_id)
         if manifest is None:
             raise NetworkError("Obra desconhecida neste aparelho.")
         out_dir = self.audio_dir / work_id
         out_dir.mkdir(parents=True, exist_ok=True)
         paths: list[Path] = []
+        disk_used = self._disk_used_bytes()
         for index, chapter in enumerate(manifest.chapters):
             existing = sorted(out_dir.glob(f"{index}.*"))
             if existing and existing[0].stat().st_size == \
                     chapter.size_bytes:
                 paths.append(existing[0])
                 continue
-            parts: list[bytes] = []
-            for chunk_hash in chapter.chunk_hashes:
-                data = self.store.get_chunk(chunk_hash)
-                if data is None:
-                    raise NetworkError(
-                        "Esta obra ainda não baixou por completo.")
-                parts.append(data)
-            blob = b"".join(parts)
-            if len(blob) != chapter.size_bytes:
-                raise NetworkError(
-                    "O áudio baixado não confere com o tamanho "
-                    "anunciado; ele foi recusado.")
-            extension = self._sniff_extension(blob[:16])
-            path = out_dir / f"{index}{extension}"
             tmp = out_dir / f".{index}.tmp"
-            tmp.write_bytes(blob)
+            written = 0
+            head = b""
+            try:
+                with tmp.open("wb") as handle:
+                    for chunk_hash in chapter.chunk_hashes:
+                        data = self.store.get_chunk(chunk_hash)
+                        if data is None:
+                            raise NetworkError(
+                                "Esta obra ainda não baixou por "
+                                "completo.")
+                        if not head:
+                            head = data[:16]
+                        if written + len(data) > chapter.size_bytes \
+                                or disk_used + len(data) > \
+                                MAX_STORE_BYTES:
+                            raise NetworkError(
+                                "Não há espaço reservado para esta "
+                                "obra na prateleira da rede, ou o "
+                                "tamanho anunciado não confere com "
+                                "os blocos recebidos. Remova obras "
+                                "baixadas que você não quer guardar "
+                                "e tente de novo.")
+                        handle.write(data)
+                        written += len(data)
+                        disk_used += len(data)
+                if written != chapter.size_bytes:
+                    raise NetworkError(
+                        "O áudio baixado não confere com o tamanho "
+                        "anunciado; ele foi recusado.")
+            except BaseException:
+                tmp.unlink(missing_ok=True)
+                raise
+            extension = self._sniff_extension(head)
+            path = out_dir / f"{index}{extension}"
             os.replace(tmp, path)
             paths.append(path)
         return paths
 
     def chapter_file(self, work_id: str, index: int) -> Path | None:
         if not _HEX64.match(work_id or "") or index < 0 or index > 10000:
+            return None
+        if work_id in self._serving_blocked_ids():
             return None
         try:
             paths = self.materialize(work_id)
@@ -1989,7 +2772,40 @@ class NetworkService:
                 byte_count / SERVE_BYTES_PER_SECOND
             delay = start - now
         if delay > 0:
-            time.sleep(min(delay, 10.0))
+            # Interruptible: switching the network off must not
+            # leave an upload pacing itself out for seconds after.
+            self._stop.wait(min(delay, 10.0))
+
+    def _blocked_chunk_hashes(self) -> set[str]:
+        """Chunks belonging only to blocked works (never served).
+
+        A chunk shared with an allowed work stays servable. Cached
+        against the blocked set + manifest list, both cheap to
+        compare, so serving does not rescan manifests per chunk.
+        """
+        blocked = self._serving_blocked_ids()
+        if not blocked:
+            return set()
+        manifest_ids = tuple(self.store.manifest_ids())
+        cache_key = (tuple(sorted(blocked)), manifest_ids)
+        cached = self._blocked_chunk_cache
+        if cached and cached[0] == cache_key:
+            return cached[1]
+        blocked_chunks: set[str] = set()
+        allowed_chunks: set[str] = set()
+        for work_id in manifest_ids:
+            manifest = self._manifest_of(work_id)
+            if manifest is None:
+                continue
+            target = blocked_chunks if work_id in blocked \
+                else allowed_chunks
+            for chapter in manifest.chapters:
+                target.update(chapter.chunk_hashes)
+                if chapter.transcript_hash:
+                    target.add(chapter.transcript_hash)
+        result = blocked_chunks - allowed_chunks
+        self._blocked_chunk_cache = (cache_key, result)
+        return result
 
     def serve_bytes(self, path: str) -> tuple[int, bytes, str]:
         """Answer one peer request path from the shelf.
@@ -2018,7 +2834,8 @@ class NetworkService:
                 "application/json"
         if path.startswith("/chunks/"):
             chunk_hash = path[len("/chunks/"):]
-            if not _HEX64.match(chunk_hash):
+            if not _HEX64.match(chunk_hash) or \
+                    chunk_hash in self._blocked_chunk_hashes():
                 return 404, b'{"error":"not found"}', "application/json"
             try:
                 data = self.store.get_chunk(chunk_hash)
@@ -2029,7 +2846,8 @@ class NetworkService:
             return 200, data, "application/octet-stream"
         if path.startswith("/manifests/"):
             work_id = path[len("/manifests/"):]
-            if not _HEX64.match(work_id):
+            if not _HEX64.match(work_id) or \
+                    work_id in self._serving_blocked_ids():
                 return 404, b'{"error":"not found"}', "application/json"
             try:
                 manifest = self.store.get_manifest(work_id)
@@ -2041,6 +2859,7 @@ class NetworkService:
         if path.startswith("/vox/have/"):
             work_id = path[len("/vox/have/"):]
             have = bool(_HEX64.match(work_id)) and \
+                work_id not in self._serving_blocked_ids() and \
                 self._manifest_of(work_id) is not None
             complete = have and self.work_complete(work_id)
             return 200, canonical_json(
@@ -2052,7 +2871,8 @@ class NetworkService:
         import http.server
         service = self
 
-        class Handler(http.server.BaseHTTPRequestHandler):
+        class Handler(HeaderDeadlineMixin,
+                      http.server.BaseHTTPRequestHandler):
             server_version = "CypherAudioNode"
             sys_version = ""
             protocol_version = "HTTP/1.1"
@@ -2084,6 +2904,10 @@ class NetworkService:
                         service.serve_bytes(path)
                     if status == 200 and len(body) > 65536:
                         service._pace(len(body))
+                    if not service.config["enabled"]:
+                        self._send(503, b'{"error":"network off"}',
+                                   "application/json", head_only)
+                        return
                     self._send(status, body, content_type, head_only)
                 except (OSError, ValueError):
                     pass
@@ -2116,19 +2940,15 @@ class NetworkService:
             do_DELETE = _refuse
             do_PATCH = _refuse
 
-        class Server(http.server.ThreadingHTTPServer):
-            daemon_threads = True
-
-            def handle_error(self, request, client_address):
-                pass
-
         last_error: OSError | None = None
         ports = [self.node_port] + [self.node_port + offset
                                     for offset in range(1, 10)] \
             if self.node_port else [0]
         for port in ports:
             try:
-                return Server(("0.0.0.0", port), Handler)
+                return BoundedThreadingHTTPServer(
+                    ("0.0.0.0", port), Handler,
+                    max_connections=SERVE_MAX_CONNECTIONS)
             except OSError as exc:
                 last_error = exc
                 continue
@@ -2140,11 +2960,19 @@ class NetworkService:
 
     # -- relay client (meeting point carries fetches for NATted nodes) ------
 
-    def _relay_loop(self, point: str) -> None:
+    def _relay_loop(self, point: str,
+                    generation: int | None = None) -> None:
         identity = self.ensure_identity()
         private_hex = identity["private_key"]
         public_key = identity["public_key"]
-        while not self._stop.is_set() and self.config["enabled"]:
+
+        def alive() -> bool:
+            return not self._stop.is_set() and \
+                self.config["enabled"] and \
+                (generation is None
+                 or generation == self._runtime_generation)
+
+        while alive():
             try:
                 _http_post_json(point, "/announce", {
                     "announcement": self.my_announcement(
@@ -2160,7 +2988,13 @@ class NetworkService:
                 data = _http_get_json(
                     point, f"/relay/poll?{query}", cap=262144,
                     timeout=35)
+                # The poll may have blocked while the user switched
+                # off: serve nothing that arrived after that.
+                if not alive():
+                    return
                 for request in (data.get("requests") or [])[:32]:
+                    if not alive():
+                        return
                     path = request.get("path") or ""
                     request_id = request.get("id") or ""
                     if not isinstance(path, str) or \
@@ -2210,6 +3044,8 @@ class NetworkService:
         with self._lock:
             if self._server is not None:
                 return
+            self._runtime_generation += 1
+            generation = self._runtime_generation
             self._stop.clear()
             self._server = self.make_node_server()
             server = self._server
@@ -2218,18 +3054,21 @@ class NetworkService:
         thread.start()
         self._threads.append(thread)
         if self.enable_lan:
-            lan = threading.Thread(target=self._lan_loop, daemon=True,
-                                   name="vox-lan")
+            lan = threading.Thread(
+                target=self._lan_loop, kwargs={
+                    "generation": generation},
+                daemon=True, name="vox-lan")
             lan.start()
             self._threads.append(lan)
-        periodic = threading.Thread(target=self._periodic_loop,
-                                    daemon=True, name="vox-periodic")
+        periodic = threading.Thread(
+            target=self._periodic_loop, args=(generation,),
+            daemon=True, name="vox-periodic")
         periodic.start()
         self._threads.append(periodic)
         for point in list(self.config["meeting_points"]):
-            relay = threading.Thread(target=self._relay_loop,
-                                     args=(point,), daemon=True,
-                                     name="vox-relay")
+            relay = threading.Thread(
+                target=self._relay_loop, args=(point, generation),
+                daemon=True, name="vox-relay")
             relay.start()
             self._threads.append(relay)
         if self.seed_starter and not self._seeding:
@@ -2244,25 +3083,45 @@ class NetworkService:
                              name="vox-seed").start()
         if self.enable_upnp:
             def map_port():
-                address = upnp_map_port(self.actual_node_port())
-                if address:
-                    self._public_address = address
+                detailed = upnp_map_port_detailed(
+                    self.actual_node_port())
+                if not detailed:
+                    return
+                address, control, port = detailed
+                if generation != self._runtime_generation or \
+                        not self.config["enabled"]:
+                    # Switched off while mapping: close the hole
+                    # again instead of leaving it behind.
+                    upnp_unmap_port(control, port)
+                    return
+                self._public_address = address
+                self._upnp_mapping = (control, port)
             threading.Thread(target=map_port, daemon=True,
                              name="vox-upnp").start()
 
-    def _periodic_loop(self) -> None:
+    def _periodic_loop(self, generation: int | None = None) -> None:
         while not self._stop.wait(self.sync_interval):
-            if not self.config["enabled"]:
+            if not self.config["enabled"] or \
+                    (generation is not None
+                     and generation != self._runtime_generation):
                 return
             self._sync_guarded()
 
     def _stop_runtime(self) -> None:
+        """Stop everything now: flag first (sync/download/relay/
+        serving check it at every step), then close the server and
+        remove the router mapping this runtime opened."""
         self._stop.set()
         with self._lock:
+            self._runtime_generation += 1
             server, self._server = self._server, None
+            mapping, self._upnp_mapping = self._upnp_mapping, None
+            self._public_address = None
         if server is not None:
             server.shutdown()
             server.server_close()
+        if mapping is not None:
+            upnp_unmap_port(mapping[0], mapping[1])
 
     def stop(self) -> None:
         """App closing: stop runtime, keep the persisted choice."""
@@ -2308,6 +3167,7 @@ class NetworkService:
             "curators": sorted(curators.values(),
                                key=lambda c: c["name"].casefold()),
             "downloads": dict(self._downloads),
+            "last_import": self.last_import,
             "last_error": self.last_error,
             "sync_interval_seconds": self.sync_interval,
             "peers_per_round": PEERS_PER_ROUND,
@@ -2320,7 +3180,7 @@ class NetworkService:
 
 _AUDIO_TYPES = {
     ".ogg": "audio/ogg", ".mp3": "audio/mpeg", ".wav": "audio/wav",
-    ".flac": "audio/flac", ".m4a": "audio/mp4",
+    ".flac": "audio/flac", ".m4a": "audio/mp4", ".aac": "audio/aac",
     ".audio": "application/octet-stream",
 }
 _RANGE_RE = re.compile(r"^bytes=(\d*)-(\d*)$")
@@ -2464,12 +3324,21 @@ def handle_local_api(service: NetworkService, handler) -> bool:
             _api_send(handler, 200, {"ok": True,
                                      "status": service.status()})
         elif path == "/api/rede/diretorio":
-            result = service.import_directory(
-                str(data.get("texto") or ""))
-            if service.config["enabled"]:
-                service.sync_async()
-            _api_send(handler, 200, {"ok": True, "result": result,
-                                     "status": service.status()})
+            # Heavy work (signature checks, ingest) runs off the
+            # interface path; only the JSON shape is checked here so
+            # a wrong file still errors immediately and visibly.
+            text = str(data.get("texto") or "")
+            try:
+                parsed = json.loads(text)
+            except ValueError:
+                raise NetworkError(
+                    "Esse arquivo de diretório não é um JSON válido.")
+            if not isinstance(parsed, dict):
+                raise NetworkError("Arquivo de diretório inválido.")
+            service.import_directory_async(text)
+            _api_send(handler, 200, {
+                "ok": True, "result": {"queued": True},
+                "status": service.status()})
         elif path == "/api/rede/curador":
             service.set_curator_trust(
                 str(data.get("public_key") or ""),

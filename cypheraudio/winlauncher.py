@@ -50,6 +50,8 @@ import webbrowser
 from datetime import datetime
 from pathlib import Path
 
+from .node import HeaderDeadlineMixin as _HeaderDeadlineMixin
+
 DEFAULT_PORT = 8766
 # Ports probed for an already-running player / tried for a fresh
 # one, in order. The default first, then neighbours, then the OS
@@ -152,14 +154,21 @@ def _redirect_streams(data: Path) -> None:
         sys.stderr = stream
 
 
-class _PlayerHandler(http.server.SimpleHTTPRequestHandler):
+class _PlayerHandler(_HeaderDeadlineMixin,
+                     http.server.SimpleHTTPRequestHandler):
     """Static player files with HTTP Range, so audio seek works.
 
-    SimpleHTTPRequestHandler alone answers a Range request with the
-    whole file; browsers then refuse to seek inside a track. This
-    subclass serves the requested byte slice for plain files and
-    falls back to the parent behaviour for everything else. It also
-    stays quiet: request lines belong in no user's log.
+    Only what the player needs is served: files under ``site/``
+    and ``web/`` (plus their index pages). Everything else in the
+    install root -- source code, packaging, docs -- answers 404,
+    directories are never listed, and traversal (plain or
+    percent-encoded, symlinks included) cannot escape those two
+    folders. Like the local API, every request must carry a
+    loopback Host, so a forged Host (DNS rebinding) reads nothing.
+    Incomplete requests die at a total header deadline
+    (``HeaderDeadlineMixin``): a local flood can occupy the
+    connection cap for at most that long, never trap the
+    interface.
 
     When a network service is attached, ``/api/rede/*`` is the local
     interface API for the opt-in mesh (see cypheraudio.network);
@@ -169,9 +178,36 @@ class _PlayerHandler(http.server.SimpleHTTPRequestHandler):
     """
 
     network_service = None
+    # Inactivity timeout: a stuck local connection must not hold a
+    # handler thread forever. Headers additionally get the total
+    # deadline from the mixin (10 s), dripping included.
+    timeout = 10
+    _LOOPBACK_HOSTS = ("127.0.0.1", "localhost", "[::1]", "::1")
+    _STATIC_ROOTS = ("site", "web")
 
     def log_message(self, format, *args):  # noqa: A002 - stdlib name
         pass
+
+    def list_directory(self, path):  # never list, whatever asks
+        self.send_error(404)
+        return None
+
+    def _host_ok(self) -> bool:
+        host = (self.headers.get("Host") or "").strip().lower()
+        if host.startswith("["):
+            host = host.split("]", 1)[0] + "]"
+        else:
+            host = host.split(":", 1)[0]
+        return host in self._LOOPBACK_HOSTS
+
+    def _refuse_host(self) -> None:
+        body = b'{"error":"host recusado"}'
+        self.send_response(403)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(body)
 
     def _api(self) -> bool:
         if self.network_service is None:
@@ -180,45 +216,86 @@ class _PlayerHandler(http.server.SimpleHTTPRequestHandler):
         return handle_local_api(self.network_service, self)
 
     def do_POST(self):
+        if not self._host_ok():
+            self._refuse_host()
+            return
         if not self._api():
             self.send_error(404)
 
     def do_GET(self):
+        self._serve_static(head_only=False)
+
+    def do_HEAD(self):
+        self._serve_static(head_only=True)
+
+    def _serve_static(self, head_only: bool) -> None:
+        if not self._host_ok():
+            self._refuse_host()
+            return
         if self._api():
             return
-        range_header = self.headers.get("Range")
-        if range_header:
-            match = _RANGE_RE.match(range_header.strip())
-            path = Path(self.translate_path(self.path))
-            if match and path.is_file():
-                self._serve_range(path, match)
-                return
-        super().do_GET()
+        import urllib.parse
 
-    def _serve_range(self, path: Path, match) -> None:
-        size = path.stat().st_size
-        start_text, end_text = match.groups()
-        if start_text:
-            start = int(start_text)
-            end = int(end_text) if end_text else size - 1
-        elif end_text:  # suffix range: last N bytes
-            start = max(0, size - int(end_text))
-            end = size - 1
-        else:
-            start, end = 0, size - 1
-        if start >= size or end < start:
-            self.send_error(416)
+        path = urllib.parse.unquote(
+            urllib.parse.urlsplit(self.path).path)
+        root = Path(self.directory).resolve()
+        if path in ("", "/"):
+            self.send_response(302)
+            self.send_header("Location", start_page(root))
+            self.send_header("Content-Length", "0")
+            self.end_headers()
             return
-        end = min(end, size - 1)
-        length = end - start + 1
-        self.send_response(206)
-        self.send_header("Content-Type",
-                         self.guess_type(str(path)))
+        parts = [part for part in path.split("/") if part]
+        if not parts or parts[0] not in self._STATIC_ROOTS \
+                or any(part in (".", "..") for part in parts):
+            self.send_error(404)
+            return
+        static_root = (root / parts[0]).resolve()
+        target = (root.joinpath(*parts)).resolve()
+        if target != static_root and \
+                static_root not in target.parents:
+            self.send_error(404)  # traversal / symlink escape
+            return
+        if target.is_dir():
+            if target != static_root:
+                self.send_error(404)  # no listing, ever
+                return
+            target = target / "index.html"
+        if not target.is_file():
+            self.send_error(404)
+            return
+        self._serve_file(target, head_only)
+
+    def _serve_file(self, path: Path, head_only: bool) -> None:
+        size = path.stat().st_size
+        start, end, status = 0, size - 1, 200
+        range_header = self.headers.get("Range")
+        if range_header and not head_only:
+            match = _RANGE_RE.match(range_header.strip())
+            if match:
+                start_text, end_text = match.groups()
+                if start_text:
+                    start = int(start_text)
+                    end = int(end_text) if end_text else size - 1
+                elif end_text:  # suffix range: last N bytes
+                    start = max(0, size - int(end_text))
+                    end = size - 1
+                if start >= size or end < start:
+                    self.send_error(416)
+                    return
+                end = min(end, size - 1)
+                status = 206
+        length = max(0, end - start + 1) if size else 0
+        self.send_response(status)
+        self.send_header("Content-Type", self.guess_type(str(path)))
         self.send_header("Accept-Ranges", "bytes")
-        self.send_header("Content-Range",
-                         f"bytes {start}-{end}/{size}")
+        if status == 206:
+            self.send_header("Content-Range",
+                             f"bytes {start}-{end}/{size}")
         self.send_header("Content-Length", str(length))
         self.end_headers()
+        if head_only or not length:
+            return
         with path.open("rb") as handle:
             handle.seek(start)
             remaining = length
@@ -239,7 +316,9 @@ def make_player_server(root: Path, host: str, port: int,
             "_PlayerHandlerWithNetwork", (_PlayerHandler,),
             {"network_service": network_service})
     handler = functools.partial(handler_class, directory=str(root))
-    return http.server.ThreadingHTTPServer((host, port), handler)
+    from .node import BoundedThreadingHTTPServer
+    return BoundedThreadingHTTPServer((host, port), handler,
+                                      max_connections=32)
 
 
 def probe_player(url: str, timeout: float = 1.5) -> bool:

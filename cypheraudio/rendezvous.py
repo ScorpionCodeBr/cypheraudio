@@ -36,7 +36,8 @@ import time
 import urllib.parse
 
 from .manifest import canonical_json
-from .network import validate_announcement
+from .network import address_allowed, validate_announcement
+from .node import BoundedThreadingHTTPServer, HeaderDeadlineMixin
 from .signing import verify
 
 __all__ = ["make_rendezvous_server", "serve_rendezvous"]
@@ -47,6 +48,9 @@ MAX_RELAY_BODY_BYTES = 4 * 1024 * 1024 + 1024 * 1024  # b64 headroom
 MAX_QUEUE_PER_NODE = 32
 MAX_PENDING = 512
 RATE_PER_MINUTE = 600
+# Long-poll/fetch waits hold connections, so the cap is generous --
+# but it is a hard cap: beyond it sockets close without a thread.
+MAX_CONNECTIONS = 256
 POLL_WAIT_SECONDS = 25
 FETCH_WAIT_SECONDS = 30
 _HEX64 = re.compile(r"^[0-9a-f]{64}$")
@@ -83,6 +87,15 @@ class _MeetingPoint:
         announcement = validate_announcement(
             data, allow_private_relay=True)
         if announcement is None:
+            return False
+        # Announcements carried here travel to strangers: a home
+        # address inside one would leak and could turn readers
+        # into probes of that LAN. The signed payload cannot be
+        # edited, so such announcements are refused whole. (The
+        # relay may be this meeting point itself, which the node
+        # configured; readers apply their own relay policy.)
+        if not all(address_allowed(a)
+                   for a in announcement["addresses"]):
             return False
         with self.lock:
             if len(self.announcements) >= MAX_ANNOUNCEMENTS and \
@@ -178,7 +191,8 @@ def _fresh_signature(public_key: str, message: str, ts: object,
 def make_rendezvous_server(host: str = "127.0.0.1", port: int = 8772):
     point = _MeetingPoint()
 
-    class Handler(http.server.BaseHTTPRequestHandler):
+    class Handler(HeaderDeadlineMixin,
+                  http.server.BaseHTTPRequestHandler):
         server_version = "CypherAudioMeetingPoint"
         sys_version = ""
         protocol_version = "HTTP/1.1"
@@ -314,13 +328,8 @@ def make_rendezvous_server(host: str = "127.0.0.1", port: int = 8772):
             else:
                 self._send_json(404, {"error": "not found"})
 
-    class Server(http.server.ThreadingHTTPServer):
-        daemon_threads = True
-
-        def handle_error(self, request, client_address):
-            pass
-
-    return Server((host, port), Handler)
+    return BoundedThreadingHTTPServer(
+        (host, port), Handler, max_connections=MAX_CONNECTIONS)
 
 
 def serve_rendezvous(host: str = "0.0.0.0", port: int = 8772) -> int:

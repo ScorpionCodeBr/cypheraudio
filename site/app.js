@@ -5,6 +5,18 @@
    tracks only, with a clear way back. */
 const STR = {
   pt: {
+    skip: "Ir direto à prateleira",
+    badgeFree: "Domínio público e CC0", badgeNoAccount: "Sem conta",
+    badgeHere: "Toca nesta página", badgeOffline: "Baixe e ouça sem internet",
+    searchLabel: "Buscar na prateleira",
+    searchPlaceholder: "Autor, obra ou intérprete…",
+    catAll: "Tudo", categoriesLabel: "Categorias",
+    searchResults: (n) => (n === 1 ? "1 música encontrada" : n + " músicas encontradas"),
+    searchNone: "Nenhuma música com esse nome por aqui. Tente outro autor ou limpe a busca para ver a prateleira inteira.",
+    shelfEmpty: "A prateleira ainda está vazia neste aparelho. Quando houver músicas, elas aparecem aqui para ouvir com um toque.",
+    back15: "Voltar 15 segundos", forward30: "Avançar 30 segundos",
+    redeEyebrow: "Opcional · vem desligada",
+    redeStateOff: "Rede desligada", redeStateOn: "Rede conectada",
     eyebrow: "Prateleira livre de música",
     slogan: "conhecimento que ninguém pode calar",
     lede: "Escolha um autor, aperte o play e ouça aqui mesmo, nesta página — sem baixar arquivo, sem abrir outro aplicativo, sem conta.",
@@ -33,6 +45,7 @@ const STR = {
     play: "Tocar",
     count: (n, mins) => n + " músicas livres · " + mins + " min no total",
     loadError: "Não consegui carregar a prateleira agora. Confira a conexão e recarregue a página.",
+    audioError: "Não consegui tocar este áudio: o arquivo pode estar inválido ou incompleto. Tente baixar a obra de novo ou escolha outra faixa.",
     license: "Licença da gravação",
     source: "fonte",
     hash: "verificação",
@@ -57,6 +70,7 @@ const STR = {
     redeConnect: "Conectar à rede", redeDisconnect: "Desconectar da rede",
     redeSyncNow: "Sincronizar agora",
     redeOff: "Rede desligada. Nada é anunciado, servido ou sincronizado.",
+    redeUnavailable: "A rede do VOX não está disponível nesta instalação: o tocador local não respondeu à parte da rede. Feche e abra o VOX pelo lançador dele (no Linux/macOS, VOX-Linux-mac.sh); se continuar assim, esta cópia está incompleta ou antiga. A prateleira local continua funcionando.",
     redeOn: (peers, last, news) => "Conectado à rede · " + peers + " par(es) conhecido(s) online" + (last ? " · última sincronização às " + last : " · sincronizando…") + (news ? " · " + news + " obra(s) nova(s) da rede na última sincronização" : ""),
     redeSeeding: "Preparando sua prateleira inicial para servir…",
     redeOwn: "Na minha prateleira", redeFollowed: "De curadores que você segue",
@@ -83,11 +97,24 @@ const STR = {
     redePointBtn: "Adicionar ponto de encontro",
     redeDirLabel: "Arquivo de diretório", redeDirExport: "Exportar meu diretório",
     redeDirDone: (a, c) => "Diretório importado: " + a + " anúncio(s), " + c + " catálogo(s).",
+    redeDirQueued: "Importando o diretório em segundo plano; as obras aparecem aqui em instantes.",
     redeEmpty: "Nenhuma obra da rede ainda. Conecte-se e aguarde a sincronização — ou adicione um par manualmente.",
     redeChapter: (i, n) => "Capítulo " + i + " de " + n,
     downloadHow: "O VOX instalado mora na sua máquina: o tocador abre só nela, sem conta e sem servidor de uma grande empresa no meio. Desinstalar um dia remove o programa e os atalhos, mas preserva os seus dados. A prateleira completa, com 30 faixas, continua aqui no site para ouvir e baixar faixa a faixa.",
   },
   en: {
+    skip: "Skip to the shelf",
+    badgeFree: "Public domain and CC0", badgeNoAccount: "No account",
+    badgeHere: "Plays on this page", badgeOffline: "Download and listen offline",
+    searchLabel: "Search the shelf",
+    searchPlaceholder: "Composer, work, or performer…",
+    catAll: "All", categoriesLabel: "Categories",
+    searchResults: (n) => (n === 1 ? "1 track found" : n + " tracks found"),
+    searchNone: "No track by that name here. Try another composer, or clear the search to see the whole shelf.",
+    shelfEmpty: "The shelf is still empty on this device. When there are tracks, they will appear here to hear with one tap.",
+    back15: "Back 15 seconds", forward30: "Forward 30 seconds",
+    redeEyebrow: "Optional · starts off",
+    redeStateOff: "Network off", redeStateOn: "Network connected",
     eyebrow: "A free music shelf",
     slogan: "knowledge no one can silence",
     lede: "Choose a composer, press play, and listen right here, on this page — no file to download, no other app to open, no account.",
@@ -116,6 +143,7 @@ const STR = {
     play: "Play",
     count: (n, mins) => n + " free tracks · " + mins + " min in total",
     loadError: "I could not load the shelf right now. Check your connection and reload the page.",
+    audioError: "I could not play this audio: the file may be invalid or incomplete. Try downloading the work again or choose another track.",
     license: "Recording license",
     source: "source",
     hash: "verification",
@@ -140,6 +168,7 @@ const STR = {
     redeConnect: "Connect to the network", redeDisconnect: "Disconnect from the network",
     redeSyncNow: "Sync now",
     redeOff: "Network off. Nothing is announced, served, or synced.",
+    redeUnavailable: "The VOX network is not available in this install: the local player did not answer the network part. Close VOX and reopen it through its launcher (on Linux/macOS, VOX-Linux-mac.sh); if it stays this way, this copy is incomplete or old. The local shelf keeps working.",
     redeOn: (peers, last, news) => "Connected · " + peers + " known peer(s) online" + (last ? " · last sync at " + last : " · syncing…") + (news ? " · " + news + " new work(s) from the network at last sync" : ""),
     redeSeeding: "Preparing your starter shelf to serve…",
     redeOwn: "On my shelf", redeFollowed: "From curators you follow",
@@ -166,6 +195,7 @@ const STR = {
     redePointBtn: "Add meeting point",
     redeDirLabel: "Directory file", redeDirExport: "Export my directory",
     redeDirDone: (a, c) => "Directory imported: " + a + " announcement(s), " + c + " catalog(s).",
+    redeDirQueued: "Importing the directory in the background; works will appear here shortly.",
     redeEmpty: "No network works yet. Connect and wait for sync — or add a peer manually.",
     redeChapter: (i, n) => "Chapter " + i + " of " + n,
     downloadHow: "Installed VOX lives on your machine: the player opens only there, with no account and no big-company server in between. Uninstalling one day removes the program and shortcuts but preserves your data. The full 30-track shelf stays here on the site to hear and download track by track.",
@@ -187,6 +217,8 @@ let tracks = [];
 let current = -1;
 let queue = []; /* global track indexes, in the order next/prev walks */
 let view = { type: "home" }; /* or { type: "author", composer } */
+let query = ""; /* shelf search text (in memory only, never stored) */
+let catFilter = "all"; /* "all" or a CATEGORIES id */
 const audio = document.getElementById("audio");
 const $ = (id) => document.getElementById(id);
 
@@ -252,6 +284,10 @@ function applyLang() {
   $("langEn").setAttribute("aria-pressed", String(lang === "en"));
   $("prevBtn").setAttribute("aria-label", d.prev);
   $("nextBtn").setAttribute("aria-label", d.next);
+  $("backBtn").setAttribute("aria-label", d.back15);
+  $("forwardBtn").setAttribute("aria-label", d.forward30);
+  $("shelfSearch").setAttribute("placeholder", d.searchPlaceholder);
+  $("categoryChips").setAttribute("aria-label", d.categoriesLabel);
   $("seek").setAttribute("aria-label", d.seek);
   $("sleep").setAttribute("aria-label", d.sleepLabel);
   Array.prototype.forEach.call($("sleep").options || [], (opt) => {
@@ -264,19 +300,63 @@ function applyLang() {
   setPlayingUI(!audio.paused && current >= 0);
 }
 
+/* Accent-insensitive matching so "nazare" finds "Nazareth" and
+   "chiquinha" finds "Chiquinha Gonzaga" however the person types. */
+function fold(s) {
+  return String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+}
+function categoryOf(t) {
+  return CATEGORIES.find((c) => c.match(t)) || CATEGORIES[0];
+}
+function matchesQuery(t) {
+  const q = fold(query.trim());
+  if (!q) return true;
+  const hay = fold([t.composer, title(t), t.title_pt, t.title_en,
+                    performer(t)].join(" "));
+  return q.split(/\s+/).every((word) => hay.includes(word));
+}
+
 function renderShelf() {
   const d = STR[lang];
   const box = $("shelf");
   box.innerHTML = "";
   const totalMin = Math.round(tracks.reduce((a, t) => a + (t.duration_seconds || 0), 0) / 60);
   $("shelfCount").textContent = tracks.length ? d.count(tracks.length, totalMin) : "";
-  if (!tracks.length) return;
+  if (!tracks.length) {
+    $("searchStatus").textContent = "";
+    box.innerHTML = '<div class="empty-state"><p class="empty-mark" aria-hidden="true">♪</p><p>'
+      + esc(d.shelfEmpty) + "</p></div>";
+    return;
+  }
+  if (query.trim()) { renderSearch(box, d); return; }
+  $("searchStatus").textContent = "";
   if (view.type === "author") renderAuthor(box, d);
   else renderHome(box, d);
 }
 
+/* Search results: the matching tracks themselves, as cards, so one
+   tap plays — no need to open the author first. */
+function renderSearch(box, d) {
+  const indexes = tracks
+    .map((t, i) => (matchesQuery(t)
+      && (catFilter === "all" || categoryOf(t).id === catFilter) ? i : -1))
+    .filter((i) => i >= 0);
+  $("searchStatus").textContent = indexes.length ? d.searchResults(indexes.length) : "";
+  if (!indexes.length) {
+    box.innerHTML = '<div class="empty-state"><p class="empty-mark" aria-hidden="true">♪</p><p>'
+      + esc(d.searchNone) + "</p></div>";
+    return;
+  }
+  const list = document.createElement("div");
+  list.className = "shelf";
+  indexes.forEach((i) => list.appendChild(trackCard(tracks[i], i, d)));
+  box.appendChild(list);
+  wireTrackButtons(box);
+}
+
 function renderHome(box, d) {
   CATEGORIES.forEach((cat) => {
+    if (catFilter !== "all" && cat.id !== catFilter) return;
     const authors = authorsOf(cat);
     if (!authors.length) return;
     const section = document.createElement("section");
@@ -348,20 +428,32 @@ function trackCard(t, i, d) {
   card.id = "card-" + t.id;
   card.setAttribute("data-index", String(i));
   const chapters = (t.chapters || []).filter((c) => (c.start_seconds || 0) > 0);
+  /* One discreet meta line: attribution, source, verification
+     hash. The license already sits in the badge row above, so it
+     is not repeated here. */
+  const meta = [
+    attribution(t) ? esc(attribution(t)) : "",
+    t.source_page
+      ? '<a href="' + esc(t.source_page) + '" rel="noopener">'
+        + esc(d.source) + "</a>"
+      : "",
+    esc(d.hash) + ": " + esc((t.sha256 || "").slice(0, 16)) + "…",
+  ].filter(Boolean).join(" · ");
   card.innerHTML =
     '<div class="card-top"><div class="cover" aria-hidden="true">' + esc(initials(t.composer)) + "</div>" +
-    "<div><h4>" + esc(title(t)) + "</h4>" +
-    '<p class="performer">' + esc(performer(t)) + " · " + fmt(t.duration_seconds) + "</p></div></div>" +
+    '<div class="card-head"><h4>' + esc(title(t)) + "</h4>" +
+    '<p class="performer">' + esc(t.composer)
+    + (performer(t) ? " · " + esc(performer(t)) : "") + "</p></div></div>" +
+    '<p class="badge-row"><span class="badge badge-cat">' + esc(d[categoryOf(t).title]) + "</span>" +
+    '<span class="badge">' + fmt(t.duration_seconds) + "</span>" +
+    '<span class="badge">' + esc(t.license) + "</span></p>" +
     (notes(t) ? '<p class="notes">' + esc(notes(t)) + "</p>" : "") +
     (chapters.length
       ? '<div class="chapters">' + chapters.map((c) =>
           '<button type="button" class="chip" data-chapter="' + i + ":" + c.start_seconds + '">' +
           esc(lang === "pt" ? c.title_pt : c.title_en) + " · " + fmt(c.start_seconds) + "</button>").join("") + "</div>"
       : "") +
-    '<p class="meta">' + esc(d.license) + ": " + esc(t.license) +
-    (t.source_page ? ' · <a href="' + esc(t.source_page) + '" rel="noopener">' + esc(d.source) + "</a>" : "") +
-    "<br>" + esc(attribution(t)) +
-    "<br>" + esc(d.hash) + ": " + esc((t.sha256 || "").slice(0, 16)) + "…</p>" +
+    '<p class="meta">' + meta + "</p>" +
     '<div class="card-actions">' +
     '<button type="button" class="btn-play" data-play="' + i + '" aria-label="' + esc(d.listen) + ": " + esc(title(t)) + '">' +
     '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>' +
@@ -465,7 +557,7 @@ function initMediaSession() {
   };
   on("play", () => {
     if (current < 0) { if (tracks.length) playTrack(queue[0] != null ? queue[0] : 0); }
-    else audio.play().catch(() => setPlayingUI(false));
+    else audio.play().catch(showAudioError);
   });
   on("pause", () => audio.pause());
   on("stop", () => { audio.pause(); audio.currentTime = 0; });
@@ -571,7 +663,7 @@ function playTrack(i, startAt) {
     if (audio.readyState >= 1) audio.currentTime = startAt;
     else audio.addEventListener("loadedmetadata", seekTo);
   }
-  audio.play().catch(() => setPlayingUI(false));
+  audio.play().catch(showAudioError);
 }
 
 function stepQueue(delta) {
@@ -586,11 +678,32 @@ function stepQueue(delta) {
 
 $("playBtn").addEventListener("click", () => {
   if (current < 0) { if (tracks.length) playTrack(queue[0] != null ? queue[0] : 0); return; }
-  if (audio.paused) audio.play().catch(() => setPlayingUI(false));
+  if (audio.paused) audio.play().catch(showAudioError);
   else audio.pause();
 });
 $("prevBtn").addEventListener("click", () => stepQueue(-1));
 $("nextBtn").addEventListener("click", () => stepQueue(1));
+$("backBtn").addEventListener("click", () => {
+  audio.currentTime = Math.max(0, audio.currentTime - 15);
+});
+$("forwardBtn").addEventListener("click", () => {
+  audio.currentTime = Math.min(audio.duration || 0, audio.currentTime + 30);
+});
+$("shelfSearch").addEventListener("input", (e) => {
+  query = e.target.value;
+  renderShelf();
+});
+document.querySelectorAll("#categoryChips .filter-chip").forEach((chip) =>
+  chip.addEventListener("click", () => {
+    catFilter = chip.getAttribute("data-cat");
+    document.querySelectorAll("#categoryChips .filter-chip").forEach((c) => {
+      const active = c === chip;
+      c.classList.toggle("is-active", active);
+      c.setAttribute("aria-pressed", String(active));
+    });
+    view = { type: "home" };
+    renderShelf();
+  }));
 $("speed").addEventListener("change", (e) => { audio.playbackRate = Number(e.target.value); });
 $("sleep").addEventListener("change", (e) => armSleep(Number(e.target.value) || 0));
 $("seek").addEventListener("input", (e) => {
@@ -600,6 +713,14 @@ $("seek").addEventListener("input", (e) => {
 });
 audio.addEventListener("play", () => setPlayingUI(true));
 audio.addEventListener("pause", () => setPlayingUI(false));
+function showAudioError() {
+  /* Invalid/incomplete audio must fail visibly, never in silence. */
+  setPlayingUI(false);
+  const err = $("shelfError");
+  if (err) { err.textContent = STR[lang].audioError; err.hidden = false; }
+  if (typeof netMsg === "function") netMsg(STR[lang].audioError);
+}
+audio.addEventListener("error", showAudioError);
 audio.addEventListener("ended", () => {
   if (netPlay && netPlay.chapter + 1 < netPlay.chapters) {
     playNetChapter(netPlay.chapter + 1);
@@ -678,7 +799,17 @@ function netRefresh() {
       $("rede").hidden = false;
       renderNetwork();
     })
-    .catch(() => { /* public site or old install: stay hidden */ });
+    .catch(() => {
+      /* Local player without the network API (old or incomplete
+         install): say so visibly, in Portuguese by default --
+         never hide the section in silence. The public site never
+         reaches here (NET_LOCAL is loopback-only). The poll keeps
+         retrying, so a fixed install recovers by itself. */
+      $("rede").hidden = false;
+      $("redeToggle").disabled = true;
+      $("redeSync").hidden = true;
+      $("redeStatus").textContent = STR[lang].redeUnavailable;
+    });
 }
 function fmtBytes(n) {
   if (!n) return "0 B";
@@ -693,8 +824,14 @@ function renderNetwork() {
   const d = STR[lang];
   const st = netStatus;
   const toggle = $("redeToggle");
+  toggle.disabled = false;
   toggle.textContent = st.enabled ? d.redeDisconnect : d.redeConnect;
   toggle.setAttribute("aria-pressed", String(!!st.enabled));
+  const statePill = $("redeState");
+  if (statePill) {
+    statePill.setAttribute("data-state", st.enabled ? "on" : "off");
+    $("redeStateText").textContent = st.enabled ? d.redeStateOn : d.redeStateOff;
+  }
   $("redeSync").hidden = !st.enabled;
   const last = st.last_sync_at
     ? new Date(st.last_sync_at * 1000).toLocaleTimeString(
@@ -732,24 +869,25 @@ function renderNetwork() {
     obras.appendChild(section);
   });
   if (!anyWork) {
-    obras.innerHTML = '<p class="muted">' + esc(d.redeEmpty) + "</p>";
+    obras.innerHTML = '<div class="empty-state"><p class="empty-mark" aria-hidden="true">♪</p><p>'
+      + esc(d.redeEmpty) + "</p></div>";
   }
 
   const cur = $("redeCuradores");
   const curators = (st.curators || []).filter((c) => c.trust !== "own");
   cur.innerHTML = curators.length
     ? '<div class="category-head"><h3>' + esc(d.redeCurators) + "</h3></div>"
-      + curators.map((c) =>
-          '<p class="meta">' + esc(c.name) + " · "
+      + '<ul class="curator-list">' + curators.map((c) =>
+          '<li class="curator-row"><span class="curator-who"><strong>' + esc(c.name) + "</strong> · "
           + esc(d.redeWorksWord(c.works)) + " · "
           + esc(c.trust === "followed" ? d.redeTrustFollowed : d.redeTrustNew)
-          + ' <button type="button" class="btn-dl" data-curator="'
+          + '</span><span class="curator-actions"><button type="button" class="btn-dl" data-curator="'
           + esc(c.public_key) + '" data-acao="'
           + (c.trust === "followed" ? "desbloquear" : "seguir") + '">'
           + esc(c.trust === "followed" ? d.redeUnblock : d.redeFollow)
           + '</button> <button type="button" class="btn-dl" data-curator="'
           + esc(c.public_key) + '" data-acao="bloquear">'
-          + esc(d.redeBlock) + "</button></p>").join("")
+          + esc(d.redeBlock) + "</button></span></li>").join("") + "</ul>"
     : "";
   wireNetworkButtons();
 }
@@ -760,12 +898,14 @@ function netWorkCard(w, d) {
   const downloading = dl && !dl.finished && !dl.error;
   card.innerHTML =
     '<div class="card-top"><div class="cover" aria-hidden="true">'
-    + esc(initials(w.author)) + "</div><div><h4>" + esc(w.title) + "</h4>"
-    + '<p class="performer">' + esc(w.author) + " · "
-    + fmtBytes(w.total_size_bytes) + " · " + esc(w.license) + "</p></div></div>"
-    + '<p class="meta"><span class="rede-badge">'
-    + esc(w.local ? d.redeLocal : d.redeAvailable) + "</span> "
-    + esc(w.curator_name || "") + "</p>"
+    + esc(initials(w.author)) + '</div><div class="card-head"><h4>' + esc(w.title) + "</h4>"
+    + '<p class="performer">' + esc(w.author) + "</p></div></div>"
+    + '<p class="badge-row"><span class="badge rede-badge">'
+    + esc(w.local ? d.redeLocal : d.redeAvailable) + "</span>"
+    + '<span class="badge">' + fmtBytes(w.total_size_bytes) + "</span>"
+    + '<span class="badge">' + esc(w.license) + "</span></p>"
+    + (w.curator_name
+        ? '<p class="meta">' + esc(w.curator_name) + "</p>" : "")
     + (downloading ? '<p class="meta" role="status">'
         + esc(d.redeDownloading(dl.done, dl.total)) + "</p>" : "")
     + (dl && dl.error ? '<p class="meta" role="alert">'
@@ -779,7 +919,9 @@ function netWorkCard(w, d) {
         ? '<button type="button" class="btn-dl" data-net-pin="'
           + esc(w.work_id) + '" data-pinned="' + (w.pinned ? "1" : "0") + '">'
           + esc(w.pinned ? d.redeUnpin : d.redePin) + "</button>"
-          + '<button type="button" class="btn-dl" data-net-remove="'
+        : "")
+    + (w.local
+        ? '<button type="button" class="btn-dl" data-net-remove="'
           + esc(w.work_id) + '">' + esc(d.redeRemove) + "</button>"
         : "")
     + (w.trust !== "own"
@@ -805,7 +947,7 @@ function playNetChapter(chapter) {
   current = -1;
   audio.src = "/api/rede/audio/" + netPlay.work_id + "/" + chapter;
   audio.playbackRate = Number($("speed").value);
-  audio.play().catch(() => setPlayingUI(false));
+  audio.play().catch(showAudioError);
 }
 function listenNetWork(workId) {
   const work = netWorkById(workId);
@@ -888,8 +1030,10 @@ function initNetwork() {
     file.text().then((text) =>
       netApi("/api/rede/diretorio", { texto: text }))
       .then((data) => {
-        netMsg(STR[lang].redeDirDone(data.result.announcements,
-                                     data.result.catalogs));
+        netMsg(data.result && data.result.queued
+          ? STR[lang].redeDirQueued
+          : STR[lang].redeDirDone(data.result.announcements,
+                                  data.result.catalogs));
         return netRefresh();
       })
       .catch((err) => netMsg(err.message));

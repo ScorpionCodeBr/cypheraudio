@@ -107,6 +107,18 @@ O arquivo é uma lista de permissão (código, `web/`, páginas do site,
 documentos, empacotamento, testes, ferramentas, README/LICENSE). Ele
 nunca contém `.git`, caches, `node-data/`, segredos ou dados pessoais.
 
+## Disciplina de versionamento
+
+Cada lançamento publicado sobe a versão sucessivamente, do jeito
+que programadores fazem (versionamento semântico): patch para
+correção (1.1.0 -> 1.1.1 -> ...), minor para funcionalidade,
+major para quebra. Software diferente nunca é republicado com o
+mesmo número de versão nem o mesmo nome de arquivo. A versão
+1.1.1 é o lançamento de correções de segurança e redesenho
+premium sobre a rede opt-in da 1.1.0; os bytes do instalador
+1.1.0 anunciados durante o desenvolvimento nunca foram o
+download publicado.
+
 ## Versão 1.1.0: rede com opt-in
 
 O instalador agora carrega a malha com opt-in

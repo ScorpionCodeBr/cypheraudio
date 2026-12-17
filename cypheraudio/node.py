@@ -68,6 +68,8 @@ from .manifest import canonical_json as _manifest_canonical_json
 __all__ = [
     "MAX_CHUNK_BYTES",
     "MAX_MANIFEST_BYTES",
+    "BoundedThreadingHTTPServer",
+    "HeaderDeadlineMixin",
     "NodeStore",
     "fetch_chunk",
     "fetch_manifest",
@@ -592,6 +594,131 @@ class _DeadlineSocket:
 # HTTP server
 # ---------------------------------------------------------------------------
 
+MAX_SERVER_CONNECTIONS = 32
+
+
+class BoundedThreadingHTTPServer(http.server.ThreadingHTTPServer):
+    """Threading HTTP server with a hard simultaneous-connection cap.
+
+    ``ThreadingHTTPServer`` alone spawns a thread per accepted
+    socket with no bound, so a peer opening thousands of slow
+    connections (slow-loris) exhausts threads/memory on a cheap
+    machine before any handler-level rate limit runs. Here the cap
+    is enforced at accept time: beyond ``max_connections`` the
+    socket is closed immediately and no thread is spawned. Every
+    VOX server (node, mesh shelf, meeting point, local player)
+    uses this class.
+    """
+
+    daemon_threads = True
+    max_connections = MAX_SERVER_CONNECTIONS
+
+    def __init__(self, server_address, handler_class,
+                 max_connections: int | None = None):
+        if max_connections is not None:
+            if max_connections <= 0:
+                raise ValueError("max_connections must be positive")
+            self.max_connections = int(max_connections)
+        self._connection_semaphore = threading.BoundedSemaphore(
+            self.max_connections)
+        super().__init__(server_address, handler_class)
+
+    def process_request(self, request, client_address):
+        if not self._connection_semaphore.acquire(blocking=False):
+            try:
+                request.shutdown(socket.SHUT_RDWR)
+            except (OSError, AttributeError):
+                pass
+            try:
+                request.close()
+            except (OSError, AttributeError):
+                pass
+            return
+        try:
+            super().process_request(request, client_address)
+        except BaseException:
+            self._connection_semaphore.release()
+            raise
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self._connection_semaphore.release()
+
+    def handle_error(self, request, client_address):
+        # A hostile or vanished peer must not print tracebacks or
+        # disturb the server; the connection is already dropped.
+        pass
+
+
+class HeaderDeadlineMixin:
+    """Total deadline for receiving one request line + headers.
+
+    A per-read socket timeout alone is defeated by dripping one
+    byte at a time: a local flood of incomplete requests then holds
+    every slot of the connection cap indefinitely and the interface
+    behind it never answers again. With a total deadline each
+    incomplete request is dropped within
+    ``header_deadline_seconds`` and its slot returns, so the flood
+    can delay the interface by at most that long, never trap it.
+    The deadline covers headers only; once they are in, the body
+    and the response run under the handler's ordinary inactivity
+    ``timeout`` (uploads, audio streaming, long-poll relays).
+    Every VOX HTTP handler mixes this in.
+    """
+
+    header_deadline_seconds = _SERVER_HEADER_DEADLINE
+
+    def setup(self) -> None:
+        super().setup()  # type: ignore[misc]
+        self._header_deadline: float | None = None
+        per_read = min(float(getattr(self, "timeout", None)
+                             or _SERVER_SOCKET_TIMEOUT),
+                       float(self.header_deadline_seconds))
+        self.rfile = io.BufferedReader(
+            _DeadlineRaw(
+                self.connection,  # type: ignore[attr-defined]
+                lambda: self._header_deadline,
+                per_read,
+            ),
+            buffer_size=8192,
+        )
+
+    def handle(self) -> None:
+        try:
+            super().handle()  # type: ignore[misc]
+        except (TimeoutError, ConnectionError, OSError):
+            # Timed-out, reset, or vanished peer: drop the
+            # connection quietly; the server keeps serving.
+            self.close_connection = True  # type: ignore[attr-defined]
+
+    def handle_one_request(self) -> None:
+        self._header_deadline = (
+            time.monotonic() + float(self.header_deadline_seconds))
+        try:
+            super().handle_one_request()  # type: ignore[misc]
+        finally:
+            self._header_deadline = None
+            self._restore_socket_timeout()
+
+    def parse_request(self) -> bool:
+        try:
+            return super().parse_request()  # type: ignore[misc]
+        finally:
+            # Headers are in (or the request failed); the header
+            # deadline no longer applies to the body.
+            self._header_deadline = None
+            self._restore_socket_timeout()
+
+    def _restore_socket_timeout(self) -> None:
+        try:
+            self.connection.settimeout(  # type: ignore[attr-defined]
+                getattr(self, "timeout", None)
+                or _SERVER_SOCKET_TIMEOUT)
+        except OSError:
+            pass
+
 
 def make_server(
     store: NodeStore,
@@ -650,7 +777,8 @@ def make_server(
         with _budget_lock:
             _budget_used[0] = max(0, _budget_used[0] - amount)
 
-    class NodeHandler(http.server.BaseHTTPRequestHandler):
+    class NodeHandler(HeaderDeadlineMixin,
+                      http.server.BaseHTTPRequestHandler):
         # No version numbers: the Server header must not leak the
         # runtime or its version to whoever asks.
         server_version = "CypherAudioNode"
@@ -665,54 +793,6 @@ def make_server(
 
         def log_message(self, format: str, *args: object) -> None:  # noqa: A002
             pass  # stay silent; a volunteer node is not a log farm
-
-        # -- connection plumbing -----------------------------------------
-
-        def setup(self) -> None:
-            super().setup()
-            self._header_deadline: float | None = None
-            # Replace the buffered reader with one that enforces a
-            # total deadline while the request line and headers arrive
-            # (a per-recv timeout alone is defeated by dripping).
-            self.rfile = io.BufferedReader(
-                _DeadlineRaw(
-                    self.connection,
-                    lambda: self._header_deadline,
-                    _SERVER_SOCKET_TIMEOUT,
-                ),
-                buffer_size=8192,
-            )
-
-        def handle(self) -> None:
-            try:
-                super().handle()
-            except (TimeoutError, ConnectionError, OSError):
-                # Timed-out, reset, or vanished peer: drop the
-                # connection quietly; the server keeps serving.
-                self.close_connection = True
-
-        def handle_one_request(self) -> None:
-            self._header_deadline = time.monotonic() + _SERVER_HEADER_DEADLINE
-            try:
-                super().handle_one_request()
-            finally:
-                self._header_deadline = None
-                try:
-                    self.connection.settimeout(_SERVER_SOCKET_TIMEOUT)
-                except OSError:
-                    pass
-
-        def parse_request(self) -> bool:
-            try:
-                return super().parse_request()
-            finally:
-                # Headers are in (or the request failed); the header
-                # deadline no longer applies to the body.
-                self._header_deadline = None
-                try:
-                    self.connection.settimeout(_SERVER_SOCKET_TIMEOUT)
-                except OSError:
-                    pass
 
         def send_error(self, code, message=None, explain=None) -> None:  # noqa: ANN001
             # JSON errors for everything, including unknown methods
@@ -1021,15 +1101,7 @@ def make_server(
             if self._prepare(consumes_body=False):
                 self._not_found()
 
-    class NodeServer(http.server.ThreadingHTTPServer):
-        daemon_threads = True
-
-        def handle_error(self, request, client_address) -> None:  # noqa: ANN001
-            # A hostile or vanished peer must not print tracebacks or
-            # disturb the server; the connection is already dropped.
-            pass
-
-    return NodeServer((host, port), NodeHandler)
+    return BoundedThreadingHTTPServer((host, port), NodeHandler)
 
 
 # ---------------------------------------------------------------------------

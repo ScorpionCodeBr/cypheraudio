@@ -103,6 +103,17 @@ The archive is an allowlist (code, `web/`, site pages, docs, packaging,
 tests, tools, README/LICENSE). It never contains `.git`, caches,
 `node-data/`, secrets, or personal data.
 
+## Versioning discipline
+
+Every published release bumps the version successively, as
+programmers do (semantic versioning): patch for fixes
+(1.1.0 -> 1.1.1 -> ...), minor for features, major for breaks.
+Different software is never republished under the same version
+number or file name. Version 1.1.1 is the security-fix and
+premium-redesign release on top of the 1.1.0 opt-in network; the
+1.1.0 installer bytes announced during development were never the
+published download.
+
 ## Version 1.1.0: opt-in network
 
 The installer now carries the opt-in mesh (`cypheraudio/network.py`

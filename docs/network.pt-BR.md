@@ -84,17 +84,31 @@ prometer hoje: a malha vive dos nós que as pessoas ligarem.
   Curador bloqueado é descartado e nunca re-servido adiante.
 - Obras podem ser bloqueadas uma a uma; obras baixadas ficam
   fixadas (guardadas e servidas) até você desfixar ou remover.
+  Bloquear uma obra diretamente vence sempre: ela sai da sua
+  lista, para de ser servida e anunciada adiante e não pode ser
+  baixada, ofereça quem oferecer. Bloquear um curador é mais
+  fraco de propósito: uma obra que outro curador, não bloqueado,
+  também oferece continua disponível.
 - Servir tem tetos: concorrência, taxa de pedidos por endereço e
   ritmo agregado de envio; a prateleira da rede tem teto de disco
   e downloads não fixados são removidos antes de ele apertar.
   Pares não conseguem enviar nada para o seu nó — a prateleira é
-  só leitura para eles.
+  só leitura para eles. Todo servidor também derruba um pedido
+  cujos cabeçalhos não chegam completos em 10 segundos, inclusive
+  pingando byte a byte, então uma enxurrada de conexões
+  incompletas ocupa o teto de conexões por no máximo esse tempo;
+  o limite honesto é que uma enxurrada local contínua ainda pode
+  atrasar a interface enquanto durar, mas não consegue travá-la
+  — as vagas voltam sozinhas.
 - Anúncios vindos da rede aberta não podem apontar para endereços
   locais ou privados, para um anúncio hostil não transformar seu
   nó numa sonda da sua rede de casa. Endereços privados só são
-  aceitos da descoberta na mesma rede ou de endereços que você
-  digitou. Um retransmissor só é discado se tiver endereço público
-  ou for um ponto de encontro que você configurou.
+  aceitos da descoberta na mesma rede ou do endereço exato que
+  você digitou: o anúncio de um par digitado não redireciona seu
+  nó para nenhum outro endereço privado ou local, e endereços
+  extras que ele nomear só são aceitos se forem públicos. Um
+  retransmissor só é discado se tiver endereço público ou for um
+  ponto de encontro que você configurou.
 
 ## Testar com outra pessoa
 
