@@ -162,7 +162,11 @@ desenhado para essa realidade primeiro:
   dentro do tocador, um catálogo aceito aparece inteiro em vez de
   cortado em 500 obras, adicionar o seu áudio respeita o teto de
   disco da prateleira antes de escrever, e uma remoção não fica
-  pela metade.
+  pela metade. Desde a 1.6.3, um anúncio assinado velho não pode
+  ser repetido por cima de um mais novo (endereço morto continua
+  morto), capítulos aparecem só quando a obra tem capítulos de
+  verdade — na prateleira e no tocador offline — e cada formulário
+  de rede responde ao lado do botão dele, não a telas de distância.
 - **Transcrição pesquisável.** Onde existe transcrição (WebVTT ou SRT),
   você pode pesquisar o texto e pular direto para aquele minuto do
   áudio.

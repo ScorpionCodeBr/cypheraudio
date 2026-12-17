@@ -195,6 +195,22 @@ e grava a sua decisão antes de apagar bytes, então não fica pela
 metade. Sem áudio novo; a rede opcional continua desligada por
 padrão, ainda não existe rede viva de voluntários, e os limites de
 NAT estão declarados nos documentos da rede.
+A versão 1.6.3 é uma correção vinda de clientes ocultos rigorosos:
+por identidade, uma marca do anúncio mais novo já aceito recusa um
+anúncio assinado estritamente mais velho antes de qualquer mudança,
+no nó e no ponto de encontro, então repetir um anúncio velho não
+ressuscita um endereço morto (o formato na rede não muda; dentro do
+mesmo segundo, o último vence, como declarado). Capítulos aparecem
+só quando existem: o texto da prateleira é condicional e diz o
+lugar certo, uma obra com capítulos de verdade mostra todos no card
+dela, o primeiro incluído, e o tocador offline não mostra um falso
+"capítulo 1 de 1" nem botões mortos para um arquivo inteiro. Cada
+formulário de rede (adicionar áudio, par, ponto de encontro,
+diretório) responde ao lado do botão dele, como estado que a
+consulta de status nunca sobrescreve. Sem áudio novo; a rede
+opcional continua desligada por padrão, ainda não existe rede viva
+de voluntários, e os limites de NAT estão declarados nos documentos
+da rede.
 
 ## Versão 1.1.0: rede com opt-in
 

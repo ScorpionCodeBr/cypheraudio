@@ -186,6 +186,21 @@ persists your decision before deleting bytes, so it cannot
 half-happen. No new audio; the opt-in network stays off by default,
 there is still no live volunteer network, and NAT limits are
 declared in the network docs.
+Version 1.6.3 is a patch from rigorous hidden-client review: per
+identity, a high-water mark of the newest announcement ever
+accepted now refuses a strictly older signed announcement before
+anything mutates, at the node and at the meeting point, so a
+replayed old announcement cannot bring a dead address back (the
+wire format is unchanged; within one second last writer wins, as
+declared). Chapters appear only when they exist: the shelf text is
+conditional and names the real place, a really chaptered work shows
+its chapters in full on its card, first included, and the offline
+player shows no fake "chapter 1 of 1" or dead buttons for a whole
+file. Each network form (add audio, peer, meeting point, directory)
+answers beside its own button, as state the status poll never
+overwrites. No new audio; the opt-in network stays off by default,
+there is still no live volunteer network, and NAT limits are
+declared in the network docs.
 
 ## Version 1.1.0: opt-in network
 

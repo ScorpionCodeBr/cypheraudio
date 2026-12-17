@@ -146,7 +146,12 @@ designed for that reality first:
   composer and title instead of a slug, an audio error shows inside
   the player, an accepted catalog is shown in full instead of being
   cut at 500 works, adding your own audio respects the shelf disk
-  cap before writing, and a removal cannot half-happen.
+  cap before writing, and a removal cannot half-happen. Since
+  1.6.3, an old signed announcement cannot be replayed over a
+  newer one (a dead address stays dead), chapters appear only
+  when a work really has them -- on the shelf and in the offline
+  player -- and each network form answers beside its own button
+  instead of screens away.
 - **Searchable transcripts.** Where a transcript exists (WebVTT or SRT),
   you can search the text and jump straight to that minute of audio.
 - **Offline web player.** An installable player page with no account
