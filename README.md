@@ -168,6 +168,10 @@ designed for that reality first:
   nothing complete, keeps what is already verified so a new download
   resumes, and automatic sync does not undo your cancel in the same
   session.
+  Adding audio can be stopped too, beside its progress: an
+  interrupted upload is thrown away and never added, and if the
+  file had already been sent the page says so plainly instead of
+  promising an undo it cannot perform.
 - **Offline web player.** An installable player page with no account
   and zero external requests: open it, pick a work, listen. Since
   1.6.6 the public site's page and catalog also open offline after a

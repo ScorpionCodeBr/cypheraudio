@@ -165,6 +165,10 @@ const STR = {
     redeAddSendingPlain: "Enviando o arquivo para o VOX neste aparelho…",
     redeAddSaving: "Arquivo enviado. O VOX está conferindo e guardando o áudio — em arquivo grande, pode levar um pouco.",
     redeAddSendFail: "Não consegui enviar o arquivo ao VOX neste aparelho. Tente de novo.",
+    redeAddCancel: "Cancelar envio",
+    redeAddCancelling: "Cancelando o envio…",
+    redeAddCancelledSending: "Envio cancelado. Um envio interrompido não entra na sua prateleira; ele só entraria se o arquivo já tivesse chegado inteiro no instante do toque, então confira a lista antes de enviar de novo.",
+    redeAddCancelledSaving: "Você parou de esperar, mas o arquivo já tinha sido enviado: o VOX pode terminar de conferir e colocar o áudio na sua prateleira, ou recusá-lo na conferência; confira a lista — ela se atualiza sozinha — antes de enviar de novo.",
     transcript: "Transcrição",
     transcriptOpenLabel: "Transcrição: buscar uma palavra e pular ao trecho",
     transcriptClose: "Fechar",
@@ -338,6 +342,10 @@ const STR = {
     redeAddSendingPlain: "Sending the file to VOX on this device…",
     redeAddSaving: "File sent. VOX is checking and storing the audio — a large file can take a little while.",
     redeAddSendFail: "I could not send the file to VOX on this device. Try again.",
+    redeAddCancel: "Cancel upload",
+    redeAddCancelling: "Canceling the upload…",
+    redeAddCancelledSending: "Upload canceled. An interrupted upload does not join your shelf; it would only join if the file had already arrived whole at the instant you tapped, so check the list before sending again.",
+    redeAddCancelledSaving: "You stopped waiting, but the file had already been sent: VOX may finish checking it and put the audio on your shelf, or refuse it in the check; check the list — it updates by itself — before sending again.",
     transcript: "Transcript",
     transcriptOpenLabel: "Transcript: search a word and jump to the passage",
     transcriptClose: "Close",
@@ -2533,6 +2541,25 @@ function wireNetworkButtons() {
    The button is held meanwhile, so a large file cannot be sent
    twice by an impatient second tap. */
 let netUploadState = null; /* {phase:"sending", pct} | {phase:"saving"} */
+/* Stopping it, honestly by phase. Cancel aborts the request for
+   real, and what that may promise is the backend's to decide:
+   while the file is still sending, an interrupted body is thrown
+   away and never added -- except a file that had already arrived
+   whole at the instant of the tap, which throttled progress events
+   on loopback cannot rule out, so the word names it. Once the file
+   is sent and the app is checking and storing, an abort only stops
+   the waiting: the add keeps running and may land, or be refused
+   where nobody is listening. Never "nothing was added" there.
+   The phase is taken at the tap, the button is held at once, and a
+   second tap or a stray progress event changes nothing. */
+let netUploadXhr = null;
+let netUploadCancelled = null; /* phase the tap landed in, or null */
+function cancelAudioUpload() {
+  if (!netUploadXhr || !netUploadState || netUploadCancelled) return;
+  netUploadCancelled = netUploadState.phase;
+  renderNetUpload(); /* the word and the held button, before the abort */
+  netUploadXhr.abort();
+}
 function renderNetUpload() {
   const box = $("redeAddProgress");
   if (!box) return;
@@ -2551,6 +2578,11 @@ function renderNetUpload() {
     $("redeAddProgressText").textContent =
       d.redeAddSending(netUploadState.pct);
   }
+  const cancel = $("redeAddCancel");
+  if (cancel) cancel.disabled = !!netUploadCancelled;
+  if (netUploadCancelled) {
+    $("redeAddProgressText").textContent = d.redeAddCancelling;
+  }
 }
 function sendAudioFile(file, query) {
   return new Promise((resolve, reject) => {
@@ -2560,12 +2592,14 @@ function sendAudioFile(file, query) {
     xhr.setRequestHeader("Content-Type",
                          file.type || "application/octet-stream");
     xhr.upload.onprogress = (e) => {
+      if (netUploadCancelled) return; /* nothing resurrects a cancel */
       netUploadState = { phase: "sending",
         pct: e.lengthComputable && e.total
           ? Math.min(100, Math.round(100 * e.loaded / e.total)) : null };
       renderNetUpload();
     };
     xhr.upload.onload = () => {
+      if (netUploadCancelled) return;
       netUploadState = { phase: "saving" };
       renderNetUpload();
     };
@@ -2576,7 +2610,20 @@ function sendAudioFile(file, query) {
       else reject(new Error(data.erro || STR[lang].redeAddSendFail));
     };
     xhr.onerror = () => reject(new Error(STR[lang].redeAddSendFail));
-    xhr.onabort = () => reject(new Error(STR[lang].redeAddSendFail));
+    xhr.onabort = () => {
+      if (!netUploadCancelled) {
+        reject(new Error(STR[lang].redeAddSendFail));
+        return;
+      }
+      /* Tagged, not worded here: the form renders the phase's own
+         message as state, so the poll keeps it and a language
+         switch re-renders it. */
+      const err = new Error("upload canceled");
+      err.uploadCancelled = netUploadCancelled;
+      reject(err);
+    };
+    netUploadXhr = xhr;
+    netUploadCancelled = null;
     netUploadState = { phase: "sending", pct: null };
     renderNetUpload();
     xhr.send(file);
@@ -2627,6 +2674,7 @@ function initNetwork() {
       })
       .catch((err) => netFormError("dir", err));
   });
+  $("redeAddCancel").addEventListener("click", cancelAudioUpload);
   $("redeAddBtn").addEventListener("click", () => {
     const file = $("redeAddFile").files[0];
     const title = $("redeAddTitleInput").value.trim();
@@ -2643,9 +2691,20 @@ function initNetwork() {
         netFormMsg("add", "redeAddDone");
         return netRefresh();
       })
-      .catch((err) => netFormError("add", err))
+      .catch((err) => {
+        if (err && err.uploadCancelled) {
+          netFormMsg("add", err.uploadCancelled === "saving"
+            ? "redeAddCancelledSaving" : "redeAddCancelledSending");
+          /* Re-read the list the word points at; the poll keeps it
+             fresh if the app is still storing the file. Not awaited:
+             the form must be usable again at once. */
+          netRefresh();
+        } else netFormError("add", err);
+      })
       .then(() => {
         netUploadState = null;
+        netUploadXhr = null;
+        netUploadCancelled = null;
         renderNetUpload();
         $("redeAddBtn").disabled = false;
       });

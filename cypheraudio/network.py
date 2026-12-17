@@ -187,6 +187,23 @@ def _iso_now() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def _catalog_digest(data: object) -> str | None:
+    """SHA-256 of a catalog dict as sorted JSON, or None.
+
+    Deliberately not ``canonical_json``: that normalizes (NFC,
+    integral floats) at a cost close to the signature check this
+    digest exists to skip, and normalization is the opposite of
+    what an identity check wants -- a copy that differs in any
+    representation should miss and be verified in full.
+    """
+    try:
+        raw = json.dumps(data, sort_keys=True, separators=(",", ":"),
+                         ensure_ascii=False).encode("utf-8")
+    except (TypeError, ValueError):
+        return None
+    return hashlib.sha256(raw).hexdigest()
+
+
 def _parse_iso(text: object) -> int | None:
     if not isinstance(text, str) or not text:
         return None
@@ -2201,6 +2218,29 @@ class NetworkService:
         """
         if not isinstance(data, dict):
             return 0
+        # The catalog already held, offered again: every sync round
+        # re-carries the mesh's catalogs, and re-parsing, re-verifying
+        # a pure-Python signature, replacing the stored dict (busting
+        # the parsed cache), rewriting it to disk and charging the
+        # round budget for material that is not new could starve a
+        # genuinely new catalog out of the round. Skipped only on a
+        # hash, never on a claim: same curator, signature and entry
+        # count, and the sorted-JSON SHA-256 of the whole incoming
+        # dict equal to the stored one's -- the catalog verified at
+        # its first ingest. The stored dict is kept untouched and the
+        # incoming copy never adopted, so a representation quirk
+        # (10.0 for 10, a differently normalized accent) can at
+        # worst miss the hash and take the full path below. Callers cap the bytes this hashes (one catalog,
+        # a bounded bundle, a bounded directory file).
+        hint = data.get("public_key")
+        held = self.catalogs.get(hint) if isinstance(hint, str) else None
+        if held is not None and held.get("signature") \
+                and data.get("signature") == held.get("signature") \
+                and isinstance(data.get("entries"), list) \
+                and len(data["entries"]) == len(held.get("entries") or []):
+            digest = _catalog_digest(data)
+            if digest is not None and digest == _catalog_digest(held):
+                return 0
         # Round budget is charged on attempt, before parsing or
         # signature verification, so spam costs the spammer's slot
         # in the budget rather than this machine's CPU unboundedly.
@@ -4586,14 +4626,18 @@ def handle_local_api(service: NetworkService, handler) -> bool:
             tmp = service.root / f".upload-{os.getpid()}-" \
                 f"{threading.get_ident()}.tmp"
             remaining = length
-            with tmp.open("wb") as handle:
-                while remaining > 0:
-                    piece = handler.rfile.read(min(remaining, 262144))
-                    if not piece:
-                        break
-                    handle.write(piece)
-                    remaining -= len(piece)
             try:
+                # The cleanup covers the read loop too: a person
+                # cancelling mid-upload can reset the connection
+                # rather than end it cleanly, and that used to leave
+                # the temporary file behind for good.
+                with tmp.open("wb") as handle:
+                    while remaining > 0:
+                        piece = handler.rfile.read(min(remaining, 262144))
+                        if not piece:
+                            break
+                        handle.write(piece)
+                        remaining -= len(piece)
                 if remaining > 0:
                     raise NetworkError(
                         "O envio do áudio foi interrompido; tente "
@@ -4692,7 +4736,10 @@ def handle_local_api(service: NetworkService, handler) -> bool:
             _api_send(handler, 404, {"erro": "Pedido desconhecido."})
         return True
     except NetworkError as exc:
-        _api_send(handler, 400, {"erro": str(exc)})
+        try:
+            _api_send(handler, 400, {"erro": str(exc)})
+        except OSError:
+            pass  # the client is already gone (a canceled upload)
         return True
     except (ValueError, TypeError, OSError) as exc:
         try:
