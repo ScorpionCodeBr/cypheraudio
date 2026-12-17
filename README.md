@@ -129,8 +129,9 @@ current list. A step-by-step guide for non-technical readers is in
 (`CypherAudio-Setup-<version>.exe`, sha256 printed beside the
 button) and follow the step-by-step wizard in Portuguese — no
 administrator rights, no Python to install. It leaves a
-"VOX — Áudio" desktop icon; one click opens the player in your
-browser, with a starter shelf of 8 free tracks playing offline.
+"VOX — Áudio" desktop icon; one click opens VOX in its own app
+window (never as a browser tab), with a starter shelf of 8 free
+tracks already there, playing offline with no step from you.
 **Linux/macOS:** download the release zip, unzip it, and
 double-click `packaging/VOX-Linux-mac.sh`: VOX starts on your
 computer only and opens in your browser. With no Python at all, open `packaging/VOX.html` — the

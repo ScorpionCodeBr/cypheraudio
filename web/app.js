@@ -480,7 +480,7 @@ function escapeHtml(s) {
 }
 function foldText(s) {
   /* Portuguese search must not demand accents: "onibus" finds "ônibus",
-     exactly as the command-line transcript search already behaves. */
+     exactly as the transcript search already behaves. */
   return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 }
 function renderTranscript() {

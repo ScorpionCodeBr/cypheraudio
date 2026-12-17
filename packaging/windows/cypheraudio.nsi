@@ -34,7 +34,7 @@ ShowUninstDetails show
 !define MUI_WELCOMEPAGE_TITLE "Bem-vindo ao VOX, conhecimento que ninguém pode calar"
 !define MUI_WELCOMEPAGE_TEXT "Este assistente instala o VOX no seu computador, passo a passo.$\r$\n$\r$\nO VOX é o conhecimento em áudio que mora nos computadores das pessoas, sem servidor de uma grande empresa no meio: você ouve, guarda e passa adiante — e outras pessoas replicam o que você guarda. Ele já vem com uma prateleira inicial de músicas de domínio público para ouvir sem internet.$\r$\n$\r$\nNão precisa ser administrador nem instalar nenhum outro programa: tudo o que o VOX precisa vem dentro deste instalador. Ao final, um ícone do VOX fica na sua área de trabalho.$\r$\n$\r$\nClique em Avançar para continuar."
 !define MUI_FINISHPAGE_TITLE "O VOX foi instalado"
-!define MUI_FINISHPAGE_TEXT "Pronto! O ícone do VOX está na sua área de trabalho e no menu Iniciar.$\r$\n$\r$\nAo abrir, o tocador aparece no seu navegador, em português, só na sua máquina — e funciona sem internet, com a prateleira inicial já tocando. Seus dados ficam na sua pasta de usuário; desinstalar o programa um dia não apaga seus dados.$\r$\n$\r$\nConhecimento que ninguém pode calar."
+!define MUI_FINISHPAGE_TEXT "Pronto! O ícone do VOX está na sua área de trabalho e no menu Iniciar.$\r$\n$\r$\nAo abrir, o VOX aparece na janela própria dele, em português, só na sua máquina — sem virar aba do navegador — e funciona sem internet, com a prateleira inicial já pronta para ouvir, sem nenhum passo seu. Seus dados ficam na sua pasta de usuário; desinstalar o programa um dia não apaga seus dados.$\r$\n$\r$\nConhecimento que ninguém pode calar."
 !define MUI_FINISHPAGE_RUN_TEXT "Abrir o VOX agora"
 !define MUI_FINISHPAGE_RUN_FUNCTION "AbrirVoxAgora"
 !define MUI_UNWELCOMEPAGE_TITLE "Desinstalar o VOX"
@@ -73,7 +73,7 @@ Section "VOX (obrigatório)" SecMain
   WriteUninstaller "$INSTDIR\Desinstalar.exe"
 
   ; Atalho sem janela preta: pythonw (sem console) roda o
-  ; lançador, que só abre o navegador quando o tocador responde
+  ; lançador, que só abre a janela própria do VOX quando o tocador responde
   ; e mostra qualquer erro numa caixa em português.
   CreateShortcut "$DESKTOP\VOX — Áudio.lnk" \
     "$INSTDIR\python\pythonw.exe" '"$INSTDIR\vox_launcher.pyw"' \

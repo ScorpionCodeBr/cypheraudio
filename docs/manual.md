@@ -11,6 +11,23 @@ project so the manual can catch up.
 You do not need an account. You do not need to be online to listen.
 Nothing in this manual sends your data anywhere.
 
+## Start here on Windows (no terminal)
+
+If you only want to listen, you need none of the rest of this
+manual: download the VOX installer from the project site, follow
+the step-by-step wizard, and click the "VOX — Áudio" icon on the
+desktop. VOX opens in its own app window — never as a browser
+tab — on your machine only, with the starter shelf of 8 free
+tracks already there, ready to hear offline. No terminal, no
+account, no step from you beyond the click. A second click on
+the icon brings the window to the front, or reopens it if you
+closed it.
+
+The numbered sections below are the advanced path — running VOX
+from source, creating works, sharing bundles and operating a
+volunteer node. They use a terminal and are optional: if you
+installed with the installer, you do not need them to listen.
+
 ## 1. Check that Python is present
 
 VOX runs on Python 3.10 or newer, and nothing else — no extra packages

@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#171310">
 <meta name="description" content="CypherAudio VOX — conhecimento que ninguém pode calar. Tocador de áudio offline, sem conta.">
-<title>CypherAudio VOX — conhecimento que ninguém pode calar</title>
+<title>VOX — Áudio</title>
 <style>
 /* CypherAudio VOX — offline player. Dark ink, warm amber, system fonts only. */
 :root{
@@ -757,7 +757,7 @@ function escapeHtml(s) {
 }
 function foldText(s) {
   /* Portuguese search must not demand accents: "onibus" finds "ônibus",
-     exactly as the command-line transcript search already behaves. */
+     exactly as the transcript search already behaves. */
   return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 }
 function renderTranscript() {

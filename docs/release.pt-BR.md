@@ -10,8 +10,12 @@
    instalar Python, sem conta: tudo o que o VOX precisa vem dentro do
    instalador, incluindo uma prateleira inicial de 8 faixas de
    domínio público pleno ou CC0. Ele deixa o ícone "VOX — Áudio" na
-   área de trabalho e no menu Iniciar; um clique abre o tocador no
-   navegador, só neste computador, sem janela preta. Instalar uma
+   área de trabalho e no menu Iniciar; um clique abre o VOX na
+   janela própria dele — título "VOX — Áudio", sem barra de
+   endereço, sem abas, nunca uma aba do navegador —, só neste
+   computador, sem janela preta e sem nenhum passo de terminal:
+   a prateleira inicial já vem semeada e aparece pronta para
+   ouvir na primeira execução. Instalar uma
    versão nova por cima preserva seus dados, e desinstalar remove o
    programa e os atalhos, mas preserva sua pasta de dados
    (`%LOCALAPPDATA%\CypherAudio`). O instalador não tem assinatura
@@ -25,8 +29,9 @@
    navegador. É o tocador offline completo em um arquivo único — sons
    de demonstração, seus próprios áudios, capítulos, velocidade,
    marcadores, transcrições — com zero requisições externas.
-4. Para fechar o VOX no Windows, feche a aba do navegador; o tocador
-   continua rodando quietinho para o próximo clique no ícone. No
+4. Para fechar o VOX no Windows, feche a janela dele; o tocador
+   continua rodando quietinho, e o próximo clique no ícone reabre
+   a janela (ou traz ela para a frente, se já estiver aberta). No
    Linux/macOS, feche a janela do lançador (ou aperte Ctrl+C nela).
 
 O arquivo pequeno não carrega os ~122 MB de áudio da prateleira de
@@ -34,6 +39,45 @@ música; a prateleira toca no site do projeto, e o arquivo `-full`
 (`--with-audio`, abaixo) carrega todas as faixas para ouvir totalmente
 offline. Cada gravação da prateleira é domínio público pleno ou CC0,
 com fonte e licença mostradas no próprio card.
+
+## Por que a janela do VOX no Windows é o Edge em modo aplicativo
+
+Um aplicativo instalado tem que abrir na janela própria dele — se
+ele te jogasse no navegador, você não precisaria do aplicativo.
+No Windows, o lançador abre `msedge.exe --app=<endereço-do-tocador>`:
+uma janela própria com o título "VOX — Áudio", sem barra de
+endereço, sem abas e sem favoritos, e com uma pasta de perfil
+própria (`--user-data-dir`) dentro da pasta de dados do VOX
+(`%LOCALAPPDATA%\CypherAudio`), sem compartilhar perfil, cookies
+nem histórico com a sua navegação do dia a dia. Um segundo clique
+no ícone traz essa janela para a frente, ou reabre ela se você
+tiver fechado. O Edge já vem com o Windows 10/11 e é procurado nos
+caminhos padrão de instalação; só quando não há Edge nenhum o
+lançador abre o navegador padrão como reserva — e essa reserva é
+registrada no `vox.log` da pasta de dados, nunca em silêncio.
+
+As alternativas, e por que perderam:
+
+- **WebView2** embutiria o tocador numa casca nativa, mas pede o
+  runtime do WebView2 como componente extra: ou um download
+  durante a instalação (quebrando o instalador totalmente
+  offline), ou dezenas de megabytes a mais dentro dele, além de
+  código nativo de ligação para manter. O modo aplicativo do
+  Edge reaproveita o motor que já está na máquina.
+- **tkinter** (interface gráfica nativa do Python) não vem no
+  Python embeddable que o instalador embute; usá-lo significaria
+  embutir outro Python, maior, e reescrever o tocador como uma
+  segunda interface para manter em sincronia com o tocador web.
+- **O navegador padrão** é o que isto substituiu: barra de
+  endereço, abas e favoritos em volta do tocador, misturado com
+  a sua navegação do dia a dia. Ele resta só como a reserva
+  registrada acima.
+
+Limite honesto: quem desenha a janela continua sendo o motor do
+Edge, então é uma janela de aplicativo, não um programa nativo
+compilado à parte; o que você ganha é exatamente o comportamento
+de janela própria, sem a moldura do navegador, com o tocador em
+si inalterado.
 
 ## Conferindo o download
 

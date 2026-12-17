@@ -4,8 +4,17 @@ The desktop shortcut runs the bundled ``pythonw.exe`` on a tiny
 ``vox_launcher.pyw`` bootstrap that calls :func:`main` here. The
 happy path shows no console at all: the local player starts, the
 launcher waits until it actually answers HTTP, and only then opens
-the default browser. A second click finds the already-running
-player and just opens the browser to it.
+the VOX in its own app window — never as a tab in the user's
+browser, because an installed app that dumps you into the browser
+is not an app. The window is Edge in app mode (``msedge.exe
+--app=<player-url>``): its own window titled "VOX — Áudio" (the
+player page title), no address bar, no tabs, no favorites, and a
+dedicated ``--user-data-dir`` inside the VOX data folder, so it
+shares nothing with the user's everyday browsing. Edge ships with
+Windows 10/11; only when no Edge is found does the launcher fall
+back to the default browser, and that fallback is written to the
+log. A second click finds the already-running player and focuses
+the app window (reopening it if it was closed).
 
 Every failure is visible in Portuguese: exceptions are appended to
 ``vox-erro.log`` in the data directory (with traceback and
@@ -16,9 +25,12 @@ sister project (LIV) hit when its shortcut ran a ``.cmd`` console
 launcher. VOX ships the fixed pattern from day one.
 
 Standard library only, like the rest of the app. The logic is
-platform-neutral and unit-tested on Linux with injected browser /
-message-box / server factories; only the message box itself is
-Windows-specific (ctypes ``MessageBoxW``), with a printed fallback.
+platform-neutral and unit-tested on Linux with injected Edge
+finder / process runner / window focuser / browser / message-box /
+server factories; only the message box and the window focus are
+Windows-specific (ctypes), with printed / relaunch fallbacks. Why
+Edge app mode rather than WebView2 or tkinter is recorded in
+docs/release.md (EN) and docs/release.pt-BR.md.
 """
 
 from __future__ import annotations
@@ -28,6 +40,7 @@ import http.server
 import json
 import os
 import re
+import subprocess
 import sys
 import time
 import traceback
@@ -45,6 +58,8 @@ PORT_CANDIDATES = tuple(range(DEFAULT_PORT, DEFAULT_PORT + 10))
 STATE_NAME = "vox-player.json"
 LOG_NAME = "vox.log"
 ERROR_LOG_NAME = "vox-erro.log"
+APP_WINDOW_TITLE = "VOX — Áudio"
+APP_PROFILE_NAME = "app-window-profile"
 # The shelf page always names the project; a random local server
 # squatting on a candidate port does not.
 _PLAYER_MARKER = "CypherAudio"
@@ -250,9 +265,92 @@ def _wait_ready(url: str, probe=probe_player,
     return probe(url, timeout=1.0)
 
 
+def edge_candidates(env: dict | None = None) -> list[str]:
+    """Standard msedge.exe locations on Windows 10/11, in order.
+
+    Per-machine installs live under Program Files (x86) first —
+    that is where Edge normally installs even on 64-bit Windows —
+    then Program Files; a per-user install lives under
+    %LOCALAPPDATA%. Only roots the environment actually names are
+    used, so tests (and non-Windows machines) find nothing and
+    take the logged browser fallback instead of guessing paths.
+    """
+    env = os.environ if env is None else env
+    candidates = []
+    for root in (env.get("ProgramFiles(x86)"),
+                 env.get("ProgramFiles"),
+                 env.get("LOCALAPPDATA")):
+        if root:
+            candidates.append(
+                root.rstrip("\\/")
+                + r"\Microsoft\Edge\Application\msedge.exe")
+    return candidates
+
+
+def find_edge(env: dict | None = None, exists=None) -> str | None:
+    """First existing msedge.exe at a standard location, or None."""
+    exists = (lambda path: Path(path).is_file()) \
+        if exists is None else exists
+    for candidate in edge_candidates(env):
+        try:
+            if exists(candidate):
+                return candidate
+        except OSError:
+            continue
+    return None
+
+
+def edge_app_command(edge: str, url: str, data: Path) -> list[str]:
+    """Edge app-mode command: VOX in its own window, own profile.
+
+    ``--app`` gives a window with no address bar, tabs or
+    favorites; its title is the player page title, "VOX — Áudio".
+    ``--user-data-dir`` points inside the VOX data folder so the
+    app window shares no cookies/history/profile with the user's
+    everyday browser, and so a second launch with the same
+    profile reaches the same app window instead of a new browser.
+    """
+    return [
+        edge,
+        f"--app={url}",
+        f"--user-data-dir={data / APP_PROFILE_NAME}",
+        "--no-first-run",
+        "--no-default-browser-check",
+        "--window-size=1100,800",
+    ]
+
+
+def focus_app_window(title: str = APP_WINDOW_TITLE) -> bool:
+    """Bring the existing VOX app window to front; True if found.
+
+    Best effort on Windows via ctypes (restore if minimized, then
+    foreground). Anywhere else — or when the window was closed —
+    returns False and the caller relaunches the app window, which
+    is the reopen half of "second click reopens/focuses".
+    """
+    try:
+        import ctypes
+
+        windll = getattr(ctypes, "windll", None)
+        if windll is None:
+            return False
+        hwnd = windll.user32.FindWindowW(None, title)
+        if not hwnd:
+            return False
+        # SW_RESTORE = 9: un-minimize without resizing a normal
+        # or maximized window.
+        windll.user32.ShowWindow(hwnd, 9)
+        return bool(windll.user32.SetForegroundWindow(hwnd))
+    except Exception:
+        return False
+
+
 def _open_browser(url: str, opener, data: Path, show,
                   startfile=None) -> None:
-    """Open the default browser, reliably, on Windows first.
+    """Fallback only: open the default browser, reliably.
+
+    This runs solely when Edge was not found (or would not
+    start); the caller logs that fact before calling.
 
     Evidence from the sister project's first real Windows machine:
     the server started fine but the browser never appeared —
@@ -281,11 +379,71 @@ def _open_browser(url: str, opener, data: Path, show,
     if not opened:
         show(
             "VOX — Áudio",
-            "O VOX está rodando, mas não consegui abrir o seu "
-            "navegador automaticamente.\n\n"
+            "O VOX está rodando, mas não consegui abrir a janela "
+            "do VOX automaticamente.\n\n"
             f"Abra o navegador e digite este endereço:\n{url}\n\n"
             f"(Detalhes em {data / LOG_NAME})",
         )
+
+
+def _open_app_window(url: str, opener, data: Path, show, *,
+                     env=None, edge_finder=None,
+                     process_runner=None, focuser=None,
+                     exists=None, startfile=None,
+                     focus_first: bool = False) -> str:
+    """Open VOX in its own app window; browser only as fallback.
+
+    Returns how the player was shown: "focused" (second click
+    brought the existing window forward), "app-window" (Edge app
+    mode launched), or "browser-fallback" (no usable Edge — the
+    reason is written to vox.log before the default browser is
+    opened, never silently). Dependencies are injectable.
+    """
+    if focus_first:
+        focuser = focus_app_window if focuser is None else focuser
+        try:
+            if focuser(APP_WINDOW_TITLE):
+                _append_log(
+                    data / LOG_NAME,
+                    f"[{_stamp()}] Segundo clique: janela do VOX "
+                    "já aberta, trazida para a frente.\n")
+                return "focused"
+        except Exception:
+            pass  # a failed focus is a relaunch, not an error
+    finder = (lambda: find_edge(env, exists=exists)) \
+        if edge_finder is None else edge_finder
+    try:
+        edge = finder()
+    except Exception:
+        edge = None
+    if edge:
+        runner = subprocess.Popen \
+            if process_runner is None else process_runner
+        command = edge_app_command(edge, url, data)
+        try:
+            (data / APP_PROFILE_NAME).mkdir(
+                parents=True, exist_ok=True)
+            runner(command)
+            _append_log(
+                data / LOG_NAME,
+                f"[{_stamp()}] Janela própria do VOX aberta "
+                f"(Edge em modo aplicativo): {url}\n")
+            return "app-window"
+        except Exception as exc:
+            _append_log(
+                data / LOG_NAME,
+                f"[{_stamp()}] O Edge foi encontrado em {edge}, "
+                f"mas a janela do aplicativo não abriu ({exc}); "
+                "abrindo o navegador padrão como reserva.\n")
+    else:
+        _append_log(
+            data / LOG_NAME,
+            f"[{_stamp()}] Edge (msedge.exe) não encontrado nos "
+            "caminhos padrão do Windows; abrindo o navegador "
+            "padrão como reserva. A janela própria do VOX volta "
+            "assim que o Edge estiver instalado.\n")
+    _open_browser(url, opener, data, show, startfile=startfile)
+    return "browser-fallback"
 
 
 def _fail(data: Path, exc: BaseException, show) -> int:
@@ -309,13 +467,15 @@ def _fail(data: Path, exc: BaseException, show) -> int:
 def main(argv: list[str] | None = None, *,
          env: dict | None = None,
          opener=None, show=None, probe=probe_player,
-         server_factory=None,
+         server_factory=None, edge_finder=None,
+         process_runner=None, focuser=None, exists=None,
          ports=PORT_CANDIDATES,
          serve_forever: bool = True) -> int:
     """Launch the player windowlessly; never raise, never hang mute.
 
-    Returns 0 when the browser was pointed at a live player (new
-    or already running) and, with ``serve_forever``, after the
+    Returns 0 when the app window was pointed at a live player
+    (new or already running; browser only as the logged no-Edge
+    fallback) and, with ``serve_forever``, after the
     player stops. Returns 1 after showing the Portuguese error
     box. Dependencies are injectable for tests.
     """
@@ -332,10 +492,15 @@ def main(argv: list[str] | None = None, *,
         if running:
             _append_log(data / LOG_NAME,
                         f"[{_stamp()}] Tocador já estava rodando "
-                        f"em {running}; abrindo o navegador.\n")
+                        f"em {running}; abrindo a janela do VOX.\n")
             print(f"O VOX já está rodando em {running} — "
-                  "abrindo o navegador.", flush=True)
-            _open_browser(running, opener, data, show)
+                  "abrindo a janela do VOX.", flush=True)
+            _open_app_window(
+                running, opener, data, show,
+                env=os.environ if env is None else env,
+                edge_finder=edge_finder,
+                process_runner=process_runner, focuser=focuser,
+                exists=exists, focus_first=True)
             return 0
 
         if not (root / "site" / "index.html").is_file() and \
@@ -380,10 +545,15 @@ def main(argv: list[str] | None = None, *,
                 encoding="utf-8")
         except OSError:
             pass  # single-instance aid, never a launch gate
-        print(f"VOX rodando em {url} — o tocador abriu no seu "
-              "navegador. Feche esta janela para parar o VOX.",
-              flush=True)
-        _open_browser(url, opener, data, show)
+        print(f"VOX rodando em {url} — o tocador abriu na "
+              "janela própria do VOX. Feche esta janela para "
+              "parar o VOX.", flush=True)
+        _open_app_window(
+            url, opener, data, show,
+            env=os.environ if env is None else env,
+            edge_finder=edge_finder,
+            process_runner=process_runner, focuser=focuser,
+            exists=exists)
         if not serve_forever:
             return 0
         try:

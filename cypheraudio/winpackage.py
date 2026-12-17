@@ -203,9 +203,11 @@ _README_FIRST = """VOX — conhecimento que ninguém pode calar
 ==========================================
 
 O jeito normal de abrir o VOX é o ícone "VOX — Áudio" na área de
-trabalho (ou no menu Iniciar). Um clique e o tocador abre no seu
-navegador, em português, só na sua máquina — funciona sem
-internet, sem conta e sem instalar nenhum outro programa.
+trabalho (ou no menu Iniciar). Um clique e o VOX abre na janela
+própria dele, em português, só na sua máquina — sem virar aba do
+navegador. Funciona sem internet, sem conta, sem terminal e sem
+instalar nenhum outro programa: a prateleira inicial já aparece
+pronta para ouvir, sem nenhum passo seu.
 
 A prateleira inicial que vem dentro do instalador traz 8 faixas
 de domínio público pleno ou CC0 (Chiquinha Gonzaga, Ernesto
@@ -227,9 +229,11 @@ VOX — knowledge no one can silence
 ==================================
 
 The normal way to open VOX is the "VOX — Áudio" desktop icon (or
-the Start Menu). One click and the player opens in your browser,
-on your machine only — it works offline, with no account and no
-other program to install.
+the Start Menu). One click and VOX opens in its own app window,
+on your machine only — never as a browser tab. It works offline,
+with no account, no terminal and no other program to install:
+the starter shelf is already there, ready to hear, with no step
+needed from you.
 
 The starter shelf inside the installer carries 8 full
 public-domain or CC0 tracks to hear offline from the first

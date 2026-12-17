@@ -10,8 +10,11 @@
    Python to install, no account: everything VOX needs is inside the
    installer, including a starter shelf of 8 full-public-domain/CC0
    tracks. It leaves a "VOX — Áudio" icon on the desktop and in the
-   Start Menu; one click opens the player in your browser, on this
-   computer only, with no black terminal window. Installing a newer
+   Start Menu; one click opens VOX in its own app window — titled
+   "VOX — Áudio", no address bar, no tabs, never a browser tab —
+   on this computer only, with no black terminal window and no
+   terminal step at all: the starter shelf is already seeded and
+   appears ready to hear on first run. Installing a newer
    version over the top preserves your data, and uninstalling removes
    the program and shortcuts but preserves your data folder
    (`%LOCALAPPDATA%\CypherAudio`). The installer is unsigned, so
@@ -24,8 +27,9 @@
    the complete offline player in a single file — demo tones, your own
    audio files, chapters, speed, bookmarks, transcripts — with zero
    external requests.
-4. To stop VOX on Windows, close the browser tab; the player keeps
-   running quietly for the next click on the icon. On Linux/macOS,
+4. To stop VOX on Windows, close its app window; the player keeps
+   running quietly, and the next click on the icon reopens the
+   window (or brings it to the front if it is already open). On Linux/macOS,
    close the launcher window (or press Ctrl+C in it).
 
 The small archive does not carry the ~122 MB music-shelf audio; the
@@ -33,6 +37,43 @@ shelf plays on the project site, and the `-full` archive
 (`--with-audio`, below) carries every track for fully offline listening.
 Every shelf recording is full public domain or CC0, with source and
 license shown on its card.
+
+## Why the Windows app window is Edge in app mode
+
+An installed app must open in its own window — if it dumped you
+into your browser, you would not need the app. On Windows the
+launcher therefore opens `msedge.exe --app=<player-url>`: a
+window of its own titled "VOX — Áudio", with no address bar, no
+tabs and no favorites, and a dedicated `--user-data-dir` inside
+the VOX data folder (`%LOCALAPPDATA%\CypherAudio`), so it shares
+no profile, cookies or history with your everyday browsing. A
+second click on the icon brings that window to the front, or
+reopens it if you closed it. Edge ships with Windows 10/11 and is
+found at its standard install locations; only when no Edge exists
+does the launcher fall back to the default browser, and that
+fallback is written to `vox.log` in the data folder — never
+silent.
+
+The alternatives, and why they lost:
+
+- **WebView2** would embed the player in a native shell, but it
+  needs the WebView2 runtime as an extra component: either a
+  download during install (breaking the fully-offline installer)
+  or tens of megabytes more inside it, plus native glue code to
+  maintain. Edge app mode reuses the engine already on the
+  machine.
+- **tkinter** (a native Python GUI) is not included in the
+  embeddable Python the installer bundles, so it would mean
+  shipping a different, larger Python and rewriting the player
+  as a second interface to keep in sync with the web player.
+- **The default browser** is what this replaced: an address bar,
+  tabs and favorites around the player, mixed into your everyday
+  browsing. It remains only as the logged fallback above.
+
+Honest limit: the window is still rendered by Edge's engine, so
+it is an app window, not a separately compiled native program;
+what you get is exactly the own-window, no-browser-chrome
+behaviour, with the player itself unchanged.
 
 ## Verifying a download
 
