@@ -243,6 +243,26 @@ continua desligada por padrão, ainda não existe rede viva de
 voluntários, e os limites de NAT estão declarados nos documentos da
 rede.
 
+A versão 1.6.6 deixa você cancelar um download da rede e dá ao site
+público uma casca offline honesta. Enquanto uma obra baixa, o card dela
+oferece Cancelar download no lugar de Baixar: o download para entre os
+blocos verificados (um pedido já em andamento termina ou expira, e o
+card diz isso), nada é fixado nem fingido completo, os blocos
+verificados que você já tem ficam guardados, então baixar de novo
+continua de onde parou, e a sincronização automática não desfaz o seu
+cancelamento em silêncio na mesma sessão. No celular, depois da primeira
+visita, a página e o catálogo do site abrem sem internet, e você pode
+guardar o VOX na tela inicial. A música não é baixada escondido: ouvir
+uma faixa que você ainda não baixou continua precisando de internet, ou
+do VOX instalado, que já vem com a prateleira inicial. Faixa baixada é
+arquivo seu e sempre tocou offline. Com internet, você sempre recebe a
+versão atual do site — a cópia guardada só entra quando a rede não
+responde, e o instalador e o áudio nunca vêm dessa cópia. O aplicativo
+instalado não registra service worker nenhum. Sem áudio novo; a rede
+opcional continua desligada por padrão, ainda não existe rede viva de
+voluntários, e os limites de NAT estão declarados nos documentos da
+rede.
+
 ## Versão 1.1.0: rede com opt-in
 
 O instalador agora carrega a malha com opt-in

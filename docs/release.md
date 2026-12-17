@@ -230,6 +230,25 @@ shelf tracks have none and promise none. No new audio; the opt-in
 network stays off by default, there is still no live volunteer
 network, and NAT limits are declared in the network docs.
 
+Version 1.6.6 lets you cancel a network download and gives the public
+site an honest offline shell. While a work downloads, its card offers
+Cancel download instead of Download: the download stops cooperatively
+between verified chunks (a request already in flight finishes or times
+out, and the card says so), nothing is pinned or faked complete, the
+verified chunks already held stay so downloading again resumes where it
+stopped, and automatic sync does not quietly undo your cancel in the
+same session. On a phone, after the first visit, the site's page and
+catalog open with no connection, and the browser may offer to keep VOX
+on the home screen. The music is not downloaded behind your back:
+listening to a track you have not downloaded still needs a connection,
+or the installed VOX with its starter shelf. A downloaded track is a
+plain file and was always offline. Online you always get the current
+site -- the kept copy is used only when the network does not answer,
+and the installer and the audio are never served from that copy. The
+installed app registers no service worker at all. No new audio; the
+opt-in network stays off by default, there is still no live volunteer
+network, and NAT limits are declared in the network docs.
+
 ## Version 1.1.0: opt-in network
 
 The installer now carries the opt-in mesh (`cypheraudio/network.py`

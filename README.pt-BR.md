@@ -180,8 +180,17 @@ desenhado para essa realidade primeiro:
   no seu aparelho: busca sem se importar com acentos, toque num trecho
   para ouvi-lo. As faixas da prateleira inicial não têm transcrição,
   então não prometem nenhuma.
+- **Download que você pode parar.** Desde a 1.6.6, o card de uma obra
+  baixando oferece Cancelar download: para entre os blocos
+  verificados, não finge nada completo, guarda o que já foi
+  verificado para um novo download continuar, e a sincronização
+  automática não desfaz o seu cancelamento na mesma sessão.
 - **Tocador web offline.** Uma página de tocador instalável, sem conta
-  e com zero requisições externas: abra, escolha uma obra, ouça.
+  e com zero requisições externas: abra, escolha uma obra, ouça. Desde
+  a 1.6.6, a página e o catálogo do site público também abrem sem
+  internet depois da primeira visita — a música nunca é baixada
+  escondido, então uma faixa não baixada continua precisando de
+  internet ou do aplicativo instalado.
 
 ## Começo rápido
 

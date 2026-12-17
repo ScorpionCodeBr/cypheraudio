@@ -163,8 +163,17 @@ designed for that reality first:
   with a transcript whose verified text is on your device: accent-folded
   search, tap a passage to hear it. The starter shelf tracks have no
   transcript, so they promise none.
+- **Downloads you can stop.** Since 1.6.6 a downloading work's card
+  offers Cancel download: it stops between verified chunks, fakes
+  nothing complete, keeps what is already verified so a new download
+  resumes, and automatic sync does not undo your cancel in the same
+  session.
 - **Offline web player.** An installable player page with no account
-  and zero external requests: open it, pick a work, listen.
+  and zero external requests: open it, pick a work, listen. Since
+  1.6.6 the public site's page and catalog also open offline after a
+  first visit -- the music itself is never downloaded behind your
+  back, so an undownloaded track still needs a connection or the
+  installed app.
 
 ## Quick start
 
