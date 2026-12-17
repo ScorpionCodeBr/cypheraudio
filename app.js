@@ -102,6 +102,9 @@ const STR = {
     redeNewNote: "Curadores novos aparecem aqui primeiro: nada baixa sozinho deles. Ouça, baixe se quiser e, se confiar, siga o curador para as próximas obras chegarem direto.",
     redeLocal: "neste aparelho", redeAvailable: "disponível na rede",
     redeListen: "Ouvir", redeDownloadWork: "Baixar", redeDownloading: (d, t) => "Baixando blocos verificados: " + d + "/" + t,
+    redeCancelDownload: "Cancelar download",
+    redeCancelling: "Cancelando o download… pode levar um instante até o bloco em andamento parar.",
+    redeDownloadCancelled: (d, t) => t ? "Download cancelado. Os blocos já verificados (" + d + "/" + t + ") ficaram guardados: baixe de novo quando você quiser e ele continua de onde parou." : "Download cancelado. Você pode baixar de novo quando quiser.",
     redePin: "Fixar (guardar e servir)", redeUnpin: "Desfixar",
     redeRemove: "Remover deste aparelho", redeBlockWork: "Bloquear obra",
     redeCurators: "Curadores", redeFollow: "Seguir", redeBlock: "Bloquear",
@@ -272,6 +275,9 @@ const STR = {
     redeNewNote: "New curators appear here first: nothing downloads from them by itself. Listen, download if you like, and follow the curator if you trust them.",
     redeLocal: "on this device", redeAvailable: "available on the network",
     redeListen: "Listen", redeDownloadWork: "Download", redeDownloading: (d, t) => "Downloading verified blocks: " + d + "/" + t,
+    redeCancelDownload: "Cancel download",
+    redeCancelling: "Canceling the download… it can take a moment for the block in flight to stop.",
+    redeDownloadCancelled: (d, t) => t ? "Download canceled. The blocks already verified (" + d + "/" + t + ") stay stored: download again whenever you like and it resumes where it stopped." : "Download canceled. You can download again whenever you like.",
     redePin: "Pin (keep and serve)", redeUnpin: "Unpin",
     redeRemove: "Remove from this device", redeBlockWork: "Block work",
     redeCurators: "Curators", redeFollow: "Follow", redeBlock: "Block",
@@ -1909,6 +1915,10 @@ function netWorkCard(w, d) {
   card.className = "card";
   const dl = (netStatus.downloads || {})[w.work_id];
   const downloading = dl && !dl.finished && !dl.error;
+  /* The cancelled field is the backend saying it knows how to
+     cancel. An older local app never sends it, so its card keeps
+     the old shape instead of a button that would only meet a 404. */
+  const canCancel = downloading && "cancelled" in dl && !dl.cancelling;
   card.innerHTML =
     '<div class="card-top"><div class="cover" aria-hidden="true">'
     + esc(initials(w.author)) + '</div><div class="card-head"><h4>' + esc(w.title) + "</h4>"
@@ -1920,14 +1930,29 @@ function netWorkCard(w, d) {
     + (w.curator_name
         ? '<p class="meta">' + esc(w.curator_name) + "</p>" : "")
     + (downloading ? '<p class="meta" role="status">'
-        + esc(d.redeDownloading(dl.done, dl.total)) + "</p>" : "")
+        + esc(dl.cancelling ? d.redeCancelling
+              : d.redeDownloading(dl.done, dl.total)) + "</p>" : "")
+    /* Stopped by choice is backend state, re-rendered with every
+       poll like the progress line: it neither vanishes before it
+       is read nor wears an error's clothes, and the Download
+       button below is already back for whenever. */
+    + (dl && dl.cancelled && !w.local ? '<p class="meta" role="status">'
+        + esc(d.redeDownloadCancelled(dl.done, dl.total)) + "</p>" : "")
     + (dl && dl.error ? '<p class="meta" role="alert">'
         + esc(dl.error) + "</p>" : "")
     + '<div class="card-actions">'
     + '<button type="button" class="btn-play" data-net-listen="'
     + esc(w.work_id) + '"><span>' + esc(d.redeListen) + "</span></button>"
-    + (w.local ? "" : '<button type="button" class="btn-dl" data-net-download="'
-        + esc(w.work_id) + '">' + esc(d.redeDownloadWork) + "</button>")
+    /* While it downloads, Cancel takes Download's place beside the
+       progress -- one real button, no extra width on a small phone,
+       and no second Download tap to wonder about. While the cancel
+       lands, neither is offered: the line above already answers. */
+    + (w.local ? ""
+        : canCancel ? '<button type="button" class="btn-dl" data-net-cancel="'
+          + esc(w.work_id) + '">' + esc(d.redeCancelDownload) + "</button>"
+        : downloading && dl.cancelling ? ""
+        : '<button type="button" class="btn-dl" data-net-download="'
+          + esc(w.work_id) + '">' + esc(d.redeDownloadWork) + "</button>")
     + (w.local && w.trust !== "own"
         ? '<button type="button" class="btn-dl" data-net-pin="'
           + esc(w.work_id) + '" data-pinned="' + (w.pinned ? "1" : "0") + '">'
@@ -2361,9 +2386,11 @@ function listenNetWork(workId) {
           start();
           return;
         }
-        if (dl && dl.error) {
-          /* The card already carries the download's own error line;
-             the waiting word just steps aside for it. */
+        if (dl && (dl.error || dl.cancelled)) {
+          /* The card already carries the download's own error or
+             cancelled line; the waiting word just steps aside for
+             it -- and the wait really ends, instead of polling
+             forever for a download the person stopped. */
           delete netCardState["obra:" + workId];
           renderNetwork();
           return;
@@ -2403,6 +2430,21 @@ function wireNetworkButtons() {
           else delete netCardState[id];
           renderNetwork();
         })
+        .catch((e) => { netCardError(id, e); renderNetwork(); });
+    }));
+  document.querySelectorAll("[data-net-cancel]").forEach((b) =>
+    b.addEventListener("click", () => {
+      const workId = b.getAttribute("data-net-cancel");
+      const id = "obra:" + workId;
+      /* Held at once, so an impatient second tap cannot send the
+         cancel twice; the refresh then shows the backend's own
+         cancelling/cancelled state, which every later poll keeps
+         standing -- no local word that a poll could erase. A stale
+         card word ("downloading to play") steps aside for it. */
+      b.disabled = true;
+      delete netCardState[id];
+      netApi("/api/rede/cancelar-download", { work_id: workId })
+        .then(netRefresh)
         .catch((e) => { netCardError(id, e); renderNetwork(); });
     }));
   document.querySelectorAll("[data-net-pin]").forEach((b) =>
