@@ -1076,6 +1076,10 @@ class NetworkService:
         self._materialize_locks: dict[str, threading.Lock] = {}
         self._materialize_locks_guard = threading.Lock()
         self._verified_audio: dict[tuple[str, int], tuple] = {}
+        # Transcript hash -> stat signature of the chunk file whose
+        # bytes this process has already proven against that hash,
+        # so the status poll does not re-hash every transcript.
+        self._verified_transcripts: dict[str, tuple] = {}
         self._stop = threading.Event()
         self._server = None
         self._threads: list[threading.Thread] = []
@@ -2844,16 +2848,39 @@ class NetworkService:
         # and chunk stats made this O(catalog spam) in disk work.
         local_manifests = set(self.store.manifest_ids())
         local_chunks = set(self.store.chunk_hashes())
+        manifest_cache: dict[str, WorkManifest | None] = {}
+
+        def local_manifest(work_id: str) -> WorkManifest | None:
+            if work_id not in manifest_cache:
+                manifest_cache[work_id] = \
+                    self._manifest_of(work_id) \
+                    if work_id in local_manifests else None
+            return manifest_cache[work_id]
 
         def is_local(work_id: str) -> bool:
-            if work_id not in local_manifests:
-                return False
-            manifest = self._manifest_of(work_id)
+            manifest = local_manifest(work_id)
             if manifest is None:
                 return False
             return all(chunk in local_chunks
                        for chapter in manifest.chapters
                        for chunk in chapter.chunk_hashes)
+
+        def transcript_chapters(work_id: str) -> list[int]:
+            # Chapters whose declared transcript is on this device
+            # and proven against the manifest hash, so the interface
+            # only offers a transcript that will really open. A work
+            # known only from a catalog has no local manifest, so it
+            # honestly lists none; a corrupted transcript chunk is
+            # not listed either (presence by name proves nothing).
+            manifest = local_manifest(work_id)
+            if manifest is None:
+                return []
+            return [index
+                    for index, chapter in enumerate(manifest.chapters)
+                    if chapter.transcript_hash
+                    and chapter.transcript_hash in local_chunks
+                    and self._transcript_verified(
+                        chapter.transcript_hash)]
 
         own_manifests = {}
         for work_id in own_ids:
@@ -2862,6 +2889,7 @@ class NetworkService:
             manifest = self._manifest_of(work_id)
             if manifest:
                 own_manifests[work_id] = manifest
+                manifest_cache[work_id] = manifest
         for work_id, manifest in own_manifests.items():
             works[work_id] = {
                 "work_id": work_id, "title": manifest.title,
@@ -2872,6 +2900,7 @@ class NetworkService:
                 "curator": self.public_key or "",
                 "curator_name": self.curator_name(), "trust": "own",
                 "local": is_local(work_id),
+                "transcript_chapters": transcript_chapters(work_id),
                 "pinned": work_id in pinned or True,
                 "first_seen": first_seen.get(work_id),
             }
@@ -2904,6 +2933,8 @@ class NetworkService:
                     "curator_name": catalog.curator_name,
                     "trust": trust,
                     "local": is_local(entry.work_id),
+                    "transcript_chapters":
+                        transcript_chapters(entry.work_id),
                     "pinned": entry.work_id in pinned,
                     "first_seen": first_seen.get(entry.work_id),
                 }
@@ -2914,6 +2945,7 @@ class NetworkService:
                 continue
             manifest = self._manifest_of(work_id)
             if manifest:
+                manifest_cache[work_id] = manifest
                 works[work_id] = {
                     "work_id": work_id, "title": manifest.title,
                     "author": manifest.author,
@@ -2924,6 +2956,8 @@ class NetworkService:
                     "curator": "", "curator_name": "",
                     "trust": "followed",
                     "local": is_local(work_id),
+                    "transcript_chapters":
+                        transcript_chapters(work_id),
                     "pinned": work_id in pinned,
                     "first_seen": first_seen.get(work_id),
                 }
@@ -3637,6 +3671,78 @@ class NetworkService:
             return None
         return paths[0] if paths else None
 
+    def _transcript_verified(self, transcript_hash: str) -> bool:
+        """True when the stored transcript chunk proves its hash.
+
+        The bytes are hashed once per process -- a fresh process
+        always re-verifies, since silent disk corruption does not
+        move timestamps -- and only then is the stat signature
+        trusted for later status polls, the same model as verified
+        chapter audio. The signature must be identical before and
+        after the read, so a file swapped mid-check is never cached
+        as proven. Serving itself never uses this cache: every
+        transcript answer re-verifies the bytes it sends.
+        """
+        if not _HEX64.match(transcript_hash or ""):
+            return False
+        path = self.root / "node" / "chunks" / transcript_hash
+        try:
+            signature = self._stat_signature(path.stat())
+        except OSError:
+            self._verified_transcripts.pop(transcript_hash, None)
+            return False
+        if self._verified_transcripts.get(transcript_hash) == signature:
+            return True
+        try:
+            # get_chunk re-hashes the bytes and refuses corruption
+            # or an oversize file instead of returning either.
+            data = self.store.get_chunk(transcript_hash)
+        except (ValueError, OSError):
+            data = None
+        if data is None:
+            self._verified_transcripts.pop(transcript_hash, None)
+            return False
+        try:
+            if self._stat_signature(path.stat()) == signature:
+                if len(self._verified_transcripts) >= 20000:
+                    self._verified_transcripts.clear()
+                self._verified_transcripts[transcript_hash] = signature
+        except OSError:
+            pass  # proven just now; the next poll simply re-checks
+        return True
+
+    def transcript_bytes(self, work_id: str,
+                         index: int) -> bytes | None:
+        """Verified WebVTT bytes for one chapter, or ``None``.
+
+        A chapter's ``transcript_hash`` is the SHA-256 of its WebVTT
+        bytes, stored and replicated as an ordinary chunk, so the
+        store's own re-verification on read is the whole proof:
+        bytes that no longer hash to what the manifest declared are
+        never served. Unknown, blocked, undeclared, not downloaded
+        and corrupted all answer ``None`` -- the interface gets one
+        honest "not available here", never unverified text and
+        never a local path. The work id and the hash come from the
+        validated manifest, never from the request, so no request
+        can name a file.
+        """
+        if not _HEX64.match(work_id or "") \
+                or not isinstance(index, int) \
+                or isinstance(index, bool) or index < 0:
+            return None
+        if work_id in self._serving_blocked_ids():
+            return None
+        manifest = self._manifest_of(work_id)
+        if manifest is None or index >= len(manifest.chapters):
+            return None
+        transcript_hash = manifest.chapters[index].transcript_hash
+        if not transcript_hash:
+            return None
+        try:
+            return self.store.get_chunk(transcript_hash)
+        except (ValueError, OSError):
+            return None
+
     # -- serving the shelf (rate/concurrency/bandwidth capped) --------------
 
     def _rate_ok(self, source_ip: str) -> bool:
@@ -4225,6 +4331,10 @@ _AUDIO_TYPES = {
 # a thousands-of-digits Range. 18 digits covers any real file.
 _RANGE_RE = re.compile(r"^bytes=(\d{0,18})-(\d{0,18})$")
 _RANGE_MAX_LENGTH = 64
+# Chapter indexes are plain decimal, digit-capped like Range: a sign,
+# a dot, spaces or thousands of digits are a malformed request, not
+# a chapter. Five digits cover every manifest the format allows.
+_CHAPTER_INDEX_RE = re.compile(r"[0-9]{1,5}")
 
 
 def _api_send(handler, status: int, payload: object) -> None:
@@ -4300,6 +4410,36 @@ def handle_local_api(service: NetworkService, handler) -> bool:
                             "Baixe-a da rede primeiro."})
                 return True
             _serve_audio_file(handler, audio_path)
+            return True
+        if handler.command == "GET" and \
+                path.startswith("/api/rede/transcricao/"):
+            parts = path.split("/")
+            if len(parts) != 6 or not _HEX64.match(parts[4]) \
+                    or not _CHAPTER_INDEX_RE.fullmatch(parts[5]):
+                _api_send(handler, 404,
+                          {"erro": "Transcrição não encontrada."})
+                return True
+            body = service.transcript_bytes(parts[4], int(parts[5]))
+            if body is None:
+                _api_send(handler, 404, {
+                    "erro": "A transcrição deste capítulo não está "
+                            "disponível neste aparelho: ela pode não "
+                            "existir para esta obra, ainda não ter "
+                            "baixado, ou o arquivo guardado não ter "
+                            "passado na conferência. Baixe a obra da "
+                            "rede e tente de novo."})
+                return True
+            handler.send_response(200)
+            handler.send_header("Content-Type",
+                                "text/vtt; charset=utf-8")
+            handler.send_header("Content-Length", str(len(body)))
+            handler.send_header("Cache-Control", "no-store")
+            # Hash-verified is not the same as well-formed: a
+            # curator's bytes must stay transcript text, never be
+            # sniffed into a page on this loopback origin.
+            handler.send_header("X-Content-Type-Options", "nosniff")
+            handler.end_headers()
+            handler.wfile.write(body)
             return True
         if handler.command != "POST":
             _api_send(handler, 405, {"erro": "Método não permitido."})
