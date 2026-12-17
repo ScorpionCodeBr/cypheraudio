@@ -688,6 +688,111 @@ if (scenario === "roundtrip") {
   (page.winListeners.hashchange || []).forEach((f) => f());
   assert(page.$("shareMsg").textContent.includes("not on this shelf"),
     "unknown in English: " + page.$("shareMsg").textContent);
+} else if (scenario === "auto_advance_start") {
+  /* A track that ends by itself must hand over to the NEXT track from
+     its beginning -- landing in the middle because that track had a
+     saved place sounds like the player skipped half the music. The
+     person's own taps (card, Continue) keep resuming exactly. */
+  const seed = () => {
+    const storage = makeStorage();
+    storage.setItem(RESUME_KEY, JSON.stringify({
+      [keyOf(shelf[1])]: { pos: 60, dur: shelf[1].duration_seconds, at: clock.now } }));
+    return storage;
+  };
+  let page = await loadPage(seed(), clock);
+  playFromCard(page, 0);                     // Bach queue: 0, 1, 2
+  page.audio.currentTime = shelf[0].duration_seconds;
+  page.audio.fire("ended");                  // ends by itself
+  assert(page.audio.src === shelf[1].file, "next track followed, got " + page.audio.src);
+  metadata(page, shelf[1].duration_seconds);
+  assert(page.audio.currentTime === 0,
+    "auto-advance starts at 0, not the saved 60s, got " + page.audio.currentTime);
+  assert(!page.audio.paused, "and it is playing");
+  /* The person's own card tap still resumes. */
+  page = await loadPage(seed(), clock);
+  playFromCard(page, 1);
+  assert(page.audio.currentTime === 60,
+    "card tap resumes at the saved 60s, got " + page.audio.currentTime);
+  /* And Continue listening still resumes. */
+  page = await loadPage(seed(), clock);
+  continueRows(page)[0].children[0].click();
+  metadata(page, shelf[1].duration_seconds);
+  assert(page.audio.currentTime === 60,
+    "Continue resumes at the saved 60s, got " + page.audio.currentTime);
+} else if (scenario === "download_names") {
+  /* A downloaded track must be findable in a downloads folder:
+     composer and title in the person's language, never the shelf
+     slug, sanitized for real filesystems, extension kept. */
+  let page = await loadPage(makeStorage(), clock);
+  playFromCard(page, 0);
+  const cardNames = [...page.$("shelf").allHtml().matchAll(/ download="([^"]+)"/g)]
+    .map((m) => m[1]);
+  assert(cardNames.length >= 3, "every card names its download, got " + cardNames.length);
+  assert(cardNames[0] === "Johann Sebastian Bach - Variações Goldberg, BWV 988 — Ária.ogg",
+    "readable Portuguese card name, got " + cardNames[0]);
+  assert(!cardNames.some((n) => n.includes("bach-goldberg")), "no slug leaks through");
+  assert(page.$("downloadNow").getAttribute("download") === cardNames[0],
+    "player download carries the same name, got "
+    + page.$("downloadNow").getAttribute("download"));
+  page.$("langEn").click();
+  assert(page.$("downloadNow").getAttribute("download")
+      === "Johann Sebastian Bach - Goldberg Variations, BWV 988 — Aria.ogg",
+    "English page, English title, got "
+    + page.$("downloadNow").getAttribute("download"));
+  /* Hostile/awkward metadata: filesystem-illegal characters, a
+     different extension and a title far longer than any filesystem. */
+  const data = JSON.parse(JSON.stringify(shelf));
+  data[0].file = "audio/qualquer-coisa.mp3";
+  data[0].title_pt = 'Obra: parte 1/2 <ao vivo> "raro"? *final* | teste\\fim...   ';
+  data[1].title_pt = "Título " + "muito longo ".repeat(60);
+  page = await loadPage(makeStorage(), clock, data);
+  playFromCard(page, 0);
+  const nasty = page.$("downloadNow").getAttribute("download") || "";
+  assert(nasty.startsWith("Johann Sebastian Bach - Obra"), "composer first: " + nasty);
+  assert(nasty.endsWith(".mp3"), "real extension kept: " + nasty);
+  assert(!/[<>:"\/\\|?*\x00-\x1f]/.test(nasty), "no filesystem-illegal character: " + nasty);
+  assert(!/[. ]\.mp3$/.test(nasty), "no trailing dots or spaces before the extension: " + nasty);
+  const names = [...page.$("shelf").allHtml().matchAll(/ download="([^"]+)"/g)].map((m) => m[1]);
+  const long = names.find((n) => n.includes("Título"));
+  assert(long && long.length <= 190 && long.endsWith(".ogg"),
+    "long title capped with extension intact: " + (long || "").length + " " + long);
+} else if (scenario === "player_audio_error") {
+  /* The audio error used to land in the shelf section at the top of
+     the page while the player is fixed at the bottom: scrolled down
+     (the normal case) the failure was silent, and the message never
+     cleared or followed the language. It lives in the player now. */
+  const page = await loadPage(makeStorage(), clock);
+  playFromCard(page, 0);
+  assert(page.$("playerError").hidden, "no error while the music is fine");
+  page.audio.fire("error");
+  assert(!page.$("playerError").hidden, "error visible in the player itself");
+  assert(page.$("playerError").textContent.includes("Não consegui tocar este áudio"),
+    "plain Portuguese: " + page.$("playerError").textContent);
+  assert(page.$("playerError").textContent.includes("escolha outra faixa"),
+    "and says what to do next");
+  page.$("langEn").click();
+  assert(page.$("playerError").textContent.includes("I could not play this audio"),
+    "the visible error follows the language: " + page.$("playerError").textContent);
+  page.$("langPt").click();
+  playFromCard(page, 1);                     // another track, playing fine
+  assert(page.$("playerError").hidden && page.$("playerError").textContent === "",
+    "a track that plays clears the old error");
+  /* Switching tracks quickly rejects the pending play() with
+     AbortError: that is the person changing their mind, not a
+     broken file, and must never flash an error. */
+  page.audio.paused = true;
+  page.audio.play = () => Promise.reject(
+    Object.assign(new Error("interrupted"), { name: "AbortError" }));
+  page.$("playBtn").click();
+  await new Promise((r) => setTimeout(r, 10));
+  assert(page.$("playerError").hidden, "AbortError is not an audio error");
+  page.audio.play = () => Promise.reject(
+    Object.assign(new Error("no source"), { name: "NotSupportedError" }));
+  page.$("playBtn").click();
+  await new Promise((r) => setTimeout(r, 10));
+  assert(!page.$("playerError").hidden
+    && page.$("playerError").textContent.includes("Não consegui tocar"),
+    "a real play() failure still shows");
 } else {
   console.error("unknown scenario: " + scenario);
   process.exit(2);
