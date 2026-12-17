@@ -63,6 +63,19 @@ const STR = {
     continueAt: (pos, left) => "você parou em " + pos + (left ? " · faltam " + left : ""),
     continueResume: "Continuar",
     continueRemove: "Tirar da lista",
+    copyLink: "Copiar link",
+    copyLinkLabel: "Copiar link desta música neste momento",
+    linkCopied: (pos) => pos
+      ? "Link copiado: quem abrir cai nesta música em " + pos + "."
+      : "Link copiado: quem abrir cai nesta música.",
+    linkLocalNote: " Atenção: este endereço é só deste aparelho; para mandar para outra pessoa, copie o link pelo site do VOX.",
+    linkManual: (url) => "Não consegui copiar sozinho. Copie este link: " + url,
+    linkReady: (pos) => pos
+      ? "Link aberto: aperte o play e a música começa em " + pos + "."
+      : "Link aberto: aperte o play para ouvir.",
+    linkBeyond: "O momento do link passava do fim da música, então deixei no começo. Aperte o play para ouvir.",
+    linkBadMoment: "O momento do link não deu para entender, então deixei no começo. Aperte o play para ouvir.",
+    linkUnknown: "Este link aponta para uma música que não está nesta prateleira. Escolha outra na prateleira.",
     downloadTitle: "Baixar o VOX, seu áudio descentralizado e colaborativo",
     downloadWinT: "Para Windows",
     downloadWin: "Instalador passo a passo em português, sem precisar ser administrador e sem instalar nenhum outro programa. Ele deixa o ícone “VOX — Áudio” na sua área de trabalho e já vem com uma prateleira inicial de 8 faixas livres para ouvir sem internet. Um clique no ícone e o VOX abre na janela própria dele — sem virar aba do navegador —, já com a prateleira inicial pronta para ouvir.",
@@ -170,6 +183,19 @@ const STR = {
     continueAt: (pos, left) => "you stopped at " + pos + (left ? " · " + left + " left" : ""),
     continueResume: "Resume",
     continueRemove: "Remove from list",
+    copyLink: "Copy link",
+    copyLinkLabel: "Copy a link to this track at this moment",
+    linkCopied: (pos) => pos
+      ? "Link copied: whoever opens it lands on this track at " + pos + "."
+      : "Link copied: whoever opens it lands on this track.",
+    linkLocalNote: " Note: this address only works on this device; to send it to someone else, copy the link from the VOX site.",
+    linkManual: (url) => "I could not copy it by myself. Copy this link: " + url,
+    linkReady: (pos) => pos
+      ? "Link opened: press play and the track starts at " + pos + "."
+      : "Link opened: press play to listen.",
+    linkBeyond: "The moment in the link was past the end of the track, so I left it at the start. Press play to listen.",
+    linkBadMoment: "The moment in the link could not be understood, so I left it at the start. Press play to listen.",
+    linkUnknown: "This link points to a track that is not on this shelf. Choose another from the shelf.",
     downloadTitle: "Download VOX, your decentralized, collaborative audio",
     downloadWinT: "For Windows",
     downloadWin: "A step-by-step installer in Portuguese, with no administrator rights and no other program to install. It leaves a “VOX — Áudio” icon on your desktop and carries a starter shelf of 8 free tracks to hear offline. One click on the icon and VOX opens in its own app window — never as a browser tab — with the starter shelf ready to hear.",
@@ -525,12 +551,14 @@ function updateNow() {
           ? " · " + d.redeChapter(netPlay.chapter + 1, netPlay.chapters) : "");
     $("playerInitials").textContent = initials(netPlay.author);
     $("downloadNow").hidden = true;
+    updateShareControl();
     updateMediaMetadata();
     return;
   }
   if (current < 0 || !tracks[current]) {
     $("nowTitle").textContent = d.choose;
     $("nowSub").textContent = "";
+    updateShareControl();
     return;
   }
   const t = tracks[current];
@@ -540,6 +568,7 @@ function updateNow() {
   const dl = $("downloadNow");
   dl.href = t.file;
   dl.hidden = false;
+  updateShareControl();
   updateMediaMetadata();
 }
 
@@ -728,6 +757,10 @@ function saveNetPlace(chapter, pos, dur) {
    saving, so the 0:00 a fresh <audio> reports can never erase it. */
 function recordPosition() {
   if (pendingStart !== null) return;
+  /* A deep link loaded paused and not yet played or seeked by the
+     person must never overwrite (or erase) the saved resume place:
+     pagehide, tab switches and stray pause events all land here. */
+  if (unplayedLink && !netPlay) return;
   if (netPlay) {
     const pos = audio.currentTime;
     if (!isFinite(pos)) return;
@@ -798,7 +831,7 @@ function renderContinue() {
     .map((r) => ({
       entry: r.entry, key: trackKey(r.t), name: title(r.t),
       who: r.t.composer, dur: r.t.duration_seconds || r.entry.dur || 0,
-      extra: "", open: () => playTrack(r.i),
+      extra: "", open: () => playTrack(r.i, r.entry.pos),
     }));
   /* Network works, installed app only. Once the local status has
      answered, a work it no longer lists (blocked, removed) drops
@@ -914,6 +947,174 @@ function armSleep(minutes) {
   $("sleepMsg").textContent = STR[lang].sleepSet + fmt(sleepRemaining) + ".";
 }
 
+
+/* Shareable deep links to a shelf track and moment: the whole link
+   lives in the URL hash (#faixa=<stable track id>&t=<seconds>), so
+   it works on the public site, in the installed app and from a file,
+   with no server and nothing sent anywhere. The track id is the
+   stable shelf.json id, never an array index, so reordering the
+   shelf cannot point an old link at the wrong music. A link is
+   applied on the first load and when the person pastes a new one
+   into the same tab (hashchange); plain anchors such as the skip
+   link carry no "faixa" and are ignored, and the hash this code
+   sets itself for the copy fallback never re-applies. Opening a
+   link loads the track PAUSED at the moment -- browsers block
+   autoplay, and the person presses play -- and until they actually
+   play or seek, the saved resume position is untouchable
+   (unplayedLink, checked in recordPosition). Hash content only
+   ever reaches textContent, never innerHTML. */
+let unplayedLink = false;
+let shareState = null;   /* { kind, seconds, url, local } */
+let ownHash = "";
+function renderShareMsg() {
+  const el = $("shareMsg");
+  if (!el) return;
+  const d = STR[lang];
+  const st = shareState;
+  if (!st) { el.textContent = ""; return; }
+  const pos = st.seconds > 0 ? fmt(st.seconds) : "";
+  el.textContent =
+    st.kind === "copied" ? d.linkCopied(pos) + (st.local ? d.linkLocalNote : "")
+    : st.kind === "manual" ? d.linkManual(st.url) + (st.local ? d.linkLocalNote : "")
+    : st.kind === "ready" ? d.linkReady(pos)
+    : st.kind === "beyond" ? d.linkBeyond
+    : st.kind === "bad-moment" ? d.linkBadMoment
+    : d.linkUnknown;
+}
+function updateShareControl() {
+  const btn = $("shareBtn");
+  if (!btn) return;
+  btn.textContent = STR[lang].copyLink;
+  btn.setAttribute("aria-label", STR[lang].copyLinkLabel);
+  /* A network work lives on this device's loopback address: a URL
+     for it would be a dead link for anyone else, so the control is
+     omitted entirely while one is loaded, never offered broken. */
+  btn.hidden = !!netPlay;
+  btn.disabled = !netPlay && (current < 0 || !tracks[current]);
+  renderShareMsg();
+}
+function clearLinkHold() {
+  unplayedLink = false;
+  if (shareState && ["ready", "beyond", "bad-moment"].includes(shareState.kind)) {
+    shareState = null;
+    renderShareMsg();
+  }
+}
+function shareBase() {
+  if (typeof window === "undefined" || !window.location) return null;
+  const loc = window.location;
+  const href = String(loc.href || "");
+  if (!href) return null;
+  return { base: href.split("#")[0],
+           local: loc.protocol === "file:" || NET_LOCAL };
+}
+function copyTrackLink() {
+  if (netPlay || current < 0 || !tracks[current]) return;
+  const t = tracks[current];
+  const here = shareBase();
+  if (!t.id || !here) return;
+  /* A pending starting seek is the moment the person is looking at,
+     even before metadata lets the <audio> report it. */
+  let seconds = Math.floor(pendingStart !== null
+    ? pendingStart : (audio.currentTime || 0));
+  if (!isFinite(seconds) || seconds < 0) seconds = 0;
+  const dur = isFinite(audio.duration) && audio.duration > 0
+    ? audio.duration : (t.duration_seconds || 0);
+  if (dur > 0 && seconds >= dur) seconds = Math.max(0, Math.floor(dur - 1));
+  const hash = "#faixa=" + encodeURIComponent(t.id)
+    + (seconds > 0 ? "&t=" + seconds : "");
+  const url = here.base + hash;
+  const manual = () => {
+    /* Clipboard unavailable or denied: put the link in the address
+       bar without navigating (replaceState fires no hashchange)
+       and show it in full, selectable, for the installed app window
+       that has no address bar to copy from. */
+    ownHash = hash;
+    try {
+      if (window.history && window.history.replaceState) {
+        window.history.replaceState(null, "", url);
+      } else window.location.hash = hash;
+    } catch (e) {}
+    shareState = { kind: "manual", seconds, url, local: here.local };
+    renderShareMsg();
+  };
+  let attempt = null;
+  try {
+    if (typeof navigator !== "undefined" && navigator.clipboard
+        && navigator.clipboard.writeText) {
+      attempt = navigator.clipboard.writeText(url);
+    }
+  } catch (e) { attempt = null; }
+  if (attempt && attempt.then) {
+    attempt.then(() => {
+      shareState = { kind: "copied", seconds, url, local: here.local };
+      renderShareMsg();
+    }, manual);
+  } else manual();
+}
+function parseDeepLink(hash) {
+  if (!hash || hash.length > 500 || !hash.startsWith("#")) return null;
+  const params = {};
+  for (const pair of hash.slice(1).split("&")) {
+    const eq = pair.indexOf("=");
+    if (eq < 0) continue;
+    try {
+      params[decodeURIComponent(pair.slice(0, eq))] =
+        decodeURIComponent(pair.slice(eq + 1));
+    } catch (e) { return { id: "", moment: null, badMoment: false }; }
+  }
+  if (!("faixa" in params)) return null;   /* a plain page anchor */
+  let moment = null, badMoment = false;
+  if ("t" in params) {
+    if (/^\d+(\.\d+)?$/.test(params.t)) moment = Math.floor(Number(params.t));
+    else badMoment = true;   /* negative, words, anything invented */
+  }
+  return { id: String(params.faixa || "").slice(0, 200), moment, badMoment };
+}
+function applyDeepLink() {
+  if (typeof window === "undefined" || !window.location || !tracks.length) return;
+  const hash = String(window.location.hash || "");
+  if (hash && hash === ownHash) return;
+  const link = parseDeepLink(hash);
+  if (!link) return;
+  const i = tracks.findIndex((t) => t.id === link.id);
+  if (i < 0) {
+    /* Never a silent wrong track: say so, keep the normal shelf and
+       whatever was already playing. */
+    shareState = { kind: "unknown", seconds: 0 };
+    renderShareMsg();
+    return;
+  }
+  const t = tracks[i];
+  const dur = t.duration_seconds || 0;
+  let seconds = 0, kind = "ready";
+  if (link.badMoment) kind = "bad-moment";
+  else if (link.moment !== null && dur > 0 && link.moment >= dur) kind = "beyond";
+  else if (link.moment !== null) seconds = link.moment;
+  recordPosition();   /* keep the outgoing place (a no-op if unplayed) */
+  netPlay = null;
+  current = i;
+  queue = tracks.map((_, j) => j);
+  pendingStart = null;
+  unplayedLink = true;
+  audio.src = t.file;
+  audio.playbackRate = Number($("speed").value);
+  shareState = { kind, seconds };
+  updateNow();
+  renderShelf();
+  if (seconds > 0) seekWhenReady(seconds);
+  /* Show the moment at once, before metadata arrives, so pressing
+     play is never a guess about where the music will start. */
+  $("curTime").textContent = fmt(seconds);
+  if (dur > 0) {
+    $("totTime").textContent = fmt(dur);
+    $("seek").value = String(Math.round((seconds / dur) * 1000));
+  }
+  setPlayingUI(false);
+  renderContinue();
+  renderShareMsg();
+}
+
 /* Play inside this page: same <audio> element, no download, no new tab.
    The queue follows the author being browsed, so next/previous walk
    that author's tracks. */
@@ -928,6 +1129,10 @@ function playTrack(i, startAt) {
     queue = tracks.map((_, j) => j);
   }
   const switched = i !== current;
+  if (switched || (typeof startAt === "number" && isFinite(startAt))) {
+    unplayedLink = false;
+    shareState = null;
+  }
   if (switched) {
     current = i;
     pendingStart = null;
@@ -942,6 +1147,7 @@ function playTrack(i, startAt) {
     const saved = savedPosition(t);
     if (saved !== null) seekWhenReady(saved);
   }
+  renderShareMsg();
   audio.play().catch(showAudioError);
 }
 
@@ -978,11 +1184,14 @@ $("playBtn").addEventListener("click", () => {
 $("prevBtn").addEventListener("click", () => stepQueue(-1));
 $("nextBtn").addEventListener("click", () => stepQueue(1));
 $("backBtn").addEventListener("click", () => {
+  clearLinkHold();
   audio.currentTime = Math.max(0, audio.currentTime - 15);
 });
 $("forwardBtn").addEventListener("click", () => {
+  clearLinkHold();
   audio.currentTime = Math.min(audio.duration || 0, audio.currentTime + 30);
 });
+$("shareBtn").addEventListener("click", copyTrackLink);
 $("shelfSearch").addEventListener("input", (e) => {
   query = e.target.value;
   renderShelf();
@@ -1002,11 +1211,16 @@ $("speed").addEventListener("change", (e) => { audio.playbackRate = Number(e.tar
 $("sleep").addEventListener("change", (e) => armSleep(Number(e.target.value) || 0));
 $("seek").addEventListener("input", (e) => {
   pendingStart = null; /* the person's own seek wins over any resume */
+  clearLinkHold();
   if (isFinite(audio.duration) && audio.duration > 0) {
     audio.currentTime = (Number(e.target.value) / 1000) * audio.duration;
   }
 });
-audio.addEventListener("play", () => { setPlayingUI(true); renderContinue(); });
+audio.addEventListener("play", () => {
+  clearLinkHold();   /* actually playing ends the link's protection */
+  setPlayingUI(true);
+  renderContinue();
+});
 audio.addEventListener("pause", () => {
   /* Covers hand pause, lock-screen pause and the sleep timer alike. */
   recordPosition();
@@ -1060,6 +1274,7 @@ audio.addEventListener("timeupdate", () => {
 /* Leaving the page or switching apps keeps the place too. */
 if (typeof window !== "undefined" && window.addEventListener) {
   window.addEventListener("pagehide", recordPosition);
+  window.addEventListener("hashchange", applyDeepLink);
 }
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) recordPosition();
@@ -1080,6 +1295,7 @@ fetch("shelf.json")
   .then((data) => {
     tracks = Array.isArray(data) ? data : (data.tracks || []);
     applyLang();
+    applyDeepLink();
   })
   .catch(() => {
     const err = $("shelfError");
@@ -1292,6 +1508,9 @@ function playNetChapter(chapter, startAt) {
   $("downloadNow").hidden = true;
   current = -1;
   pendingStart = null;
+  unplayedLink = false;
+  shareState = null;
+  updateShareControl();
   audio.src = "/api/rede/audio/" + netPlay.work_id + "/" + chapter;
   audio.playbackRate = Number($("speed").value);
   updateMediaMetadata();
