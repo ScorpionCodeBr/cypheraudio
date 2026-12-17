@@ -162,6 +162,22 @@ const STR = {
     redeAddSendingPlain: "Enviando o arquivo para o VOX neste aparelho…",
     redeAddSaving: "Arquivo enviado. O VOX está conferindo e guardando o áudio — em arquivo grande, pode levar um pouco.",
     redeAddSendFail: "Não consegui enviar o arquivo ao VOX neste aparelho. Tente de novo.",
+    transcript: "Transcrição",
+    transcriptOpenLabel: "Transcrição: buscar uma palavra e pular ao trecho",
+    transcriptClose: "Fechar",
+    transcriptChaptersLabel: "Capítulos com transcrição neste aparelho",
+    transcriptSearchLabel: "Buscar na transcrição",
+    transcriptSearchPlaceholder: "Uma palavra que você ouviu…",
+    transcriptLoading: "Carregando a transcrição verificada deste aparelho…",
+    transcriptError: "Não consegui carregar esta transcrição agora: ela pode não estar mais neste aparelho, ou o VOX local não respondeu. O áudio continua tocando.",
+    transcriptBadFormat: "Esta transcrição veio num formato que não consegui ler, então não vou inventar os trechos. O áudio continua tocando.",
+    transcriptRetry: "Tentar de novo",
+    transcriptEmpty: "Esta transcrição não tem trechos com tempo.",
+    transcriptNone: "Nenhum trecho com essas palavras neste capítulo. Tente outra palavra — acento não faz falta.",
+    transcriptCues: (n) => (n === 1 ? "1 trecho" : n + " trechos") + " · toque num trecho para ouvir dali",
+    transcriptFound: (n) => (n === 1 ? "1 trecho encontrado" : n + " trechos encontrados") + " · toque num trecho para ouvir dali",
+    transcriptBounded: (shown, total) => "Mostrando os primeiros " + shown + " de " + total + " trechos — busque uma palavra para chegar ao resto.",
+    transcriptPlayingOther: (i) => "você está ouvindo o capítulo " + i + "; tocar num trecho muda para este capítulo",
   },
   en: {
     skip: "Skip to the shelf",
@@ -316,6 +332,22 @@ const STR = {
     redeAddSendingPlain: "Sending the file to VOX on this device…",
     redeAddSaving: "File sent. VOX is checking and storing the audio — a large file can take a little while.",
     redeAddSendFail: "I could not send the file to VOX on this device. Try again.",
+    transcript: "Transcript",
+    transcriptOpenLabel: "Transcript: search a word and jump to the passage",
+    transcriptClose: "Close",
+    transcriptChaptersLabel: "Chapters with a transcript on this device",
+    transcriptSearchLabel: "Search the transcript",
+    transcriptSearchPlaceholder: "A word you heard…",
+    transcriptLoading: "Loading the verified transcript from this device…",
+    transcriptError: "I could not load this transcript just now: it may no longer be on this device, or the local VOX did not answer. The audio keeps playing.",
+    transcriptBadFormat: "This transcript arrived in a format I could not read, so I will not invent the passages. The audio keeps playing.",
+    transcriptRetry: "Try again",
+    transcriptEmpty: "This transcript has no timed passages.",
+    transcriptNone: "No passage with those words in this chapter. Try another word — accents are not needed.",
+    transcriptCues: (n) => (n === 1 ? "1 passage" : n + " passages") + " · tap a passage to hear it from there",
+    transcriptFound: (n) => (n === 1 ? "1 passage found" : n + " passages found") + " · tap a passage to hear it from there",
+    transcriptBounded: (shown, total) => "Showing the first " + shown + " of " + total + " passages — search a word to reach the rest.",
+    transcriptPlayingOther: (i) => "you are hearing chapter " + i + "; tapping a passage switches to this chapter",
   },
 };
 
@@ -479,6 +511,7 @@ function applyLang() {
   renderShelf();
   renderNetwork();
   updateNow();
+  renderTranscript(); /* the open sheet follows the page language */
   setPlayingUI(!audio.paused && (current >= 0 || !!netPlay));
   syncPlayerSpace();
 }
@@ -568,6 +601,17 @@ function syncPlayerSpace() {
   const body = $("page");
   if (!player || !body || !body.style || !player.offsetHeight) return;
   body.style.paddingBottom = (player.offsetHeight + 28) + "px";
+  const sheet = $("transcriptPanel");
+  if (sheet && sheet.style) {
+    sheet.style.bottom = (player.offsetHeight + 20) + "px";
+    /* A short phone with a tall player must not cut the sheet's top
+       off: it gets exactly the room above the player, and its list
+       scrolls inside whatever that is. */
+    if (typeof window !== "undefined" && window.innerHeight) {
+      sheet.style.maxHeight = Math.min(560, Math.max(220,
+        window.innerHeight - player.offsetHeight - 36)) + "px";
+    }
+  }
 }
 
 /* Accent-insensitive matching so "nazare" finds "Nazareth" and
@@ -806,6 +850,7 @@ function goHome() {
 
 function updateNow() {
   const d = STR[lang];
+  syncTranscript(false);
   if (netPlay) {
     $("nowTitle").textContent = netPlay.title;
     $("nowSub").textContent = netPlay.author
@@ -1554,6 +1599,7 @@ audio.addEventListener("ended", () => {
     }
     forgetResume(netResumeKey(netPlay.work_id)); /* work finished */
     netPlay = null;
+    syncTranscript(false);
     renderContinue();
     setPlayingUI(false);
     return;
@@ -1579,6 +1625,7 @@ audio.addEventListener("timeupdate", () => {
     $("totTime").textContent = fmt(audio.duration);
   }
   updateMediaPosition(false);
+  updateTranscriptActive(false);
   if (!audio.paused && Date.now() - lastResumeSave >= 5000) recordPosition();
 });
 /* Leaving the page or switching apps keeps the place too. */
@@ -1715,6 +1762,14 @@ function netRefresh() {
     .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
     .then((data) => {
       netStatus = data;
+      if (netPlay) {
+        /* A transcript can arrive on this sync while the work plays;
+           the control appears by itself, the reading is untouched. */
+        const fresh = (data.works || [])
+          .find((w) => w.work_id === netPlay.work_id);
+        if (fresh) netPlay.transcript_chapters = fresh.transcript_chapters;
+      }
+      syncTranscript(false);
       $("rede").hidden = false;
       renderNetwork();
       renderContinue(); /* network rows gain fresh titles, or drop */
@@ -1915,8 +1970,346 @@ function playNetChapter(chapter, startAt) {
   if (typeof startAt === "number" && isFinite(startAt) && startAt > 0) {
     seekWhenReady(startAt);
   }
+  syncTranscript(true);
   audio.play().catch(showAudioError);
 }
+/* ---- Searchable transcript of a network work -------------------------
+   The transcripts always replicated and verified with the work, but
+   the person listening had no way to reach one: no words, no search,
+   no jump to the minute. The local status now names the chapters
+   whose verified transcript is on this device
+   ("transcript_chapters", sorted 0-based indexes) and
+   GET /api/rede/transcricao/<work>/<chapter> serves that WebVTT, or
+   a Portuguese 404 when absent. An older local app without the field
+   simply shows no control, and a shelf track never promises a
+   transcript it does not have.
+
+   Which chapter: the control shows whenever any chapter has one, and
+   opens the playing chapter when it does, otherwise the first
+   transcribed one -- a transcript two chapters ahead is still the
+   way to find a word. Chips offer every transcribed chapter, the
+   panel always says which chapter is being read and which is
+   playing, and tapping a passage in another chapter switches the
+   chapter and lands on that second. While the panel is open it
+   follows the audio into transcribed chapters, and a bare chapter
+   never throws the reading away. Cue words are untrusted: they reach
+   the page through textContent only, never as markup. */
+const TRANSCRIPT_CAP = 1000; /* cues drawn at once; search sees them all */
+let transcriptState = null;
+let transcriptHeadKey = "";
+
+function transcriptChapters() {
+  const raw = netPlay && Array.isArray(netPlay.transcript_chapters)
+    ? netPlay.transcript_chapters : [];
+  return [...new Set(raw.filter((i) => Number.isInteger(i)
+    && i >= 0 && i < netPlay.chapters))].sort((a, b) => a - b);
+}
+function transcriptPick(chapters) {
+  return chapters.includes(netPlay.chapter) ? netPlay.chapter : chapters[0];
+}
+function syncTranscript(follow) {
+  const btn = $("transcriptBtn");
+  const panel = $("transcriptPanel");
+  if (!btn || !panel) return;
+  const chapters = netPlay ? transcriptChapters() : [];
+  if (!chapters.length) {
+    transcriptState = null;
+    transcriptHeadKey = "";
+    btn.hidden = true;
+    btn.setAttribute("aria-expanded", "false");
+    panel.hidden = true;
+    return;
+  }
+  btn.hidden = false;
+  btn.textContent = STR[lang].transcript;
+  btn.setAttribute("aria-label", STR[lang].transcriptOpenLabel);
+  if (!transcriptState || transcriptState.work_id !== netPlay.work_id) {
+    transcriptState = { work_id: netPlay.work_id, open: false,
+      chapter: transcriptPick(chapters), cues: null, loading: false,
+      error: "", query: "", request: 0, active: -1, els: new Map() };
+    $("transcriptSearch").value = "";
+    renderTranscript();
+    return;
+  }
+  const st = transcriptState;
+  if (!chapters.includes(st.chapter)) {
+    /* The chapter being read left the device (or the work changed
+       shape): land on a chapter that is really here. */
+    st.chapter = transcriptPick(chapters);
+    st.cues = null; st.error = ""; st.query = "";
+    $("transcriptSearch").value = "";
+    if (st.open) loadTranscript(st.chapter); else renderTranscript();
+    return;
+  }
+  if (follow && st.open && chapters.includes(netPlay.chapter)
+      && st.chapter !== netPlay.chapter) {
+    loadTranscript(netPlay.chapter);
+    return;
+  }
+  btn.setAttribute("aria-expanded", String(st.open));
+  renderTranscriptHead(); /* signature-guarded: the poll rebuilds nothing */
+}
+function loadTranscript(chapter) {
+  const st = transcriptState;
+  if (!st) return;
+  st.chapter = chapter;
+  st.cues = null; st.error = ""; st.loading = true;
+  st.query = ""; st.active = -1;
+  $("transcriptSearch").value = "";
+  const request = ++st.request;
+  const stale = () => !transcriptState || transcriptState !== st
+    || st.request !== request;
+  renderTranscript();
+  fetch("/api/rede/transcricao/" + encodeURIComponent(st.work_id)
+        + "/" + chapter)
+    .then((r) => { if (!r.ok) throw new Error(r.status); return r.text(); })
+    .then((text) => {
+      if (stale()) return;
+      st.loading = false;
+      try { st.cues = parseTranscriptVtt(text); }
+      catch (e) { st.error = "format"; }
+      renderTranscript();
+      scrollTranscriptToActive();
+    })
+    .catch(() => {
+      if (stale()) return;
+      st.loading = false;
+      st.error = "load";
+      renderTranscript();
+    });
+}
+function renderTranscript() {
+  const panel = $("transcriptPanel");
+  const st = transcriptState;
+  if (!panel) return;
+  $("transcriptBtn").setAttribute("aria-expanded",
+                                  String(!!(st && st.open)));
+  panel.hidden = !(st && st.open);
+  if (!st || !st.open) return;
+  renderTranscriptHead();
+  renderTranscriptList();
+  syncPlayerSpace(); /* the sheet sits exactly above the player */
+}
+function renderTranscriptHead() {
+  const st = transcriptState;
+  if (!st || !st.open || !netPlay) return;
+  const chapters = transcriptChapters();
+  const key = [lang, st.work_id, st.chapter, netPlay.chapter,
+               netPlay.chapters, netPlay.title, chapters.join(",")].join("|");
+  if (key === transcriptHeadKey) return;
+  transcriptHeadKey = key;
+  const d = STR[lang];
+  $("transcriptTitle").textContent = d.transcript;
+  $("transcriptSub").textContent = netPlay.title
+    + (netPlay.chapters > 1
+        ? " · " + d.redeChapter(st.chapter + 1, netPlay.chapters) : "")
+    + (st.chapter !== netPlay.chapter
+        ? " · " + d.transcriptPlayingOther(netPlay.chapter + 1) : "");
+  $("transcriptClose").textContent = d.transcriptClose;
+  $("transcriptSearchLabel").textContent = d.transcriptSearchLabel;
+  $("transcriptSearch").setAttribute("placeholder",
+                                     d.transcriptSearchPlaceholder);
+  $("transcriptRetry").textContent = d.transcriptRetry;
+  const box = $("transcriptChapters");
+  box.setAttribute("aria-label", d.transcriptChaptersLabel);
+  box.replaceChildren(...(chapters.length > 1 ? chapters.map((i) => {
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = "chip" + (i === st.chapter ? " is-active" : "");
+    chip.setAttribute("aria-pressed", String(i === st.chapter));
+    chip.textContent = d.chapterN(i + 1);
+    chip.addEventListener("click", () => {
+      if (transcriptState && transcriptState.chapter !== i) loadTranscript(i);
+    });
+    return chip;
+  }) : []));
+}
+function renderTranscriptList() {
+  const st = transcriptState;
+  if (!st) return;
+  const d = STR[lang];
+  const list = $("transcriptList");
+  const error = $("transcriptError");
+  st.els = new Map();
+  st.active = -1;
+  error.hidden = !st.error;
+  error.textContent = st.error === "format" ? d.transcriptBadFormat
+    : st.error ? d.transcriptError : "";
+  $("transcriptRetry").hidden = !st.error;
+  if (st.loading || st.error || !st.cues) {
+    $("transcriptStatus").textContent = st.loading ? d.transcriptLoading : "";
+    list.replaceChildren();
+    return;
+  }
+  if (!st.cues.length) {
+    $("transcriptStatus").textContent = d.transcriptEmpty;
+    list.replaceChildren();
+    return;
+  }
+  const words = fold(st.query.trim()).split(/\s+/).filter(Boolean);
+  const matched = st.cues
+    .map((cue, i) => [cue, i])
+    .filter(([cue]) => words.every((w) => cue.hay.includes(w)));
+  $("transcriptStatus").textContent = !matched.length ? d.transcriptNone
+    : matched.length > TRANSCRIPT_CAP
+      ? d.transcriptBounded(TRANSCRIPT_CAP, matched.length)
+      : words.length ? d.transcriptFound(matched.length)
+      : d.transcriptCues(matched.length);
+  list.replaceChildren(...matched.slice(0, TRANSCRIPT_CAP).map(([cue, i]) => {
+    const row = document.createElement("button");
+    row.type = "button";
+    row.className = "transcript-cue";
+    const at = document.createElement("span");
+    at.className = "transcript-time";
+    at.textContent = fmt(cue.start);
+    const said = document.createElement("span");
+    said.className = "transcript-words";
+    if (cue.speaker) {
+      const who = document.createElement("span");
+      who.className = "transcript-who";
+      who.textContent = cue.speaker + ": ";
+      said.appendChild(who);
+    }
+    const wordsSpan = document.createElement("span");
+    wordsSpan.textContent = cue.text; /* words, never markup */
+    said.appendChild(wordsSpan);
+    row.append(at, said);
+    row.addEventListener("click", () => seekToCue(cue));
+    st.els.set(i, row);
+    return row;
+  }));
+  updateTranscriptActive(true);
+}
+function seekToCue(cue) {
+  const st = transcriptState;
+  if (!st || !netPlay) return;
+  if (st.chapter !== netPlay.chapter) {
+    playNetChapter(st.chapter, cue.start);
+    return;
+  }
+  seekWhenReady(cue.start);
+  audio.play().catch(showAudioError);
+}
+/* The passage being heard, marked without jank: a binary search on
+   the cue starts, and the page is touched only when the passage
+   actually changes. No auto-scroll while listening -- the sheet is
+   for reading, and reading must not be dragged around. */
+function updateTranscriptActive(force) {
+  const st = transcriptState;
+  if (!st || !st.open || !st.cues) return;
+  let index = -1;
+  if (netPlay && st.chapter === netPlay.chapter) {
+    const t = audio.currentTime || 0;
+    let lo = 0, hi = st.cues.length - 1, found = -1;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      if (st.cues[mid].start <= t) { found = mid; lo = mid + 1; }
+      else hi = mid - 1;
+    }
+    if (found >= 0 && t < st.cues[found].end) index = found;
+  }
+  if (!force && index === st.active) return;
+  const old = st.els.get(st.active);
+  if (old) { old.classList.remove("is-active"); old.removeAttribute("aria-current"); }
+  st.active = index;
+  const row = st.els.get(index);
+  if (row) { row.classList.add("is-active"); row.setAttribute("aria-current", "true"); }
+}
+function scrollTranscriptToActive() {
+  const st = transcriptState;
+  const list = $("transcriptList");
+  const row = st && st.els.get(st.active);
+  if (row && list && typeof row.offsetTop === "number"
+      && typeof list.clientHeight === "number") {
+    list.scrollTop = Math.max(0, row.offsetTop - list.clientHeight / 3);
+  }
+}
+/* WebVTT as the backend verified it: header required, NOTE/STYLE/
+   REGION skipped, cue settings ignored, voice tags named, other tags
+   dropped and entities decoded after, so an escaped tag stays the
+   literal words the speaker's file carried. A block that does not
+   parse is skipped, never guessed into a jump target. */
+function vttSeconds(token) {
+  const m = /^(?:(\d+):)?(\d{2,}):([0-5]\d)\.(\d{3})$/.exec(token);
+  if (!m || (m[1] && Number(m[2]) > 59)) return null;
+  return Number(m[1] || 0) * 3600 + Number(m[2]) * 60
+    + Number(m[3]) + Number(m[4]) / 1000;
+}
+function vttWords(lines) {
+  const raw = lines.map((l) => l.trim()).join(" ");
+  const voice = /<v(?:\.[^\s>]+)?(?:\s+([^>]+))?>/.exec(raw);
+  const named = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'",
+                  nbsp: " ", lrm: "", rlm: "" };
+  const text = raw.replace(/<[^>]+>/g, "")
+    .replace(/&(#\d+|#x[0-9a-fA-F]+|[a-z]+);/g, (whole, name) => {
+      if (name[0] !== "#") return name in named ? named[name] : whole;
+      const code = name[1] === "x"
+        ? parseInt(name.slice(2), 16) : Number(name.slice(1));
+      return code > 31 && code < 1114112 ? String.fromCodePoint(code) : "";
+    })
+    .replace(/\s+/g, " ").trim();
+  return { text, speaker: voice && voice[1] ? voice[1].trim() : "" };
+}
+function parseTranscriptVtt(text) {
+  const lines = String(text || "").replace(/^\uFEFF/, "")
+    .replace(/\r\n?/g, "\n").split("\n");
+  const blocks = [];
+  let block = [];
+  lines.forEach((line) => {
+    if (line.trim()) block.push(line);
+    else if (block.length) { blocks.push(block); block = []; }
+  });
+  if (block.length) blocks.push(block);
+  if (!blocks.length || !/^WEBVTT($|[ \t-])/.test(blocks[0][0].trim())) {
+    throw new Error("not WebVTT");
+  }
+  const cues = [];
+  blocks.forEach((b, n) => {
+    const head = b[0].trim();
+    if (n > 0 && (head === "NOTE" || /^NOTE[ \t]/.test(head)
+        || head === "STYLE" || head === "REGION")) return;
+    const at = b.findIndex((l) => l.includes("-->"));
+    if (at < 0) return;
+    const parts = b[at].split("-->");
+    if (parts.length !== 2) return;
+    const start = vttSeconds(parts[0].trim());
+    const end = vttSeconds((parts[1].trim().split(/\s+/)[0]) || "");
+    if (start === null || end === null || end < start) return;
+    const { text: words, speaker } = vttWords(b.slice(at + 1));
+    if (!words) return;
+    cues.push({ start, end, text: words, speaker,
+                hay: fold(speaker + " " + words) });
+  });
+  return cues.sort((a, b) => a.start - b.start || a.end - b.end);
+}
+$("transcriptBtn").addEventListener("click", () => {
+  const st = transcriptState;
+  if (!st) return;
+  st.open = !st.open;
+  if (st.open && !st.cues && !st.loading) { loadTranscript(st.chapter); return; }
+  renderTranscript();
+  if (st.open) scrollTranscriptToActive();
+});
+$("transcriptClose").addEventListener("click", () => {
+  if (!transcriptState) return;
+  transcriptState.open = false;
+  renderTranscript();
+});
+$("transcriptRetry").addEventListener("click", () => {
+  if (transcriptState) loadTranscript(transcriptState.chapter);
+});
+$("transcriptSearch").addEventListener("input", (e) => {
+  if (!transcriptState) return;
+  transcriptState.query = e.target.value;
+  renderTranscriptList();
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && transcriptState && transcriptState.open) {
+    transcriptState.open = false;
+    renderTranscript();
+  }
+});
+
 /* The saved place of a network work, clamped to the work as it is
    now (a re-added edition may have fewer chapters). */
 function netSavedPlace(workId, chapters) {
@@ -1930,8 +2323,10 @@ function netSavedPlace(workId, chapters) {
    file fails visibly through the normal audio error. */
 function resumeNetEntry(workId, entry) {
   recordPosition();
+  const known = netStatus ? netWorkById(workId) : null;
   netPlay = { work_id: workId, title: entry.title, author: entry.author,
-              chapters: entry.chapters, chapter: entry.chapter };
+              chapters: entry.chapters, chapter: entry.chapter,
+              transcript_chapters: known && known.transcript_chapters };
   playNetChapter(entry.chapter, entry.pos);
 }
 function listenNetWork(workId) {
@@ -1939,10 +2334,14 @@ function listenNetWork(workId) {
   if (!work) return;
   const start = () => {
     recordPosition(); /* keep the shelf place before leaving it */
-    const chapters = work.chapter_count || 1;
+    /* Fresh, not the card's copy: a download that just landed may
+       have brought the transcript with it. */
+    const fresh = netWorkById(workId) || work;
+    const chapters = fresh.chapter_count || 1;
     const place = netSavedPlace(workId, chapters);
-    netPlay = { work_id: workId, title: work.title, author: work.author,
-                chapters, chapter: place.chapter };
+    netPlay = { work_id: workId, title: fresh.title, author: fresh.author,
+                chapters, chapter: place.chapter,
+                transcript_chapters: fresh.transcript_chapters };
     playNetChapter(place.chapter, place.pos);
   };
   if (work.local) { start(); return; }
