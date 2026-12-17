@@ -152,8 +152,11 @@ h2{font-family:var(--sans);font-weight:720;letter-spacing:-.015em;font-size:1.75
 .badge-cat{border-color:var(--gold-soft);color:var(--gold)}
 .notes{margin:0;color:var(--muted);font-size:.95rem}
 .meta{margin:0;color:var(--faint);font-size:.84rem;word-break:break-all}
-.chapters{display:flex;flex-wrap:wrap;gap:8px}
-.chip{background:transparent;color:var(--plum-deep);border:1px solid var(--line-strong);border-radius:999px;padding:8px 14px;min-height:40px;font-size:.87rem}
+.chapters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chapters-label{flex:1 1 100%;margin:0;color:var(--muted);font-size:.82rem;font-weight:700;
+  letter-spacing:.06em;text-transform:uppercase}
+.chip{background:transparent;color:var(--plum-deep);border:1px solid var(--line-strong);border-radius:999px;padding:8px 14px;min-height:44px;font-size:.87rem;
+  max-width:100%;overflow-wrap:anywhere;text-align:left}
 .chip:hover{border-color:var(--gold);color:var(--gold)}
 .card-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:auto;padding-top:8px}
 .btn-play{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:9px;
@@ -288,6 +291,7 @@ button.btn-ghost:disabled:hover{border-color:var(--player-line);color:var(--play
 .rede-status{margin:14px 0 0;font-weight:600;color:var(--ink)}
 .rede-msg{margin:6px 0 0;color:var(--muted)}
 .rede-msg:empty{display:none}
+.rede-form-msg{font-weight:600;color:var(--ink);overflow-wrap:anywhere}
 .rede-explain{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:8px 28px;margin-top:18px}
 .rede-explain p{margin:0;color:var(--muted)}
 .rede-badge{border-color:var(--gold-soft);color:var(--gold)}
