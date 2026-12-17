@@ -286,3 +286,40 @@ input[type=range]{flex:1;min-width:0;accent-color:var(--gold-soft);height:32px;c
   .rede-grid{grid-template-columns:1fr}
   .rede-actions .btn-play{flex:1 1 100%}
 }
+
+/* Continue listening: where you left off, on this device only */
+.continue-wrap{margin-top:6px}
+.continue-note{margin:4px 0 0;max-width:44em}
+.continue-list{display:grid;gap:10px;margin-top:16px}
+.continue-row{display:flex;gap:10px;align-items:stretch}
+.continue-main{flex:1 1 auto;min-width:0;display:flex;gap:14px;align-items:center;
+  text-align:left;background:var(--card);color:var(--ink);
+  border:1px solid var(--line);border-left:3px solid var(--gold-soft);
+  border-radius:var(--radius);padding:14px 16px;box-shadow:var(--shadow)}
+.continue-main:hover{border-color:var(--gold-soft);box-shadow:var(--shadow-lift)}
+.continue-main .cover{flex:0 0 48px;width:48px;height:48px}
+.continue-text{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px}
+.continue-track{font-weight:700;color:var(--plum-deep);line-height:1.3;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.continue-meta{color:var(--muted);font-size:.9rem;font-variant-numeric:tabular-nums;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.continue-bar{display:block;height:4px;border-radius:2px;background:var(--line);
+  margin-top:7px;overflow:hidden}
+.continue-bar span{display:block;height:100%;background:var(--gold-soft);border-radius:2px}
+.continue-go{flex:0 0 auto;display:inline-flex;align-items:center;gap:7px;
+  font-weight:700;color:var(--gold)}
+.continue-go svg{width:16px;height:16px;fill:currentColor}
+.continue-remove{flex:0 0 auto;background:transparent;border:1px solid var(--line-strong);
+  color:var(--muted);border-radius:var(--radius);padding:10px 14px;
+  min-height:48px;font-weight:600;font-size:.9rem}
+.continue-remove:hover{border-color:var(--gold);color:var(--gold)}
+@media (max-width:560px){
+  .continue-row{flex-wrap:wrap}
+  .continue-main{flex:1 1 100%}
+  .continue-remove{min-height:44px;margin-left:auto}
+}
+@media (max-width:380px){
+  .continue-main{gap:10px;padding:12px}
+  .continue-main .cover{flex-basis:40px;width:40px;height:40px}
+  .continue-go{font-size:.9rem}
+}

@@ -58,6 +58,11 @@ const STR = {
     sleepCancelled: "Temporizador desligado.",
     sleepLeft: "pausa em ",
     sleepDone: "Temporizador: pausei para você descansar.",
+    continueTitle: "Continuar ouvindo",
+    continueNote: "Onde você parou, para retomar com um toque. Essa posição fica só neste aparelho — nada é enviado para lugar nenhum.",
+    continueAt: (pos, left) => "você parou em " + pos + (left ? " · faltam " + left : ""),
+    continueResume: "Continuar",
+    continueRemove: "Tirar da lista",
     downloadTitle: "Baixar o VOX, seu áudio descentralizado e colaborativo",
     downloadWinT: "Para Windows",
     downloadWin: "Instalador passo a passo em português, sem precisar ser administrador e sem instalar nenhum outro programa. Ele deixa o ícone “VOX — Áudio” na sua área de trabalho e já vem com uma prateleira inicial de 8 faixas livres para ouvir sem internet. Um clique no ícone e o VOX abre na janela própria dele — sem virar aba do navegador —, já com a prateleira inicial pronta para ouvir.",
@@ -156,6 +161,11 @@ const STR = {
     sleepCancelled: "Sleep timer off.",
     sleepLeft: "pauses in ",
     sleepDone: "Sleep timer: I paused so you can rest.",
+    continueTitle: "Continue listening",
+    continueNote: "Where you left off, one tap to resume. That position stays on this device only — nothing is sent anywhere.",
+    continueAt: (pos, left) => "you stopped at " + pos + (left ? " · " + left + " left" : ""),
+    continueResume: "Resume",
+    continueRemove: "Remove from list",
     downloadTitle: "Download VOX, your decentralized, collaborative audio",
     downloadWinT: "For Windows",
     downloadWin: "A step-by-step installer in Portuguese, with no administrator rights and no other program to install. It leaves a “VOX — Áudio” icon on your desktop and carries a starter shelf of 8 free tracks to hear offline. One click on the icon and VOX opens in its own app window — never as a browser tab — with the starter shelf ready to hear.",
@@ -294,6 +304,7 @@ function applyLang() {
     opt.textContent = opt.value === "0" ? d.sleepOff : opt.value + " min";
   });
   renderSleep();
+  renderContinue();
   renderShelf();
   renderNetwork();
   updateNow();
@@ -592,6 +603,168 @@ function setPlayingUI(playing) {
   updateMediaPosition(true);
 }
 
+
+/* Resume position + "Continue listening": closing the site or the
+   installed app must not lose the listener's place -- listening
+   happens around chores, on cheap phones, in short stretches.
+   Positions live in localStorage on this device only, keyed by the
+   track's verification hash (stable across shelf reordering, never
+   an array index), and are never sent anywhere. Every storage
+   access is guarded: unavailable, full or corrupt storage simply
+   means no resume, never a broken player. */
+const RESUME_KEY = "vox:shelf-resume:v1";
+const RESUME_MIN_SECONDS = 5;   /* trivial starts are not saved */
+const RESUME_END_SECONDS = 10;  /* this close to the end counts as finished */
+const RESUME_MAX_ENTRIES = 100;
+const RESUME_SHOWN = 6;
+let pendingStart = null;        /* seek waiting for loadedmetadata */
+let lastResumeSave = 0;
+
+function resumeStorage() {
+  try { return localStorage; } catch (e) { return null; }
+}
+function trackKey(t) {
+  const key = t && (t.sha256 || t.id || t.file);
+  return key ? String(key) : "";
+}
+function loadResume() {
+  const store = resumeStorage();
+  if (!store) return {};
+  let raw;
+  try { raw = store.getItem(RESUME_KEY); } catch (e) { return {}; }
+  if (!raw) return {};
+  let data;
+  try { data = JSON.parse(raw); } catch (e) { return {}; }
+  if (!data || typeof data !== "object" || Array.isArray(data)) return {};
+  const clean = {};
+  Object.keys(data).forEach((key) => {
+    const e = data[key];
+    if (!key || key.length > 200 || !e || typeof e !== "object") return;
+    const pos = Number(e.pos), dur = Number(e.dur) || 0, at = Number(e.at);
+    if (!isFinite(pos) || pos < RESUME_MIN_SECONDS || pos > 86400) return;
+    if (!isFinite(dur) || dur < 0 || dur > 86400) return;
+    if (!isFinite(at) || at < 0) return;
+    clean[key] = { pos, dur, at };
+  });
+  return clean;
+}
+function storeResume(map) {
+  const store = resumeStorage();
+  if (!store) return;
+  const keys = Object.keys(map)
+    .sort((a, b) => map[b].at - map[a].at)
+    .slice(0, RESUME_MAX_ENTRIES);
+  const pruned = {};
+  keys.forEach((k) => { pruned[k] = map[k]; });
+  try { store.setItem(RESUME_KEY, JSON.stringify(pruned)); }
+  catch (e) { /* full or blocked: resume is a convenience, not a gate */ }
+}
+function forgetResume(key) {
+  if (!key) return;
+  const map = loadResume();
+  if (key in map) { delete map[key]; storeResume(map); }
+}
+/* Save the shelf track now loaded, applying the trivial-start and
+   finished rules. Network works are not shelf tracks and are not
+   recorded here. A pending resume seek suppresses saving, so the
+   0:00 a fresh <audio> reports can never erase the saved place. */
+function recordPosition() {
+  if (netPlay || current < 0 || !tracks[current] || pendingStart !== null) return;
+  const t = tracks[current];
+  const key = trackKey(t);
+  const pos = audio.currentTime;
+  if (!key || !isFinite(pos)) return;
+  const dur = isFinite(audio.duration) && audio.duration > 0
+    ? audio.duration : (t.duration_seconds || 0);
+  if (pos < RESUME_MIN_SECONDS || (dur > 0 && pos >= dur - RESUME_END_SECONDS)) {
+    forgetResume(key);
+    return;
+  }
+  const map = loadResume();
+  map[key] = { pos, dur: dur || 0, at: Date.now() };
+  storeResume(map);
+  lastResumeSave = Date.now();
+}
+function savedPosition(t) {
+  const entry = loadResume()[trackKey(t)];
+  if (!entry) return null;
+  const dur = t.duration_seconds || entry.dur || 0;
+  if (dur > 0 && entry.pos >= dur - RESUME_END_SECONDS) {
+    forgetResume(trackKey(t));
+    return null;
+  }
+  return entry.pos;
+}
+/* Apply a starting seek once metadata exists. The latest intent
+   wins: a chapter tap or a new track replaces any pending resume. */
+function seekWhenReady(seconds) {
+  pendingStart = seconds;
+  const apply = () => {
+    audio.removeEventListener("loadedmetadata", apply);
+    if (pendingStart === null) return;
+    const target = pendingStart;
+    pendingStart = null;
+    try {
+      audio.currentTime = isFinite(audio.duration) && audio.duration > 0
+        ? Math.min(target, Math.max(0, audio.duration - 1))
+        : target;
+    } catch (e) {}
+  };
+  if (audio.readyState >= 1) apply();
+  else audio.addEventListener("loadedmetadata", apply);
+}
+function renderContinue() {
+  const wrap = $("continueWrap");
+  const list = $("continueList");
+  if (!wrap || !list) return;
+  const d = STR[lang];
+  const map = loadResume();
+  const rows = tracks
+    .map((t, i) => ({ t, i, entry: map[trackKey(t)] }))
+    .filter((r) => r.entry
+      && !(r.i === current && !audio.paused && !netPlay))
+    .sort((a, b) => b.entry.at - a.entry.at)
+    .slice(0, RESUME_SHOWN);
+  list.innerHTML = "";
+  wrap.hidden = !rows.length;
+  rows.forEach(({ t, i, entry }) => {
+    const dur = t.duration_seconds || entry.dur || 0;
+    const left = dur > entry.pos ? fmt(dur - entry.pos) : "";
+    const pct = dur > 0
+      ? Math.min(100, Math.max(0, Math.round((entry.pos / dur) * 100))) : 0;
+    const row = document.createElement("div");
+    row.className = "continue-row";
+    const main = document.createElement("button");
+    main.type = "button";
+    main.className = "continue-main";
+    main.setAttribute("data-continue", String(i));
+    main.setAttribute("aria-label",
+      d.continueResume + ": " + title(t) + " — " + d.continueAt(fmt(entry.pos), left));
+    main.innerHTML =
+      '<span class="cover" aria-hidden="true">' + esc(initials(t.composer)) + "</span>"
+      + '<span class="continue-text"><span class="continue-track">' + esc(title(t)) + "</span>"
+      + '<span class="continue-meta">' + esc(t.composer) + " · "
+      + esc(d.continueAt(fmt(entry.pos), left)) + "</span>"
+      + '<span class="continue-bar" aria-hidden="true"><span style="width:' + pct + '%"></span></span></span>'
+      + '<span class="continue-go"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>'
+      + esc(d.continueResume) + "</span>";
+    main.addEventListener("click", () => playTrack(i));
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "continue-remove";
+    remove.setAttribute("data-continue-remove", trackKey(t));
+    remove.setAttribute("aria-label", d.continueRemove + ": " + title(t));
+    remove.textContent = d.continueRemove;
+    remove.addEventListener("click", () => {
+      forgetResume(trackKey(t));
+      renderContinue();
+    });
+    row.appendChild(main);
+    row.appendChild(remove);
+    list.appendChild(row);
+  });
+}
+
 /* Sleep timer: counts only while a track is playing, so pausing by
    hand freezes the countdown and resuming continues it. It keeps
    counting across the automatic next track; at zero it pauses.
@@ -643,25 +816,29 @@ function armSleep(minutes) {
    The queue follows the author being browsed, so next/previous walk
    that author's tracks. */
 function playTrack(i, startAt) {
-  netPlay = null;
   const t = tracks[i];
   if (!t) return;
+  if (i !== current) recordPosition(); /* keep the outgoing track's place */
+  netPlay = null;
   if (view.type === "author" && t.composer === view.composer) {
     queue = tracks.map((x, j) => (x.composer === view.composer ? j : -1)).filter((j) => j >= 0);
   } else if (!queue.includes(i)) {
     queue = tracks.map((_, j) => j);
   }
-  if (i !== current) {
+  const switched = i !== current;
+  if (switched) {
     current = i;
+    pendingStart = null;
     audio.src = t.file;
     audio.playbackRate = Number($("speed").value);
     updateNow();
     renderShelf();
   }
-  if (typeof startAt === "number" && startAt > 0) {
-    const seekTo = () => { audio.currentTime = startAt; audio.removeEventListener("loadedmetadata", seekTo); };
-    if (audio.readyState >= 1) audio.currentTime = startAt;
-    else audio.addEventListener("loadedmetadata", seekTo);
+  if (typeof startAt === "number" && isFinite(startAt) && startAt >= 0) {
+    seekWhenReady(startAt); /* an explicit chapter tap always wins */
+  } else if (switched) {
+    const saved = savedPosition(t);
+    if (saved !== null) seekWhenReady(saved);
   }
   audio.play().catch(showAudioError);
 }
@@ -707,12 +884,18 @@ document.querySelectorAll("#categoryChips .filter-chip").forEach((chip) =>
 $("speed").addEventListener("change", (e) => { audio.playbackRate = Number(e.target.value); });
 $("sleep").addEventListener("change", (e) => armSleep(Number(e.target.value) || 0));
 $("seek").addEventListener("input", (e) => {
+  pendingStart = null; /* the person's own seek wins over any resume */
   if (isFinite(audio.duration) && audio.duration > 0) {
     audio.currentTime = (Number(e.target.value) / 1000) * audio.duration;
   }
 });
-audio.addEventListener("play", () => setPlayingUI(true));
-audio.addEventListener("pause", () => setPlayingUI(false));
+audio.addEventListener("play", () => { setPlayingUI(true); renderContinue(); });
+audio.addEventListener("pause", () => {
+  /* Covers hand pause, lock-screen pause and the sleep timer alike. */
+  recordPosition();
+  setPlayingUI(false);
+  renderContinue();
+});
 function showAudioError() {
   /* Invalid/incomplete audio must fail visibly, never in silence. */
   setPlayingUI(false);
@@ -722,6 +905,10 @@ function showAudioError() {
 }
 audio.addEventListener("error", showAudioError);
 audio.addEventListener("ended", () => {
+  if (!netPlay && current >= 0 && tracks[current]) {
+    forgetResume(trackKey(tracks[current])); /* finished: never resume at the credits */
+    renderContinue();
+  }
   if (netPlay && netPlay.chapter + 1 < netPlay.chapters) {
     playNetChapter(netPlay.chapter + 1);
     return;
@@ -744,6 +931,14 @@ audio.addEventListener("timeupdate", () => {
     $("totTime").textContent = fmt(audio.duration);
   }
   updateMediaPosition(false);
+  if (!audio.paused && Date.now() - lastResumeSave >= 5000) recordPosition();
+});
+/* Leaving the page or switching apps keeps the place too. */
+if (typeof window !== "undefined" && window.addEventListener) {
+  window.addEventListener("pagehide", recordPosition);
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) recordPosition();
 });
 document.addEventListener("keydown", (e) => {
   if (/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
@@ -953,6 +1148,7 @@ function listenNetWork(workId) {
   const work = netWorkById(workId);
   if (!work) return;
   const start = () => {
+    recordPosition(); /* keep the shelf place before leaving it */
     netPlay = { work_id: workId, title: work.title, author: work.author,
                 chapters: work.chapter_count || 1, chapter: 0 };
     playNetChapter(0);
