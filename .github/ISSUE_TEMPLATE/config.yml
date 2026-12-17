@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Project site (listen / download)
+    url: https://scorpioncodebr.github.io/cypheraudio/
+    about: Listen in the page or download the Windows installer.
+  - name: Discussions
+    url: https://github.com/ScorpionCodeBr/cypheraudio/discussions
+    about: Questions and showcase announcements.

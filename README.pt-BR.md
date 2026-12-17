@@ -3,6 +3,36 @@
 **Conhecimento que ninguém pode calar.**
 **Knowledge no one can silence.**
 
+**O VOX é uma biblioteca de áudio que ninguém pode calar**:
+audiolivros em domínio público e conhecimento falado replicados de
+pessoa para pessoa, verificados por hash capítulo a capítulo,
+tocáveis totalmente offline, sem conta e sem telemetria. Se uma cópia
+some, as outras continuam falando.
+
+**[▶ Ouvir agora / Baixar — site do projeto](https://scorpioncodebr.github.io/cypheraudio/)**
+· [Instalador para Windows](https://scorpioncodebr.github.io/cypheraudio/#baixar)
+· [Manual em português](docs/manual.pt-BR.md) · [Manual](docs/manual.md)
+· [Como ajudar](#como-ajudar)
+
+![Lista de faixas do VOX](docs/vox-track-list.png)
+
+*Captura do aplicativo atual; a interface está sendo redesenhada e
+pode mudar.*
+
+**A rede, em linguagem simples:** o VOX funciona offline sozinho. Se
+você escolher ligar "Conectar à rede" (desligado por padrão, nunca
+ligado por uma atualização), a sua cópia começa a conversar com as
+cópias de outras pessoas: os catálogos se espalham de pessoa para
+pessoa, e uma obra que outra pessoa adicionou pode aparecer na sua
+biblioteca e baixar — verificada pedaço a pedaço — de quem estiver
+online com ela, mesmo depois que quem adicionou desligar. Ninguém é
+dono da rede e não há servidor central para derrubar. Limites
+honestos: uma rede viva de voluntários ainda não existe — o mecanismo
+está construído e testado, mas hoje pode não haver mais ninguém
+online; e algumas conexões domésticas (NAT) podem dificultar alcançar
+um nó diretamente, e é para isso que existem pontos de encontro
+substituíveis. Veja [`docs/network.pt-BR.md`](docs/network.pt-BR.md).
+
 VOX é curto de propósito. *Vox* é "voz" em latim, e é o tipo de apelido
 que as pessoas realmente falam em voz alta — três letras, uma sílaba,
 nenhuma explicação necessária depois que você ouve uma vez. O VOX é o
@@ -236,6 +266,30 @@ acesso estão documentados em
   celulares baratos reais, redes fracas reais e rádios reais de aparelho
   para aparelho é emulado e rotulado como emulação nos testes; não é
   comprovado em campo.
+
+## Como ajudar
+
+Você não precisa ser programador. Formas concretas de ajudar, da menor
+para a maior:
+
+- **Teste o instalador** num computador Windows de verdade e conte o
+  que aconteceu (funcionou / falhou / confundiu), com a sua versão do
+  Windows. Hoje esse é o relato mais útil de todos.
+- **Rode um nó:** instale o VOX, ligue "Conectar à rede" e deixe rodando
+  de vez em quando. Uma rede viva é feita de gente fazendo exatamente
+  isso — hoje ela quase não existe, e cada nó conta.
+- **Grave ou doe áudio** que seja **domínio público pleno ou CC0, e só**
+  (nunca CC BY ou outras licenças): leia em voz alta um texto em
+  domínio público, ou indique uma gravação cujo domínio público/CC0
+  você consiga documentar. A proveniência importa — diga de onde veio
+  e por que é livre. Uma gravação pode ser protegida mesmo quando o
+  texto não é.
+- **Traduza** o manual ou a interface, começando pelo par
+  português/inglês, ou revise uma tradução buscando linguagem simples.
+- **Melhore a ajuda:** se um passo do manual confundiu você, isso é um
+  defeito do manual — abra uma issue dizendo onde você travou.
+- **Código:** veja [`CONTRIBUTING.md`](CONTRIBUTING.md) e as
+  [issues para começar](https://github.com/ScorpionCodeBr/cypheraudio/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22).
 
 ## Documentação
 

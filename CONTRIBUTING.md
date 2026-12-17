@@ -6,6 +6,33 @@ denominator in [`docs/spec-v1.md`](docs/spec-v1.md) are the source of
 truth. If a change and the spec disagree, one of them must be fixed in
 the same contribution — never silently.
 
+## Helping without code
+
+Most help VOX needs right now is not code:
+
+- **Test the Windows installer** on a real machine and report the
+  result (Windows version, what you clicked, what happened, exact
+  error text if any). Use the bug template; "it worked" reports count
+  too.
+- **Run a node** with "Connect to the network" switched on sometimes,
+  and report whether catalogs from elsewhere ever appeared. A living
+  volunteer network does not exist yet; honest "nobody was online"
+  reports are data, not failure.
+- **Record or suggest audio** that is full public domain or CC0 only,
+  with provenance: where the recording came from and the evidence it
+  is free. Never CC BY. A recording can be protected even when the
+  underlying text is public domain. Use the public-domain audio
+  template.
+- **Translate or review translations** (Portuguese/English first),
+  aiming for plain language a non-technical person can follow.
+- **Fix the help:** if the manual confused you, open an issue naming
+  the exact step. Confusion is a bug in the manual.
+
+Good starting points are labelled
+[good first issue](https://github.com/ScorpionCodeBr/cypheraudio/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22).
+Each one states what "done" means. There is no mentorship program;
+questions in the issue itself are welcome and answered as time allows.
+
 ## Ground rules
 
 These come from the spec and are not negotiable in a contribution:
@@ -19,8 +46,8 @@ These come from the spec and are not negotiable in a contribution:
   device-to-device sharing without servers come before polish.
 - **No personal data and no company or platform names** anywhere in the
   repository — code, docs, tests, fixtures, or commit messages.
-- **Never bundle copyrighted audio.** Starter content is public-domain
-  or openly licensed, with provenance recorded per work. A recording
+- **Never bundle copyrighted audio.** Starter content is **full public domain or CC0 only**
+  (never CC BY or any other license), with provenance recorded per work. A recording
   can be protected even when the underlying text is public domain.
 - **American English** in code and docs, with `README.pt-BR.md` and
   `docs/manual.pt-BR.md` kept in sync with their English counterparts
