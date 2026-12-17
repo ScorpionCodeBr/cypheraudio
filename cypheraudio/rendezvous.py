@@ -36,7 +36,8 @@ import time
 import urllib.parse
 
 from .manifest import canonical_json
-from .network import address_allowed, validate_announcement
+from .network import (address_allowed, record_announcement_mark,
+                      validate_announcement)
 from .node import BoundedThreadingHTTPServer, HeaderDeadlineMixin
 from .signing import verify
 
@@ -65,6 +66,12 @@ class _MeetingPoint:
         self.lock = threading.Lock()
         self.condition = threading.Condition(self.lock)
         self.announcements: dict[str, dict] = {}
+        # Replay high-water marks, kept past an announcement's own
+        # expiry: a short-lived new announcement expiring must not
+        # make room for a long-lived older one to be replayed.
+        # In memory like everything here; a restart forgets them
+        # with the announcements themselves.
+        self.announcement_marks: dict[str, int] = {}
         self.queues: dict[str, list[dict]] = {}
         self.pending: dict[str, dict] = {}
         self.rate: dict[str, list[float]] = {}
@@ -103,6 +110,13 @@ class _MeetingPoint:
                 self._prune_locked()
                 if len(self.announcements) >= MAX_ANNOUNCEMENTS:
                     return False
+            # Anyone may POST here, so without this gate a captured
+            # announcement replayed inside its validity window
+            # replaced the current one and pointed every reader at
+            # where the shelf used to be.
+            if not record_announcement_mark(
+                    self.announcement_marks, announcement):
+                return False
             self.announcements[announcement["public_key"]] = announcement
             return True
 
