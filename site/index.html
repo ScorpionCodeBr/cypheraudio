@@ -107,6 +107,7 @@
             <option data-i18n="redeAddLicenseOwn">Minha obra, compartilho livremente</option>
           </select></label>
         <p><button type="button" id="redeAddBtn" class="btn-play" data-i18n="redeAddBtn">Colocar na minha prateleira</button></p>
+        <p id="redeAddMsg" class="rede-msg rede-form-msg" role="status" aria-live="polite"></p>
       </article>
       <article>
         <h3 data-i18n="redeManualTitle">Encontrar alguém manualmente</h3>
@@ -114,11 +115,14 @@
         <label><span data-i18n="redePeerLabel">Endereço de um par</span>
           <input type="text" id="redePeerInput" placeholder="192.168.0.10:8770"></label>
         <p><button type="button" id="redePeerBtn" class="btn-dl" data-i18n="redePeerBtn">Adicionar par</button></p>
+        <p id="redePeerMsg" class="rede-msg rede-form-msg" role="status" aria-live="polite"></p>
         <label><span data-i18n="redePointLabel">Ponto de encontro (opcional, substituível)</span>
           <input type="text" id="redePointInput" placeholder="exemplo.org:8772"></label>
         <p><button type="button" id="redePointBtn" class="btn-dl" data-i18n="redePointBtn">Adicionar ponto de encontro</button></p>
+        <p id="redePointMsg" class="rede-msg rede-form-msg" role="status" aria-live="polite"></p>
         <label><span data-i18n="redeDirLabel">Arquivo de diretório</span>
           <input type="file" id="redeDirFile" accept=".json,application/json"></label>
+        <p id="redeDirMsg" class="rede-msg rede-form-msg" role="status" aria-live="polite"></p>
         <p><a class="btn-dl" href="/api/rede/exportar-diretorio" download data-i18n="redeDirExport">Exportar meu diretório</a></p>
       </article>
     </div>
@@ -129,7 +133,7 @@
     <div class="how-grid">
       <article>
         <h3 data-i18n="how1t">Ouça aqui</h3>
-        <p data-i18n="how1">O play toca dentro desta página. Pausa, progresso, velocidade e capítulos ficam no tocador abaixo.</p>
+        <p data-i18n="how1">O play toca dentro desta página, com pausa, progresso e velocidade no tocador abaixo. Se uma faixa da prateleira tiver capítulos, eles aparecem no card dela para você pular direto ao trecho.</p>
       </article>
       <article>
         <h3 data-i18n="how2t">Guarde no aparelho</h3>

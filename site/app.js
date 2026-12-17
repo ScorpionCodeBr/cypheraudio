@@ -37,7 +37,8 @@ const STR = {
     back: "Voltar para os autores",
     howTitle: "Guardar e passar adiante, sem servidor",
     how1t: "Ouça aqui",
-    how1: "O play toca dentro desta página. Pausa, progresso, velocidade e capítulos ficam no tocador abaixo.",
+    how1: "O play toca dentro desta página, com pausa, progresso e velocidade no tocador abaixo. Se uma faixa da prateleira tiver capítulos, eles aparecem no card dela para você pular direto ao trecho.",
+    chaptersLabel: "Capítulos", chapterN: (n) => "Capítulo " + n,
     how2t: "Guarde no aparelho",
     how2: "Baixe a faixa que quiser guardar. O arquivo é seu, livre, e o código de verificação (hash) está em cada card.",
     how3t: "Passe de aparelho em aparelho",
@@ -125,6 +126,8 @@ const STR = {
     redeDirLabel: "Arquivo de diretório", redeDirExport: "Exportar meu diretório",
     redeDirDone: (a, c) => "Diretório importado: " + (a === 1 ? "1 anúncio" : a + " anúncios") + ", " + (c === 1 ? "1 catálogo" : c + " catálogos") + ".",
     redeDirQueued: "Importando o diretório em segundo plano; as obras aparecem aqui em instantes.",
+    redePeerDone: "Par adicionado e guardado. Com a rede ligada, a sincronização já começou; desligada, ele espera você conectar.",
+    redePointDone: "Ponto de encontro adicionado e guardado. Com a rede ligada, a sincronização já começou; desligada, ele espera você conectar.",
     redeEmpty: "Nenhuma obra da rede ainda. Conecte-se e aguarde a sincronização — ou adicione um par manualmente.",
     redeChapter: (i, n) => "Capítulo " + i + " de " + n,
     downloadHow: "O VOX instalado mora na sua máquina: o tocador abre só nela, sem conta e sem servidor de uma grande empresa no meio. Desinstalar um dia remove o programa e os atalhos, mas preserva os seus dados. A prateleira completa, com 30 faixas, continua aqui no site para ouvir e baixar faixa a faixa.",
@@ -170,7 +173,8 @@ const STR = {
     back: "Back to the composers",
     howTitle: "Keep it and pass it on, with no server",
     how1t: "Listen here",
-    how1: "Play happens inside this page. Pause, progress, speed, and chapters live in the player below.",
+    how1: "Play happens inside this page, with pause, progress, and speed in the player below. If a shelf track has chapters, they appear on its own card so you can jump straight to the passage.",
+    chaptersLabel: "Chapters", chapterN: (n) => "Chapter " + n,
     how2t: "Keep it on your device",
     how2: "Download any track you want to keep. The file is yours, free, and its verification code (hash) is on every card.",
     how3t: "Pass it device to device",
@@ -258,6 +262,8 @@ const STR = {
     redeDirLabel: "Directory file", redeDirExport: "Export my directory",
     redeDirDone: (a, c) => "Directory imported: " + (a === 1 ? "1 announcement" : a + " announcements") + ", " + (c === 1 ? "1 catalog" : c + " catalogs") + ".",
     redeDirQueued: "Importing the directory in the background; works will appear here shortly.",
+    redePeerDone: "Peer added and kept. With the network on, sync has already started; off, it waits until you connect.",
+    redePointDone: "Meeting point added and kept. With the network on, sync has already started; off, it waits until you connect.",
     redeEmpty: "No network works yet. Connect and wait for sync — or add a peer manually.",
     redeChapter: (i, n) => "Chapter " + i + " of " + n,
     downloadHow: "Installed VOX lives on your machine: the player opens only there, with no account and no big-company server in between. Uninstalling one day removes the program and shortcuts but preserves your data. The full 30-track shelf stays here on the site to hear and download track by track.",
@@ -432,6 +438,7 @@ function applyLang() {
   renderMore();
   renderContinue();
   renderPlayerError();
+  renderNetFormMsgs();
   renderShelf();
   renderNetwork();
   updateNow();
@@ -661,12 +668,34 @@ function renderAuthor(box, d) {
   wireTrackButtons(box);
 }
 
+/* Chapters a person can actually use, or none. Every track on the
+   current shelf is one whole recording carrying a single marker at
+   0:00 -- that is not chapters, and showing a chapters row (or
+   promising chapters in the presentation text) would be a lie.
+   Real chapters are at least two distinct starts inside the track,
+   first one included: the old filter dropped the 0:00 chapter, so
+   a chaptered work could never be restarted from its own card. */
+function trackChapters(t) {
+  const dur = Number(t.duration_seconds) || 0;
+  const seen = new Set();
+  const chapters = (Array.isArray(t.chapters) ? t.chapters : [])
+    .filter((c) => {
+      const at = Number(c && c.start_seconds);
+      if (!isFinite(at) || at < 0 || (dur > 0 && at >= dur)) return false;
+      if (seen.has(at)) return false;
+      seen.add(at);
+      return true;
+    })
+    .sort((a, b) => a.start_seconds - b.start_seconds);
+  return chapters.length > 1 ? chapters : [];
+}
+
 function trackCard(t, i, d) {
   const card = document.createElement("article");
   card.className = "card" + (i === current && !audio.paused ? " is-playing" : "");
   card.id = "card-" + t.id;
   card.setAttribute("data-index", String(i));
-  const chapters = (t.chapters || []).filter((c) => (c.start_seconds || 0) > 0);
+  const chapters = trackChapters(t);
   /* One discreet meta line: attribution, source, verification
      hash. The license already sits in the badge row above, so it
      is not repeated here. */
@@ -691,9 +720,13 @@ function trackCard(t, i, d) {
     '<span class="badge">' + esc(licenseWord(t.license)) + "</span></p>" +
     (notes(t) ? '<p class="notes">' + esc(notes(t)) + "</p>" : "") +
     (chapters.length
-      ? '<div class="chapters">' + chapters.map((c) =>
+      ? '<div class="chapters" role="group" aria-label="' + esc(d.chaptersLabel) + '">'
+        + '<p class="chapters-label">' + esc(d.chaptersLabel) + "</p>"
+        + chapters.map((c, n) =>
           '<button type="button" class="chip" data-chapter="' + i + ":" + c.start_seconds + '">' +
-          esc(lang === "pt" ? c.title_pt : c.title_en) + " · " + fmt(c.start_seconds) + "</button>").join("") + "</div>"
+          esc((lang === "pt" ? c.title_pt || c.title_en : c.title_en || c.title_pt)
+              || d.chapterN(n + 1))
+          + " · " + fmt(c.start_seconds) + "</button>").join("") + "</div>"
       : "") +
     '<p class="meta">' + meta + "</p>" +
     '<div class="card-actions">' +
@@ -1555,6 +1588,38 @@ const NET_LOCAL = typeof window !== "undefined" && !!window.location
     .includes(window.location.hostname);
 
 function netMsg(text) { const el = $("redeMsg"); if (el) el.textContent = text || ""; }
+/* A form answers beside itself. Every network word used to land in
+   the panel at the top of the section, so a person at the add-audio
+   or manual-peer form, screens below on a phone, tapped a button
+   and met silence -- and the 5-second poll then overwrote even that
+   with any general sync error. Form messages are state keyed by
+   form: the poll never touches them (no flicker, no vanishing), and
+   a language switch re-renders ours; a backend error keeps the
+   backend's own words. The top panel keeps only what belongs to the
+   whole network (connect, sync, the poll's last error). */
+const NET_FORM_MSGS = { add: "redeAddMsg", peer: "redePeerMsg",
+                        point: "redePointMsg", dir: "redeDirMsg" };
+const netFormState = {};
+function renderNetFormMsgs() {
+  Object.keys(NET_FORM_MSGS).forEach((form) => {
+    const el = $(NET_FORM_MSGS[form]);
+    if (!el) return;
+    const msg = netFormState[form];
+    if (!msg) { el.textContent = ""; return; }
+    if (msg.text != null) { el.textContent = msg.text; return; }
+    const value = STR[lang][msg.key];
+    el.textContent = typeof value === "function"
+      ? value(...(msg.args || [])) : (value || "");
+  });
+}
+function netFormMsg(form, key, args) {
+  netFormState[form] = { key, args };
+  renderNetFormMsgs();
+}
+function netFormError(form, err) {
+  netFormState[form] = { text: String((err && err.message) || err || "") };
+  renderNetFormMsgs();
+}
 function netApi(path, payload) {
   return fetch(path, {
     method: "POST",
@@ -1865,33 +1930,42 @@ function initNetwork() {
       .catch((e) => netMsg(e.message)));
   $("redePeerBtn").addEventListener("click", () =>
     netApi("/api/rede/par", { endereco: $("redePeerInput").value.trim() })
-      .then(() => { $("redePeerInput").value = ""; return netRefresh(); })
-      .catch((e) => netMsg(e.message)));
+      .then(() => {
+        $("redePeerInput").value = "";
+        netFormMsg("peer", "redePeerDone");
+        return netRefresh();
+      })
+      .catch((e) => netFormError("peer", e)));
   $("redePointBtn").addEventListener("click", () =>
     netApi("/api/rede/ponto-encontro",
            { endereco: $("redePointInput").value.trim() })
-      .then(() => { $("redePointInput").value = ""; return netRefresh(); })
-      .catch((e) => netMsg(e.message)));
+      .then(() => {
+        $("redePointInput").value = "";
+        netFormMsg("point", "redePointDone");
+        return netRefresh();
+      })
+      .catch((e) => netFormError("point", e)));
   $("redeDirFile").addEventListener("change", (e) => {
     const file = e.target.files[0];
     if (!file) return;
     file.text().then((text) =>
       netApi("/api/rede/diretorio", { texto: text }))
       .then((data) => {
-        netMsg(data.result && data.result.queued
-          ? STR[lang].redeDirQueued
-          : STR[lang].redeDirDone(data.result.announcements,
-                                  data.result.catalogs));
+        if (data.result && data.result.queued) {
+          netFormMsg("dir", "redeDirQueued");
+        } else {
+          netFormMsg("dir", "redeDirDone",
+                     [data.result.announcements, data.result.catalogs]);
+        }
         return netRefresh();
       })
-      .catch((err) => netMsg(err.message));
+      .catch((err) => netFormError("dir", err));
   });
   $("redeAddBtn").addEventListener("click", () => {
-    const d = STR[lang];
     const file = $("redeAddFile").files[0];
     const title = $("redeAddTitleInput").value.trim();
     const author = $("redeAddAuthorInput").value.trim();
-    if (!file || !title || !author) { netMsg(d.redeAddMissing); return; }
+    if (!file || !title || !author) { netFormMsg("add", "redeAddMissing"); return; }
     const query = "?titulo=" + encodeURIComponent(title)
       + "&autor=" + encodeURIComponent(author)
       + "&licenca=" + encodeURIComponent($("redeAddLicenseInput").value)
@@ -1903,9 +1977,9 @@ function initNetwork() {
       body: file,
     }).then((r) => r.json().then((data) => {
       if (!r.ok) throw new Error(data.erro || r.status);
-      netMsg(d.redeAddDone);
+      netFormMsg("add", "redeAddDone");
       return netRefresh();
-    })).catch((err) => netMsg(err.message));
+    })).catch((err) => netFormError("add", err));
   });
   netRefresh();
   window.setInterval(() => {
