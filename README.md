@@ -130,6 +130,14 @@ designed for that reality first:
   link never overwrites the receiver's own saved place, and a link
   to a track that is not on the shelf says so instead of playing
   something else.
+- **Removals stick, quitting is real, phones fit.** A work you
+  removed never comes back on the next sync, corrupt local state
+  is quarantined (and can never switch the network on), a slow
+  peer cannot hold a sync round hostage, updates never reopen the
+  old version still in memory, "Sair do VOX" in the installed app
+  actually quits, and the player fits a 360px phone with Brazilian
+  music first in the app and search that understands "choro" and
+  "orquestra".
 - **Searchable transcripts.** Where a transcript exists (WebVTT or SRT),
   you can search the text and jump straight to that minute of audio.
 - **Offline web player.** An installable player page with no account

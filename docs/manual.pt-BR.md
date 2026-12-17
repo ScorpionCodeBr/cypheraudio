@@ -177,6 +177,17 @@ posição de verdade; um momento depois do fim deixa a música no
 começo e diz isso; e um link para uma música que não está nesta
 prateleira também diz.
 
+No aplicativo instalado, a música brasileira abre a prateleira,
+"Tocar a prateleira" começa com um toque, e a seção do próprio
+aplicativo mostra a sua versão e o site oficial (prateleira
+completa e atualizações) em vez de oferecer um download que você
+já tem. Nessa seção também fica o "Sair do VOX": fechar a janela
+só esconde o VOX, que continua rodando quietinho; sair fecha de
+verdade, e o ícone do VOX abre de novo. Obra que você remove fica
+removida — a sincronização seguinte nunca traz de volta — e num
+celular estreito os controles secundários do tocador (velocidade,
+temporizador, copiar link) ficam atrás de "Mais".
+
 ## 4. Adicione uma gravação sua
 
 Você pode transformar um arquivo de áudio que você tem o direito de

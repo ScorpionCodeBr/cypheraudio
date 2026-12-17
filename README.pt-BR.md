@@ -144,6 +144,14 @@ desenhado para essa realidade primeiro:
   não tocado nunca apaga o lugar salvo de quem recebeu, e um link
   para uma música que não está na prateleira diz isso em vez de
   tocar outra coisa.
+- **Remoção fica, sair é de verdade, celular cabe.** Obra que você
+  removeu nunca volta na sincronização seguinte, estado local
+  corrompido vai para quarentena (e nunca liga a rede sozinho),
+  par lento não segura a sincronização de refém, atualização nunca
+  reabre a versão velha ainda na memória, "Sair do VOX" no
+  aplicativo instalado sai mesmo, e o tocador cabe num celular de
+  360px, com a música brasileira primeiro no aplicativo e busca
+  que entende "choro" e "orquestra".
 - **Transcrição pesquisável.** Onde existe transcrição (WebVTT ou SRT),
   você pode pesquisar o texto e pular direto para aquele minuto do
   áudio.

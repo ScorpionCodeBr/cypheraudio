@@ -202,6 +202,20 @@ p.$("redeObras").querySelectorAll("[data-net-remove]")
   .find((b) => b.getAttribute("data-net-remove") === own).click();
 await new Promise((r) => setTimeout(r, 20));
 assert(p.posts.includes("/api/rede/remover"), "confirmed own removal proceeds");
+/* Sair do VOX: only where the local server exists. The button is in
+   the installed section, posts the guarded exit, pauses and says
+   how to come back; the public site never renders it. */
+assert(p.$("baixar").innerHTML.includes('id="voxExitBtn"')
+  && p.$("baixar").innerHTML.includes("Sair do VOX"), "exit button installed");
+p.$("voxExitBtn").click();
+await new Promise((r) => setTimeout(r, 20));
+assert(p.posts.includes("/api/vox/sair"), "exit posts /api/vox/sair");
+assert(p.$("voxExitMsg").textContent ===
+  "O VOX foi fechado. Para abrir de novo, clique no ícone do VOX.",
+  "closed message, got " + p.$("voxExitMsg").textContent);
+assert(p.$("voxExitBtn").disabled === true, "button stays disabled after exit");
+p = await load({ local: false });
+assert(!p.$("baixar").innerHTML.includes("voxExitBtn"), "no exit button on the site");
 console.log("PASS ui_common_client " + checks);
 """
 

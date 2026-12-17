@@ -137,6 +137,9 @@ const STR = {
     installedText: "Este é o VOX instalado no seu computador — não precisa baixar nada de novo. No site oficial fica a prateleira completa, com as 30 faixas para ouvir e baixar faixa a faixa, e é lá que sai cada atualização do VOX.",
     installedSiteBtn: "Abrir o site oficial do VOX",
     installedHow: "O tocador abre só na sua máquina, sem conta e sem servidor de uma grande empresa no meio. A rede vem desligada e só liga quando você aperta o botão. Desinstalar um dia remove o programa e os atalhos, mas preserva os seus dados.",
+    exitBtn: "Sair do VOX",
+    exitDone: "O VOX foi fechado. Para abrir de novo, clique no ícone do VOX.",
+    exitFail: "Não consegui fechar o VOX agora. Feche a janela e tente de novo pelo ícone.",
     redeRemoveOwnConfirm: (t) => "Remover “" + t + "” deste aparelho? É uma obra sua: ela sai da sua prateleira e você deixa de servi-la na rede.",
   },
   en: {
@@ -267,6 +270,9 @@ const STR = {
     installedText: "This is VOX installed on your computer — there is nothing to download again. The official site holds the full shelf, all 30 tracks to hear and download track by track, and every VOX update comes out there.",
     installedSiteBtn: "Open the official VOX site",
     installedHow: "The player opens only on your machine, with no account and no big-company server in between. The network starts off and only turns on when you press the button. Uninstalling one day removes the program and shortcuts but preserves your data.",
+    exitBtn: "Quit VOX",
+    exitDone: "VOX has closed. To open it again, click the VOX icon.",
+    exitFail: "I could not close VOX just now. Close the window and try again from the icon.",
     redeRemoveOwnConfirm: (t) => "Remove “" + t + "” from this device? It is your own work: it leaves your shelf and you stop serving it on the network.",
   },
 };
@@ -291,6 +297,11 @@ const IS_LOCAL_PAGE = typeof window !== "undefined" && !!window.location
   && (window.location.protocol === "file:"
       || ["127.0.0.1", "localhost", "[::1]", "::1"]
         .includes(window.location.hostname));
+/* Narrower: served by the installed app's own loopback server
+   (not a file: copy), the only context with a process to quit. */
+const IS_LOOPBACK_PAGE = typeof window !== "undefined" && !!window.location
+  && (window.location.protocol === "http:" || window.location.protocol === "https:")
+  && ["127.0.0.1", "localhost", "[::1]", "::1"].includes(window.location.hostname);
 function categoryOrder() {
   if (!IS_LOCAL_PAGE) return CATEGORIES;
   return CATEGORIES.slice().sort((a, b) =>
@@ -441,7 +452,31 @@ function renderInstalled() {
     + "</article><article>"
     + "<h3>" + esc(d.downloadHowT) + "</h3>"
     + "<p>" + esc(d.installedHow) + "</p>"
+    /* A real exit, only where the local server exists: loopback
+       http(s), never the public site and never a file: copy (there
+       is no process to ask). Closing the window alone leaves VOX
+       running quietly; this button is how a person actually
+       quits, guarded server-side like every local mutation
+       (loopback bind and Host, X-VOX header). */
+    + (IS_LOOPBACK_PAGE
+        ? '<p class="download-action"><button id="voxExitBtn" type="button" class="btn-ghost">'
+          + esc(d.exitBtn) + '</button></p><p id="voxExitMsg" role="status" aria-live="polite"></p>'
+        : "")
     + "</article></div>";
+  const exitBtn = IS_LOOPBACK_PAGE ? $("voxExitBtn") : null;
+  if (exitBtn) exitBtn.addEventListener("click", async () => {
+    exitBtn.disabled = true;
+    try {
+      const res = await fetch("/api/vox/sair",
+        { method: "POST", headers: { "X-VOX": "1" } });
+      if (!res.ok) throw new Error("sair " + res.status);
+      if (audio && audio.pause) audio.pause();
+      $("voxExitMsg").textContent = STR[lang].exitDone;
+    } catch (e) {
+      exitBtn.disabled = false;
+      $("voxExitMsg").textContent = STR[lang].exitFail;
+    }
+  });
 }
 
 /* ---- Player space and the narrow-screen "Mais" ------------------------

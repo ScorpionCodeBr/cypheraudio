@@ -27,10 +27,14 @@
    the complete offline player in a single file — demo tones, your own
    audio files, chapters, speed, bookmarks, transcripts — with zero
    external requests.
-4. To stop VOX on Windows, close its app window; the player keeps
-   running quietly, and the next click on the icon reopens the
-   window (or brings it to the front if it is already open). On Linux/macOS,
-   close the launcher window (or press Ctrl+C in it).
+4. Closing the app window on Windows leaves the player running
+   quietly, and the next click on the icon reopens the window (or
+   brings it to the front if it is already open). To actually quit,
+   press "Sair do VOX" ("Quit VOX") in the installed app's own
+   section: VOX closes for real, and the icon opens it again.
+   Installing an update or uninstalling also closes the running
+   VOX first, so no old version stays alive in memory. On
+   Linux/macOS, close the launcher window (or press Ctrl+C in it).
 
 The small archive does not carry the ~122 MB music-shelf audio; the
 shelf plays on the project site, and the `-full` archive
@@ -133,7 +137,25 @@ the player, the whole link in the URL hash
 loads the track paused at that second without touching the
 receiver's saved resume place until they play or seek, invalid or
 past-the-end links say so plainly, and network works get no copy
-control rather than a dead loopback link.
+control rather than a dead loopback link. Version 1.6.0 is a
+technical-hardening release from a full audit: the network honours
+removals for good (a removed starter or auto-downloaded work never
+resurrects, and known tracks are recognised without re-reading the
+audio), readers work on locked snapshots, a dripping peer hits a
+deadline instead of holding a sync round, switching the network
+off or on survives a full disk, and corrupt local state is
+quarantined and sanitized -- it can never switch the network on.
+On Windows, the installer and uninstaller close only the VOX
+inside the install folder, the launcher proves app and version
+before reusing a running process (an update never reopens old
+code), "Sair do VOX" in the app is a real, guarded exit, error
+pages are Portuguese, and an abusive Range header gets a clean
+answer. The player fits a 360px phone (secondary controls behind
+"Mais"), the installed app shows its version and the official site
+instead of a dead download offer, Brazilian music leads its shelf,
+one tap plays the shelf, external links never expel you from the
+app window, and search understands "choro", "brasileira" and
+"orquestra".
 
 ## Version 1.1.0: opt-in network
 

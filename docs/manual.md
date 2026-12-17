@@ -172,6 +172,16 @@ place in that track unless you actually play or seek, a moment
 past the end leaves the track at the start and says so, and a link
 to a track that is not on this shelf says that too.
 
+In the installed app, Brazilian music opens the shelf, "Play the
+shelf" starts it in one tap, and the app's own section shows your
+version and the official site (full shelf and updates) instead of
+offering a download you already have. That section also holds
+"Quit VOX": closing the window only hides VOX, which keeps running
+quietly; quitting closes it for real, and the VOX icon opens it
+again. A work you remove stays removed -- the next sync never
+brings it back -- and on a narrow phone the player's secondary
+controls (speed, sleep timer, copy link) live behind "More".
+
 ## 4. Add a recording of your own
 
 You can turn an audio file you have the right to share — your own

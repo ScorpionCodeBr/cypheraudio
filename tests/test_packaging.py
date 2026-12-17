@@ -118,6 +118,14 @@ class TestSiteShelf(unittest.TestCase):
     def test_zero_external_requests_in_site_code(self):
         for name in ("index.html", "app.js", "style.css"):
             text = (ROOT / "site" / name).read_text(encoding="utf-8")
+            # One exact exception: the official site's address, shown
+            # inside the installed app as a plain <a> the person may
+            # choose to open in a new tab. It is never fetched -- the
+            # fetch-target checks below still bind every request this
+            # page makes -- so only that literal link is stripped
+            # before the no-URL rule applies to everything else.
+            text = text.replace(
+                "https://scorpioncodebr.github.io/cypheraudio/", "")
             self.assertNotRegex(text, r"https?://", name)
             self.assertNotIn("@import", text, name)
         js = (ROOT / "site/app.js").read_text(encoding="utf-8")

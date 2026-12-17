@@ -29,10 +29,14 @@
    navegador. É o tocador offline completo em um arquivo único — sons
    de demonstração, seus próprios áudios, capítulos, velocidade,
    marcadores, transcrições — com zero requisições externas.
-4. Para fechar o VOX no Windows, feche a janela dele; o tocador
-   continua rodando quietinho, e o próximo clique no ícone reabre
-   a janela (ou traz ela para a frente, se já estiver aberta). No
-   Linux/macOS, feche a janela do lançador (ou aperte Ctrl+C nela).
+4. Fechar a janela do VOX no Windows deixa o tocador rodando
+   quietinho, e o próximo clique no ícone reabre a janela (ou traz
+   ela para a frente, se já estiver aberta). Para sair de verdade,
+   aperte "Sair do VOX" na seção do aplicativo instalado: o VOX
+   fecha mesmo, e o ícone abre de novo. Instalar uma atualização
+   ou desinstalar também fecha o VOX aberto antes, então nenhuma
+   versão velha fica viva na memória. No Linux/macOS, feche a
+   janela do lançador (ou aperte Ctrl+C nela).
 
 O arquivo pequeno não carrega os ~122 MB de áudio da prateleira de
 música; a prateleira toca no site do projeto, e o arquivo `-full`
@@ -140,7 +144,26 @@ um link carrega a música pausada naquele segundo sem tocar no
 lugar salvo de quem recebeu até a pessoa tocar ou arrastar a
 posição, link inválido ou depois do fim diz isso com clareza, e
 obra da rede não ganha botão de copiar em vez de um link local
-morto.
+morto. A versão 1.6.0 é um endurecimento técnico vindo de uma
+auditoria completa: a rede respeita remoções para sempre (obra
+inicial ou baixada automaticamente que você removeu nunca
+ressuscita, e faixa conhecida é reconhecida sem reler o áudio),
+leituras trabalham em retratos com trava, par que goteja dados
+bate num prazo em vez de segurar a sincronização, ligar e
+desligar a rede sobrevive a disco cheio, e estado local
+corrompido vai para quarentena e é limpo — nunca liga a rede
+sozinho. No Windows, instalador e desinstalador fecham só o VOX
+de dentro da pasta de instalação, o lançador prova aplicativo e
+versão antes de reusar um processo aberto (atualização nunca
+reabre código velho), "Sair do VOX" no aplicativo é uma saída de
+verdade e protegida, páginas de erro são em português, e um
+cabeçalho Range abusivo recebe resposta limpa. O tocador cabe num
+celular de 360px (controles secundários atrás de "Mais"), o
+aplicativo instalado mostra a versão dele e o site oficial em vez
+de uma oferta de download morta, a música brasileira abre a
+prateleira dele, um toque toca a prateleira, link externo nunca
+expulsa você da janela do aplicativo, e a busca entende "choro",
+"brasileira" e "orquestra".
 
 ## Versão 1.1.0: rede com opt-in
 
