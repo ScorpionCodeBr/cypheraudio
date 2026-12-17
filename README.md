@@ -122,6 +122,14 @@ designed for that reality first:
   memory covers works from the network in the installed app --
   chapter and position inside it -- and blocking a curator or a
   work is reversible from the interface, never a one-way door.
+- **Links to a track and a moment.** "Copy link" in the shelf player
+  copies a link that lands whoever opens it on that track, paused
+  at that second (`#faixa=<stable track id>&t=<seconds>`, all in the
+  URL hash -- no server, nothing sent anywhere, and reordering the
+  shelf cannot point an old link at the wrong music). An unplayed
+  link never overwrites the receiver's own saved place, and a link
+  to a track that is not on the shelf says so instead of playing
+  something else.
 - **Searchable transcripts.** Where a transcript exists (WebVTT or SRT),
   you can search the text and jump straight to that minute of audio.
 - **Offline web player.** An installable player page with no account

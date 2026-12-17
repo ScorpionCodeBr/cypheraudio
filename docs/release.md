@@ -126,7 +126,14 @@ player around them (play resumes the work instead of starting the
 shelf, previous/next walk chapters, language switch and the
 lock-screen keep the work's name, the chosen language persists),
 and makes blocking reversible: blocked curators and works stay
-listed, named, with an unblock button.
+listed, named, with an unblock button. Version 1.5.0 adds
+shareable deep links to a shelf track and moment: "Copy link" in
+the player, the whole link in the URL hash
+(`#faixa=<stable track id>&t=<seconds>`, no server), opening one
+loads the track paused at that second without touching the
+receiver's saved resume place until they play or seek, invalid or
+past-the-end links say so plainly, and network works get no copy
+control rather than a dead loopback link.
 
 ## Version 1.1.0: opt-in network
 

@@ -157,6 +157,21 @@ where you stopped. Previous/next walk that work's chapters, and
 the play button always resumes what you were hearing. Blocking a
 curator or a work can also be undone in the same network section.
 
+To show someone an exact moment, press "Copy link" in the player
+while a shelf track is loaded: the copied address ends in
+`#faixa=<track>&t=<seconds>` and whoever opens it finds that track
+ready in the player, paused at that second -- they press play, the
+page never plays by itself. The whole link is in the address
+itself, so no server is involved and nothing about you is sent.
+Two honest edges: in the installed app the address belongs to your
+own device, so the player warns you to copy the link from the VOX
+site when it is for someone else; and a work from the network has
+no copy button at all, because its local address would be a dead
+link for anyone else. Opening a link does not erase your own saved
+place in that track unless you actually play or seek, a moment
+past the end leaves the track at the start and says so, and a link
+to a track that is not on this shelf says that too.
+
 ## 4. Add a recording of your own
 
 You can turn an audio file you have the right to share — your own

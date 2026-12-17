@@ -135,6 +135,15 @@ desenhado para essa realidade primeiro:
   instalado — capítulo e posição dentro dele — e bloquear um
   curador ou uma obra é reversível pela própria tela, nunca uma
   porta de mão única.
+- **Links para uma música e um momento.** "Copiar link" no tocador
+  da prateleira copia um link que faz quem abrir cair naquela
+  música, pausada naquele segundo (`#faixa=<id estável da
+  faixa>&t=<segundos>`, tudo no hash do endereço — sem servidor,
+  nada enviado para lugar nenhum, e reordenar a prateleira não
+  faz um link antigo apontar para a música errada). Um link ainda
+  não tocado nunca apaga o lugar salvo de quem recebeu, e um link
+  para uma música que não está na prateleira diz isso em vez de
+  tocar outra coisa.
 - **Transcrição pesquisável.** Onde existe transcrição (WebVTT ou SRT),
   você pode pesquisar o texto e pular direto para aquele minuto do
   áudio.

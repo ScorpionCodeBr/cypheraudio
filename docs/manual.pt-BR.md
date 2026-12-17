@@ -161,6 +161,22 @@ daquela obra, e o botão de tocar sempre retoma o que você estava
 ouvindo. Bloquear um curador ou uma obra também pode ser desfeito
 na mesma seção da rede.
 
+Para mostrar a alguém um momento exato, aperte "Copiar link" no
+tocador com uma música da prateleira carregada: o endereço copiado
+termina em `#faixa=<música>&t=<segundos>` e quem abrir encontra
+aquela música pronta no tocador, pausada naquele segundo — a pessoa
+aperta o play, a página nunca toca sozinha. O link inteiro está no
+próprio endereço, então nenhum servidor participa e nada sobre você
+é enviado. Duas bordas honestas: no aplicativo instalado o endereço
+é só do seu aparelho, então o tocador avisa para copiar o link pelo
+site do VOX quando ele for para outra pessoa; e uma obra da rede não
+tem botão de copiar, porque o endereço local dela seria um link
+morto para qualquer outra pessoa. Abrir um link não apaga o seu
+lugar salvo naquela música, a menos que você toque ou arraste a
+posição de verdade; um momento depois do fim deixa a música no
+começo e diz isso; e um link para uma música que não está nesta
+prateleira também diz.
+
 ## 4. Adicione uma gravação sua
 
 Você pode transformar um arquivo de áudio que você tem o direito de

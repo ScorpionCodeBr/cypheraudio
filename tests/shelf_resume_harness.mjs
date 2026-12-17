@@ -97,7 +97,8 @@ function makeStorage() {
 
 /* One page load. storage: a localStorage stand-in, "throwing", or
    undefined (no localStorage global at all). */
-async function loadPage(storage, clock, shelfData, netStatus) {
+async function loadPage(storage, clock, shelfData, netStatus, options) {
+  options = options || {};
   const byId = {};
   const audio = new El("audio");
   audio.paused = true; audio.readyState = 0; audio.duration = NaN;
@@ -126,17 +127,31 @@ async function loadPage(storage, clock, shelfData, netStatus) {
     },
     addEventListener: (ev, fn) => { (winListeners["doc:" + ev] ||= []).push(fn); },
   };
+  const base = netStatus ? "http://127.0.0.1:8765/site/"
+                         : "https://example.test/cypheraudio/";
+  const location = netStatus
+    ? { hostname: "127.0.0.1", protocol: "http:" }
+    : { hostname: "scorpioncodebr.github.io", protocol: "https:" };
+  location.hash = options.hash || "";
+  location.href = base + location.hash;
+  const replaced = [];
   const window = {
-    location: netStatus
-      ? { hostname: "127.0.0.1", protocol: "http:" }
-      : { hostname: "scorpioncodebr.github.io", protocol: "https:" },
+    location,
+    history: options.noHistory ? undefined : {
+      replaceState: (_st, _t, url) => {
+        replaced.push(String(url));
+        location.href = String(url);
+        location.hash = String(url).includes("#")
+          ? "#" + String(url).split("#").slice(1).join("#") : "";
+      },
+    },
     addEventListener: (ev, fn) => { (winListeners[ev] ||= []).push(fn); },
     setInterval: (fn) => { intervals.push(fn); return intervals.length; },
     clearInterval: () => {},
     setTimeout: (fn) => 0,
   };
   const ctx = {
-    document, window, navigator: {}, console,
+    document, window, navigator: options.navigator || {}, console,
     Date: { now: () => clock.now },
     fetch: (url) => {
       if (netStatus && String(url) === "/api/rede/status") {
@@ -156,7 +171,7 @@ async function loadPage(storage, clock, shelfData, netStatus) {
   vm.createContext(ctx);
   vm.runInContext(appJs, ctx, { filename: "site/app.js" });
   await new Promise((r) => setTimeout(r, 30));
-  return { byId, audio, intervals, winListeners, document,
+  return { byId, audio, intervals, winListeners, document, location, replaced,
            $: (id) => document.getElementById(id) };
 }
 
@@ -488,6 +503,191 @@ if (scenario === "roundtrip") {
   page.$("langPt").click();
   page = await loadPage(storage, clock);
   assert(page.$("langPt").attrs["aria-pressed"] === "true", "and back");
+
+} else if (scenario === "deep_link_open") {
+  /* A shared link loads that track PAUSED at that moment, the link
+     moment beats the saved resume for this load, and the saved
+     place survives untouched until the person actually plays. */
+  const storage = makeStorage();
+  storage.setItem(RESUME_KEY, JSON.stringify({
+    [keyOf(shelf[0])]: { pos: 90, dur: shelf[0].duration_seconds, at: clock.now },
+  }));
+  const page = await loadPage(storage, clock, null, null,
+    { hash: "#faixa=" + shelf[0].id + "&t=30" });
+  assert(page.audio.src === shelf[0].file, "link track loaded");
+  assert(page.audio.paused, "paused: no autoplay attempt");
+  assert(page.$("nowTitle").textContent === shelf[0].title_pt, "now playing names it");
+  assert(page.$("curTime").textContent === "0:30",
+    "moment shown before metadata, got " + page.$("curTime").textContent);
+  assert(page.$("shareMsg").textContent.includes("aperte o play e a música começa em 0:30"),
+    "clear ready state, got: " + page.$("shareMsg").textContent);
+  assert(!page.$("shareBtn").disabled && !page.$("shareBtn").hidden,
+    "copy control live for a shelf track");
+  assert(continueRows(page).length === 1, "saved place still offered");
+  metadata(page, shelf[0].duration_seconds);
+  assert(page.audio.currentTime === 30,
+    "link moment beats saved 90s for this load, got " + page.audio.currentTime);
+  (page.winListeners.pagehide || []).forEach((f) => f());
+  page.document.hidden = true;
+  (page.winListeners["doc:visibilitychange"] || []).forEach((f) => f());
+  page.audio.fire("pause");
+  assert(stored(storage)[keyOf(shelf[0])].pos === 90,
+    "unplayed link never overwrites the saved place");
+  page.$("langEn").click();
+  assert(page.$("shareMsg").textContent.includes("press play and the track starts at 0:30"),
+    "ready state in English, got: " + page.$("shareMsg").textContent);
+  assert(page.$("shareBtn").textContent === "Copy link", "button in English");
+  page.$("langPt").click();
+  page.$("playBtn").click();               // the person presses play
+  assert(!page.audio.paused && page.audio.currentTime === 30, "plays from 0:30");
+  page.audio.currentTime = 45; page.audio.pause();
+  assert(stored(storage)[keyOf(shelf[0])].pos === 45,
+    "once played, the new place is the saved one");
+  /* Pasting a new link into the same tab applies it; a plain page
+     anchor and the hash the copy fallback set never fight the user. */
+  page.location.hash = "#shelfTitle";
+  (page.winListeners.hashchange || []).forEach((f) => f());
+  assert(page.audio.src === shelf[0].file, "skip anchor ignored");
+  page.location.hash = "#faixa=" + shelf[1].id + "&t=12";
+  (page.winListeners.hashchange || []).forEach((f) => f());
+  assert(page.audio.src === shelf[1].file && page.audio.paused,
+    "pasted link loads paused");
+  assert(stored(storage)[keyOf(shelf[0])].pos === 45, "outgoing place kept");
+  /* The person's own seek ends the protection too. */
+  metadata(page, shelf[1].duration_seconds);
+  const seek = page.$("seek"); seek.value = "500";
+  seek.fire("input", { target: seek });
+  (page.winListeners.pagehide || []).forEach((f) => f());
+  assert(Math.abs(stored(storage)[keyOf(shelf[1])].pos
+    - shelf[1].duration_seconds / 2) < 1, "seeked place is saved");
+  /* Continue row for the very track a link loaded still resumes the
+     saved place, not the link moment. */
+  const page2 = await loadPage(storage, clock, null, null,
+    { hash: "#faixa=" + shelf[0].id + "&t=10" });
+  metadata(page2, shelf[0].duration_seconds);
+  const row = continueRows(page2).find((r) =>
+    r.children[0].innerHTML.includes(shelf[0].title_pt));
+  assert(row, "continue row for the linked track");
+  row.children[0].click();
+  assert(page2.audio.currentTime === 45,
+    "continue resumes 0:45, got " + page2.audio.currentTime);
+} else if (scenario === "deep_link_copy") {
+  const storage = makeStorage();
+  const copied = [];
+  const page = await loadPage(storage, clock, null, null, { navigator: {
+    clipboard: { writeText: (u) => { copied.push(u); return Promise.resolve(); } } } });
+  assert(page.$("shareBtn").disabled, "no track yet: control disabled");
+  playFromCard(page, 0);
+  page.audio.currentTime = 75.9;
+  page.$("shareBtn").click();
+  await new Promise((r) => setTimeout(r, 10));
+  assert(copied[0] === "https://example.test/cypheraudio/#faixa="
+    + shelf[0].id + "&t=75", "exact stable-id link, got " + copied[0]);
+  assert(page.$("shareMsg").textContent.includes("Link copiado")
+    && page.$("shareMsg").textContent.includes("1:15"),
+    "visible confirmation: " + page.$("shareMsg").textContent);
+  page.audio.currentTime = 0.4;
+  page.$("shareBtn").click();
+  await new Promise((r) => setTimeout(r, 10));
+  assert(copied[1].endsWith("#faixa=" + shelf[0].id),
+    "no meaningless t at the start, got " + copied[1]);
+  assert(page.location.hash === "", "a successful copy does not move the page");
+  /* Round trip: the copied link opened fresh lands paused at 1:15. */
+  const fresh = await loadPage(makeStorage(), clock, null, null,
+    { hash: "#" + copied[0].split("#")[1] });
+  assert(fresh.audio.paused && fresh.audio.src === shelf[0].file, "round trip track");
+  metadata(fresh, shelf[0].duration_seconds);
+  assert(fresh.audio.currentTime === 75, "round trip moment");
+} else if (scenario === "deep_link_fallback") {
+  /* Clipboard denied, then clipboard absent: the full link is shown
+     selectable and put in the address bar, and that hash never
+     re-applies over the playing track. */
+  for (const navigator of [
+      { clipboard: { writeText: () => Promise.reject(new Error("denied")) } },
+      {}]) {
+    const page = await loadPage(makeStorage(), clock, null, null, { navigator });
+    playFromCard(page, 0);
+    page.audio.currentTime = 61;
+    page.$("shareBtn").click();
+    await new Promise((r) => setTimeout(r, 10));
+    const url = "https://example.test/cypheraudio/#faixa=" + shelf[0].id + "&t=61";
+    assert(page.$("shareMsg").textContent.includes("Copie este link: " + url),
+      "full link shown, got: " + page.$("shareMsg").textContent);
+    assert(page.replaced[0] === url, "address bar updated without navigating");
+    page.audio.currentTime = 80;
+    (page.winListeners.hashchange || []).forEach((f) => f());
+    assert(!page.audio.paused && page.audio.currentTime === 80,
+      "own hash never interrupts playback");
+  }
+  /* In the installed app the address is local: say so, never hand
+     over a silently dead link. */
+  const copied = [];
+  const app = await loadPage(makeStorage(), clock, null, netFixture(),
+    { navigator: { clipboard: {
+        writeText: (u) => { copied.push(u); return Promise.resolve(); } } } });
+  playFromCard(app, 0);
+  app.audio.currentTime = 20;
+  app.$("shareBtn").click();
+  await new Promise((r) => setTimeout(r, 10));
+  assert(copied[0].startsWith("http://127.0.0.1:8765/site/#faixa="), "local link");
+  assert(app.$("shareMsg").textContent.includes("só deste aparelho")
+    && app.$("shareMsg").textContent.includes("site do VOX"),
+    "local limit said plainly: " + app.$("shareMsg").textContent);
+  /* A network work: the control is omitted, not offered broken. */
+  app.document.querySelectorAll("[data-net-listen]")[0].click();
+  assert(app.$("shareBtn").hidden, "no copy control for a loopback work");
+} else if (scenario === "deep_link_invalid") {
+  const cases = [
+    ["#faixa=nao-existe&t=30", "unknown"],
+    ["#faixa=", "unknown"],
+    ["#faixa=%E0%A4%A", "unknown"],
+    ["#faixa=" + encodeURIComponent('<img src=x onerror=alert(1)>'), "unknown"],
+    ["#faixa=" + shelf[0].id + "&t=999999999", "beyond"],
+    ["#faixa=" + shelf[0].id + "&t=" + Math.ceil(shelf[0].duration_seconds), "beyond"],
+    ["#faixa=" + shelf[0].id + "&t=-5", "bad"],
+    ["#faixa=" + shelf[0].id + "&t=12abc", "bad"],
+    ["#faixa=" + shelf[0].id + "&t=", "bad"],
+  ];
+  for (const [hash, kind] of cases) {
+    const storage = makeStorage();
+    storage.setItem(RESUME_KEY, JSON.stringify({
+      [keyOf(shelf[0])]: { pos: 90, dur: shelf[0].duration_seconds, at: clock.now } }));
+    const page = await loadPage(storage, clock, null, null, { hash });
+    const msg = page.$("shareMsg").textContent;
+    assert(page.audio.paused, hash + ": never plays by itself");
+    assert(!page.$("shelf").allHtml().includes("onerror"),
+      hash + ": hash never reaches innerHTML");
+    if (kind === "unknown") {
+      assert(!page.audio.src, hash + ": no silent wrong track");
+      assert(msg.includes("não está nesta prateleira"), hash + " message: " + msg);
+      assert(page.$("shelf").querySelectorAll("[data-author]").length > 0,
+        hash + ": normal shelf still there");
+    } else {
+      assert(page.audio.src === shelf[0].file, hash + ": right track");
+      metadata(page, shelf[0].duration_seconds);
+      assert(page.audio.currentTime === 0, hash + ": left at the start");
+      assert(msg.includes(kind === "beyond" ? "passava do fim" : "não deu para entender"),
+        hash + " message: " + msg);
+      (page.winListeners.pagehide || []).forEach((f) => f());
+      assert(stored(storage)[keyOf(shelf[0])].pos === 90,
+        hash + ": saved place survives");
+    }
+  }
+  /* A bare track link and a decimal moment both work. */
+  let page = await loadPage(makeStorage(), clock, null, null,
+    { hash: "#faixa=" + shelf[2].id });
+  assert(page.audio.src === shelf[2].file
+    && page.$("shareMsg").textContent.includes("aperte o play para ouvir"),
+    "bare track link");
+  page = await loadPage(makeStorage(), clock, null, null,
+    { hash: "#faixa=" + shelf[2].id + "&t=30.9" });
+  metadata(page, shelf[2].duration_seconds);
+  assert(page.audio.currentTime === 30, "decimal moment floored");
+  page.$("langEn").click();
+  page.location.hash = "#faixa=nao-existe";
+  (page.winListeners.hashchange || []).forEach((f) => f());
+  assert(page.$("shareMsg").textContent.includes("not on this shelf"),
+    "unknown in English: " + page.$("shareMsg").textContent);
 } else {
   console.error("unknown scenario: " + scenario);
   process.exit(2);

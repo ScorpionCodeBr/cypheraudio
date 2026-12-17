@@ -132,7 +132,15 @@ obra em vez de começar a prateleira, anterior/próximo andam pelos
 capítulos, troca de idioma e tela de bloqueio mantêm o nome da
 obra, o idioma escolhido fica) e torna o bloqueio reversível:
 curadores e obras bloqueados continuam listados, nomeados, com
-botão de desbloquear.
+botão de desbloquear. A versão 1.5.0 traz links compartilháveis
+para uma música da prateleira e um momento: "Copiar link" no
+tocador, o link inteiro no hash do endereço
+(`#faixa=<id estável da faixa>&t=<segundos>`, sem servidor), abrir
+um link carrega a música pausada naquele segundo sem tocar no
+lugar salvo de quem recebeu até a pessoa tocar ou arrastar a
+posição, link inválido ou depois do fim diz isso com clareza, e
+obra da rede não ganha botão de copiar em vez de um link local
+morto.
 
 ## Versão 1.1.0: rede com opt-in
 

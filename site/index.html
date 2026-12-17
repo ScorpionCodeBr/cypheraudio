@@ -147,9 +147,9 @@
       <article>
         <h3 data-i18n="downloadWinT">Para Windows</h3>
         <p data-i18n="downloadWin">Instalador passo a passo em português, sem precisar ser administrador e sem instalar nenhum outro programa. Ele deixa o ícone “VOX — Áudio” na sua área de trabalho e já vem com uma prateleira inicial de 8 faixas livres para ouvir sem internet. Um clique no ícone e o VOX abre na janela própria dele — sem virar aba do navegador —, já com a prateleira inicial pronta para ouvir.</p>
-        <p class="download-action"><a class="btn-play" href="download/CypherAudio-Setup-1.4.0.exe" download data-i18n="downloadWinBtn">Baixar o VOX para Windows · 28 MB</a></p>
-        <p class="meta">CypherAudio-Setup-1.4.0.exe · 27.691.355 bytes<br>
-        sha256 <span class="hash">26c6ba219368e5075c75284509955c37c11c7034a3d8b87d6ac376d04a575053</span></p>
+        <p class="download-action"><a class="btn-play" href="download/CypherAudio-Setup-1.5.0.exe" download data-i18n="downloadWinBtn">Baixar o VOX para Windows · 28 MB</a></p>
+        <p class="meta">CypherAudio-Setup-1.5.0.exe · 27.693.289 bytes<br>
+        sha256 <span class="hash">31de6175827f04c08461c428e5666b0fec95341489939a89d255f480dec724ae</span></p>
         <p data-i18n="downloadSmart">O instalador ainda não tem assinatura digital paga, então o Windows SmartScreen pode mostrar um aviso azul na primeira vez: clique em “Mais informações” e depois em “Executar assim mesmo”. A impressão digital acima confere o arquivo byte a byte.</p>
       </article>
       <article>
@@ -166,6 +166,7 @@
     <div class="player-meta">
       <p id="nowTitle" class="now-title" data-i18n="choose">Escolha uma música na prateleira</p>
       <p id="nowSub" class="now-sub"></p>
+      <p id="shareMsg" class="share-msg" role="status" aria-live="polite"></p>
     </div>
   </div>
   <div class="player-center">
@@ -208,6 +209,7 @@
     </label>
     <span id="sleepLeft" class="sleep-left"></span>
     <span id="sleepMsg" class="visually-hidden" role="status" aria-live="polite"></span>
+    <button id="shareBtn" type="button" class="btn-ghost" disabled aria-label="Copiar link desta música neste momento">Copiar link</button>
     <a id="downloadNow" class="btn-ghost" href="#" download hidden data-i18n="download">Baixar</a>
   </div>
   <audio id="audio" preload="metadata"></audio>
