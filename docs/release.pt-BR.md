@@ -179,6 +179,22 @@ prateleira só roda quando bytes vão ser escritos (mediana medida de
 482,27 ms por pedido com 4.000 arquivos antes, 0,27 ms em cache
 depois), e tocar um capítulo mexe só naquele capítulo. Sem mudança
 de interface, sem áudio novo, rede ainda desligada por padrão.
+A versão 1.6.2 é uma correção vinda de clientes ocultos rigorosos:
+quando uma faixa termina, a próxima começa do início em vez de
+cair no meio salvo dela (o seu toque no cartão e o "Continuar
+ouvindo" ainda retomam exatos), os downloads do cartão e do
+tocador levam compositor e título no idioma da página, limpos para
+sistemas de arquivos reais, e o aviso de erro de áudio mora no
+tocador fixo, some quando algo toca e acompanha o idioma. Por trás,
+um catálogo assinado aceito aparece inteiro (os limites antiabuso
+continuam na ingestão), adicionar o seu áudio confere hash e valida
+antes de escrever e reserva blocos mais a cópia tocável contra o
+teto real da prateleira — recusando em português simples e sem
+guardar nada quando não cabe — e a remoção divide a trava por obra
+e grava a sua decisão antes de apagar bytes, então não fica pela
+metade. Sem áudio novo; a rede opcional continua desligada por
+padrão, ainda não existe rede viva de voluntários, e os limites de
+NAT estão declarados nos documentos da rede.
 
 ## Versão 1.1.0: rede com opt-in
 

@@ -170,6 +170,22 @@ disk scan runs only when bytes are about to be written (measured
 median 482.27 ms per request with 4,000 files before, 0.27 ms
 cached after), and playing one chapter touches only that chapter.
 No interface change, no new audio, network still off by default.
+Version 1.6.2 is a patch from rigorous hidden-client review:
+auto-advance after a track ends starts the next track at 0 instead
+of landing in its saved middle (an explicit card tap and Continue
+listening still resume exactly), card and player downloads name
+composer and title in the page language, sanitized for real
+filesystems, and the audio error line lives in the fixed player,
+clears when something plays and follows the language. Behind it,
+an accepted signed catalog is shown in full (the anti-abuse bounds
+stay at ingest), adding your own audio hashes and validates before
+writing and reserves chunks plus the playable copy against the
+real shelf cap -- refusing in plain Portuguese and storing nothing
+when it does not fit -- and removal shares the per-work lock and
+persists your decision before deleting bytes, so it cannot
+half-happen. No new audio; the opt-in network stays off by default,
+there is still no live volunteer network, and NAT limits are
+declared in the network docs.
 
 ## Version 1.1.0: opt-in network
 

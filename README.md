@@ -140,7 +140,13 @@ designed for that reality first:
   "orquestra". Since 1.6.1 a chapter file on disk is never trusted
   by size alone: its bytes are proven against the manifest before
   playing, corrupted bytes are rebuilt from verified chunks, and
-  seeking no longer rescans the whole shelf.
+  seeking no longer rescans the whole shelf. Since 1.6.2, when a
+  track ends the next one starts at the beginning (your own tap and
+  "Continue listening" still resume exactly), downloads carry the
+  composer and title instead of a slug, an audio error shows inside
+  the player, an accepted catalog is shown in full instead of being
+  cut at 500 works, adding your own audio respects the shelf disk
+  cap before writing, and a removal cannot half-happen.
 - **Searchable transcripts.** Where a transcript exists (WebVTT or SRT),
   you can search the text and jump straight to that minute of audio.
 - **Offline web player.** An installable player page with no account

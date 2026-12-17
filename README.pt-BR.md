@@ -155,7 +155,14 @@ desenhado para essa realidade primeiro:
   capítulo no disco nunca é confiado só pelo tamanho: os bytes são
   provados contra o manifesto antes de tocar, bytes corrompidos são
   refeitos a partir de blocos verificados, e arrastar a posição não
-  varre mais a prateleira inteira.
+  varre mais a prateleira inteira. Desde a 1.6.2, quando uma
+  faixa termina a próxima começa do início (o seu toque e o
+  "Continuar ouvindo" ainda retomam exatos), os downloads levam
+  compositor e título em vez de um código, um erro de áudio aparece
+  dentro do tocador, um catálogo aceito aparece inteiro em vez de
+  cortado em 500 obras, adicionar o seu áudio respeita o teto de
+  disco da prateleira antes de escrever, e uma remoção não fica
+  pela metade.
 - **Transcrição pesquisável.** Onde existe transcrição (WebVTT ou SRT),
   você pode pesquisar o texto e pular direto para aquele minuto do
   áudio.
