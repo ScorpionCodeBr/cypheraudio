@@ -107,6 +107,7 @@
             <option data-i18n="redeAddLicenseOwn">Minha obra, compartilho livremente</option>
           </select></label>
         <p><button type="button" id="redeAddBtn" class="btn-play" data-i18n="redeAddBtn">Colocar na minha prateleira</button></p>
+        <p id="redeAddMsg" class="rede-msg rede-form-msg" role="status" aria-live="polite"></p>
       </article>
       <article>
         <h3 data-i18n="redeManualTitle">Encontrar alguém manualmente</h3>
@@ -114,11 +115,14 @@
         <label><span data-i18n="redePeerLabel">Endereço de um par</span>
           <input type="text" id="redePeerInput" placeholder="192.168.0.10:8770"></label>
         <p><button type="button" id="redePeerBtn" class="btn-dl" data-i18n="redePeerBtn">Adicionar par</button></p>
+        <p id="redePeerMsg" class="rede-msg rede-form-msg" role="status" aria-live="polite"></p>
         <label><span data-i18n="redePointLabel">Ponto de encontro (opcional, substituível)</span>
           <input type="text" id="redePointInput" placeholder="exemplo.org:8772"></label>
         <p><button type="button" id="redePointBtn" class="btn-dl" data-i18n="redePointBtn">Adicionar ponto de encontro</button></p>
+        <p id="redePointMsg" class="rede-msg rede-form-msg" role="status" aria-live="polite"></p>
         <label><span data-i18n="redeDirLabel">Arquivo de diretório</span>
           <input type="file" id="redeDirFile" accept=".json,application/json"></label>
+        <p id="redeDirMsg" class="rede-msg rede-form-msg" role="status" aria-live="polite"></p>
         <p><a class="btn-dl" href="/api/rede/exportar-diretorio" download data-i18n="redeDirExport">Exportar meu diretório</a></p>
       </article>
     </div>
@@ -129,7 +133,7 @@
     <div class="how-grid">
       <article>
         <h3 data-i18n="how1t">Ouça aqui</h3>
-        <p data-i18n="how1">O play toca dentro desta página. Pausa, progresso, velocidade e capítulos ficam no tocador abaixo.</p>
+        <p data-i18n="how1">O play toca dentro desta página, com pausa, progresso e velocidade no tocador abaixo. Se uma faixa da prateleira tiver capítulos, eles aparecem no card dela para você pular direto ao trecho.</p>
       </article>
       <article>
         <h3 data-i18n="how2t">Guarde no aparelho</h3>
@@ -148,9 +152,9 @@
       <article>
         <h3 data-i18n="downloadWinT">Para Windows</h3>
         <p data-i18n="downloadWin">Instalador passo a passo em português, sem precisar ser administrador e sem instalar nenhum outro programa. Ele deixa o ícone “VOX — Áudio” na sua área de trabalho e já vem com uma prateleira inicial de 8 faixas livres para ouvir sem internet. Um clique no ícone e o VOX abre na janela própria dele — sem virar aba do navegador —, já com a prateleira inicial pronta para ouvir.</p>
-        <p class="download-action"><a id="downloadExe" class="btn-play" href="download/CypherAudio-Setup-1.6.2.exe" download data-i18n="downloadWinBtn">Baixar o VOX para Windows · 28 MB</a></p>
-        <p class="meta">CypherAudio-Setup-1.6.2.exe · 27.708.665 bytes<br>
-        sha256 <span class="hash">12f0aac26e368d186fa9edcc9edbf999341e74130c7ba07f158b25d218275791</span></p>
+        <p class="download-action"><a id="downloadExe" class="btn-play" href="download/CypherAudio-Setup-1.6.3.exe" download data-i18n="downloadWinBtn">Baixar o VOX para Windows · 28 MB</a></p>
+        <p class="meta">CypherAudio-Setup-1.6.3.exe · 27.709.244 bytes<br>
+        sha256 <span class="hash">ce5d90b9be87ed0c0e546cd50f5e7cc85e89f4a7c0e1be6f1fb9fbb44aa7bfcb</span></p>
         <p data-i18n="downloadSmart">O instalador ainda não tem assinatura digital paga, então o Windows SmartScreen pode mostrar um aviso azul na primeira vez: clique em “Mais informações” e depois em “Executar assim mesmo”. A impressão digital acima confere o arquivo byte a byte.</p>
       </article>
       <article>
