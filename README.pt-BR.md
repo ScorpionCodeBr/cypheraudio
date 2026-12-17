@@ -126,7 +126,11 @@ desenhado para essa realidade primeiro:
   No celular, os dois também respondem aos controles da tela de
   bloqueio e do fone (obra e capítulo na tela, tocar/pausar, voltar e
   avançar, próximo e anterior), para o aparelho ficar no bolso
-  enquanto as mãos trabalham.
+  enquanto as mãos trabalham. A prateleira de música (no site e no
+  aplicativo instalado) também lembra onde você parou em cada faixa
+  e oferece de volta em "Continuar ouvindo", a mais recente
+  primeiro — guardado só naquele aparelho, nunca enviado para lugar
+  nenhum, e faixa terminada nunca retoma nos créditos.
 - **Transcrição pesquisável.** Onde existe transcrição (WebVTT ou SRT),
   você pode pesquisar o texto e pular direto para aquele minuto do
   áudio.

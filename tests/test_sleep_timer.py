@@ -85,7 +85,11 @@ class TestSleepTimerSitePlayer(unittest.TestCase):
         self.assertIn("window.clearInterval(sleepTimerId)", self.js)
 
     def test_session_only_never_persisted(self):
-        self.assertNotIn("localStorage", self.js)
+        # The shelf now persists resume positions (vox:shelf-resume:v1,
+        # test_shelf_resume.py); the sleep timer itself still never is.
+        self.assertNotIn("vox:sleep", self.js)
+        self.assertNotIn("sleepRemaining:", self.js)
+        self.assertNotIn("sleepRemaining }", self.js)
 
 
 if __name__ == "__main__":

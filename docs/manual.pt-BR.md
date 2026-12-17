@@ -148,6 +148,13 @@ publicado. Aperte Ctrl+C no terminal para parar. Se alguém lhe passar
 o endereço da prateleira já publicada na web, basta abrir esse
 endereço — nenhum comando é necessário.
 
+Feche a prateleira no meio de uma faixa e volte depois: "Continuar
+ouvindo" aparece no topo com onde você parou e quanto falta, a mais
+recente primeiro, e um toque retoma exatamente ali. A posição fica
+só naquele aparelho e nunca é enviada para lugar nenhum; faixa que
+você terminou (ou quase) não volta para a lista, e "Tirar da lista"
+esquece qualquer entrada.
+
 ## 4. Adicione uma gravação sua
 
 Você pode transformar um arquivo de áudio que você tem o direito de

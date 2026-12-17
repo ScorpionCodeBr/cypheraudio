@@ -27,7 +27,7 @@ FIXED_ZIP_DATE = (1980, 1, 1, 0, 0, 0)
 ROOT_FILES = ["README.md", "README.pt-BR.md", "LICENSE", "pyproject.toml",
               "CONTRIBUTING.md", "SECURITY.md", ".gitignore"]
 DIRS = [("cypheraudio", "*.py"), ("web", "*"), ("docs", "*.md"),
-        ("packaging", "*"), ("tests", "*.py"), ("tools", "*.py")]
+        ("packaging", "*"), ("tests", "*.py"), ("tests", "*.mjs"), ("tools", "*.py")]
 SITE_FILES = ["index.html", "app.js", "style.css", "icon.svg", "shelf.json"]
 FORBIDDEN_PARTS = {".git", "__pycache__", "dist", "node-data", ".venv"}
 

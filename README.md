@@ -114,7 +114,11 @@ designed for that reality first:
   playing) that pauses by itself and keeps your place. On phones, both
   players also answer the lock-screen and headset controls (work and
   chapter shown, play/pause, seek, next/previous), so the phone can
-  stay in a pocket while your hands work.
+  stay in a pocket while your hands work. The music shelf (site and
+  installed app alike) also remembers where you stopped in each
+  track and offers it back as "Continue listening", most recent
+  first — stored on that device only, never sent anywhere, and a
+  finished track never resumes at the credits.
 - **Searchable transcripts.** Where a transcript exists (WebVTT or SRT),
   you can search the text and jump straight to that minute of audio.
 - **Offline web player.** An installable player page with no account

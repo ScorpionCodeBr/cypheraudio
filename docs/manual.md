@@ -145,6 +145,13 @@ published. Press Ctrl+C in the terminal to stop. If someone gives you
 the address of the shelf already published on the web, just open that
 address — no command is needed.
 
+Close the shelf mid-track and come back later: "Continue listening"
+appears at the top with where you stopped and how much is left, most
+recent first, and one tap resumes exactly there. The position is
+kept on that device only and is never sent anywhere; a track you
+finished (or nearly) is not offered back, and "Remove from list"
+forgets any entry.
+
 ## 4. Add a recording of your own
 
 You can turn an audio file you have the right to share — your own

@@ -115,7 +115,12 @@ premium-redesign release on top of the 1.1.0 opt-in network; the
 published download. Version 1.2.0 is the modern visual identity:
 clean white and deep plum near-black, brass only as a fine accent,
 contemporary sans typography — no cream, beige or aged-paper tones
-(owner's direction, 2026-12-17).
+(owner's direction, 2026-12-17). Version 1.3.0 adds resume to the
+music shelf: the site and the installed app remember where you
+stopped in each track (this device only, keyed by the track's
+verification hash) and offer it back as "Continue listening", most
+recent first, one tap to resume, dismissable, finished tracks
+cleared.
 
 ## Version 1.1.0: opt-in network
 

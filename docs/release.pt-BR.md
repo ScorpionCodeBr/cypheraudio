@@ -120,7 +120,12 @@ premium sobre a rede opt-in da 1.1.0; os bytes do instalador
 download publicado. A versão 1.2.0 é a identidade visual moderna:
 branco limpo e ameixa quase-preto, latão só como acento fino,
 tipografia sem serifa contemporânea — nada de creme, bege ou papel
-envelhecido (direção do dono, 2026-12-17).
+envelhecido (direção do dono, 2026-12-17). A versão 1.3.0 traz a
+retomada para a prateleira de música: o site e o aplicativo
+instalado lembram onde você parou em cada faixa (só neste aparelho,
+pelo hash de verificação da faixa) e oferecem de volta em
+"Continuar ouvindo", a mais recente primeiro, um toque para retomar,
+dispensável, faixa terminada limpa.
 
 ## Versão 1.1.0: rede com opt-in
 
