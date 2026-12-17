@@ -76,6 +76,7 @@ input[type="range"]{flex:1 1 auto;min-width:0;height:48px;accent-color:var(--amb
 .row{display:flex;align-items:center;gap:12px}
 .wrap{flex-wrap:wrap}
 .speed-label{font-weight:700}
+.sleep-left{font-variant-numeric:tabular-nums;font-weight:700;color:var(--amber-2)}
 select{
   min-height:52px;padding:10px 14px;border-radius:12px;cursor:pointer;
   border:1px solid var(--line);background:#171310;color:var(--cream);font-weight:700;

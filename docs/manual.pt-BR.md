@@ -102,7 +102,9 @@ nome. Para ouvir um arquivo de áudio
 de verdade, use o seletor de arquivos do tocador (áudio e, se quiser,
 transcrição). Experimente
 os controles: pausar e continuar, passar de capítulo, mudar a
-velocidade da reprodução e marcar um marcador. Feche o tocador, abra
+velocidade da reprodução, marcar um marcador e ligar o temporizador
+para dormir (ele conta só enquanto toca, pausa sozinho ao zerar e
+guarda o seu lugar). Feche o tocador, abra
 de novo e confira que ele lembra onde você parou — essa posição de
 retomada é sua, guardada no seu aparelho, não num servidor.
 

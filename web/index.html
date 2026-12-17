@@ -61,6 +61,17 @@
         <option value="3">3x</option>
       </select>
       <button id="bookmarkBtn" type="button" class="btn" aria-label="Marcar este ponto">&#9733; <span data-i18n="bookmark">Marcar ponto</span></button>
+      <label class="speed-label" for="sleepSelect" data-i18n="sleep">Temporizador</label>
+      <select id="sleepSelect" aria-label="Temporizador para dormir: pausa sozinho depois do tempo escolhido">
+        <option value="0" selected>Desligado</option>
+        <option value="5">5 min</option>
+        <option value="10">10 min</option>
+        <option value="15">15 min</option>
+        <option value="30">30 min</option>
+        <option value="45">45 min</option>
+        <option value="60">60 min</option>
+      </select>
+      <span id="sleepLeft" class="sleep-left"></span>
     </div>
 
     <p id="status" class="status" role="status" aria-live="polite"></p>

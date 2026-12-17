@@ -70,7 +70,9 @@ designed for that reality first:
   downloads that prioritize what you are about to hear.
 - **Chapters, resume, speed, bookmarks.** The player core tracks
   chapters and markers, remembers your position, and supports speed
-  control and bookmarks, so listening fits around real life.
+  control and bookmarks, so listening fits around real life. Both
+  players also have a sleep timer (5–60 minutes, counting only while
+  playing) that pauses by itself and keeps your place.
 - **Searchable transcripts.** Where a transcript exists (WebVTT or SRT),
   you can search the text and jump straight to that minute of audio.
 - **Offline web player.** An installable player page with no account

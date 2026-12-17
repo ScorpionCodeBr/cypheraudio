@@ -39,6 +39,12 @@ const STR = {
     prev: "Faixa anterior",
     next: "Próxima faixa",
     seek: "Posição na música",
+    sleep: "Temporizador", sleepOff: "Desligado",
+    sleepLabel: "Temporizador para dormir: pausa sozinho depois do tempo escolhido",
+    sleepSet: "Temporizador ligado: vou pausar em ",
+    sleepCancelled: "Temporizador desligado.",
+    sleepLeft: "pausa em ",
+    sleepDone: "Temporizador: pausei para você descansar.",
   },
   en: {
     eyebrow: "A free music shelf",
@@ -75,6 +81,12 @@ const STR = {
     prev: "Previous track",
     next: "Next track",
     seek: "Position in the track",
+    sleep: "Sleep timer", sleepOff: "Off",
+    sleepLabel: "Sleep timer: pauses by itself after the time you choose",
+    sleepSet: "Sleep timer on: I will pause in ",
+    sleepCancelled: "Sleep timer off.",
+    sleepLeft: "pauses in ",
+    sleepDone: "Sleep timer: I paused so you can rest.",
   },
 };
 
@@ -159,6 +171,11 @@ function applyLang() {
   $("prevBtn").setAttribute("aria-label", d.prev);
   $("nextBtn").setAttribute("aria-label", d.next);
   $("seek").setAttribute("aria-label", d.seek);
+  $("sleep").setAttribute("aria-label", d.sleepLabel);
+  Array.prototype.forEach.call($("sleep").options || [], (opt) => {
+    opt.textContent = opt.value === "0" ? d.sleepOff : opt.value + " min";
+  });
+  renderSleep();
   renderShelf();
   updateNow();
   setPlayingUI(!audio.paused && current >= 0);
@@ -327,6 +344,53 @@ function setPlayingUI(playing) {
       Number(c.getAttribute("data-index")) === current && playing));
 }
 
+/* Sleep timer: counts only while a track is playing, so pausing by
+   hand freezes the countdown and resuming continues it. It keeps
+   counting across the automatic next track; at zero it pauses.
+   Session-only, never persisted across a reload. */
+let sleepRemaining = null;
+let sleepLastTick = 0;
+let sleepTimerId = 0;
+function renderSleep() {
+  $("sleepLeft").textContent = sleepRemaining === null
+    ? "" : STR[lang].sleepLeft + fmt(Math.ceil(sleepRemaining));
+}
+function disarmSleep() {
+  sleepRemaining = null;
+  if (sleepTimerId) window.clearInterval(sleepTimerId);
+  sleepTimerId = 0;
+  $("sleep").value = "0";
+  renderSleep();
+}
+function sleepTick() {
+  const now = Date.now();
+  if (!audio.paused && sleepRemaining !== null) {
+    sleepRemaining -= (now - sleepLastTick) / 1000;
+  }
+  sleepLastTick = now;
+  if (sleepRemaining !== null && sleepRemaining <= 0) {
+    disarmSleep();
+    audio.pause();
+    $("sleepLeft").textContent = STR[lang].sleepDone;
+    $("sleepMsg").textContent = STR[lang].sleepDone;
+    return;
+  }
+  renderSleep();
+}
+function armSleep(minutes) {
+  if (!isFinite(minutes) || minutes <= 0) {
+    const wasArmed = sleepRemaining !== null;
+    disarmSleep();
+    if (wasArmed) $("sleepMsg").textContent = STR[lang].sleepCancelled;
+    return;
+  }
+  sleepRemaining = minutes * 60;
+  sleepLastTick = Date.now();
+  if (!sleepTimerId) sleepTimerId = window.setInterval(sleepTick, 500);
+  renderSleep();
+  $("sleepMsg").textContent = STR[lang].sleepSet + fmt(sleepRemaining) + ".";
+}
+
 /* Play inside this page: same <audio> element, no download, no new tab.
    The queue follows the author being browsed, so next/previous walk
    that author's tracks. */
@@ -371,6 +435,7 @@ $("playBtn").addEventListener("click", () => {
 $("prevBtn").addEventListener("click", () => stepQueue(-1));
 $("nextBtn").addEventListener("click", () => stepQueue(1));
 $("speed").addEventListener("change", (e) => { audio.playbackRate = Number(e.target.value); });
+$("sleep").addEventListener("change", (e) => armSleep(Number(e.target.value) || 0));
 $("seek").addEventListener("input", (e) => {
   if (isFinite(audio.duration) && audio.duration > 0) {
     audio.currentTime = (Number(e.target.value) / 1000) * audio.duration;

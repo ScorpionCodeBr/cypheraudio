@@ -89,6 +89,19 @@
         <option value="2">2×</option>
       </select>
     </label>
+    <label class="speed"><span data-i18n="sleep">Temporizador</span>
+      <select id="sleep" aria-label="Temporizador para dormir: pausa sozinho depois do tempo escolhido">
+        <option value="0" selected>Desligado</option>
+        <option value="5">5 min</option>
+        <option value="10">10 min</option>
+        <option value="15">15 min</option>
+        <option value="30">30 min</option>
+        <option value="45">45 min</option>
+        <option value="60">60 min</option>
+      </select>
+    </label>
+    <span id="sleepLeft" class="sleep-left"></span>
+    <span id="sleepMsg" class="visually-hidden" role="status" aria-live="polite"></span>
     <a id="downloadNow" class="btn-ghost" href="#" download hidden data-i18n="download">Baixar</a>
   </div>
   <audio id="audio" preload="metadata"></audio>

@@ -79,6 +79,8 @@ desenhado para essa realidade primeiro:
 - **Capítulos, retomada, velocidade, marcadores.** O núcleo do tocador
   acompanha capítulos e marcadores, lembra a sua posição e oferece
   controle de velocidade e marcadores, para ouvir caber na vida real.
+  Os dois tocadores também têm temporizador para dormir (5–60 minutos,
+  contando só enquanto toca), que pausa sozinho e guarda o seu lugar.
 - **Transcrição pesquisável.** Onde existe transcrição (WebVTT ou SRT),
   você pode pesquisar o texto e pular direto para aquele minuto do
   áudio.

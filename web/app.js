@@ -10,6 +10,12 @@ var STRINGS = {
     slogan: "conhecimento que ninguém pode calar",
     sister: "LIV guarda os livros; VOX fala — para você aprender ouvindo, mesmo sem internet.",
     nowPlaying: "Tocando agora", speed: "Velocidade", bookmark: "Marcar ponto",
+    sleep: "Temporizador", sleepOff: "Desligado", sleepMin: " min",
+    sleepLabel: "Temporizador para dormir: pausa sozinho depois do tempo escolhido",
+    sleepSet: "Temporizador ligado: vou pausar em ",
+    sleepCancelled: "Temporizador desligado.",
+    sleepLeft: "pausa em ",
+    sleepDone: "Temporizador: pausei para você descansar. Sua posição ficou guardada neste aparelho.",
     shortcuts: "Teclado: espaço toca/pausa · setas ← → voltam/avançam · setas ↑ ↓ mudam a velocidade.",
     openTitle: "Ouvir um arquivo seu",
     openText: "Escolha um áudio do aparelho. Ele fica no aparelho: nada é enviado, nenhuma conta é pedida, e funciona sem internet.",
@@ -46,6 +52,12 @@ var STRINGS = {
     slogan: "knowledge no one can silence",
     sister: "LIV keeps the books; VOX speaks them — so you can learn by listening, even offline.",
     nowPlaying: "Now playing", speed: "Speed", bookmark: "Bookmark",
+    sleep: "Sleep timer", sleepOff: "Off", sleepMin: " min",
+    sleepLabel: "Sleep timer: pauses by itself after the time you choose",
+    sleepSet: "Sleep timer on: I will pause in ",
+    sleepCancelled: "Sleep timer off.",
+    sleepLeft: "pauses in ",
+    sleepDone: "Sleep timer: I paused so you can rest. Your position is saved on this device.",
     shortcuts: "Keyboard: space plays/pauses · ← → arrows skip · ↑ ↓ arrows change speed.",
     openTitle: "Listen to your own file",
     openText: "Pick an audio file from this device. It stays on the device: nothing is sent, no account is asked, and it works without internet.",
@@ -123,7 +135,8 @@ var els = {};
 ["playBtn","seekBar","speedSelect","chapterList","transcriptList","transcriptSearch",
  "transcriptCount","audioFile","transcriptFile","demoBtn","bookmarkBtn","bookmarkList",
  "bookmarkEmpty","currentTime","totalTime","workTitle","chapterTitle","status",
- "langPt","langEn","prevChapterBtn","nextChapterBtn","backBtn","forwardBtn","audioEl"
+ "langPt","langEn","prevChapterBtn","nextChapterBtn","backBtn","forwardBtn","audioEl",
+ "sleepSelect","sleepLeft"
 ].forEach(function (id) { els[id] = $(id); });
 
 var state = {
@@ -132,7 +145,8 @@ var state = {
   demoPosition: 0, demoLastTick: 0, rafId: 0, seeking: false,
   audioCtx: null, osc: null, oscGain: null, oscFreq: 0,
   fileUrl: "", bookmarks: [], lastSave: 0,
-  loaded: false, resumePending: false, applyingResume: false
+  loaded: false, resumePending: false, applyingResume: false,
+  sleepRemaining: null, sleepLastTick: 0, sleepTimerId: 0
 };
 
 function t(key) { return STRINGS[state.lang][key] || key; }
@@ -325,6 +339,53 @@ function setSpeed(v) {
   saveResume(true);
 }
 function setStatus(msg) { els.status.textContent = msg || ""; }
+
+/* ---------- sleep timer ----------
+   Counts only while something is playing: pausing by hand freezes the
+   countdown instead of letting it expire into silence, and resuming
+   continues it. At zero the player pauses and the resume position is
+   saved by pause(), so tomorrow starts where tonight stopped. The
+   timer is session-only and never persisted across a reload. */
+function renderSleep() {
+  els.sleepLeft.textContent = state.sleepRemaining === null
+    ? "" : t("sleepLeft") + fmt(Math.ceil(state.sleepRemaining));
+}
+function disarmSleep() {
+  state.sleepRemaining = null;
+  if (state.sleepTimerId) window.clearInterval(state.sleepTimerId);
+  state.sleepTimerId = 0;
+  els.sleepSelect.value = "0";
+  renderSleep();
+}
+function sleepTick() {
+  var now = Date.now();
+  if (state.playing && state.sleepRemaining !== null) {
+    state.sleepRemaining -= (now - state.sleepLastTick) / 1000;
+  }
+  state.sleepLastTick = now;
+  if (state.sleepRemaining !== null && state.sleepRemaining <= 0) {
+    disarmSleep();
+    pause();
+    setStatus(t("sleepDone"));
+    return;
+  }
+  renderSleep();
+}
+function armSleep(minutes) {
+  if (!isFinite(minutes) || minutes <= 0) {
+    var wasArmed = state.sleepRemaining !== null;
+    disarmSleep();
+    if (wasArmed) setStatus(t("sleepCancelled"));
+    return;
+  }
+  state.sleepRemaining = minutes * 60;
+  state.sleepLastTick = Date.now();
+  if (!state.sleepTimerId) {
+    state.sleepTimerId = window.setInterval(sleepTick, 500);
+  }
+  renderSleep();
+  setStatus(t("sleepSet") + fmt(state.sleepRemaining) + ".");
+}
 
 /* ---------- rendering ---------- */
 function renderPlay() {
@@ -610,6 +671,11 @@ function applyLanguage(lang) {
   els.forwardBtn.setAttribute("aria-label", t("forward"));
   els.transcriptSearch.setAttribute("aria-label", t("searchLabel"));
   els.transcriptSearch.placeholder = t("searchPlaceholder");
+  els.sleepSelect.setAttribute("aria-label", t("sleepLabel"));
+  Array.prototype.forEach.call(els.sleepSelect.options || [], function (opt) {
+    opt.textContent = opt.value === "0" ? t("sleepOff") : opt.value + t("sleepMin");
+  });
+  renderSleep();
   els.audioFile.setAttribute("aria-label", t("audioLabel"));
   els.transcriptFile.setAttribute("aria-label", t("transcriptLabel"));
   if (state.mode === "demo") els.workTitle.textContent = t("demoTitle");
@@ -630,6 +696,9 @@ els.nextChapterBtn.addEventListener("click", function () {
 });
 els.speedSelect.addEventListener("change", function () {
   setSpeed(parseFloat(els.speedSelect.value) || 1);
+});
+els.sleepSelect.addEventListener("change", function () {
+  armSleep(parseFloat(els.sleepSelect.value) || 0);
 });
 els.seekBar.addEventListener("input", function () {
   state.seeking = true;

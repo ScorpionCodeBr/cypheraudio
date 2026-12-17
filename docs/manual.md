@@ -98,7 +98,9 @@ use "Choose audio" and pick one of those files; for the synchronized
 transcript, also pick the `.vtt` file with the same name. To hear a real audio file,
 use the player's file picker (audio plus an optional transcript). Try the controls:
 pause and resume, move between chapters, change the playback speed,
-and set a bookmark. Close the player, open it again, and check that it
+set a bookmark, and arm the sleep timer (it counts only while playing,
+pauses by itself at zero, and keeps your place). Close the player,
+open it again, and check that it
 remembers where you stopped — that resume position is yours, stored on
 your device, not on a server.
 
