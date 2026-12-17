@@ -86,6 +86,10 @@ const STR = {
     redePin: "Fixar (guardar e servir)", redeUnpin: "Desfixar",
     redeRemove: "Remover deste aparelho", redeBlockWork: "Bloquear obra",
     redeCurators: "Curadores", redeFollow: "Seguir", redeBlock: "Bloquear",
+    redeUnfollow: "Deixar de seguir", redeTrustBlocked: "bloqueado",
+    redeBlockedWorks: "Obras bloqueadas",
+    redeBlockedNote: "Bloquear não é para sempre: desfazer aqui devolve a obra ou o curador ao catálogo na próxima sincronização.",
+    redeResumeChapter: (i, n) => "capítulo " + i + " de " + n,
     redeUnblock: "Desbloquear", redeTrustOwn: "você", redeTrustFollowed: "seguido",
     redeTrustNew: "novo", redeWorksWord: (n) => n + (n === 1 ? " obra" : " obras"),
     redeAddTitle: "Colocar um áudio na minha prateleira",
@@ -189,6 +193,10 @@ const STR = {
     redePin: "Pin (keep and serve)", redeUnpin: "Unpin",
     redeRemove: "Remove from this device", redeBlockWork: "Block work",
     redeCurators: "Curators", redeFollow: "Follow", redeBlock: "Block",
+    redeUnfollow: "Unfollow", redeTrustBlocked: "blocked",
+    redeBlockedWorks: "Blocked works",
+    redeBlockedNote: "Blocking is not forever: undoing it here returns the work or curator to the catalog at the next sync.",
+    redeResumeChapter: (i, n) => "chapter " + i + " of " + n,
     redeUnblock: "Unblock", redeTrustOwn: "you", redeTrustFollowed: "followed",
     redeTrustNew: "new", redeWorksWord: (n) => n + (n === 1 ? " work" : " works"),
     redeAddTitle: "Put audio on my shelf",
@@ -222,7 +230,13 @@ const CATEGORIES = [
     match: (t) => BRAZILIAN.has(t.composer) },
 ];
 
-let lang = "pt";
+let lang = "pt"; /* Portuguese first; only the person's own tap changes it */
+try { if (localStorage.getItem("vox:site-lang") === "en") lang = "en"; } catch (e) {}
+function setLang(next) {
+  lang = next;
+  try { localStorage.setItem("vox:site-lang", next); } catch (e) {}
+  applyLang();
+}
 let tracks = [];
 let current = -1;
 let queue = []; /* global track indexes, in the order next/prev walks */
@@ -308,7 +322,7 @@ function applyLang() {
   renderShelf();
   renderNetwork();
   updateNow();
-  setPlayingUI(!audio.paused && current >= 0);
+  setPlayingUI(!audio.paused && (current >= 0 || !!netPlay));
 }
 
 /* Accent-insensitive matching so "nazare" finds "Nazareth" and
@@ -504,6 +518,16 @@ function goHome() {
 
 function updateNow() {
   const d = STR[lang];
+  if (netPlay) {
+    $("nowTitle").textContent = netPlay.title;
+    $("nowSub").textContent = netPlay.author
+      + (netPlay.chapters > 1
+          ? " · " + d.redeChapter(netPlay.chapter + 1, netPlay.chapters) : "");
+    $("playerInitials").textContent = initials(netPlay.author);
+    $("downloadNow").hidden = true;
+    updateMediaMetadata();
+    return;
+  }
   if (current < 0 || !tracks[current]) {
     $("nowTitle").textContent = d.choose;
     $("nowSub").textContent = "";
@@ -533,12 +557,16 @@ function mediaSession() {
 }
 function updateMediaMetadata() {
   const ms = mediaSession();
-  if (!ms || current < 0 || !tracks[current]) return;
-  const t = tracks[current];
+  if (!ms) return;
+  const t = netPlay ? null : tracks[current];
+  if (!netPlay && !t) return;
   try {
     ms.metadata = new MediaMetadata({
-      title: title(t),
-      artist: t.composer + (performer(t) ? " · " + performer(t) : ""),
+      title: netPlay ? netPlay.title : title(t),
+      artist: netPlay
+        ? netPlay.author + (netPlay.chapters > 1
+            ? " · " + STR[lang].redeChapter(netPlay.chapter + 1, netPlay.chapters) : "")
+        : t.composer + (performer(t) ? " · " + performer(t) : ""),
       album: "CypherAudio VOX",
       artwork: [{ src: "icon.svg", sizes: "any", type: "image/svg+xml" }],
     });
@@ -567,8 +595,8 @@ function initMediaSession() {
     try { ms.setActionHandler(action, handler); } catch (e) {}
   };
   on("play", () => {
-    if (current < 0) { if (tracks.length) playTrack(queue[0] != null ? queue[0] : 0); }
-    else audio.play().catch(showAudioError);
+    if (netPlay || current >= 0) audio.play().catch(showAudioError);
+    else if (tracks.length) playTrack(queue[0] != null ? queue[0] : 0);
   });
   on("pause", () => audio.pause());
   on("stop", () => { audio.pause(); audio.currentTime = 0; });
@@ -641,9 +669,26 @@ function loadResume() {
     const e = data[key];
     if (!key || key.length > 200 || !e || typeof e !== "object") return;
     const pos = Number(e.pos), dur = Number(e.dur) || 0, at = Number(e.at);
-    if (!isFinite(pos) || pos < RESUME_MIN_SECONDS || pos > 86400) return;
+    if (!isFinite(pos) || pos < 0 || pos > 86400) return;
     if (!isFinite(dur) || dur < 0 || dur > 86400) return;
     if (!isFinite(at) || at < 0) return;
+    if (key.startsWith("net:")) {
+      /* A network work: chapter + position inside it, plus the
+         title/author so "Continue listening" can name it before
+         the local network status answers. All local-only. */
+      const chapter = Math.floor(Number(e.chapter));
+      const chapters = Math.floor(Number(e.chapters));
+      if (!/^[0-9a-f]{64}$/.test(key.slice(4))) return;
+      if (!isFinite(chapter) || chapter < 0 || chapter > 9999) return;
+      if (!isFinite(chapters) || chapters < 1 || chapters > 10000) return;
+      if (chapter >= chapters) return;
+      if (pos < RESUME_MIN_SECONDS && chapter === 0) return;
+      clean[key] = { pos, dur, at, chapter, chapters,
+        title: String(e.title || "").slice(0, 300),
+        author: String(e.author || "").slice(0, 300) };
+      return;
+    }
+    if (pos < RESUME_MIN_SECONDS) return;
     clean[key] = { pos, dur, at };
   });
   return clean;
@@ -664,12 +709,39 @@ function forgetResume(key) {
   const map = loadResume();
   if (key in map) { delete map[key]; storeResume(map); }
 }
-/* Save the shelf track now loaded, applying the trivial-start and
-   finished rules. Network works are not shelf tracks and are not
-   recorded here. A pending resume seek suppresses saving, so the
-   0:00 a fresh <audio> reports can never erase the saved place. */
+function netResumeKey(workId) { return "net:" + workId; }
+function saveNetPlace(chapter, pos, dur) {
+  if (!netPlay) return;
+  const key = netResumeKey(netPlay.work_id);
+  if (chapter === 0 && pos < RESUME_MIN_SECONDS) { forgetResume(key); return; }
+  const map = loadResume();
+  map[key] = { pos, dur: dur || 0, at: Date.now(), chapter,
+    chapters: netPlay.chapters, title: netPlay.title, author: netPlay.author };
+  storeResume(map);
+  lastResumeSave = Date.now();
+}
+/* Save whatever is loaded -- shelf track or network work -- applying
+   the trivial-start and finished rules. A network work saves its
+   chapter too: pausing at the end of a middle chapter resumes at
+   the next chapter, never nowhere, and only finishing the last
+   chapter clears the place. A pending resume seek suppresses
+   saving, so the 0:00 a fresh <audio> reports can never erase it. */
 function recordPosition() {
-  if (netPlay || current < 0 || !tracks[current] || pendingStart !== null) return;
+  if (pendingStart !== null) return;
+  if (netPlay) {
+    const pos = audio.currentTime;
+    if (!isFinite(pos)) return;
+    const dur = isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 0;
+    if (dur > 0 && pos >= dur - RESUME_END_SECONDS) {
+      if (netPlay.chapter + 1 < netPlay.chapters) {
+        saveNetPlace(netPlay.chapter + 1, 0, 0);
+      } else forgetResume(netResumeKey(netPlay.work_id));
+      return;
+    }
+    saveNetPlace(netPlay.chapter, pos, dur);
+    return;
+  }
+  if (current < 0 || !tracks[current]) return;
   const t = tracks[current];
   const key = trackKey(t);
   const pos = audio.currentTime;
@@ -723,12 +795,42 @@ function renderContinue() {
     .map((t, i) => ({ t, i, entry: map[trackKey(t)] }))
     .filter((r) => r.entry
       && !(r.i === current && !audio.paused && !netPlay))
-    .sort((a, b) => b.entry.at - a.entry.at)
-    .slice(0, RESUME_SHOWN);
+    .map((r) => ({
+      entry: r.entry, key: trackKey(r.t), name: title(r.t),
+      who: r.t.composer, dur: r.t.duration_seconds || r.entry.dur || 0,
+      extra: "", open: () => playTrack(r.i),
+    }));
+  /* Network works, installed app only. Once the local status has
+     answered, a work it no longer lists (blocked, removed) drops
+     out instead of offering a tap that cannot play; before it
+     answers, the saved title/author carry the row. */
+  if (NET_LOCAL) {
+    Object.keys(map).filter((k) => k.startsWith("net:")).forEach((key) => {
+      const entry = map[key];
+      const workId = key.slice(4);
+      if (netPlay && netPlay.work_id === workId && !audio.paused) return;
+      const work = netStatus ? netWorkById(workId) : null;
+      if (netStatus && !work) return;
+      const chapters = (work && work.chapter_count) || entry.chapters;
+      rows.push({
+        entry, key,
+        name: (work && work.title) || entry.title || d.redeTitle,
+        who: (work && work.author) || entry.author || "",
+        dur: entry.dur || 0,
+        extra: chapters > 1
+          ? " · " + d.redeResumeChapter(Math.min(entry.chapter, chapters - 1) + 1, chapters)
+          : "",
+        open: () => (work ? listenNetWork(workId)
+                           : resumeNetEntry(workId, entry)),
+      });
+    });
+  }
+  rows.sort((a, b) => b.entry.at - a.entry.at);
+  const shown = rows.slice(0, RESUME_SHOWN);
   list.innerHTML = "";
-  wrap.hidden = !rows.length;
-  rows.forEach(({ t, i, entry }) => {
-    const dur = t.duration_seconds || entry.dur || 0;
+  wrap.hidden = !shown.length;
+  shown.forEach((r) => {
+    const { entry, dur } = r;
     const left = dur > entry.pos ? fmt(dur - entry.pos) : "";
     const pct = dur > 0
       ? Math.min(100, Math.max(0, Math.round((entry.pos / dur) * 100))) : 0;
@@ -737,26 +839,26 @@ function renderContinue() {
     const main = document.createElement("button");
     main.type = "button";
     main.className = "continue-main";
-    main.setAttribute("data-continue", String(i));
+    main.setAttribute("data-continue", r.key);
     main.setAttribute("aria-label",
-      d.continueResume + ": " + title(t) + " — " + d.continueAt(fmt(entry.pos), left));
+      d.continueResume + ": " + r.name + " — " + d.continueAt(fmt(entry.pos), left) + r.extra);
     main.innerHTML =
-      '<span class="cover" aria-hidden="true">' + esc(initials(t.composer)) + "</span>"
-      + '<span class="continue-text"><span class="continue-track">' + esc(title(t)) + "</span>"
-      + '<span class="continue-meta">' + esc(t.composer) + " · "
-      + esc(d.continueAt(fmt(entry.pos), left)) + "</span>"
+      '<span class="cover" aria-hidden="true">' + esc(initials(r.who)) + "</span>"
+      + '<span class="continue-text"><span class="continue-track">' + esc(r.name) + "</span>"
+      + '<span class="continue-meta">' + esc(r.who) + " · "
+      + esc(d.continueAt(fmt(entry.pos), left) + r.extra) + "</span>"
       + '<span class="continue-bar" aria-hidden="true"><span style="width:' + pct + '%"></span></span></span>'
       + '<span class="continue-go"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>'
       + esc(d.continueResume) + "</span>";
-    main.addEventListener("click", () => playTrack(i));
+    main.addEventListener("click", r.open);
     const remove = document.createElement("button");
     remove.type = "button";
     remove.className = "continue-remove";
-    remove.setAttribute("data-continue-remove", trackKey(t));
-    remove.setAttribute("aria-label", d.continueRemove + ": " + title(t));
+    remove.setAttribute("data-continue-remove", r.key);
+    remove.setAttribute("aria-label", d.continueRemove + ": " + r.name);
     remove.textContent = d.continueRemove;
     remove.addEventListener("click", () => {
-      forgetResume(trackKey(t));
+      forgetResume(r.key);
       renderContinue();
     });
     row.appendChild(main);
@@ -818,7 +920,7 @@ function armSleep(minutes) {
 function playTrack(i, startAt) {
   const t = tracks[i];
   if (!t) return;
-  if (i !== current) recordPosition(); /* keep the outgoing track's place */
+  if (netPlay || i !== current) recordPosition(); /* keep the outgoing place */
   netPlay = null;
   if (view.type === "author" && t.composer === view.composer) {
     queue = tracks.map((x, j) => (x.composer === view.composer ? j : -1)).filter((j) => j >= 0);
@@ -844,6 +946,21 @@ function playTrack(i, startAt) {
 }
 
 function stepQueue(delta) {
+  if (netPlay) {
+    /* Previous/next walk this work's chapters -- never dump the
+       listener into the music shelf. Previous first restarts the
+       chapter being heard, as every player people know does. */
+    if (delta < 0 && audio.currentTime > 3) {
+      audio.currentTime = 0;
+      saveNetPlace(netPlay.chapter, 0, 0);
+      return;
+    }
+    const target = netPlay.chapter + delta;
+    if (target < 0 || target >= netPlay.chapters) return;
+    playNetChapter(target, 0);
+    saveNetPlace(target, 0, 0);
+    return;
+  }
   if (!tracks.length) return;
   if (!queue.length) queue = tracks.map((_, j) => j);
   const pos = queue.indexOf(current);
@@ -854,7 +971,7 @@ function stepQueue(delta) {
 }
 
 $("playBtn").addEventListener("click", () => {
-  if (current < 0) { if (tracks.length) playTrack(queue[0] != null ? queue[0] : 0); return; }
+  if (!netPlay && current < 0) { if (tracks.length) playTrack(queue[0] != null ? queue[0] : 0); return; }
   if (audio.paused) audio.play().catch(showAudioError);
   else audio.pause();
 });
@@ -909,11 +1026,18 @@ audio.addEventListener("ended", () => {
     forgetResume(trackKey(tracks[current])); /* finished: never resume at the credits */
     renderContinue();
   }
-  if (netPlay && netPlay.chapter + 1 < netPlay.chapters) {
-    playNetChapter(netPlay.chapter + 1);
+  if (netPlay) {
+    if (netPlay.chapter + 1 < netPlay.chapters) {
+      playNetChapter(netPlay.chapter + 1, 0);
+      saveNetPlace(netPlay.chapter, 0, 0);
+      return;
+    }
+    forgetResume(netResumeKey(netPlay.work_id)); /* work finished */
+    netPlay = null;
+    renderContinue();
+    setPlayingUI(false);
     return;
   }
-  netPlay = null;
   const pos = queue.indexOf(current);
   if (pos >= 0 && pos < queue.length - 1) playTrack(queue[pos + 1]);
   else setPlayingUI(false);
@@ -946,8 +1070,8 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "ArrowRight") audio.currentTime = Math.min(audio.duration || 0, audio.currentTime + 15);
   if (e.key === "ArrowLeft") audio.currentTime = Math.max(0, audio.currentTime - 15);
 });
-$("langPt").addEventListener("click", () => { lang = "pt"; applyLang(); });
-$("langEn").addEventListener("click", () => { lang = "en"; applyLang(); });
+$("langPt").addEventListener("click", () => setLang("pt"));
+$("langEn").addEventListener("click", () => setLang("en"));
 
 initMediaSession();
 
@@ -993,6 +1117,7 @@ function netRefresh() {
       netStatus = data;
       $("rede").hidden = false;
       renderNetwork();
+      renderContinue(); /* network rows gain fresh titles, or drop */
     })
     .catch(() => {
       /* Local player without the network API (old or incomplete
@@ -1070,20 +1195,46 @@ function renderNetwork() {
 
   const cur = $("redeCuradores");
   const curators = (st.curators || []).filter((c) => c.trust !== "own");
-  cur.innerHTML = curators.length
-    ? '<div class="category-head"><h3>' + esc(d.redeCurators) + "</h3></div>"
-      + '<ul class="curator-list">' + curators.map((c) =>
-          '<li class="curator-row"><span class="curator-who"><strong>' + esc(c.name) + "</strong> · "
-          + esc(d.redeWorksWord(c.works)) + " · "
-          + esc(c.trust === "followed" ? d.redeTrustFollowed : d.redeTrustNew)
-          + '</span><span class="curator-actions"><button type="button" class="btn-dl" data-curator="'
-          + esc(c.public_key) + '" data-acao="'
-          + (c.trust === "followed" ? "desbloquear" : "seguir") + '">'
-          + esc(c.trust === "followed" ? d.redeUnblock : d.redeFollow)
-          + '</button> <button type="button" class="btn-dl" data-curator="'
-          + esc(c.public_key) + '" data-acao="bloquear">'
-          + esc(d.redeBlock) + "</button></span></li>").join("") + "</ul>"
-    : "";
+  const trustWord = (c) => c.trust === "followed" ? d.redeTrustFollowed
+    : c.trust === "blocked" ? d.redeTrustBlocked : d.redeTrustNew;
+  const curatorButtons = (c) => {
+    if (c.trust === "blocked") {
+      return '<button type="button" class="btn-dl" data-curator="'
+        + esc(c.public_key) + '" data-acao="desbloquear">'
+        + esc(d.redeUnblock) + "</button>";
+    }
+    /* A followed curator gets "unfollow", named as what it does --
+       the old button said "unblock" for someone never blocked. */
+    return '<button type="button" class="btn-dl" data-curator="'
+      + esc(c.public_key) + '" data-acao="'
+      + (c.trust === "followed" ? "desbloquear" : "seguir") + '">'
+      + esc(c.trust === "followed" ? d.redeUnfollow : d.redeFollow)
+      + '</button> <button type="button" class="btn-dl" data-curator="'
+      + esc(c.public_key) + '" data-acao="bloquear">'
+      + esc(d.redeBlock) + "</button>";
+  };
+  const blockedWorks = st.blocked_works || [];
+  cur.innerHTML =
+    (curators.length
+      ? '<div class="category-head"><h3>' + esc(d.redeCurators) + "</h3></div>"
+        + '<ul class="curator-list">' + curators.map((c) =>
+            '<li class="curator-row"><span class="curator-who"><strong>' + esc(c.name) + "</strong> · "
+            + esc(d.redeWorksWord(c.works)) + " · " + esc(trustWord(c))
+            + '</span><span class="curator-actions">' + curatorButtons(c)
+            + "</span></li>").join("") + "</ul>"
+      : "")
+    + (blockedWorks.length
+      ? '<div class="category-head"><h3>' + esc(d.redeBlockedWorks) + "</h3></div>"
+        + '<p class="category-note">' + esc(d.redeBlockedNote) + "</p>"
+        + '<ul class="curator-list">' + blockedWorks.map((w) =>
+            '<li class="curator-row"><span class="curator-who"><strong>'
+            + esc(w.title) + "</strong>"
+            + (w.author ? " · " + esc(w.author) : "")
+            + '</span><span class="curator-actions">'
+            + '<button type="button" class="btn-dl" data-net-unblock="'
+            + esc(w.work_id) + '">' + esc(d.redeUnblock)
+            + "</button></span></li>").join("") + "</ul>"
+      : "");
   wireNetworkButtons();
 }
 function netWorkCard(w, d) {
@@ -1129,7 +1280,7 @@ function netWorkCard(w, d) {
 function netWorkById(id) {
   return (netStatus.works || []).find((w) => w.work_id === id);
 }
-function playNetChapter(chapter) {
+function playNetChapter(chapter, startAt) {
   if (!netPlay) return;
   netPlay.chapter = chapter;
   const d = STR[lang];
@@ -1140,18 +1291,42 @@ function playNetChapter(chapter) {
   $("playerInitials").textContent = initials(netPlay.author);
   $("downloadNow").hidden = true;
   current = -1;
+  pendingStart = null;
   audio.src = "/api/rede/audio/" + netPlay.work_id + "/" + chapter;
   audio.playbackRate = Number($("speed").value);
+  updateMediaMetadata();
+  if (typeof startAt === "number" && isFinite(startAt) && startAt > 0) {
+    seekWhenReady(startAt);
+  }
   audio.play().catch(showAudioError);
+}
+/* The saved place of a network work, clamped to the work as it is
+   now (a re-added edition may have fewer chapters). */
+function netSavedPlace(workId, chapters) {
+  const entry = loadResume()[netResumeKey(workId)];
+  if (!entry) return { chapter: 0, pos: 0 };
+  return { chapter: Math.min(entry.chapter, Math.max(0, chapters - 1)),
+           pos: entry.pos };
+}
+/* Continue row tapped before the local status answered: the audio
+   of a downloaded work is served locally either way, and a missing
+   file fails visibly through the normal audio error. */
+function resumeNetEntry(workId, entry) {
+  recordPosition();
+  netPlay = { work_id: workId, title: entry.title, author: entry.author,
+              chapters: entry.chapters, chapter: entry.chapter };
+  playNetChapter(entry.chapter, entry.pos);
 }
 function listenNetWork(workId) {
   const work = netWorkById(workId);
   if (!work) return;
   const start = () => {
     recordPosition(); /* keep the shelf place before leaving it */
+    const chapters = work.chapter_count || 1;
+    const place = netSavedPlace(workId, chapters);
     netPlay = { work_id: workId, title: work.title, author: work.author,
-                chapters: work.chapter_count || 1, chapter: 0 };
-    playNetChapter(0);
+                chapters, chapter: place.chapter };
+    playNetChapter(place.chapter, place.pos);
   };
   if (work.local) { start(); return; }
   netApi("/api/rede/baixar", { work_id: workId })
@@ -1186,11 +1361,18 @@ function wireNetworkButtons() {
     b.addEventListener("click", () =>
       netApi("/api/rede/remover",
              { work_id: b.getAttribute("data-net-remove") })
+        .then((r) => { forgetResume(netResumeKey(b.getAttribute("data-net-remove"))); return r; })
         .then(netRefresh).catch((e) => netMsg(e.message))));
   document.querySelectorAll("[data-net-block]").forEach((b) =>
     b.addEventListener("click", () =>
       netApi("/api/rede/bloquear-obra",
              { work_id: b.getAttribute("data-net-block") })
+        .then((r) => { forgetResume(netResumeKey(b.getAttribute("data-net-block"))); return r; })
+        .then(netRefresh).catch((e) => netMsg(e.message))));
+  document.querySelectorAll("[data-net-unblock]").forEach((b) =>
+    b.addEventListener("click", () =>
+      netApi("/api/rede/desbloquear-obra",
+             { work_id: b.getAttribute("data-net-unblock") })
         .then(netRefresh).catch((e) => netMsg(e.message))));
   document.querySelectorAll("[data-curator]").forEach((b) =>
     b.addEventListener("click", () =>
