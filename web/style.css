@@ -29,6 +29,9 @@ body{
   background:var(--primary);color:var(--on-primary);text-decoration:none;
 }
 .skip-link:focus{top:12px}
+/* The hidden attribute must always win: a chapterless file shows
+   no chapters section and no dead chapter buttons. */
+[hidden]{display:none!important}
 main{max-width:760px;margin:0 auto;padding:0 16px 8px}
 .hero{max-width:760px;margin:0 auto;padding:30px 16px 8px;text-align:left}
 .hero-top{display:flex;align-items:center;justify-content:space-between;gap:16px}

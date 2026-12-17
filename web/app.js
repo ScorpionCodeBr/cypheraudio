@@ -142,7 +142,7 @@ var els = {};
  "transcriptCount","audioFile","transcriptFile","demoBtn","bookmarkBtn","bookmarkList",
  "bookmarkEmpty","currentTime","totalTime","workTitle","chapterTitle","status",
  "langPt","langEn","prevChapterBtn","nextChapterBtn","backBtn","forwardBtn","audioEl",
- "sleepSelect","sleepLeft"
+ "sleepSelect","sleepLeft","chaptersCard"
 ].forEach(function (id) { els[id] = $(id); });
 
 var state = {
@@ -365,7 +365,7 @@ function updateMediaMetadata() {
   if (!ms) return;
   var idx = chapterAt(getPosition()), ch = state.chapters[idx];
   state.mediaChapter = idx;
-  var album = ch
+  var album = (ch && hasChapters())
     ? t("chapterWord") + " " + (idx + 1) + t("chapterOf") +
       state.chapters.length + " — " + chapterTitle(ch)
     : "CypherAudio VOX";
@@ -500,10 +500,10 @@ function renderProgress() {
     els.seekBar.value = String(Math.round((pos / total) * 1000));
   }
   var idx = chapterAt(pos), ch = state.chapters[idx];
-  if (ch) {
-    els.chapterTitle.textContent = t("chapterWord") + " " + (idx + 1) +
-      t("chapterOf") + state.chapters.length + " — " + chapterTitle(ch);
-  }
+  els.chapterTitle.textContent = (ch && hasChapters())
+    ? t("chapterWord") + " " + (idx + 1) +
+      t("chapterOf") + state.chapters.length + " — " + chapterTitle(ch)
+    : "";
   var items = els.chapterList.children;
   for (var i = 0; i < items.length; i++) {
     var btn = items[i].firstChild;
@@ -517,12 +517,24 @@ function renderProgress() {
   if (idx !== state.mediaChapter) updateMediaMetadata();
   updateMediaPosition(false);
 }
+/* Chapters only when the work has them. The demo really has four;
+   the person's own file carries no chapter metadata here, so it
+   used to meet a "Capítulos" section with one fake row, "Capítulo
+   1 de 1 — Arquivo inteiro", and a next-chapter button that did
+   nothing at all. A whole file is a whole file: no section, no
+   dead buttons, no invented chapter on the lock screen either. */
+function hasChapters() { return state.chapters.length > 1; }
 function chapterTitle(ch) {
   if (state.mode === "demo") return ch[state.lang] || ch.pt;
   return t("fileChapter");
 }
 function renderChapters() {
   els.chapterList.innerHTML = "";
+  var show = hasChapters();
+  if (els.chaptersCard) els.chaptersCard.hidden = !show;
+  els.prevChapterBtn.hidden = !show;
+  els.nextChapterBtn.hidden = !show;
+  if (!show) { renderProgress(); return; }
   var starts = chapterStarts();
   state.chapters.forEach(function (ch, i) {
     var li = document.createElement("li");
