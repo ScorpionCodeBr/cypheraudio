@@ -310,6 +310,35 @@ button.btn-ghost:disabled:hover{border-color:var(--player-line);color:var(--play
 .curator-who strong{color:var(--ink)}
 .curator-actions{display:flex;gap:8px;flex-wrap:wrap}
 .curator-actions .btn-dl{min-height:44px;padding:8px 16px}
+/* A card or row answers beside its own buttons: a quiet line for
+   what worked, the error palette for what was refused. Full row
+   width in a curator row, so it never squeezes the buttons. */
+.rede-card-msg{margin:12px 0 0;padding:10px 13px;border-radius:12px;
+  background:var(--ok-bg);color:var(--ink);font-weight:600;font-size:.95rem;
+  overflow-wrap:anywhere}
+.rede-card-msg.is-error,.rede-notice.is-error{background:var(--error-bg);
+  border:1px solid var(--error-line);color:var(--error-ink)}
+.curator-row .rede-card-msg{flex:1 1 100%;margin:2px 0 0}
+.rede-notice{display:flex;flex-wrap:wrap;gap:10px;align-items:center;
+  justify-content:space-between;margin:14px 0 0;padding:12px 16px;
+  border-radius:14px;background:var(--ok-bg);color:var(--ink);
+  font-weight:600;overflow-wrap:anywhere}
+.rede-notice span{min-width:0}
+.rede-notice .btn-dl{min-height:44px;padding:8px 16px;flex:0 0 auto}
+/* Add-audio progress: the real sent percentage, then indeterminate
+   while the app checks and stores. Brass on the soft ground. */
+.rede-progress{margin:14px 0 0;display:grid;gap:8px;color:var(--ink);
+  font-weight:600;font-size:.95rem;overflow-wrap:anywhere}
+.rede-progress progress{width:100%;height:10px;appearance:none;
+  -webkit-appearance:none;border:0;border-radius:999px;
+  background:var(--bg-soft);overflow:hidden}
+.rede-progress progress::-webkit-progress-bar{background:var(--bg-soft);
+  border-radius:999px}
+.rede-progress progress::-webkit-progress-value{background:var(--gold-soft);
+  border-radius:999px}
+.rede-progress progress::-moz-progress-bar{background:var(--gold-soft);
+  border-radius:999px}
+.rede-grid .btn-play:disabled{opacity:.55;cursor:wait}
 @media (max-width:560px){
   .rede-grid{grid-template-columns:1fr}
   .rede-actions .btn-play{flex:1 1 100%}
