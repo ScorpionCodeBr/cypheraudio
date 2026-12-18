@@ -798,6 +798,31 @@ existe rede viva de voluntários, e os limites de NAT estão
 declarados. Instalador sem assinatura, SmartScreen explicado no
 site; o Windows não foi rodado aqui.
 
+A versão 1.6.28 impede que um download esperado sequestre o
+tocador. Tocar em Ouvir numa obra remota entregava o tocador ao
+capítulo que chegasse minutos depois, cortando outra música,
+desfazendo uma pausa de propósito e deixando o último de vários
+downloads vencer. Agora o capítulo só começa sozinho se nada foi
+tocado, pausado, carregado de um link ou pedido desde o toque, e
+nada está soando; senão o card avisa que chegou e foi verificado,
+sem interromper você, e um toque em Ouvir ouve — em português e
+inglês, reformulado ao trocar o idioma. Um navegador que recusa
+esse play tardio não chama mais áudio verificado por hash de
+inválido: a obra fica carregada e pausada e o tocador diz que um
+toque começa, e avançar para um capítulo ainda a caminho diz isso,
+não a linha velha do toque. E a prateleira, que sabe o codec Ogg de
+cada faixa antes do toque (Vorbis ou Opus), pergunta ao navegador
+antes: só um não claro recusa, "talvez" é tentado, o navegador é
+nomeado como o limite com o botão de baixar à mão, links
+compartilhados e tela de bloqueio incluídos, sem posição fantasma
+guardada. Limite, declarado: obras da rede, suas e de pacotes não
+trazem formato no status local, então nada é adivinhado ali e os
+erros de mídia delas mantêm as palavras por origem. Nenhum áudio
+novo; a rede opt-in segue desligada por padrão, ainda não existe
+rede viva de voluntários, e os limites de NAT estão declarados.
+Instalador sem assinatura, SmartScreen explicado no site; o
+Windows não foi executado aqui.
+
 ## Versão 1.1.0: rede com opt-in
 
 O instalador agora carrega a malha com opt-in

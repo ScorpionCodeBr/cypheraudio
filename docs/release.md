@@ -738,6 +738,30 @@ volunteer network, and NAT limits are declared. Unsigned
 installer, SmartScreen explained on the site; Windows was not run
 here.
 
+Version 1.6.28 keeps a waited-on download from hijacking the
+player. Tapping Listen on a remote work used to hand the player to
+whatever chapter landed minutes later, cutting off other music,
+undoing a deliberate pause, and letting the last of several
+downloads win. Now the chapter starts by itself only if nothing
+was played, paused, loaded from a link or asked for since the tap,
+and nothing is sounding; otherwise its card says it arrived and was
+verified, without interrupting you, and one tap on Listen hears it
+-- in Portuguese and English, reworded when the language switches.
+A browser refusing that late play() (NotAllowedError) no longer
+calls hash-verified audio invalid: the work stays loaded and paused
+and the player says one tap starts it, and stepping to a chapter
+still travelling says that, not the stale tap line. And the shelf,
+which knows each track's Ogg codec before the tap (Vorbis or Opus),
+asks the browser first: only a plain no refuses, "maybe" is tried,
+the browser is named as the limit with the download button at hand,
+shared links and the lock screen included, and no ghost place is
+saved. Limit, declared: network, own and bundle works carry no
+format in the local status, so nothing is guessed there and their
+media errors keep the source-aware words. No new audio; the opt-in
+network stays off by default, there is still no live volunteer
+network, and NAT limits are declared. Unsigned installer,
+SmartScreen explained on the site; Windows was not run here.
+
 ## Version 1.1.0: opt-in network
 
 The installer now carries the opt-in mesh (`cypheraudio/network.py`
