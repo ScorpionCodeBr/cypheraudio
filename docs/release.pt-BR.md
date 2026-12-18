@@ -1352,6 +1352,46 @@ NAT estão declarados. Instalador sem assinatura, com o SmartScreen
 explicado em português simples no site; o Windows não foi rodado
 aqui, e o reteste do autor no Windows 11 é a prova final.
 
+A versão 1.6.45 põe o tocador a um atalho de distância, dá um card
+a todo pedido de download e para de cobrar duas vezes do celular
+barato. O ciclo 52 mediu 117 Tabs do card tocando até o Pausar num
+Chromium real, e a mesma estrada de volta: Alt+P agora alterna
+entre onde a pessoa está e o Tocar/Pausar — campos de texto,
+AltGr, tecla segurada e letras soltas intactos, card redesenhado
+pela atualização encontrado de novo, nunca o corpo da página —, um
+segundo link de salto ensina o atalho sem sujar o endereço, o
+tocador ganha um título escondido e o link antigo da prateleira
+para de derrubar o foco. Pedido de download cuja obra saiu dos
+catálogos conhecidos (edição nova sem ela, catálogo despejado,
+curador bloqueado depois, pedido antigo) não tinha card: sem
+pausar, sem cancelar, mas contando no teto e tentando de novo. O
+aplicativo agora guarda um retrato limitado e saneado da fonte,
+tirado no toque — manifesto provado primeiro, depois a entrada do
+catálogo, nunca inventado, nunca aceito do cliente, nunca saindo
+deste aparelho — e o estado carrega os pedidos esperando com um
+motivo fechado, uma passagem de catálogo só pelos ids que faltam,
+para a tela mostrá-los com as portas reais de pausar, continuar e
+cancelar nos dois idiomas; aplicativo antigo volta à tela de
+antes. Clientes ocultos num celular barato mediram a primeira
+visita nos bytes publicados: a instalação do trabalhador offline
+forçava recarregar a casca inteira que a página acabara de baixar
+(~272 KiB gzip onde ~130 bastavam), lista da prateleira que
+falhava exigia recarregar a página inteira, e a lista não tinha
+limite declarado. A instalação agora reusa o cache HTTP do
+navegador (a rede primeiro continua substituindo tudo na próxima
+visita com internet; mesmo nome de cache, sem conta de despejo), o
+erro carrega uma porta "Tentar de novo" que busca só a lista, e a
+lista é limitada antes de ser acreditada. Limites honestos: ainda
+não existe rede viva de voluntários, então os pares são sintéticos
+ou de loopback, rotulados; a música da prateleira em si continua
+pesada para conexão fraca (uma versão leve está desenhada, não
+publicada); o Alt+P ser livre em todo navegador é expectativa
+fundamentada, não medição. Sem áudio novo; a rede opt-in continua
+desligada por padrão, e os limites de NAT estão declarados.
+Instalador sem assinatura, com o SmartScreen explicado em
+português simples no site; o Windows não foi rodado aqui, e o
+reteste do autor no Windows 11 é a prova final.
+
 ## Versão 1.1.0: rede com opt-in
 
 O instalador agora carrega a malha com opt-in

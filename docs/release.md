@@ -1263,6 +1263,43 @@ Unsigned installer, SmartScreen explained on the site; Windows was
 not run here, and the author's Windows 11 retest is the final
 proof.
 
+Version 1.6.45 puts the player one shortcut away, gives every
+download ask a card, and stops billing the cheap phone twice.
+Cycle 52 measured 117 Tabs from the playing card to Pause in real
+Chromium, and the same road back: Alt+P now alternates between
+where the person is and Play/Pause -- text fields, AltGr, a held
+key and bare letters untouched, a poll-redrawn card found again,
+never the page body -- a second skip link teaches it without
+dirtying the address, the player gains a hidden heading, and the
+old shelf link stops dropping focus. A download ask whose work
+left the known catalogs (a newer edition without it, an evicted
+catalog, a curator blocked afterwards, a legacy ask) had no card:
+no pause, no cancel, yet it counted against the cap and kept
+retrying. The backend now keeps a bounded, sanitized portrait of
+the source taken at the tap -- proven manifest first, then the
+catalog entry, never invented, never accepted from the client,
+never leaving this device -- and status carries the waiting asks
+with a closed reason, one catalog pass for missing ids only, so
+the app shows them with the real pause, continue and cancel doors
+in both languages; an old backend degrades to the screen of
+before. Hidden clients on a cheap phone measured the first visit
+on the published bytes: the offline worker's install forced a
+reload of the whole shell the page had just downloaded (about
+272 KiB gzip where about 130 would do), a failed shelf list
+demanded a whole-page reload, and the list had no declared limit.
+Install now reuses the browser's HTTP cache (network-first still
+replaces every entry on the next online load; same cache name, no
+eviction bill), the error carries a "try again" door fetching
+only the list, and the list is bounded before it is believed.
+Honest limits: there is still no live volunteer network, so peers
+are synthetic or loopback, labelled; the shelf music itself is
+still heavy for a weak connection (a light version is designed,
+not shipped); Alt+P being free in every browser is a grounded
+expectation, not a measurement. No new audio; the opt-in network
+stays off by default, and NAT limits are declared. Unsigned
+installer, SmartScreen explained on the site; Windows was not run
+here, and the author's Windows 11 retest is the final proof.
+
 ## Version 1.1.0: opt-in network
 
 The installer now carries the opt-in mesh (`cypheraudio/network.py`
