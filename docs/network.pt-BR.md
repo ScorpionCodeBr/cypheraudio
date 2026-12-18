@@ -82,8 +82,23 @@ prometer hoje: a malha vive dos nós que as pessoas ligarem.
   grupo separado, "Novos na rede (aguardando sua confiança)", nada
   baixa deles automaticamente, e você escolhe seguir ou bloquear.
   Curador bloqueado é descartado e nunca re-servido adiante.
-- Obras podem ser bloqueadas uma a uma; obras baixadas ficam
-  fixadas (guardadas e servidas) até você desfixar ou remover.
+- Obras podem ser bloqueadas uma a uma. Uma obra que você baixa
+  pelo nome, coloca ou importa fica fixada (guardada e servida)
+  até você desfixar ou remover; uma obra que chega sozinha de um
+  curador que você segue nasce não fixada, então as mais antigas
+  assim abrem espaço primeiro, em vez de encher a prateleira de
+  intocáveis que ninguém escolheu — fixe as que você quer guardar.
+  O painel da rede diz quanto da prateleira você usa, contando os
+  blocos e manifestos guardados mais as cópias que tocam (cerca do
+  dobro do áudio de uma obra, que é tudo o que o selo do card
+  mostra), com o espaço reservado pelo que está chegando nomeado à
+  parte; catálogos, estado e provas ao lado dos capítulos são
+  metadados com tetos próprios, fora desse teto e desses números.
+  Com o programa aberto, a obra da qual o tocador pediu um capítulo
+  por último nunca sai para abrir espaço, capítulo já carregado e
+  pausa longa incluídos; esse abrigo vale só dentro do programa
+  aberto (reiniciar, ou ouvir outra obra, passa o abrigo adiante) e
+  não finge fixação no seu nome.
   Bloquear uma obra diretamente vence sempre: ela sai da sua
   lista, para de ser servida e anunciada adiante e não pode ser
   baixada, ofereça quem oferecer. Bloquear um curador é mais

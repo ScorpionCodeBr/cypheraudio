@@ -156,7 +156,7 @@ class ManifestTruthTests(unittest.TestCase):
         service.store.put_manifest(known.work_id, known.to_dict())
         calls = []
 
-        def stub(work_id):  # labelled stub: manifest arrives, no audio
+        def stub(work_id, **kw):  # labelled stub: manifest arrives, no audio
             calls.append(work_id)
             service.store.put_manifest(
                 work_id, manifests[work_id].to_dict())

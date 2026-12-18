@@ -140,7 +140,7 @@ class NetworkCardAndSearch(unittest.TestCase):
                                  "fmtBytes", "chaptersOf", "playableOf", "fold",
                                  "matchesNetQuery", "netQueryMatches", "netWorkCard",
                                  "sharedCuratorKeys",
-                                 "renderShelfNameForm",
+                                 "renderShelfNameForm", "diskLine",
                                  "renderNetwork"))
 
     def test_card_says_chapters_and_transcript_only_when_true(self):

@@ -1435,6 +1435,11 @@ class NetworkService:
         self._disk_reserved = 0
         self._disk_used_cache: int | None = None
         self._disk_scan_generation = 0
+        # The work the player last asked a chapter of (see
+        # chapter_file): in-process, never a pin -- eviction spares
+        # it while this program runs, and nothing about listening
+        # is written down or announced.
+        self._playing_work = ""
         self._verified_audio: dict[tuple[str, int], tuple] = {}
         # Transcript hash -> stat signature of the chunk file whose
         # bytes this process has already proven against that hash,
@@ -2671,7 +2676,8 @@ class NetworkService:
         return view
 
     def remove_work(self, work_id: str, *,
-                    _tombstone: bool = True) -> None:
+                    _tombstone: bool = True,
+                    _unless_protected: bool = False) -> bool:
         """Remove a local work and garbage-collect unshared chunks.
 
         A removal the user asked for is remembered, so automatic
@@ -2697,6 +2703,16 @@ class NetworkService:
         if not _HEX64.match(work_id or ""):
             raise NetworkError("Obra inválida.")
         with self._materialize_lock(work_id), self._lock:
+            if _unless_protected and (
+                    work_id == self._playing_work
+                    or work_id in self.config["pinned"]
+                    or work_id in self.own_work_ids
+                    or work_id in self._downloading):
+                # Eviction re-asked under the locks: a tap to play,
+                # pin or download that landed after the plan wins
+                # over the plan. A removal the person asked for by
+                # name never comes through this door.
+                return False
             self.own_work_ids.discard(work_id)
             self.bundle_works.discard(work_id)
             self.downloaded_at.pop(work_id, None)
@@ -2735,6 +2751,7 @@ class NetworkService:
                         pass
             self._blocked_chunk_cache = None
             self._disk_forget_cache()
+            return True
 
     # -- device-to-device bundles (a door in the installed app) --------
     # The format and its verification live in bundle.py; this is only
@@ -3095,9 +3112,8 @@ class NetworkService:
                 needed, keep=work_id, incoming=held_now)
             if not fits or not set(ids) <= set(consent[3]):
                 raise self._bundle_error("bundle_changed")
-            for other in ids:
-                self.remove_work(other, _tombstone=False)
-            evicted = ids
+            evicted = [other for other in ids if self.remove_work(
+                other, _tombstone=False, _unless_protected=True)]
             # An eviction may have swept a chunk this work was
             # counting as held; ask for the room as it stands now.
             needed, deltas, manifest_delta = self._bundle_room(
@@ -3983,7 +3999,8 @@ class NetworkService:
             if declined:
                 continue
             try:
-                result = self.download_work(work["work_id"])
+                result = self.download_work(work["work_id"],
+                                            _automatic=True)
                 arrived = self._manifest_of(work["work_id"]) or \
                     self._details_manifests.get(work["work_id"])
                 budget -= arrived.total_size_bytes if arrived else size
@@ -4690,6 +4707,27 @@ class NetworkService:
                 used = self._disk_used_bytes()
             return used + self._disk_reserved
 
+    def _disk_status(self) -> dict:
+        """Used, held and limit, for the person deciding.
+
+        The cap's own measure, from its own account: stored blocks
+        and manifests plus the playable copies (about twice the
+        audio a card badge shows), the room writers in flight hold
+        named apart from bytes really on disk, and the limit
+        itself. Catalogs, state and proof sidecars are bounded
+        metadata outside this cap, so they are outside these
+        numbers too. The cached total the account keeps current
+        answers the poll; a scan happens once when there is no
+        total yet (start, a deletion), never per poll.
+        """
+        with self._disk_lock:
+            used = self._disk_used_cache
+            if used is None:
+                used = self._disk_used_bytes()
+            return {"used_bytes": used,
+                    "reserved_bytes": self._disk_reserved,
+                    "limit_bytes": MAX_STORE_BYTES}
+
     def _disk_forget_cache(self) -> None:
         """Drop the cached disk total after bytes were deleted."""
         with self._disk_lock:
@@ -4760,7 +4798,8 @@ class NetworkService:
                 state["cancelling"] = True
         return {"work_id": work_id, "cancelling": True}
 
-    def download_work(self, work_id: str) -> dict:
+    def download_work(self, work_id: str, *,
+                      _automatic: bool = False) -> dict:
         """Download (or resume) a work, verifying every chunk.
 
         Chunks already held are skipped, so an interrupted download
@@ -4786,10 +4825,18 @@ class NetworkService:
             raise NetworkError("Obra inválida.")
         if work_id in self._serving_blocked_ids():
             raise NetworkError("Esta obra está bloqueada por você.")
-        # Asking for it by name outranks an earlier removal. The
-        # automatic followed-curator path never reaches here for a
-        # removed work; it skips them before calling.
-        self._clear_removed(work_id)
+        if _automatic:
+            with self._lock:
+                refused = work_id in self.removed_works or \
+                    work_id in self._auto_download_declined
+            if refused:
+                # Removed or cancelled while the round was walking:
+                # the person's word, re-asked at this door, not
+                # only in the round's snapshot.
+                raise NetworkError("Obra recusada neste aparelho.")
+        else:
+            # Asking for it by name outranks an earlier removal.
+            self._clear_removed(work_id)
         with self._lock:
             if work_id in self._downloading:
                 raise NetworkError(
@@ -5068,9 +5115,17 @@ class NetworkService:
                     "chunks": state["done"], "total": state["total"]}
         with self._lock:
             self.downloaded_at[work_id] = _now()
-            pins = set(self.config["pinned"])
-            pins.add(work_id)
-            self.config["pinned"] = sorted(pins)
+            if not _automatic:
+                # Pinning is the person's gesture: asked for by
+                # name, it stays until they say otherwise. A work
+                # that arrived by itself from a followed curator
+                # is born unpinned -- the oldest such works make
+                # room first, instead of filling the shelf with
+                # untouchables nobody chose. One already pinned
+                # stays pinned; nothing here unpins.
+                pins = set(self.config["pinned"])
+                pins.add(work_id)
+                self.config["pinned"] = sorted(pins)
             self._downloads[work_id].update(
                 {"error": None, "finished": True})
             self._save_config()
@@ -5099,7 +5154,8 @@ class NetworkService:
         """Which unpinned downloads would leave for ``needed`` bytes.
 
         A simulation of the prune, removing nothing: oldest first,
-        pinned, own, busy and ``keep`` never candidates; each removal
+        pinned, own, busy, the work playing and ``keep`` never
+        candidates; each removal
         frees its manifest, its playable copy, and every chunk no
         remaining work references (the first removal also sweeps
         orphans, exactly as remove_work does). ``incoming`` maps the
@@ -5115,10 +5171,12 @@ class NetworkService:
             downloaded = dict(self.downloaded_at)
             own = set(self.own_work_ids)
             busy = set(self._downloading)
+            playing = self._playing_work
         candidates = [work_id for _ts, work_id in sorted(
             (ts, work_id) for work_id, ts in downloaded.items()
             if work_id not in pinned and work_id not in own
-            and work_id not in busy and work_id != keep)]
+            and work_id not in busy and work_id != keep
+            and work_id != playing)]
         refs: dict[str, int] = {}
         manifests = {}
         for work_id in self.store.manifest_ids():
@@ -5179,7 +5237,8 @@ class NetworkService:
         # preview, so what was named is what leaves.
         ids, _fits, _after = self._plan_unpinned(needed, keep=keep)
         for work_id in ids:
-            self.remove_work(work_id, _tombstone=False)
+            self.remove_work(work_id, _tombstone=False,
+                             _unless_protected=True)
 
     # -- materialize for the player -------------------------------------------
 
@@ -5536,6 +5595,14 @@ class NetworkService:
             return None
         if work_id in self._serving_blocked_ids():
             return None
+        with self._lock:
+            # The player asked for this work: from here on eviction
+            # spares it in this process, buffered chapter and long
+            # pause included -- the browser may ask nothing more
+            # for an hour. The last work asked for, only; playing
+            # another hands the shelter over, and no pin is faked
+            # in the person's name (an unpin stays an unpin).
+            self._playing_work = work_id
         try:
             # Only the chapter being played: a seek must not verify
             # or rebuild a whole audiobook first.
@@ -6361,6 +6428,7 @@ class NetworkService:
             # Same rule: no Details button an older app cannot serve.
             "work_details": True,
             "bundle_max_bytes": MAX_BUNDLE_TOTAL_BYTES,
+            "shelf_disk": self._disk_status(),
             "sync_interval_seconds": self.sync_interval,
             "peers_per_round": PEERS_PER_ROUND,
         }

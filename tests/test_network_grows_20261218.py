@@ -121,7 +121,7 @@ def code(wire=False):
         "fmtBytes", "chaptersOf", "playableOf", "fold", "matchesNetQuery", "netQueryMatches",
         "splitReasonText", "netMsgText", "netCardMsgHtml", "renderNetNotices",
         "sharedCuratorKeys", "renderShelfNameForm", "netWorkCard",
-        "renderNetwork")]
+        "diskLine", "renderNetwork")]
     parts.append(fn("wireNetworkButtons") if wire
                  else "const wireNetworkButtons = () => {};")
     return "\n".join(parts)

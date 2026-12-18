@@ -118,6 +118,7 @@ const STR = {
     redeUnavailable: "A rede do VOX não está disponível nesta instalação: o tocador local não respondeu à parte da rede. Feche e abra o VOX pelo lançador dele (no Linux/macOS, VOX-Linux-mac.sh); se continuar assim, esta cópia está incompleta ou antiga. A prateleira local continua funcionando.",
     redeOn: (peers, last, news) => "Conectado à rede · " + (peers === 1 ? "1 par conhecido online" : peers + " pares conhecidos online") + (last ? " · última sincronização às " + last : " · sincronizando…") + (news ? " · " + (news === 1 ? "1 obra nova" : news + " obras novas") + " da rede na última sincronização" : ""),
     redeSeeding: "Preparando sua prateleira inicial para servir…",
+    redeDisk: (used, limit, held) => "Espaço da prateleira neste aparelho: você usa " + used + " de " + limit + (held ? " (mais " + held + " reservados para o que está chegando)" : "") + ". A conta inclui os blocos guardados e a cópia que toca, por isso uma obra pode ocupar cerca do dobro do áudio. Obras que baixam sozinhas de curadores que você segue não ficam fixadas: se faltar espaço, as mais antigas podem sair primeiro — fixe as que você quer guardar. Com o VOX aberto, a obra que você está ouvindo não sai para abrir espaço.",
     redeOwn: "Na minha prateleira", redeFollowed: "De curadores que você segue",
     redeNew: "Novos na rede (aguardando sua confiança)",
     redeNewNote: "Curadores novos aparecem aqui primeiro: nada baixa sozinho deles. Ouça, baixe se quiser e, se confiar, siga o curador para as próximas obras chegarem direto.",
@@ -461,6 +462,7 @@ const STR = {
     redeUnavailable: "The VOX network is not available in this install: the local player did not answer the network part. Close VOX and reopen it through its launcher (on Linux/macOS, VOX-Linux-mac.sh); if it stays this way, this copy is incomplete or old. The local shelf keeps working.",
     redeOn: (peers, last, news) => "Connected · " + (peers === 1 ? "1 known peer online" : peers + " known peers online") + (last ? " · last sync at " + last : " · syncing…") + (news ? " · " + (news === 1 ? "1 new work" : news + " new works") + " from the network at last sync" : ""),
     redeSeeding: "Preparing your starter shelf to serve…",
+    redeDisk: (used, limit, held) => "Shelf space on this device: you use " + used + " of " + limit + (held ? " (plus " + held + " reserved for what is arriving)" : "") + ". The count includes the stored blocks and the copy that plays, so a work can take about twice its audio. Works that download by themselves from curators you follow are not pinned: if space runs short, the oldest can leave first — pin the ones you want to keep. While VOX is open, the work you are listening to never leaves to make room.",
     redeOwn: "On my shelf", redeFollowed: "From curators you follow",
     redeNew: "New on the network (waiting for your trust)",
     redeNewNote: "New curators appear here first: nothing downloads from them by itself. Listen, download if you like, and follow the curator if you trust them.",
@@ -3185,6 +3187,22 @@ function netQueryMatches(text) {
   const hay = fold(text);
   return q.split(/\s+/).every((word) => hay.includes(word));
 }
+/* The disk, in sight where the person decides: the cap's own
+   numbers from the local app (blocks plus the playable copy, room
+   held in flight named apart), never a guess from card badges,
+   which show the audio alone. An older app sends no such field,
+   and anything that is not honest numbers says nothing at all. */
+function diskLine(st) {
+  const disk = st && st.shelf_disk;
+  if (!disk || typeof disk !== "object") return "";
+  const honest = (n) => typeof n === "number" && isFinite(n) && n >= 0;
+  if (!honest(disk.used_bytes) || !honest(disk.limit_bytes)
+      || !disk.limit_bytes) return "";
+  const held = honest(disk.reserved_bytes) && disk.reserved_bytes
+    ? fmtBytes(disk.reserved_bytes) : "";
+  return STR[lang].redeDisk(fmtBytes(disk.used_bytes),
+                            fmtBytes(disk.limit_bytes), held);
+}
 function renderNetwork() {
   const box = $("rede");
   if (!box || !netStatus) return;
@@ -3210,6 +3228,7 @@ function renderNetwork() {
       + (st.seeding ? " " + d.redeSeeding : "")
       + (st.my_addresses && st.my_addresses.length
           ? " · " + st.my_addresses.join(" · ") : "");
+  if ($("redeDisk")) $("redeDisk").textContent = diskLine(st);
   if (st.last_error) netMsg(st.last_error);
   renderShelfNameForm(st);
   /* An older local app has no bundle door: no form it cannot serve.

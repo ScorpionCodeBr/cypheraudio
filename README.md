@@ -257,6 +257,11 @@ designed for that reality first:
   rebuilds and the upload temporary all reserve their room before
   writing, so things happening at once can never overflow the disk
   the cap promises to bound, and a cancel gives its room back.
+  The panel says how much of it you use, both sides counted
+  (blocks plus the copy that plays); works that arrive by
+  themselves from curators you follow are not pinned, so the
+  oldest make room first, and the work you are listening to
+  never leaves to make room while VOX is open.
 - **Searchable transcripts.** Where a transcript exists (WebVTT or SRT),
   you can search the text and jump straight to that minute of audio.
   Since 1.6.5 the installed app does this too, for a network work born

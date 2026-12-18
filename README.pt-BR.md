@@ -279,6 +279,11 @@ desenhado para essa realidade primeiro:
   reservam o espaço antes de escrever, então coisas ao mesmo tempo
   nunca estouram o disco que o teto promete limitar, e um
   cancelamento devolve o espaço.
+  O painel diz quanto dele você usa, os dois lados contados
+  (blocos mais a cópia que toca); obras que chegam sozinhas de
+  curadores que você segue não ficam fixadas, então as mais
+  antigas abrem espaço primeiro, e a obra que você está ouvindo
+  não sai para abrir espaço com o VOX aberto.
 - **Transcrição pesquisável.** Onde existe transcrição (WebVTT ou SRT),
   você pode pesquisar o texto e pular direto para aquele minuto do
   áudio. Desde a 1.6.5 o aplicativo instalado também faz isso, para uma

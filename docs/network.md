@@ -77,8 +77,21 @@ promise today: the mesh is as alive as the nodes people switch on.
   "new on the network (waiting for your trust)" group, nothing
   downloads from them automatically, and you choose to follow or
   block. Blocked curators are dropped and never re-served onward.
-- Works can be blocked individually; downloaded works are pinned
-  (kept and served) until you unpin or remove them. Blocking a
+- Works can be blocked individually. A work you download by name,
+  add, or import is pinned (kept and served) until you unpin or
+  remove it; a work that arrives by itself from a curator you
+  follow is born unpinned, so the oldest such works make room
+  first instead of filling the shelf with untouchables nobody
+  chose -- pin the ones you want to keep. The network panel says
+  how much of the shelf you use, counting the stored blocks and
+  manifests plus the playable copies (about twice a work's audio,
+  which is all a card badge shows), with room held by writers in
+  flight named apart; catalogs, state and proof sidecars are
+  bounded metadata outside that cap and those numbers. While the
+  program is open, the work the player last asked a chapter of is
+  never evicted to make room, buffered chapter and long pause
+  included; that shelter is in-process only (a restart, or playing
+  another work, hands it over) and fakes no pin in your name. Blocking a
   work directly wins always: it leaves your list, stops being
   served and announced onward, and cannot be downloaded, whoever
   offers it. Blocking a curator is weaker on purpose: a work

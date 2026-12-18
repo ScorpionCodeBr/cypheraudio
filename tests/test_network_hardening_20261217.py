@@ -177,7 +177,7 @@ class AutoDownloadRemovalTest(unittest.TestCase):
             service.remove_work(removed)
 
             attempted = []
-            service.download_work = lambda wid: attempted.append(wid) or {}
+            service.download_work = lambda wid, **kw: attempted.append(wid) or {}
             service._auto_download_followed()
             # Positive control: the work not removed is fetched, so
             # the skip above is the removal, not a dead auto path.
