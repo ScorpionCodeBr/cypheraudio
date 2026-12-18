@@ -54,8 +54,8 @@
     <div class="shelf-tools">
       <div class="search-box">
         <label for="shelfSearch" data-i18n="searchLabel">Buscar na prateleira</label>
-        <input id="shelfSearch" type="search" autocomplete="off"
-               placeholder="Autor, obra, choro, orquestra…" data-i18n-placeholder="searchPlaceholder">
+        <span class="search-field"><input id="shelfSearch" type="search" autocomplete="off"
+               placeholder="Autor, obra, choro, orquestra…" data-i18n-placeholder="searchPlaceholder"><button id="shelfSearchClear" type="button" class="search-clear" aria-label="Limpar a busca" hidden><span aria-hidden="true">×</span></button></span>
       </div>
       <div class="chip-row" id="categoryChips" role="group" aria-label="Categorias">
         <button type="button" class="filter-chip is-active" data-cat="all" aria-pressed="true" data-i18n="catAll">Tudo</button>
@@ -87,8 +87,8 @@
       <p id="redeMsg" class="rede-msg" role="status" aria-live="polite"></p>
       <div class="search-box rede-search" id="redeSearchBox" hidden>
         <label for="redeSearch" data-i18n="redeSearchLabel">Buscar nas obras da rede</label>
-        <input id="redeSearch" type="search" autocomplete="off"
-               placeholder="Título, autor, curador…">
+        <span class="search-field"><input id="redeSearch" type="search" autocomplete="off"
+               placeholder="Título, autor, curador…"><button id="redeSearchClear" type="button" class="search-clear" aria-label="Limpar a busca" hidden><span aria-hidden="true">×</span></button></span>
         <p id="redeSearchStatus" class="muted search-status" role="status" aria-live="polite"></p>
       </div>
     </div>
@@ -187,7 +187,7 @@
   </section>
 </main>
 
-<div class="player" id="player" aria-label="Tocador">
+<div class="player is-empty" id="player" aria-label="Tocador">
   <div class="player-info">
     <div class="player-cover" id="playerCover" aria-hidden="true"><span id="playerInitials">♪</span></div>
     <div class="player-meta">
@@ -255,8 +255,8 @@
     <button id="transcriptClose" type="button" class="btn-dl">Fechar</button>
   </div>
   <div id="transcriptChapters" class="chip-row transcript-chapters" role="group" aria-label="Capítulos com transcrição neste aparelho"></div>
-  <label class="transcript-search"><span id="transcriptSearchLabel">Buscar na transcrição</span>
-    <input id="transcriptSearch" type="search" autocomplete="off" placeholder="Uma palavra que você ouviu…"></label>
+  <div class="transcript-search"><label id="transcriptSearchLabel" for="transcriptSearch">Buscar na transcrição</label>
+    <span class="search-field"><input id="transcriptSearch" type="search" autocomplete="off" placeholder="Uma palavra que você ouviu…"><button id="transcriptSearchClear" type="button" class="search-clear" aria-label="Limpar a busca" hidden><span aria-hidden="true">×</span></button></span></div>
   <p id="transcriptStatus" class="transcript-status" role="status" aria-live="polite"></p>
   <p id="transcriptError" class="error transcript-error" role="alert" hidden></p>
   <p class="transcript-retry-row"><button id="transcriptRetry" type="button" class="btn-dl" hidden>Tentar de novo</button></p>

@@ -491,3 +491,70 @@ body.installed .category{margin-top:24px}
   margin:16px 0 4px;min-height:48px;cursor:pointer;overflow-wrap:anywhere}
 .split-check input[type="checkbox"]{flex:0 0 auto;width:24px;height:24px;
   margin:2px 0 0;accent-color:var(--gold-soft);cursor:pointer}
+
+/* Cycle 26 hidden clients, cheap phone revisited (all measured in a
+   real browser before a line changed).
+
+   A search's own way out: a 44px clear inside the pill, only while
+   there are words. The browser's native cancel is a tiny, uneven
+   thing that some phones never show; two crosses would be worse. */
+.search-field{position:relative;display:block}
+.search-field input{padding-right:54px}
+.search-field input[type=search]::-webkit-search-cancel-button{display:none}
+.search-clear{position:absolute;right:4px;top:50%;transform:translateY(-50%);
+  width:44px;height:44px;border:0;border-radius:50%;background:transparent;
+  color:var(--muted);font:inherit;font-size:1.5rem;line-height:1;
+  display:grid;place-items:center;cursor:pointer}
+.search-clear:hover{color:var(--gold);background:var(--bg-soft)}
+.empty-action{margin-top:18px!important}
+
+/* Nothing chosen is a slim invitation. The full dead console --
+   five disabled controls and a seek bar to nowhere -- measured
+   193px at 360px wide, 30% of a 640px phone, fixed over the very
+   shelf a person came to browse. The words, any message and the
+   play that really starts the shelf stay; choosing anything brings
+   the whole player back at once (app.js, renderStepControls). */
+.player.is-empty{flex-wrap:nowrap;gap:12px;padding:10px 14px}
+.player.is-empty .player-info{flex:1 1 auto}
+.player.is-empty .player-center{flex:0 0 auto;order:0}
+.player.is-empty .ctl,.player.is-empty .seek-row,
+.player.is-empty .transcript-btn,.player.is-empty .player-side,
+.player.is-empty .player-more{display:none}
+.player.is-empty .play{width:52px;height:52px}
+.player.is-empty .now-title{white-space:normal;overflow:visible;line-height:1.3}
+
+/* A phone turned sideways is 360px tall, and the player took 202px
+   of it while playing (56%) and 283px with "Mais" open (79%): the
+   shelf was a slit above the console. Short screens lay the player
+   in one row -- who is playing beside the controls, seek under the
+   controls, the secondary row still behind "Mais" -- with every
+   touch target still at least 44px. */
+@media (max-height:500px){
+  .player{bottom:8px;padding:10px 14px}
+  .player .play{width:52px;height:52px}
+  .player input[type=range]{height:44px}
+  .player-center{gap:2px}
+  .player-cover{flex-basis:44px;width:44px;height:44px}
+}
+@media (max-height:500px) and (min-width:561px){
+  .player{flex-wrap:wrap;gap:4px 16px}
+  .player-info{flex:1 1 255px}
+  .player-center{flex:1 1 315px;order:0}
+  .controls{gap:4px}
+  .player .player-more{padding:8px 12px}
+  .player .player-more{display:inline-flex}
+  .player-side{display:none;flex:1 1 100%;min-width:0;max-width:none;
+    order:3;flex-wrap:wrap;justify-content:flex-start;gap:8px 14px;
+    padding-top:6px;border-top:1px solid var(--player-line)}
+  .player.is-open .player-side{display:flex}
+  .player.is-empty .player-side,.player.is-empty .player-more{display:none}
+  .speed{flex-direction:row;align-items:center;gap:8px}
+}
+
+/* Found while verifying the above: with a long title in "Continuar
+   ouvindo" the row measured 582px on a 360px phone and the whole
+   page scrolled sideways. The row and its text already said
+   min-width:0 -- the grid track holding them did not, so the long
+   nowrap title set the track's width. */
+.continue-list{grid-template-columns:minmax(0,1fr)}
+.continue-row{min-width:0}

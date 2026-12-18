@@ -17,7 +17,9 @@ const STR = {
     searchPlaceholder: "Autor, obra, choro, orquestra…",
     catAll: "Tudo", categoriesLabel: "Categorias",
     searchResults: (n) => (n === 1 ? "1 música encontrada" : n + " músicas encontradas"),
-    searchNone: "Nenhuma música com esse nome por aqui. Tente outro autor ou limpe a busca para ver a prateleira inteira.",
+    searchNone: "Nenhuma música com esse nome por aqui. Pode ser a categoria escolhida também — tente outro autor, ou volte à prateleira inteira com um toque.",
+    clearSearch: "Limpar a busca",
+    showWholeShelf: "Ver a prateleira inteira",
     shelfEmpty: "A prateleira ainda está vazia neste aparelho. Quando houver músicas, elas aparecem aqui para ouvir com um toque.",
     back15: "Voltar 15 segundos", forward30: "Avançar 30 segundos",
     redeEyebrow: "Opcional · vem desligada",
@@ -233,7 +235,9 @@ const STR = {
     searchPlaceholder: "Composer, work, choro, orchestra…",
     catAll: "All", categoriesLabel: "Categories",
     searchResults: (n) => (n === 1 ? "1 track found" : n + " tracks found"),
-    searchNone: "No track by that name here. Try another composer, or clear the search to see the whole shelf.",
+    searchNone: "No track by that name here. The chosen category may be hiding it too — try another composer, or go back to the whole shelf with one tap.",
+    clearSearch: "Clear the search",
+    showWholeShelf: "See the whole shelf",
     shelfEmpty: "The shelf is still empty on this device. When there are tracks, they will appear here to hear with one tap.",
     back15: "Back 15 seconds", forward30: "Forward 30 seconds",
     redeEyebrow: "Optional · starts off",
@@ -617,6 +621,7 @@ function applyLang() {
   $("shelfSearch").setAttribute("placeholder", d.searchPlaceholder);
   if ($("redeSearch")) $("redeSearch").setAttribute("placeholder", d.redeSearchPlaceholder);
   $("categoryChips").setAttribute("aria-label", d.categoriesLabel);
+  renderSearchClears();
   $("seek").setAttribute("aria-label", d.seek);
   $("sleep").setAttribute("aria-label", d.sleepLabel);
   Array.prototype.forEach.call($("sleep").options || [], (opt) => {
@@ -792,8 +797,16 @@ function renderSearch(box, d) {
     .filter((i) => i >= 0);
   $("searchStatus").textContent = indexes.length ? d.searchResults(indexes.length) : "";
   if (!indexes.length) {
+    /* A dead end with a door: "Bach" under the Brazilian chip said
+       only "clear the search", and clearing it still hid Bach --
+       the chip was half the cause, unnamed (reproduced). One tap
+       here drops the words and the category together. */
     box.innerHTML = '<div class="empty-state"><p class="empty-mark" aria-hidden="true">♪</p><p>'
-      + esc(d.searchNone) + "</p></div>";
+      + esc(d.searchNone) + '</p><p class="empty-action">'
+      + '<button type="button" class="btn-play" data-whole-shelf="1">'
+      + esc(d.showWholeShelf) + "</button></p></div>";
+    box.querySelectorAll("[data-whole-shelf]").forEach((b) =>
+      b.addEventListener("click", showWholeShelf));
     return;
   }
   const list = document.createElement("div");
@@ -856,7 +869,7 @@ function renderAuthor(box, d) {
     '<button type="button" class="back-btn" data-back="1">' +
     '<span aria-hidden="true">←</span> ' + esc(d.back) + "</button>" +
     '<p class="author-crumb">' + esc(d[cat.title]) + "</p>" +
-    "<h3>" + esc(view.composer) + "</h3>" +
+    '<h3 tabindex="-1" data-author-title="1">' + esc(view.composer) + "</h3>" +
     '<p class="category-meta">' + esc(d.tracksWord(indexes.length)) +
     " · " + fmtLong(seconds) + "</p>";
   box.appendChild(head);
@@ -952,11 +965,24 @@ function wireTrackButtons(box) {
 }
 
 function scrollToShelf() {
-  if (typeof window !== "undefined" && window.scrollTo) {
-    const el = $("shelfTitle");
-    if (el && el.getBoundingClientRect) {
-      window.scrollTo({ top: window.scrollY + el.getBoundingClientRect().top - 16, behavior: "smooth" });
-    }
+  if (typeof window === "undefined" || !window.scrollTo) return;
+  /* An author is the destination, not the shelf title above the
+     search box and the chips: landing on the title put the author's
+     own name at y=517 on a 360x740 phone, behind the fixed player
+     that starts at y=520, and the first track wholly under it
+     (measured in a real browser). The tools stay one scroll up;
+     the author, the way back and the first tracks are the screen.
+     Focus goes to the author's name too, so a keyboard or screen
+     reader continues there instead of restarting at the top. */
+  const author = view.type === "author" && !query.trim();
+  const el = author ? $("shelf") : $("shelfTitle");
+  if (!el || !el.getBoundingClientRect) return;
+  window.scrollTo({ top: Math.max(0,
+    window.scrollY + el.getBoundingClientRect().top - 12),
+    behavior: "smooth" });
+  if (author && document.querySelector) {
+    const title = document.querySelector("[data-author-title]");
+    if (title && title.focus) title.focus({ preventScroll: true });
   }
 }
 /* An author is a place, so it is a history entry. Without one,
@@ -1021,6 +1047,19 @@ function renderStepControls() {
      sat lit and silently did nothing (reproduced). Play stays lit,
      because it really does start the shelf. */
   const empty = !netPlay && current < 0;
+  /* Nothing chosen is a slim invitation, not a full dead console:
+     the empty bar measured 193px on a 360px phone -- 30% of a
+     640px screen, over the shelf a person came to browse -- five
+     disabled controls and a seek bar to nowhere (real browser).
+     Slim keeps the words, any message and the play that really
+     starts the shelf; choosing anything brings the whole player
+     back at once. */
+  const bar = $("player");
+  if (bar && bar.classList) bar.classList.toggle("is-empty", empty);
+  if (empty && typeof playerOpen !== "undefined" && playerOpen) {
+    playerOpen = false;
+    if (typeof renderMore !== "undefined") renderMore();
+  }
   ["backBtn", "forwardBtn", "seek"].forEach((id) => {
     const el = $(id);
     if (el) el.disabled = empty;
@@ -1878,13 +1917,69 @@ if (typeof window !== "undefined" && window.addEventListener) {
 if (typeof ResizeObserver !== "undefined" && $("player")) {
   new ResizeObserver(syncPlayerSpace).observe($("player"));
 }
+/* Every search carries its own way out. There was none: on a cheap
+   phone the only exit was holding backspace over a long name, and
+   the no-results text told the person to "clear the search" with no
+   button anywhere that did it (reproduced). A 44px clear appears
+   exactly when there are words, keeps the language, and hands focus
+   back to the field. The fields live outside every list the poll
+   rebuilds, so a 5-second refresh can neither steal the focus nor
+   drop the words or the button. */
+const SEARCH_FIELDS = [["shelfSearch", "shelfSearchClear"],
+  ["redeSearch", "redeSearchClear"],
+  ["transcriptSearch", "transcriptSearchClear"]];
+function renderSearchClears() {
+  SEARCH_FIELDS.forEach(([inputId, clearId]) => {
+    const input = $(inputId), btn = $(clearId);
+    if (!input || !btn) return;
+    btn.hidden = !input.value;
+    btn.setAttribute("aria-label", STR[lang].clearSearch);
+  });
+}
+function clearSearch(inputId) {
+  const input = $(inputId);
+  if (!input) return;
+  input.value = "";
+  /* The field's own input handler is the one road: shelf, network
+     and transcript each already know what empty means. */
+  if (input.dispatchEvent && typeof Event !== "undefined") {
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+  renderSearchClears();
+  if (input.focus) input.focus();
+}
+function showWholeShelf() {
+  query = "";
+  if ($("shelfSearch")) $("shelfSearch").value = "";
+  catFilter = "all";
+  document.querySelectorAll("#categoryChips .filter-chip").forEach((c) => {
+    const active = c.getAttribute("data-cat") === "all";
+    c.classList.toggle("is-active", active);
+    c.setAttribute("aria-pressed", String(active));
+  });
+  view = { type: "home" };
+  homeScrollY = null;
+  try {
+    if (window.history.state && window.history.state.voxView) {
+      window.history.replaceState(null, "");
+    }
+  } catch (e) {}
+  renderSearchClears();
+  renderShelf();
+}
+SEARCH_FIELDS.forEach(([inputId, clearId]) => {
+  const btn = $(clearId);
+  if (btn) btn.addEventListener("click", () => clearSearch(inputId));
+});
 $("shelfSearch").addEventListener("input", (e) => {
   query = e.target.value;
+  renderSearchClears();
   renderShelf();
 });
 /* Outside the list the poll rebuilds, so typing and focus survive it. */
 if ($("redeSearch")) $("redeSearch").addEventListener("input", (e) => {
   netQuery = e.target.value;
+  renderSearchClears();
   renderNetwork();
 });
 document.querySelectorAll("#categoryChips .filter-chip").forEach((chip) =>
@@ -2715,6 +2810,7 @@ function renderTranscript() {
   $("transcriptBtn").setAttribute("aria-expanded",
                                   String(!!(st && st.open)));
   panel.hidden = !(st && st.open);
+  renderSearchClears(); /* a chapter change emptied the field itself */
   if (!st || !st.open) return;
   renderTranscriptHead();
   renderTranscriptList();
@@ -3121,6 +3217,7 @@ $("transcriptRetry").addEventListener("click", () => {
   if (transcriptState) loadTranscript(transcriptState.chapter);
 });
 $("transcriptSearch").addEventListener("input", (e) => {
+  renderSearchClears();
   if (!transcriptState) return;
   transcriptState.query = e.target.value;
   renderTranscriptList();
