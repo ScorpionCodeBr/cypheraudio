@@ -110,6 +110,21 @@ designed for that reality first:
   network on or announces anything; the file carries neither your name
   nor your key. One bundle, one work, up to about 512 MB — the format's
   own cap, said in the interface. The command line does the same.
+- **Details before the download.** A network work you do not hold
+  yet has a "Details" button: one tap fetches only its manifest --
+  kilobytes, proven against the work's own code, no audio -- and
+  the card shows the description, chapter titles, the sizes the
+  download will really charge, a transcript declared in X of N
+  chapters, and the duration *declared in the work itself* (an
+  approximation whoever created it froze into its hash, refused
+  outright when physics says it cannot match the size; the measured
+  length replaces it when the audio arrives). The tap is budgeted
+  (at most eight holders, thirty seconds), nothing is fetched
+  without it (the tap does show your IP and the work asked for to
+  the holders tried, the same exposure as a download), a full shelf never deletes audio to keep details, and
+  it needs someone online holding the work -- the same condition as
+  the download. The catalog format did not change, so older
+  installs keep seeing every curator.
 - **Play while downloading.** In the installed app, a network work
   starts playing as soon as one whole chapter is here, hash-verified
   and real audio, while the rest keeps downloading; the card names

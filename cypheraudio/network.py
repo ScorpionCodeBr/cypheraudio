@@ -159,6 +159,14 @@ SERVE_MAX_CONNECTIONS = 32           # simultaneous sockets, hard cap
 SERVE_RATE_PER_MINUTE = 240          # requests per source address
 SERVE_BYTES_PER_SECOND = 4 * 1024 * 1024     # aggregate upload pacing
 FETCH_TIMEOUT = 15.0
+# One "Details" tap: at most PEERS_PER_ROUND holders, thirty
+# seconds of wall for the whole tap, relays inside the same wall.
+# The download may wait minutes in the background; a person who
+# tapped a card may not. A declared duration is shown only when
+# physics allows it (see _declared_seconds).
+DETAILS_WALL_SECONDS = 30.0
+DETAILS_DESCRIPTION_CHARS = 1200
+DETAILS_CHAPTERS_SHOWN = 200
 # A failure at least this slow cools a source for one download attempt;
 # a fast 404 never does (_fetch_chunk_anywhere).
 SLOW_SOURCE_SECONDS = 2.0
@@ -220,6 +228,54 @@ def _segment_chunks(handle, segments):
             del pending[:DEFAULT_CHUNK_SIZE]
     if pending:
         yield bytes(pending)
+
+
+def _declared_seconds(seconds: float, size_bytes: int) -> float | None:
+    """A manifest's own length, only when physics allows it.
+
+    Whoever created the work froze this number into its hash, so no
+    curator or relay can change it -- but it can be born estimated,
+    guessed, or lied about. Between a second and 366 days, and an
+    implied bitrate between 4 kbit/s and 10 Mbit/s (200 MB in 20 h
+    passes, in 200 h does not; 24-bit WAV passes), it is a declared
+    approximation worth showing as one. Outside, None: the screen
+    says it does not match instead of repeating the impossible.
+    """
+    if not (1.0 <= seconds <= 366 * 86400) or size_bytes <= 0:
+        return None
+    if not (4000 <= size_bytes * 8 / seconds <= 10_000_000):
+        return None
+    return round(float(seconds), 3)
+
+
+def _declared_fields(manifest) -> dict:
+    """What the hash-proven manifest says, for a card.
+
+    New names on purpose: ``duration_seconds`` and
+    ``transcript_chapters`` are the measured/proven grade and are
+    never reused for a declaration. Sizes here are the manifest's,
+    charged against the real chunks at download -- a catalog entry
+    that lied about them stops being repeated once this exists.
+    """
+    if manifest is None:
+        return {"manifest_known": False, "description": "",
+                "declared_duration_seconds": None,
+                "declared_duration_mismatch": False,
+                "declared_transcript_chapters": 0,
+                "manifest_size_bytes": None,
+                "manifest_chapter_count": None}
+    seconds = _declared_seconds(manifest.total_duration_seconds,
+                                manifest.total_size_bytes)
+    return {
+        "manifest_known": True,
+        "description": manifest.description[:DETAILS_DESCRIPTION_CHARS],
+        "declared_duration_seconds": seconds,
+        "declared_duration_mismatch": seconds is None,
+        "declared_transcript_chapters": sum(
+            1 for c in manifest.chapters if c.transcript_hash),
+        "manifest_size_bytes": manifest.total_size_bytes,
+        "manifest_chapter_count": len(manifest.chapters),
+    }
 
 
 class NetworkError(Exception):
@@ -1397,6 +1453,13 @@ class NetworkService:
         self._defer_saves = 0
         self._dirty_saves: set[str] = set()
         self._catalog_cache: dict[str, tuple[dict, SignedCatalog]] = {}
+        # Manifests are immutable by hash; the file signature in the
+        # key means a removal or corruption is never cached away.
+        self._manifest_cache: dict[str, tuple[tuple, WorkManifest]] = {}
+        # Details a full shelf could not store, this session only,
+        # and the taps already in flight (one per work).
+        self._details_manifests: dict[str, WorkManifest] = {}
+        self._details_inflight: set[str] = set()
         self._my_catalog_cache: tuple | None = None
         self._relay_cache: dict[str, tuple[float, bool]] = {}
         # meeting point -> monotonic time to probe nonce proofs again
@@ -1757,6 +1820,23 @@ class NetworkService:
     # -- own shelf ---------------------------------------------------------
 
     def _manifest_of(self, work_id: str) -> WorkManifest | None:
+        # Every poll used to reread and revalidate every local
+        # manifest (up to 1 MiB each once details are kept). The
+        # content is immutable by hash, so the file's own signature
+        # is a sound key: gone or changed on disk, gone from here.
+        if not _HEX64.match(work_id or ""):
+            return None
+        try:
+            info = (self.root / "node" / "manifests"
+                    / f"{work_id}.json").stat()
+            signature = (info.st_ino, info.st_size, info.st_mtime_ns,
+                         info.st_ctime_ns)
+        except OSError:
+            self._manifest_cache.pop(work_id, None)
+            return None
+        cached = self._manifest_cache.get(work_id)
+        if cached and cached[0] == signature:
+            return cached[1]
         try:
             raw = self.store.get_manifest(work_id)
         except (ValueError, OSError):
@@ -1764,9 +1844,13 @@ class NetworkService:
         if raw is None:
             return None
         try:
-            return WorkManifest.from_dict(raw)
+            manifest = WorkManifest.from_dict(raw)
         except (ValueError, TypeError):
             return None
+        if len(self._manifest_cache) >= 512:
+            self._manifest_cache.clear()
+        self._manifest_cache[work_id] = (signature, manifest)
+        return manifest
 
     def work_complete(self, work_id: str) -> bool:
         manifest = self._manifest_of(work_id)
@@ -3801,9 +3885,10 @@ class NetworkService:
 
         def local_manifest(work_id: str) -> WorkManifest | None:
             if work_id not in manifest_cache:
-                manifest_cache[work_id] = \
-                    self._manifest_of(work_id) \
-                    if work_id in local_manifests else None
+                manifest_cache[work_id] = (
+                    self._manifest_of(work_id)
+                    if work_id in local_manifests else
+                    self._details_manifests.get(work_id))
             return manifest_cache[work_id]
 
         def is_local(work_id: str) -> bool:
@@ -3853,6 +3938,9 @@ class NetworkService:
                         and all(c.id == f"parte-{i}" for i, c in
                                 enumerate(manifest.chapters, 1)))
 
+        def declared(work_id: str) -> dict:
+            return _declared_fields(local_manifest(work_id))
+
         probe_budget = [8]  # new chapters measured per poll
 
         def durations(work_id: str) -> dict:
@@ -3892,7 +3980,7 @@ class NetworkService:
                 "transcript_chapters": transcript_chapters(work_id),
                 "playable_chapters": playable_chapters(work_id),
                     "split_parts": split_parts(work_id),
-                **durations(work_id),
+                **durations(work_id), **declared(work_id),
                 "pinned": work_id in pinned or True,
                 "first_seen": first_seen.get(work_id),
             }
@@ -3932,6 +4020,7 @@ class NetworkService:
                         playable_chapters(entry.work_id),
                     "split_parts": split_parts(entry.work_id),
                     **durations(entry.work_id),
+                    **declared(entry.work_id),
                     "pinned": entry.work_id in pinned,
                     "first_seen": first_seen.get(entry.work_id),
                 }
@@ -3958,7 +4047,7 @@ class NetworkService:
                         transcript_chapters(work_id),
                     "playable_chapters": playable_chapters(work_id),
                     "split_parts": split_parts(work_id),
-                    **durations(work_id),
+                    **durations(work_id), **declared(work_id),
                     "pinned": work_id in pinned,
                     "first_seen": first_seen.get(work_id),
                 }
@@ -4039,6 +4128,147 @@ class NetworkService:
         with reservation:
             with reservation.landing(size - held):
                 self.store.put_manifest(work_id, manifest.to_dict())
+
+    def work_details(self, work_id: str) -> dict:
+        """The hash-proven manifest behind one tap, before any audio.
+
+        No catalog field was added for this: an old node silently
+        drops a whole curator over one unknown key, and the manifest
+        already travels, bound to the work id itself, for kilobytes.
+        Budgeted like a tap, not a download -- curator first, at most
+        ``PEERS_PER_ROUND`` holders dialed, ``DETAILS_WALL_SECONDS``
+        of wall for everything, relays inside it -- and stored only
+        if it fits without pruning: curiosity never deletes audio.
+        A full shelf keeps it for the session and promises no more.
+        Already here answers offline; off, blocked, nobody serving
+        and answers that fail their hash each say so, with a stable
+        code the interface rewords. Nothing is fetched without the
+        tap, so interest is revealed to at most those holders, only
+        when the person asked.
+        """
+        if not _HEX64.match(work_id or ""):
+            raise NetworkError("Obra inválida.")
+        if work_id in self._serving_blocked_ids():
+            raise NetworkError(
+                "Esta obra está bloqueada por você.",
+                code="details_blocked")
+        local = self._manifest_of(work_id)
+        if local is not None:
+            return self._details_payload(local, stored=True)
+        held = self._details_manifests.get(work_id)
+        if held is not None:
+            return self._details_payload(held, stored=False)
+        if not self.config["enabled"]:
+            raise NetworkError(
+                "A rede está desligada. Ligue \u201cConectar à "
+                "rede\u201d para buscar os detalhes desta obra.",
+                code="details_off")
+        with self._lock:
+            if work_id in self._details_inflight:
+                raise NetworkError(
+                    "Os detalhes desta obra já estão sendo buscados; "
+                    "aguarde um instante.", code="details_busy")
+            self._details_inflight.add(work_id)
+        try:
+            deadline = time.monotonic() + DETAILS_WALL_SECONDS
+            refused = False
+            dialed = 0
+            for record in self._peer_addresses_for(work_id):
+                remaining = deadline - time.monotonic()
+                if dialed >= PEERS_PER_ROUND or remaining <= 0:
+                    break
+                address = record["address"]
+                if not address_allowed(
+                        address,
+                        allow_private=bool(record.get("allow_private")),
+                        resolve=True):
+                    continue
+                dialed += 1
+                try:
+                    # The read deadline is four socket timeouts, so
+                    # a quarter of what is left can never outlive
+                    # the tap; three seconds keeps dead holders from
+                    # eating the whole wall one at a time.
+                    raw = fetch_manifest(
+                        address, work_id,
+                        timeout=max(0.2, min(3.0, remaining / 4)))
+                    manifest = WorkManifest.from_dict(raw)
+                    if manifest.work_id != work_id:
+                        refused = True
+                        continue
+                except ValueError:
+                    refused = True  # substituted, oversize, hostile
+                    continue
+                except Exception:
+                    continue
+                return self._keep_details(work_id, manifest)
+            for relay, public_key in self._relay_targets_for(work_id):
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    break
+                try:
+                    body = _http_get(
+                        relay, f"/relay/fetch/{public_key}"
+                               f"/manifests/{work_id}",
+                        cap=1024 * 1024,
+                        # Four socket timeouts of deadline here too.
+                        timeout=max(0.2, min(8.0, remaining / 4)),
+                        stop=self._stop)
+                    manifest = WorkManifest.from_dict(
+                        json.loads(body.decode("utf-8")))
+                    if manifest.work_id != work_id:
+                        refused = True
+                        continue
+                except ValueError:
+                    refused = True
+                    continue
+                except Exception:
+                    continue
+                return self._keep_details(work_id, manifest)
+            if refused:
+                raise NetworkError(
+                    "Quem respondeu mandou detalhes que não conferem "
+                    "com o código desta obra, então nada foi guardado. "
+                    "Tente de novo mais tarde.", code="details_refused")
+            raise NetworkError(
+                "Ninguém que guarda esta obra respondeu agora — o "
+                "download também esperaria. Tente de novo mais tarde "
+                "ou peça para a pessoa ligar o VOX dela.",
+                code="details_unavailable")
+        finally:
+            with self._lock:
+                self._details_inflight.discard(work_id)
+
+    def _keep_details(self, work_id: str,
+                      manifest: WorkManifest) -> dict:
+        # Stored only if it fits as things stand -- _prune_unpinned
+        # is the download's right, never a details tap's. Stored,
+        # the download reuses it and this node serves it onward.
+        size = len(canonical_json(manifest.to_dict()))
+        reservation = self._reserve_disk(size)
+        if reservation is None:
+            self._details_manifests[work_id] = manifest
+            return self._details_payload(manifest, stored=False)
+        with reservation:
+            with reservation.landing(size):
+                self.store.put_manifest(work_id, manifest.to_dict())
+        return self._details_payload(manifest, stored=True)
+
+    @staticmethod
+    def _details_payload(manifest: WorkManifest, *, stored: bool) -> dict:
+        chapters = manifest.chapters[:DETAILS_CHAPTERS_SHOWN]
+        return {
+            **_declared_fields(manifest),
+            "work_id": manifest.work_id, "stored": stored,
+            "chapters_truncated":
+                len(manifest.chapters) > len(chapters),
+            "chapters": [{
+                "title": c.title, "size_bytes": c.size_bytes,
+                "declared_duration_seconds": _declared_seconds(
+                    c.duration_seconds, c.size_bytes),
+                "transcript_declared": bool(c.transcript_hash),
+            } for c in chapters],
+        }
 
     def _fetch_manifest_anywhere(self, work_id: str) -> WorkManifest:
         local = self._manifest_of(work_id)
@@ -5830,6 +6060,8 @@ class NetworkService:
             # The interface offers bundles only when the local app
             # says it has the door; an older app shows neither form.
             "bundles": True,
+            # Same rule: no Details button an older app cannot serve.
+            "work_details": True,
             "bundle_max_bytes": MAX_BUNDLE_TOTAL_BYTES,
             "sync_interval_seconds": self.sync_interval,
             "peers_per_round": PEERS_PER_ROUND,
@@ -6167,6 +6399,15 @@ def handle_local_api(service: NetworkService, handler) -> bool:
                     "para baixar esta obra.")
             service.download_async(work_id)
             _api_send(handler, 200, {"ok": True,
+                                     "status": service.status()})
+        elif path == "/api/rede/detalhes":
+            # One tap, one bounded manifest fetch, answered beside
+            # the card. The server is threaded and the tap carries
+            # its own wall, so the poll never waits on it; refusals
+            # ride the same coded NetworkError path as everything.
+            details = service.work_details(
+                str(data.get("work_id") or ""))
+            _api_send(handler, 200, {"ok": True, "details": details,
                                      "status": service.status()})
         elif path == "/api/rede/cancelar-download":
             # Same gate as every mutation (loopback Host, X-VOX) and
