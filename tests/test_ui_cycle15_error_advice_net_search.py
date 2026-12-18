@@ -148,7 +148,8 @@ class NetworkCardAndSearch(unittest.TestCase):
                                  "recentFirst", "downloadIntentOf",
                                  "intentTryWhen", "intentLineOf",
                                  "renderShelfNameForm", "diskLine", "syncWhen",
-                                 "syncLine", "clockLine", "renderNetwork"))
+                                 "syncLine", "clockLine", "waitingAsksOf",
+                                 "waitingAskCard", "renderNetwork"))
 
     def test_card_says_chapters_and_transcript_only_when_true(self):
         run_node(self.code() + """

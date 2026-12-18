@@ -96,8 +96,9 @@ must(STR.en.redeDownloading(0, 9).includes("0/9"), "known total kept");
 """)
 
     def test_both_progress_sites_use_the_one_wording(self):
-        # The in-place poll update and the repainted card.
-        self.assertEqual(APP.count("d.redeDownloading(dl.done, dl.total)"), 2)
+        # The in-place poll update, the repainted card, and (cycle
+        # 55) the waiting ask's own card: one wording, three sites.
+        self.assertEqual(APP.count("d.redeDownloading(dl.done, dl.total)"), 3)
 
 
 @NODE

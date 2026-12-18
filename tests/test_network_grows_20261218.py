@@ -127,7 +127,7 @@ def code(wire=False):
         "sharedCuratorKeys", "renderShelfNameForm", "chapterRanges", "partialHeldOf", "saneWhen", "firstSeenWhen", "arrivedWords",
         "recentFirst", "downloadIntentOf", "intentTryWhen", "intentLineOf", "netWorkCard",
         "diskLine", "syncWhen", "syncLine", "clockLine",
-        "renderNetwork")]
+        "waitingAsksOf", "waitingAskCard", "renderNetwork")]
     parts.append(fn("wireNetworkButtons") if wire
                  else "const wireNetworkButtons = () => {};")
     return "\n".join(parts)
