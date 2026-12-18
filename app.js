@@ -121,7 +121,7 @@ const STR = {
     redeNew: "Novos na rede (aguardando sua confiança)",
     redeNewNote: "Curadores novos aparecem aqui primeiro: nada baixa sozinho deles. Ouça, baixe se quiser e, se confiar, siga o curador para as próximas obras chegarem direto.",
     redeLocal: "neste aparelho", redeAvailable: "disponível na rede",
-    redeListen: "Ouvir", redeDownloadWork: "Baixar", redeDownloading: (d, t) => "Baixando blocos verificados: " + d + "/" + t,
+    redeListen: "Ouvir", redeDownloadWork: "Baixar", redeDownloading: (d, t) => t > 0 ? "Baixando blocos verificados: " + d + "/" + t : "Procurando quem guarda esta obra… pode levar um pouco se ninguém estiver ligado.",
     redePlayableNow: (list, n, busy) => "Já dá para ouvir " + (list.length === 1 ? "o capítulo " : "os capítulos ") + list.join(", ") + " de " + n + " — " + (busy ? "o resto continua baixando enquanto você ouve." : "o resto ainda não baixou por completo."),
     redeChapterWaiting: (i, n) => "O capítulo " + i + " de " + n + " ainda não baixou por completo e verificado, então não toquei nada dele. Você pode continuar daqui quando ele chegar.",
     redeChapterArrived: (i, n) => "O capítulo " + i + " de " + n + " já chegou e foi verificado: ele já pode tocar.",
@@ -165,6 +165,11 @@ const STR = {
     redeSearchPlaceholder: "Título, autor, curador, código da chave…",
     redeSearchResults: (n) => n === 1 ? "1 obra encontrada" : n + " obras encontradas",
     redeSearchNone: "Nenhuma obra da rede com esse nome por aqui. Limpe a busca para ver todas as obras.",
+    redeShowMore: (shown, total) => "Mostrar mais — você está vendo " + shown + " de " + total + " obras",
+    redeCuratorsWord: (n) => n + (n === 1 ? " curador" : " curadores"),
+    redeShowMoreCurators: (shown, total) => "Mostrar mais — você está vendo " + shown + " de " + total + " curadores",
+    redeShowMoreBlocked: (shown, total) => "Mostrar mais — você está vendo " + shown + " de " + total + " obras bloqueadas",
+    redeChapterTitles: (n, parts) => (parts ? "Partes" : "Capítulos") + " (" + n + ")",
     redeAddTitle: "Colocar um áudio na minha prateleira",
     redeAddText: "Escolha um áudio seu, livre para compartilhar. Ele entra na sua prateleira e, com a rede ligada, aparece no catálogo das outras pessoas.",
     redeAddFile: "Arquivo de áudio", redeAddWorkTitle: "Título", redeAddAuthor: "Autor",
@@ -210,12 +215,21 @@ const STR = {
     redeErrInvalidRequest: "Pedido inválido. Nada foi mudado.",
     redeBundleGroup: "De pacotes que você importou",
     redeBundleBtn: (n) => "Pacote para outro aparelho · ≈ " + fmtBytes(n),
+    redeBundleTooLargeCard: (n, cap) => "Sem pacote para esta obra: ela tem " + fmtBytes(n) + ", e um pacote leva até " + fmtBytes(cap) + ". Ela continua ouvível aqui. Outro aparelho pode tentar baixá-la pela rede do VOX, com os dois conectados, ou você pode colocar uma cópia menor, ou o áudio em obras separadas menores.",
     redeBundleMaking: "Preparando o pacote verificado… em obra grande, pode levar um pouco.",
-    redeBundleDone: (n) => "Pacote pronto (" + fmtBytes(n) + "), baixado neste aparelho. Leve o arquivo como você quiser — pen drive, mensagem, cabo — e, no outro VOX, use “Importar um pacote”. Sem internet, sem conta, e a rede continua como estava; o pacote não leva seu nome nem a sua chave.",
+    redeBundleDone: (n, m) => "Pacote pronto (" + fmtBytes(n) + ")" + (m ? ", sem a transcrição de " + (m === 1 ? "1 capítulo" : m + " capítulos") + " (ela não está neste aparelho; o áudio vai inteiro e verificado)" : "") + ", baixado neste aparelho. Leve o arquivo como você quiser — pen drive, mensagem, cabo — e, no outro VOX, use “Importar um pacote”. Sem internet, sem conta, e a rede continua como estava; o pacote não leva seu nome nem a sua chave.",
     redeBundleTitle: "Importar um pacote de outro aparelho",
     redeBundleText: "Alguém passou um pacote do VOX (.zip) para você? Escolha o arquivo: o VOX confere cada bloco do áudio, a transcrição e o manifesto antes de guardar qualquer coisa — pacote danificado ou adulterado não entra. Funciona sem internet, não liga a rede e não anuncia nada. Um pacote leva uma obra, até cerca de 512 MB. Para fazer um, use “Pacote para outro aparelho” no card de uma obra que já está aqui.",
     redeBundleFile: "Arquivo do pacote (.zip)",
-    redeBundleChecking: (n) => "Recebendo e conferindo o pacote (" + fmtBytes(n) + ")… nada entra antes de tudo conferir.",
+    redeBundleListen: "Ouvir agora",
+    redeBundleGone: "A obra desse pacote não está mais neste aparelho, então não há o que tocar. Importe o pacote de novo se você ainda tiver o arquivo.",
+    redeBundleSending: (p, n) => "Enviando o pacote (" + fmtBytes(n) + ") para o VOX neste aparelho: " + p + "%",
+    redeBundleSendingPlain: (n) => "Enviando o pacote (" + fmtBytes(n) + ") para o VOX neste aparelho…",
+    redeBundleChecking: "Pacote enviado. O VOX está conferindo e guardando — nada entra antes de tudo conferir. Em pacote grande, pode levar um pouco.",
+    redeBundleCancel: "Cancelar importação",
+    redeBundleCancelling: "Cancelando a importação…",
+    redeBundleCancelledSending: "Importação cancelada. Um pacote interrompido no envio é descartado e não entra; ele só entraria se já tivesse chegado inteiro no instante do toque, então confira a lista antes de importar de novo.",
+    redeBundleCancelledChecking: "Você parou de esperar, mas o pacote já tinha sido enviado: o VOX pode terminar de conferir e a obra entrar neste aparelho, ou o pacote ser recusado na conferência; confira a lista — ela se atualiza sozinha — antes de importar de novo.",
     redeBundleImported: (t, n) => "“" + t + "” entrou neste aparelho, verificada e pronta para ouvir na lista acima. A rede continua como estava." + (n ? " Só a transcrição de " + (n === 1 ? "1 capítulo" : n + " capítulos") + " não veio no pacote." : ""),
     redeBundleCompleted: (t, n) => "“" + t + "” ficou completa e verificada neste aparelho, pronta para ouvir na lista acima." + (n ? " Só a transcrição de " + (n === 1 ? "1 capítulo" : n + " capítulos") + " não veio no pacote." : ""),
     redeBundleAlready: (t, n) => "Você já tinha “" + t + "” completa e verificada aqui; nada foi duplicado." + (n ? " A transcrição de " + (n === 1 ? "1 capítulo" : n + " capítulos") + " continua faltando: ela não veio no pacote." : ""),
@@ -225,7 +239,7 @@ const STR = {
     redeBundleErrBlocked: "Esta obra está bloqueada por você neste aparelho. Desbloqueie primeiro, se quiser mesmo ficar com ela.",
     redeBundleErrNoSpace: "Não há espaço reservado para esta obra na prateleira da rede (o limite é de 2 GB, contando os blocos e a cópia que toca). Nada foi guardado. Remova obras baixadas que você não quer guardar e tente de novo.",
     redeBundleErrNotAudio: "O áudio dentro do pacote não parece um áudio válido, então nada foi guardado.",
-    redeBundleErrIncomplete: "Não deu para fazer o pacote desta obra: ela não está completa e verificada neste aparelho (falta áudio ou transcrição, ou algo não conferiu), ou não cabe no formato de pacote. Nenhum arquivo foi criado.",
+    redeBundleErrIncomplete: "Não deu para fazer o pacote desta obra: ela não está completa e verificada neste aparelho (falta áudio, ou algo não conferiu), ou não cabe no formato de pacote. Nenhum arquivo foi criado.",
     redeBundleErrUnknown: "Obra desconhecida neste aparelho.",
     redeBundleErrBusy: "Esta obra está baixando agora. Aguarde terminar e tente de novo.",
     redeBundleErrDisk: "Não consegui guardar isso neste aparelho. Confira se há espaço livre no disco e tente de novo.",
@@ -253,7 +267,9 @@ const STR = {
     redeDownloadAsked: "Download pedido. O andamento aparece aqui no card.",
     redeDownloadHere: "Já está neste aparelho, pronta para ouvir.",
     redeListenWaiting: "Baixando para tocar: assim que um capítulo inteiro estiver verificado, sem esperar a obra toda, o play começa — se você não tiver posto outra coisa; senão eu aviso aqui, sem interromper você.",
-    redeListenArrived: "Já chegou e foi verificada, e eu não interrompi o seu tocador. Toque em Ouvir para ouvir.",
+    redeListenArrived: (t) => (t ? "“" + t + "”" : "A obra que você esperava") + " já chegou e foi verificada, e eu não interrompi o seu tocador. Toque em Ouvir para ouvir.",
+    redeStopWaiting: "Parar de esperar",
+    redeListenGaveUp: "Você parou de esperar: ela não vai tocar sozinha quando chegar, e o download não foi cancelado — ele continua por conta própria.",
     redeRemoved: (t) => "“" + t + "” saiu deste aparelho. Ela continua no catálogo, para baixar de novo se você quiser.",
     redeRemovedOwn: (t) => "“" + t + "” saiu da sua prateleira e você deixou de servi-la na rede.",
     redeBlockedDone: (t) => "“" + t + "” foi bloqueada e saiu do catálogo. Para desfazer, use Desbloquear aqui.",
@@ -402,7 +418,7 @@ const STR = {
     redeNew: "New on the network (waiting for your trust)",
     redeNewNote: "New curators appear here first: nothing downloads from them by itself. Listen, download if you like, and follow the curator if you trust them.",
     redeLocal: "on this device", redeAvailable: "available on the network",
-    redeListen: "Listen", redeDownloadWork: "Download", redeDownloading: (d, t) => "Downloading verified blocks: " + d + "/" + t,
+    redeListen: "Listen", redeDownloadWork: "Download", redeDownloading: (d, t) => t > 0 ? "Downloading verified blocks: " + d + "/" + t : "Looking for whoever holds this work… it can take a while if nobody is on.",
     redePlayableNow: (list, n, busy) => "You can already hear " + (list.length === 1 ? "chapter " : "chapters ") + list.join(", ") + " of " + n + " — " + (busy ? "the rest keeps downloading while you listen." : "the rest has not downloaded in full yet."),
     redeChapterWaiting: (i, n) => "Chapter " + i + " of " + n + " has not downloaded complete and verified yet, so I played none of it. You can carry on from here when it arrives.",
     redeChapterArrived: (i, n) => "Chapter " + i + " of " + n + " has arrived and been verified: it can play now.",
@@ -446,6 +462,11 @@ const STR = {
     redeSearchPlaceholder: "Title, author, curator, key code…",
     redeSearchResults: (n) => n === 1 ? "1 work found" : n + " works found",
     redeSearchNone: "No network work by that name here. Clear the search to see every work.",
+    redeShowMore: (shown, total) => "Show more — you are seeing " + shown + " of " + total + " works",
+    redeCuratorsWord: (n) => n + (n === 1 ? " curator" : " curators"),
+    redeShowMoreCurators: (shown, total) => "Show more — you are seeing " + shown + " of " + total + " curators",
+    redeShowMoreBlocked: (shown, total) => "Show more — you are seeing " + shown + " of " + total + " blocked works",
+    redeChapterTitles: (n, parts) => (parts ? "Parts" : "Chapters") + " (" + n + ")",
     redeAddTitle: "Put audio on my shelf",
     redeAddText: "Pick audio of yours that is free to share. It joins your shelf and, with the network on, appears in other people's catalogs.",
     redeAddFile: "Audio file", redeAddWorkTitle: "Title", redeAddAuthor: "Author",
@@ -491,12 +512,21 @@ const STR = {
     redeErrInvalidRequest: "Invalid request. Nothing was changed.",
     redeBundleGroup: "From bundles you imported",
     redeBundleBtn: (n) => "Bundle for another device · ≈ " + fmtBytes(n),
+    redeBundleTooLargeCard: (n, cap) => "No bundle for this work: it is " + fmtBytes(n) + ", and one bundle carries up to " + fmtBytes(cap) + ". It stays listenable here. Another device can try downloading it over the VOX network, with both connected, or you can add a smaller copy, or the audio as separate smaller works.",
     redeBundleMaking: "Preparing the verified bundle… a large work can take a little while.",
-    redeBundleDone: (n) => "Bundle ready (" + fmtBytes(n) + "), downloaded on this device. Carry the file however you like — USB stick, message, cable — and, in the other VOX, use “Import a bundle”. No internet, no account, and the network stays as it was; the bundle carries neither your name nor your key.",
+    redeBundleDone: (n, m) => "Bundle ready (" + fmtBytes(n) + ")" + (m ? ", without the transcript of " + (m === 1 ? "1 chapter" : m + " chapters") + " (it is not on this device; the audio travels whole and verified)" : "") + ", downloaded on this device. Carry the file however you like — USB stick, message, cable — and, in the other VOX, use “Import a bundle”. No internet, no account, and the network stays as it was; the bundle carries neither your name nor your key.",
     redeBundleTitle: "Import a bundle from another device",
     redeBundleText: "Did someone hand you a VOX bundle (.zip)? Choose the file: VOX checks every audio block, the transcript, and the manifest before storing anything — a damaged or tampered bundle does not get in. It works offline, does not switch the network on, and announces nothing. One bundle carries one work, up to about 512 MB. To make one, use “Bundle for another device” on the card of a work already here.",
     redeBundleFile: "Bundle file (.zip)",
-    redeBundleChecking: (n) => "Receiving and checking the bundle (" + fmtBytes(n) + ")… nothing gets in before everything checks out.",
+    redeBundleListen: "Listen now",
+    redeBundleGone: "That bundle's work is no longer on this device, so there is nothing to play. Import the bundle again if you still have the file.",
+    redeBundleSending: (p, n) => "Sending the bundle (" + fmtBytes(n) + ") to VOX on this device: " + p + "%",
+    redeBundleSendingPlain: (n) => "Sending the bundle (" + fmtBytes(n) + ") to VOX on this device…",
+    redeBundleChecking: "Bundle sent. VOX is checking and storing it — nothing gets in before everything checks out. A large bundle can take a little while.",
+    redeBundleCancel: "Cancel import",
+    redeBundleCancelling: "Canceling the import…",
+    redeBundleCancelledSending: "Import canceled. A bundle interrupted while sending is thrown away and does not get in; it would only get in if it had already arrived whole at the instant you tapped, so check the list before importing again.",
+    redeBundleCancelledChecking: "You stopped waiting, but the bundle had already been sent: VOX may finish checking it and the work may land on this device, or the bundle may be refused in the check; check the list — it updates by itself — before importing again.",
     redeBundleImported: (t, n) => "“" + t + "” is on this device now, verified and ready to hear in the list above. The network stays as it was." + (n ? " Only the transcript of " + (n === 1 ? "1 chapter" : n + " chapters") + " did not come in the bundle." : ""),
     redeBundleCompleted: (t, n) => "“" + t + "” is complete and verified on this device now, ready to hear in the list above." + (n ? " Only the transcript of " + (n === 1 ? "1 chapter" : n + " chapters") + " did not come in the bundle." : ""),
     redeBundleAlready: (t, n) => "You already had “" + t + "” complete and verified here; nothing was duplicated." + (n ? " The transcript of " + (n === 1 ? "1 chapter" : n + " chapters") + " is still missing: it did not come in the bundle." : ""),
@@ -506,7 +536,7 @@ const STR = {
     redeBundleErrBlocked: "This work is blocked by you on this device. Unblock it first if you really want to keep it.",
     redeBundleErrNoSpace: "There is no room reserved for this work on the network shelf (the limit is 2 GB, counting the blocks and the playable copy). Nothing was stored. Remove downloaded works you do not want to keep and try again.",
     redeBundleErrNotAudio: "The audio inside the bundle does not look like valid audio, so nothing was stored.",
-    redeBundleErrIncomplete: "I could not make this work's bundle: it is not complete and verified on this device (audio or a transcript is missing, or something did not check out), or it does not fit the bundle format. No file was created.",
+    redeBundleErrIncomplete: "I could not make this work's bundle: it is not complete and verified on this device (audio is missing, or something did not check out), or it does not fit the bundle format. No file was created.",
     redeBundleErrUnknown: "Work unknown on this device.",
     redeBundleErrBusy: "This work is downloading right now. Wait for it to finish and try again.",
     redeBundleErrDisk: "I could not store that on this device. Check there is free disk space and try again.",
@@ -534,7 +564,9 @@ const STR = {
     redeDownloadAsked: "Download requested. Progress shows here on the card.",
     redeDownloadHere: "Already on this device, ready to hear.",
     redeListenWaiting: "Downloading to play: as soon as one whole chapter is verified, without waiting for the whole work, playback starts — if you have not put something else on; otherwise I say so here, without interrupting you.",
-    redeListenArrived: "It has arrived and been verified, and I did not interrupt your player. Tap Listen to hear it.",
+    redeListenArrived: (t) => (t ? "“" + t + "”" : "The work you were waiting for") + " has arrived and been verified, and I did not interrupt your player. Tap Listen to hear it.",
+    redeStopWaiting: "Stop waiting",
+    redeListenGaveUp: "You stopped waiting: it will not start by itself when it arrives, and the download was not canceled — it keeps going on its own.",
     redeRemoved: (t) => "“" + t + "” left this device. It stays in the catalog, to download again if you like.",
     redeRemovedOwn: (t) => "“" + t + "” left your shelf and you stopped serving it on the network.",
     redeBlockedDone: (t) => "“" + t + "” was blocked and left the catalog. To undo it, use Unblock here.",
@@ -772,6 +804,7 @@ function applyLang() {
   renderPlayerLoading();
   renderNetFormMsgs();
   renderNetUpload();
+  renderNetBundleProgress();
   renderShelf();
   renderNetwork();
   updateNow();
@@ -1242,7 +1275,7 @@ function updateNow() {
       + (netPlay.chapters > 1
           ? " · " + (netPlay.split_parts ? d.redePart : d.redeChapter)(netPlay.chapter + 1, netPlay.chapters) : "");
     $("playerInitials").textContent = initials(netPlay.author);
-    $("downloadNow").hidden = true;
+    renderNetDownload();
     updateShareControl();
     updateMediaMetadata();
     return;
@@ -1491,9 +1524,10 @@ function recordPosition() {
      person must never overwrite (or erase) the saved resume place:
      pagehide, tab switches and stray pause events all land here. */
   if (unplayedLink && !netPlay) return;
-  /* A track this browser cannot play has no place to save: the
-     clock still shows whatever sounded before it. */
-  if (audioFormatRefused && !netPlay) return;
+  /* Audio this browser cannot play has no place to save, shelf
+     track or network chapter: the clock still shows whatever
+     sounded before it, and a ghost place would erase the real one. */
+  if (audioFormatRefused) return;
   if (netPlay) {
     if (netPlay.finished) return; /* finished stays finished */
     const pos = audio.currentTime;
@@ -1589,6 +1623,7 @@ function renderSeekAria(pos, dur) {
     dur > 0 ? fmt(pos) + " / " + fmt(dur) : fmt(pos));
 }
 function skipBy(delta) {
+  if (audioFormatRefused) { renderPlayerError(); return; }
   if (!netPlay && current < 0) return;   /* nothing loaded: no ghost */
   if (pendingFraction !== null) return;  /* no duration to skip within */
   clearLinkHold();
@@ -1603,6 +1638,7 @@ function skipBy(delta) {
   renderSeekAria(target, dur || knownDuration());
 }
 function seekToFraction(fraction) {
+  if (audioFormatRefused) { renderPlayerError(); return; }
   if (!isFinite(fraction)) return;
   fraction = Math.min(1, Math.max(0, fraction));
   clearLinkHold();   /* the person's own seek wins over any resume */
@@ -1632,7 +1668,7 @@ function seekToFraction(fraction) {
 const FOCUS_ATTRS = ["data-net-listen", "data-net-download",
   "data-net-cancel", "data-net-pin", "data-net-remove", "data-net-block",
   "data-net-unblock", "data-net-bundle", "data-curator",
-  "data-net-dismiss",
+  "data-net-dismiss", "data-net-more", "data-net-unwait",
   "data-continue", "data-continue-remove"];
 function captureFocus(box) {
   const a = document.activeElement;
@@ -1648,12 +1684,17 @@ function captureFocus(box) {
 }
 function restoreFocus(box, saved) {
   if (!saved || !box || typeof box.querySelectorAll !== "function") return;
-  const find = (attr) => [...box.querySelectorAll("[" + attr + "]")]
-    .find((el) => el.getAttribute(attr) === saved.value
+  const find = (attr, value) => [...box.querySelectorAll("[" + attr + "]")]
+    .find((el) => el.getAttribute(attr) === (value != null ? value : saved.value)
       && (attr !== "data-curator" || !saved.acao
           || el.getAttribute("data-acao") === saved.acao));
+  /* A dismiss button names its message ("obra:<id>"), the Listen
+     button the work alone: without stripping the prefix, closing a
+     notice dropped focus to BODY (reproduced). */
   const el = find(saved.attr)
-    || (saved.attr.startsWith("data-net-") ? find("data-net-listen") : null);
+    || (saved.attr.startsWith("data-net-")
+        ? find("data-net-listen",
+               String(saved.value).replace(/^obra:/, "")) : null);
   if (el && typeof el.focus === "function") el.focus({ preventScroll: true });
 }
 /* Removing the focused row dropped keyboard/screen-reader focus
@@ -1667,6 +1708,16 @@ function focusAfterContinueRemove(list) {
   }
 }
 let netRenderKey = "";
+/* Cards drawn per network group this session (60 until the person
+   asks for more). Measured in real Chromium at 360px, CPU 4x,
+   synthetic works: one full legal catalog (2,000 works) took
+   seconds to draw and seconds per search keystroke, and every
+   5-second poll during a download repainted all of it -- a screen
+   frozen for as long as the download lasted. The search still
+   sees every work and "Show more" reaches the rest in pages of
+   60, so the cap hides nothing without a road to it. A new search
+   starts the pages over. */
+let netCardCaps = {};
 let continueRenderKey = "";
 function renderContinue() {
   const wrap = $("continueWrap");
@@ -1694,7 +1745,7 @@ function renderContinue() {
       if (netPlay && netPlay.work_id === workId && !audio.paused) return;
       const work = netStatus ? netWorkById(workId) : null;
       if (netStatus && !work) return;
-      const chapters = (work && work.chapter_count) || entry.chapters;
+      const chapters = chaptersOf(work) || entry.chapters;
       rows.push({
         entry, key,
         name: (work && work.title) || entry.title || d.redeTitle,
@@ -2185,11 +2236,24 @@ $("shelfSearch").addEventListener("input", (e) => {
   renderSearchClears();
   renderShelf();
 });
-/* Outside the list the poll rebuilds, so typing and focus survive it. */
+/* Outside the list the poll rebuilds, so typing and focus survive it.
+   Typing waits 150ms for a pause before drawing: every keystroke
+   used to rebuild the whole network list, so fast typing on a
+   cheap phone queued seconds of drawing nobody would read. The
+   last keystroke is never lost -- the timer always draws the
+   field as it stands when it fires -- and clearing the field
+   answers at once. */
+let netSearchTimer = null;
 if ($("redeSearch")) $("redeSearch").addEventListener("input", (e) => {
-  netQuery = e.target.value;
   renderSearchClears();
-  renderNetwork();
+  clearTimeout(netSearchTimer);
+  const apply = () => {
+    if (netQuery !== e.target.value) netCardCaps = {};
+    netQuery = e.target.value;
+    renderNetwork();
+  };
+  if (!e.target.value) apply();
+  else netSearchTimer = setTimeout(apply, 150);
 });
 document.querySelectorAll("#categoryChips .filter-chip").forEach((chip) =>
   chip.addEventListener("click", () => {
@@ -2303,23 +2367,65 @@ function audioErrorText() {
   }
   return d.audioErrorUnknown;
 }
-/* The shelf knows each track's codec before any tap (all Ogg today,
-   Vorbis or Opus), so a browser that cannot play it can be named
-   as the limit instead of the file being called invalid -- which
-   is what a dead src used to say. Only a plain "" from canPlayType
-   is a no; "maybe" is tried. Network and own works carry no format
-   in the status the local app sends, so nothing is guessed there:
-   their media errors keep the old, source-aware words. */
-const SHELF_AUDIO_FORMATS = {
-  "ogg-vorbis": ['audio/ogg; codecs="vorbis"', "Ogg Vorbis"],
-  "ogg-opus": ['audio/ogg; codecs="opus"', "Ogg Opus"],
+/* A browser that cannot play a known format can be named as the
+   limit instead of the file being called invalid -- which is what
+   a dead src used to say. The shelf knows each track's codec; a
+   network, own or bundle chapter is measured by the local app from
+   the bytes it holds ("chapter_formats", null until held and
+   measured, absent from an older app), never declared by the
+   manifest, which names no codec, and never by a peer. Only a
+   plain "" from canPlayType is a no; "maybe" is tried. The codec
+   word is asked only where it was proven and browsers speak it
+   (Ogg, WebM): M4A is a container that may hold AAC, ALAC or
+   video, so it is asked as audio/mp4 with no codec promise, and a
+   chapter whose format is unknown is tried exactly as before. */
+const AUDIO_FORMATS = {
+  "ogg-vorbis": ['audio/ogg; codecs="vorbis"', "Ogg Vorbis", ".ogg"],
+  "ogg-opus": ['audio/ogg; codecs="opus"', "Ogg Opus", ".ogg"],
+  "webm-vorbis": ['audio/webm; codecs="vorbis"', "WebM Vorbis", ".webm"],
+  "webm-opus": ['audio/webm; codecs="opus"', "WebM Opus", ".webm"],
+  "webm": ["audio/webm", "WebM", ".webm"],
+  "mp3": ["audio/mpeg", "MP3", ".mp3"],
+  "mp2": ["audio/mpeg", "MPEG Layer II", ".mp2"],
+  "mp1": ["audio/mpeg", "MPEG Layer I", ".mp1"],
+  "wav": ["audio/wav", "WAV", ".wav"],
+  "flac": ["audio/flac", "FLAC", ".flac"],
+  "aac": ["audio/aac", "AAC", ".aac"],
+  "m4a": ["audio/mp4", "M4A/MP4", ".m4a"],
 };
-function shelfFormatRefused(t) {
-  const known = t && SHELF_AUDIO_FORMATS[t.format];
+function formatEntry(name) {
+  /* Status words are data: "__proto__" is not a format. */
+  return typeof name === "string"
+    && Object.prototype.hasOwnProperty.call(AUDIO_FORMATS, name)
+    ? AUDIO_FORMATS[name] : null;
+}
+function refusedFormat(name) {
+  const known = formatEntry(name);
   if (!known || typeof audio.canPlayType !== "function") return null;
   try {
-    return audio.canPlayType(known[0]) === "" ? known[1] : null;
+    return audio.canPlayType(known[0]) === "" ? known : null;
   } catch (e) { return null; }
+}
+function shelfFormatRefused(t) {
+  const known = refusedFormat(t && t.format);
+  return known ? known[1] : null;
+}
+/* The remedy the refusal line names must be on screen: a network
+   chapter normally offers no download in the player, so the one
+   this browser cannot play offers its own verified file, under a
+   readable name with the measured format's ending. */
+function renderNetDownload() {
+  const dl = $("downloadNow");
+  const known = netPlay && audioFormatRefused
+    ? formatEntry(Array.isArray(netPlay.chapter_formats)
+        ? netPlay.chapter_formats[netPlay.chapter] : null) : null;
+  if (!known) { dl.hidden = true; return; }
+  dl.href = "/api/rede/audio/" + netPlay.work_id + "/" + netPlay.chapter;
+  const named = netPlay.title + (netPlay.chapters > 1
+    ? " - " + (netPlay.chapter + 1) : "");
+  dl.setAttribute("download", downloadName({ file: "vox" + known[2],
+    composer: netPlay.author, title_pt: named, title_en: named }));
+  dl.hidden = false;
 }
 function renderPlayerError() {
   const el = $("playerError");
@@ -2351,9 +2457,15 @@ function clearAudioError() {
    nothing here promises or blocks anything new -- the old behaviour
    stands. A partial chapter is never played: verified blocks alone
    do not make an honest duration, seek or ending. */
+/* The hash-proven manifest outranks a catalog entry that can lie:
+   a lying count once hid 19 verified chapters from the player. */
+function chaptersOf(work) {
+  return (work && (work.manifest_chapter_count || work.chapter_count
+    || work.chapters)) || 0;
+}
 function playableOf(work) {
   if (!work || !Array.isArray(work.playable_chapters)) return null;
-  const n = work.chapter_count || work.chapters || 0;
+  const n = chaptersOf(work);
   return [...new Set(work.playable_chapters.filter(
     (i) => Number.isInteger(i) && i >= 0 && (!n || i < n)))]
     .sort((a, b) => a - b);
@@ -2605,6 +2717,33 @@ function renderNetFormMsgs() {
     const el = $(NET_FORM_MSGS[form]);
     if (el) el.textContent = netMsgText(netFormState[form]);
   });
+  renderBundleListen();
+}
+/* "Listen now", beside the import that just landed: the success
+   word used to send the person hunting the list above for a work
+   the app had just verified. The button is the person's own tap,
+   so it plays even over other music -- that is what tapping it
+   means -- and it is offered only while the status still holds
+   the work here and playable. A work removed or blocked since
+   takes the button away and says so, never a tap into nothing;
+   a duplicate already here is offered the same, since hearing it
+   was the point either way. */
+let netBundleImported = null; /* {work_id, seen} */
+function renderBundleListen() {
+  const btn = $("redeBundleListen");
+  if (!btn) return;
+  btn.textContent = STR[lang].redeBundleListen;
+  const got = netBundleImported;
+  const work = got && netStatus ? netWorkById(got.work_id) : null;
+  if (work) got.seen = true;
+  if (got && got.seen && !work) {
+    netBundleImported = null;
+    btn.hidden = true;
+    netFormMsg("bundle", "redeBundleGone");
+    return;
+  }
+  btn.hidden = !(work && (work.local
+    || (playableOf(work) || []).length));
 }
 /* A card answers beside its own buttons too. Card and curator
    actions (download, listen, pin, remove, block, follow) used to
@@ -2626,6 +2765,101 @@ const netCardState = {};
    download requests and ran two poll loops, so playback started
    twice (reproduced). One wait per work, freed on every ending. */
 const netListenWaiting = new Set();
+/* Which tap owns each live wait (its playback generation): giving
+   up, or asking again, retires the old poll loop for real instead
+   of letting it land minutes later and speak for a dead wait. */
+const netListenWaitTokens = {};
+/* The ask itself, remembered on this device only. Closing the page
+   mid-wait used to forget the person ever asked, and the arrival
+   word lived only in memory, so a reload lost both (reproduced).
+   One small row per waited work -- id, when, waiting or arrived,
+   never a title the status cannot say fresher -- capped, every
+   access guarded like the resume places: corrupt, hostile or full
+   storage means no memory, never a broken page. A remembered wait
+   can only ever become a notice: the gesture is gone, so nothing
+   sounds without a new tap. */
+const NET_WAITS_KEY = "vox:net-waits:v1";
+const NET_WAITS_MAX = 20;
+let netWaitsCache = null;
+function loadNetWaits() {
+  if (netWaitsCache) return netWaitsCache;
+  netWaitsCache = {};
+  const store = resumeStorage();
+  let raw;
+  try { raw = store && store.getItem(NET_WAITS_KEY); } catch (e) { return netWaitsCache; }
+  if (!raw || raw.length > 16384) return netWaitsCache;
+  let data;
+  try { data = JSON.parse(raw); } catch (e) { return netWaitsCache; }
+  if (!data || typeof data !== "object" || Array.isArray(data)) return netWaitsCache;
+  Object.keys(data).forEach((id) => {
+    const e = data[id];
+    if (!/^[0-9a-f]{64}$/.test(id) || !e || typeof e !== "object") return;
+    const at = Number(e.at);
+    if (!isFinite(at) || at < 0 || at > Date.now() + 86400000) return;
+    if (e.state !== "waiting" && e.state !== "arrived") return;
+    netWaitsCache[id] = { at, state: e.state };
+  });
+  const ids = Object.keys(netWaitsCache)
+    .sort((a, b) => netWaitsCache[b].at - netWaitsCache[a].at);
+  ids.slice(NET_WAITS_MAX).forEach((id) => { delete netWaitsCache[id]; });
+  return netWaitsCache;
+}
+function storeNetWaits() {
+  const store = resumeStorage();
+  if (!store) return;
+  try { store.setItem(NET_WAITS_KEY, JSON.stringify(loadNetWaits())); }
+  catch (e) { /* full or blocked: a convenience, not a gate */ }
+}
+function rememberNetWait(workId, state) {
+  if (!/^[0-9a-f]{64}$/.test(String(workId))) return;
+  const waits = loadNetWaits();
+  waits[workId] = { at: Date.now(), state };
+  const ids = Object.keys(waits).sort((a, b) => waits[b].at - waits[a].at);
+  ids.slice(NET_WAITS_MAX).forEach((id) => { delete waits[id]; });
+  storeNetWaits();
+}
+function forgetNetWait(workId) {
+  const waits = loadNetWaits();
+  if (waits[workId]) { delete waits[workId]; storeNetWaits(); }
+}
+/* Remembered asks against the backend's own truth, every render.
+   A live wait belongs to its poll loop; the rest: arrived and
+   still here keeps its notice standing (the card's own word, if
+   one is up, speaks first and the notice waits in storage), a
+   work gone, no longer playable, or whose download failed or was
+   canceled takes the ask with it -- a removed work never
+   resurrects a notice. */
+function reconcileNetWaits(st) {
+  if (!Array.isArray(st.works)) return; /* no truth, no verdict */
+  const waits = loadNetWaits();
+  let changed = false;
+  Object.keys(waits).forEach((id) => {
+    if (netListenWaiting.has(id)) return;
+    const w = (st.works || []).find((x) => x.work_id === id);
+    const dl = (st.downloads || {})[id];
+    const here = !!w && (w.local || (playableOf(w) || []).length > 0);
+    if (!w || (waits[id].state === "arrived" && !here)
+        || (!here && dl && (dl.error || dl.cancelled))) {
+      delete waits[id];
+      changed = true;
+      const msg = netCardState["obra:" + id];
+      if (msg && msg.key === "redeListenArrived") {
+        delete netCardState["obra:" + id];
+      }
+      return;
+    }
+    if (here) {
+      if (waits[id].state !== "arrived") {
+        waits[id].state = "arrived";
+        changed = true;
+      }
+      if (!netCardState["obra:" + id]) {
+        netCardMsg("obra:" + id, "redeListenArrived", [w.title]);
+      }
+    }
+  });
+  if (changed) storeNetWaits();
+}
 /* Bundles being built, by work: one at a time per card, held across
    the poll like a remote listen, freed on every ending. */
 const netBundleBusy = new Set();
@@ -2644,7 +2878,15 @@ function netCardMsgHtml(id) {
   if (!msg) return "";
   return '<p class="rede-card-msg' + (msg.error ? " is-error" : "")
     + '" role="' + (msg.error ? "alert" : "status") + '">'
-    + esc(netMsgText(msg)) + "</p>";
+    + esc(netMsgText(msg))
+    /* The arrival notice stands until the person closes it -- so
+       it carries the close, on its own card and not only when the
+       card is gone. Other card words still yield to the next act. */
+    + (msg.key === "redeListenArrived"
+        ? '<button type="button" class="btn-dl" data-net-dismiss="'
+          + esc(id) + '">' + esc(STR[lang].redeDismiss) + "</button>"
+        : "")
+    + "</p>";
 }
 /* Notices for messages whose card or row is gone this render. */
 function renderNetNotices(shown) {
@@ -2739,6 +2981,7 @@ function netRefresh() {
           netPlay.trust = fresh.trust;
           netPlay.transcript_chapters = fresh.transcript_chapters;
           netPlay.playable_chapters = fresh.playable_chapters;
+          netPlay.chapter_formats = fresh.chapter_formats;
           netPlay.split_parts = !!fresh.split_parts;
           /* A chapter waited on may just have landed: the player
              line turns from waiting to arrived by itself, without
@@ -2808,13 +3051,16 @@ function fmtBytes(n) {
    and the curator's whole key, so the 8-character code printed on
    the card (or the full key, any case) finds the work too. */
 function matchesNetQuery(w) {
-  const q = fold(netQuery.trim());
-  if (!q) return true;
   /* The curator as signed and as shown, so the words on the card
      find the work in either language. */
-  const hay = fold([w.title, w.author, w.curator_name,
+  return netQueryMatches([w.title, w.author, w.curator_name,
                     curatorName(w.curator_name), w.curator,
                     w.language, w.license].join(" "));
+}
+function netQueryMatches(text) {
+  const q = fold(netQuery.trim());
+  if (!q) return true;
+  const hay = fold(text);
   return q.split(/\s+/).every((word) => hay.includes(word));
 }
 function renderNetwork() {
@@ -2848,14 +3094,46 @@ function renderNetwork() {
      The public site never reaches here at all (loopback only). */
   const bundleBox = $("redeBundleBox");
   if (bundleBox) bundleBox.hidden = !st.bundles;
+  renderBundleListen(); /* a poll may have taken the work away */
   st.sharedCuratorKeys = sharedCuratorKeys(st.curators);
+  reconcileNetWaits(st); /* before the key: a landed wait repaints */
+  /* What may repaint the list, and what may not. The peer count
+     itself is header words, already written above: 3 peers
+     becoming 4 used to rebuild every card (measured seconds at
+     2,000 synthetic works, CPU 4x), so only the fact that someone
+     is there -- which chooses the empty-state words -- is in the
+     key. A download's moving block count is one line of one card,
+     updated in place below; its shape (running, cancelling,
+     cancelled, failed, total, and whether this app can cancel at
+     all) still repaints, because buttons change with it. */
+  const downloads = st.downloads || {};
   const key = JSON.stringify([lang, st.enabled, st.works, st.curators,
     st.shelf_name,
-    st.blocked_works, st.downloads, netCardState, netQuery,
-    st.bundles, st.work_details, st.peers_online, [...netListenWaiting],
+    st.blocked_works,
+    Object.keys(downloads).sort().map((id) => {
+      const dl = downloads[id] || {};
+      return [id, dl.total, dl.error, !!dl.finished, !!dl.cancelling,
+              !!dl.cancelled, "cancelled" in dl];
+    }),
+    netCardState, netQuery, netCardCaps,
+    st.bundles, st.bundle_max_bytes, st.work_details,
+    Number(st.peers_online) > 0,
+    [...netListenWaiting],
     [...netBundleBusy], [...netDetailsBusy],
     Object.keys(netDetailsCache)]);
-  if (key === netRenderKey) return;
+  if (key === netRenderKey) {
+    if (typeof box.querySelectorAll === "function") {
+      box.querySelectorAll("[data-net-progress]").forEach((el) => {
+        const dl = downloads[el.getAttribute("data-net-progress")];
+        if (!dl) return;
+        el.textContent = dl.cancelled
+          ? d.redeDownloadCancelled(dl.done, dl.total)
+          : dl.cancelling ? d.redeCancelling
+          : d.redeDownloading(dl.done, dl.total);
+      });
+    }
+    return;
+  }
   netRenderKey = key;
   const savedFocus = captureFocus(box);
 
@@ -2872,6 +3150,7 @@ function renderNetwork() {
   if (searchBox) searchBox.hidden = !(st.works || []).length;
   let shown = 0;
   let anyWork = false;
+  const drawn = [];
   groups.forEach(([trust, heading, note]) => {
     const works = (st.works || []).filter(
       (w) => w.trust === trust && matchesNetQuery(w));
@@ -2885,8 +3164,21 @@ function renderNetwork() {
       + "</p></div>" + (note ? '<p class="category-note">' + esc(note) + "</p>" : "");
     const list = document.createElement("div");
     list.className = "shelf";
-    works.forEach((w) => list.appendChild(netWorkCard(w, d)));
+    /* A page of cards, never the whole catalog at once (see
+       netCardCaps). The heading and the search count still say
+       the true total, and the button says how much of it is on
+       screen, so nothing looks smaller than it is. */
+    const page = works.slice(0, netCardCaps[trust] || 60);
+    page.forEach((w) => { drawn.push(w); list.appendChild(netWorkCard(w, d)); });
     section.appendChild(list);
+    if (works.length > page.length) {
+      const more = document.createElement("button");
+      more.type = "button";
+      more.className = "btn-dl rede-more";
+      more.setAttribute("data-net-more", trust);
+      more.textContent = d.redeShowMore(page.length, works.length);
+      section.appendChild(more);
+    }
     obras.appendChild(section);
   });
   if (!anyWork) {
@@ -2922,22 +3214,45 @@ function renderNetwork() {
       + esc(c.public_key) + '" data-acao="bloquear">'
       + esc(d.redeBlock) + "</button>";
   };
-  const blockedWorks = st.blocked_works || [];
+  /* Rows have the cards' ceiling, for the cards' reason. Measured
+     in real Chromium at 360px, CPU 4x, synthetic (no live network
+     yet, 20 new curators a round and no total cap in the backend):
+     2,000 curators took 2.2s and a 293,000px page on every repaint,
+     4.0s at maximum names, 2.4s a search; 2,000 blocked works
+     1.2s. Pages of 60, true totals in the headings, and the search
+     -- which never looked at these lists at all -- now sees every
+     curator (name as signed and as shown, whole key) and blocked
+     work, so the last of 2,000 is one search away. */
+  const shownCurators = curators.filter((c) => netQueryMatches(
+    [c.name, curatorName(c.name), c.public_key].join(" ")));
+  const curatorPage = shownCurators.slice(0, netCardCaps.curadores || 60);
+  const blockedWorks = (st.blocked_works || []).filter((w) =>
+    netQueryMatches([w.title, w.author, w.work_id].join(" ")));
+  const blockedPage = blockedWorks.slice(0, netCardCaps.bloqueadas || 60);
+  const moreRows = (cap, page, total, words) => total > page.length
+    ? '<button type="button" class="btn-dl rede-more" data-net-more="'
+      + cap + '">' + esc(words(page.length, total)) + "</button>" : "";
   cur.innerHTML =
-    (curators.length
-      ? '<div class="category-head"><h3>' + esc(d.redeCurators) + "</h3></div>"
-        + '<ul class="curator-list">' + curators.map((c) =>
+    (shownCurators.length
+      ? '<div class="category-head"><h3>' + esc(d.redeCurators)
+        + '</h3><p class="category-meta">'
+        + esc(d.redeCuratorsWord(shownCurators.length)) + "</p></div>"
+        + '<ul class="curator-list">' + curatorPage.map((c) =>
             '<li class="curator-row"><span class="curator-who"><strong>' + esc(curatorName(c.name)) + "</strong> · "
             + esc(d.redeCuratorKey(String(c.public_key).slice(0, 8))) + " · "
             + esc(d.redeWorksWord(c.works)) + " · " + esc(trustWord(c))
             + '</span><span class="curator-actions">' + curatorButtons(c)
             + "</span>" + netCardMsgHtml("curador:" + c.public_key)
             + "</li>").join("") + "</ul>"
+        + moreRows("curadores", curatorPage, shownCurators.length,
+                   d.redeShowMoreCurators)
       : "")
     + (blockedWorks.length
-      ? '<div class="category-head"><h3>' + esc(d.redeBlockedWorks) + "</h3></div>"
+      ? '<div class="category-head"><h3>' + esc(d.redeBlockedWorks)
+        + '</h3><p class="category-meta">'
+        + esc(d.redeWorksWord(blockedWorks.length)) + "</p></div>"
         + '<p class="category-note">' + esc(d.redeBlockedNote) + "</p>"
-        + '<ul class="curator-list">' + blockedWorks.map((w) =>
+        + '<ul class="curator-list">' + blockedPage.map((w) =>
             '<li class="curator-row"><span class="curator-who"><strong>'
             + esc(w.title) + "</strong>"
             + (w.author ? " · " + esc(w.author) : "")
@@ -2946,23 +3261,25 @@ function renderNetwork() {
             + esc(w.work_id) + '">' + esc(d.redeUnblock)
             + "</button></span>" + netCardMsgHtml("obra:" + w.work_id)
             + "</li>").join("") + "</ul>"
+        + moreRows("bloqueadas", blockedPage, blockedWorks.length,
+                   d.redeShowMoreBlocked)
       : "");
   /* A message whose card or row this render no longer shows (the
      action removed it, or a sync did) stays readable as a notice
      instead of vanishing with the card. */
   renderNetNotices(new Set([
-    ...(st.works || [])
-      .filter((w) => groups.some(([trust]) => trust === w.trust))
-      .map((w) => "obra:" + w.work_id),
-    ...blockedWorks.map((w) => "obra:" + w.work_id),
-    ...curators.map((c) => "curador:" + c.public_key),
+    /* Drawn, not merely known: a message on a card past the page
+       or filtered out by the search would otherwise be nowhere. */
+    ...drawn.map((w) => "obra:" + w.work_id),
+    ...blockedPage.map((w) => "obra:" + w.work_id),
+    ...curatorPage.map((c) => "curador:" + c.public_key),
   ]));
   wireNetworkButtons();
   restoreFocus(box, savedFocus);
 }
 function netWorkCard(w, d) {
   const card = document.createElement("article");
-  card.className = "card";
+  card.className = "card rede-card";
   const dl = (netStatus.downloads || {})[w.work_id];
   const downloading = dl && !dl.finished && !dl.error;
   /* The cancelled field is the backend saying it knows how to
@@ -2970,6 +3287,23 @@ function netWorkCard(w, d) {
      the old shape instead of a button that would only meet a 404. */
   const canCancel = downloading && "cancelled" in dl && !dl.cancelling;
   const playable = w.local ? [] : (playableOf(w) || []);
+  /* A bundle this app would refuse is said on the card, not sold
+     as a button that only fails after the tap. Both numbers are
+     the local app's own: the ceiling it sent in the status
+     ("bundle_max_bytes") and the size its export checks -- the
+     hash-proven manifest's, the catalog's word only until that
+     exists. No ceiling sent (an older app), or a ceiling that is
+     not a sane number, keeps the old card entire; a work at or
+     under it keeps its button, and the export stays the judge of
+     the last bytes (the bundle's own index and transcripts ride
+     the same ceiling, which no card can know). */
+  const saneBytes = (n) => typeof n === "number" && isFinite(n) && n > 0
+    ? n : 0;
+  const bundleSize = saneBytes(w.manifest_size_bytes)
+    || saneBytes(w.total_size_bytes);
+  const bundleCap = saneBytes(netStatus.bundle_max_bytes);
+  const bundleTooLarge = !!w.local && !!netStatus.bundles
+    && bundleCap > 0 && bundleSize > bundleCap;
   /* Only what the status sends and only when sane. The duration
      is measured by the backend from the audio held here (null
      for a work known only from a catalog, or not here whole),
@@ -3025,7 +3359,8 @@ function netWorkCard(w, d) {
         || detailChapters.length)
     ? '<div class="rede-details">'
       + (w.description
-          ? '<p class="notes">' + esc(w.description) + "</p>" : "")
+          ? '<p class="notes" title="' + esc(w.description) + '">'
+            + esc(w.description) + "</p>" : "")
       + (w.declared_duration_mismatch && !(duration > 0)
           ? '<p class="meta">' + esc(d.redeDeclaredMismatch) + "</p>"
           : "")
@@ -3034,7 +3369,21 @@ function netWorkCard(w, d) {
               declaredWords, chapterCount, w.split_parts)) + "</p>"
           : "")
       + (detailChapters.length
-          ? '<ol class="rede-detail-chapters">'
+          ? /* 200 chapter titles stood 23 phone screens tall on
+               one card (measured). A long list folds behind its
+               own count, one tap from whole; a short one stays
+               in the open, exactly as before. */
+            (detailChapters.length > 8
+              ? '<details class="rede-chapters-fold" data-net-chapters="'
+                + esc(w.work_id) + '"'
+                /* Opened by the person, it stays open: a poll that
+                   really repaints (a chapter landed) must not fold
+                   away what they are reading. */
+                + (details.chapters_open ? " open" : "") + "><summary>"
+                + esc(d.redeChapterTitles(detailChapters.length,
+                                          w.split_parts))
+                + "</summary>" : "")
+            + '<ol class="rede-detail-chapters">'
             + detailChapters.map((c) => "<li>" + esc(c.title)
                 + (Number(c.declared_duration_seconds) > 0
                     ? " · ≈ " + fmt(Number(c.declared_duration_seconds))
@@ -3043,6 +3392,7 @@ function netWorkCard(w, d) {
                 + (c.transcript_declared
                     ? " · " + esc(d.redeChapterTranscript) : "")
                 + "</li>").join("") + "</ol>"
+            + (detailChapters.length > 8 ? "</details>" : "")
             + (details.chapters_truncated
                 ? '<p class="meta">' + esc(d.redeDetailsMore(Math.max(
                     1, chapterCount - detailChapters.length)))
@@ -3057,8 +3407,10 @@ function netWorkCard(w, d) {
     ? '<span class="badge">' + esc(d.redeWithTranscript) + "</span>" : "";
   card.innerHTML =
     '<div class="card-top"><div class="cover" aria-hidden="true">'
-    + esc(initials(w.author)) + '</div><div class="card-head"><h4>' + esc(w.title) + "</h4>"
-    + '<p class="performer">' + esc(w.author) + "</p></div></div>"
+    + esc(initials(w.author)) + '</div><div class="card-head"><h4 title="'
+    + esc(w.title) + '">' + esc(w.title) + "</h4>"
+    + '<p class="performer" title="' + esc(w.author) + '">'
+    + esc(w.author) + "</p></div></div>"
     + '<p class="badge-row"><span class="badge rede-badge">'
     + esc(w.local ? d.redeLocal : d.redeAvailable) + "</span>"
     + '<span class="badge">'
@@ -3078,20 +3430,23 @@ function netWorkCard(w, d) {
                 ? " · " + d.redeCuratorKey(String(w.curator).slice(0, 8))
                 : ""))
           + "</p>" : "")
-    + (downloading ? '<p class="meta" role="status">'
+    + (downloading ? '<p class="meta" role="status" data-net-progress="'
+        + esc(w.work_id) + '">'
         + esc(dl.cancelling ? d.redeCancelling
               : d.redeDownloading(dl.done, dl.total)) + "</p>" : "")
     /* Stopped by choice is backend state, re-rendered with every
        poll like the progress line: it neither vanishes before it
        is read nor wears an error's clothes, and the Download
        button below is already back for whenever. */
-    + (dl && dl.cancelled && !w.local ? '<p class="meta" role="status">'
+    + (dl && dl.cancelled && !w.local
+        ? '<p class="meta" role="status" data-net-progress="'
+          + esc(w.work_id) + '">'
         + esc(d.redeDownloadCancelled(dl.done, dl.total)) + "</p>" : "")
     + (dl && dl.error ? '<p class="meta" role="alert">'
         + esc(dl.error) + "</p>" : "")
     + (playable.length ? '<p class="meta" role="status">'
         + esc((w.split_parts ? d.redePlayableNowParts : d.redePlayableNow)(playable.map((i) => i + 1),
-                                w.chapter_count || playable.length,
+                                chaptersOf(w) || playable.length,
                                 !!downloading && !dl.cancelling))
         + "</p>" : "")
     + detailsHtml
@@ -3100,6 +3455,15 @@ function netWorkCard(w, d) {
     + (netListenWaiting.has(w.work_id) ? " disabled" : "")
     + ' data-net-listen="'
     + esc(w.work_id) + '"><span>' + esc(d.redeListen) + "</span></button>"
+    /* Giving up the wait is not canceling the download: the only
+       door out of a wait used to be stopping the download itself
+       (reproduced, total=0 and nobody holding the work). This one
+       only says "do not start by yourself, do not warn me"; the
+       download, the player and Cancel beside it are untouched. */
+    + (netListenWaiting.has(w.work_id)
+        ? '<button type="button" class="btn-dl" data-net-unwait="'
+          + esc(w.work_id) + '">' + esc(d.redeStopWaiting) + "</button>"
+        : "")
     /* While it downloads, Cancel takes Download's place beside the
        progress -- one real button, no extra width on a small phone,
        and no second Download tap to wonder about. While the cancel
@@ -3137,11 +3501,14 @@ function netWorkCard(w, d) {
        and only when this local app says it can build one. Its
        own row: squeezed beside Listen it stood 77 px tall on a
        360 px phone (measured in Chromium). */
-    + (w.local && netStatus.bundles
+    + (bundleTooLarge
+        ? '<p class="rede-bundle-note">'
+          + esc(d.redeBundleTooLargeCard(bundleSize, bundleCap)) + "</p>"
+        : w.local && netStatus.bundles
         ? '<button type="button" class="btn-dl rede-bundle-btn"'
           + (netBundleBusy.has(w.work_id) ? " disabled" : "")
           + ' data-net-bundle="' + esc(w.work_id) + '">'
-          + esc(d.redeBundleBtn(w.total_size_bytes)) + "</button>"
+          + esc(d.redeBundleBtn(w.manifest_size_bytes || w.total_size_bytes)) + "</button>"
         : "")
     + "</div>"
     + netCardMsgHtml("obra:" + w.work_id);
@@ -3176,13 +3543,38 @@ function playNetChapter(chapter, startAt, onBeyondEnd) {
     + (netPlay.chapters > 1
         ? " · " + (netPlay.split_parts ? d.redePart : d.redeChapter)(chapter + 1, netPlay.chapters) : "");
   $("playerInitials").textContent = initials(netPlay.author);
-  $("downloadNow").hidden = true;
   current = -1;
   pendingStart = null; pendingFraction = null;
   unplayedLink = false;
   shareState = null;
   updateShareControl();
   clearAudioError();
+  const refused = refusedFormat(Array.isArray(netPlay.chapter_formats)
+    ? netPlay.chapter_formats[chapter] : null);
+  if (refused) {
+    /* Measured here, refused by this browser: the chapter still
+       takes the player -- title, transcript, and its file to
+       download -- but no dead src is loaded to be misreported as
+       broken, no clock of whatever sounded before stays up, and
+       the saved place is left exactly as it was. Stepping to a
+       chapter in another format plays normally. */
+    audioFormatRefused = refused[1]; /* before the pause can save */
+    audio.pause();
+    if (audio.removeAttribute) audio.removeAttribute("src");
+    try { audio.currentTime = 0; } catch (e) {}
+    $("curTime").textContent = fmt(0);
+    $("totTime").textContent = fmt(0);
+    $("seek").value = "0";
+    renderSeekAria(0, 0);
+    renderNetDownload();
+    updateMediaMetadata();
+    syncTranscript(true);
+    setAudioLoading(false);
+    setPlayingUI(false);
+    renderPlayerError();
+    return false;
+  }
+  $("downloadNow").hidden = true;
   audio.src = "/api/rede/audio/" + netPlay.work_id + "/" + chapter;
   audio.playbackRate = Number($("speed").value);
   updateMediaMetadata();
@@ -3214,7 +3606,11 @@ function playNetChapter(chapter, startAt, onBeyondEnd) {
    follows the audio into transcribed chapters, and a bare chapter
    never throws the reading away. Cue words are untrusted: they reach
    the page through textContent only, never as markup. */
-const TRANSCRIPT_CAP = 1000; /* cues drawn at once; search sees them all */
+/* Cues drawn at once; search sees them all. A thousand buttons
+   took most of a second a keystroke on a cheap phone emulated at
+   CPU 4x, and nobody reads a thousand passages without searching
+   -- the line above the list says the true total either way. */
+const TRANSCRIPT_CAP = 250;
 let transcriptState = null;
 let transcriptHeadKey = "";
 
@@ -3497,10 +3893,56 @@ function vttSeconds(token) {
 }
 function vttWords(lines) {
   const raw = lines.map((l) => l.trim()).join(" ");
-  const voice = /<v(?:\.[^\s>]+)?(?:\s+([^>]+))?>/.exec(raw);
+  /* Linear, like the backend: the voice regex and <[^>]+> rescan a
+     cue from every opener when no ">" closes it (80,000 "<" measured
+     past 20 s in Node), and one crafted transcript must not freeze
+     the player. A match crosses no ">" and ends at one, so each
+     segment holds at most one voice, and the tail past the last ">"
+     can hold no tag at all. Same speaker, same words. */
+  const voice = (() => {
+    const segments = raw.split(">");
+    for (const segment of segments.slice(0, -1)) {
+      if (!segment.includes("<v")) continue;
+      const size = segment.length;
+      const spaces = [...segment.matchAll(/\s/g)].map((m) => m.index);
+      let at = segment.indexOf("<v");
+      while (at >= 0) {
+        const start = at + 2;
+        let rest = -1, matched = false;
+        if (start === size) matched = true;
+        else if (segment[start] === ".") {
+          let lo = 0, hi = spaces.length;
+          while (lo < hi) {
+            const mid = (lo + hi) >> 1;
+            if (spaces[mid] < start + 1) lo = mid + 1; else hi = mid;
+          }
+          const first = spaces[lo];
+          if (start + 1 < size && first !== start + 1) {
+            if (first === undefined) matched = true;
+            else if (size - first >= 2) { matched = true; rest = first; }
+          }
+        } else if (/\s/.test(segment[start]) && size - start >= 2) {
+          matched = true; rest = start;
+        }
+        if (matched) {
+          if (rest < 0) return null;
+          const end = rest + /^\s+/.exec(segment.slice(rest))[0].length;
+          return [null, end < size ? segment.slice(end)
+                                    : segment.slice(-1)];
+        }
+        at = segment.indexOf("<v", at + 1);
+      }
+    }
+    return null;
+  })();
+  const toLast = (text, pattern, repl) => {
+    const cut = text.lastIndexOf(">") + 1;
+    return cut ? text.slice(0, cut).replace(pattern, repl)
+      + text.slice(cut) : text;
+  };
   const named = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'",
                   nbsp: " ", lrm: "", rlm: "" };
-  const text = raw.replace(/<[^>]+>/g, "")
+  const text = toLast(raw, /<[^>]+>/g, "")
     .replace(/&(#\d+|#x[0-9a-fA-F]+|[a-z]+);/g, (whole, name) => {
       if (name[0] !== "#") return name in named ? named[name] : whole;
       const code = name[1] === "x"
@@ -3625,8 +4067,16 @@ function transcriptSrtOk(text) {
           && srtTiming(lines[at + 1])) break;
       payload.push(lines[at]); at++;
     }
-    const words = vttWords(payload.map((l) => l
-      .replace(/\{\\[^}]*\}/g, "").replace(/<br\s*\/?>/gi, " "))).text;
+    /* Bounded at the last closer, as in vttWords: override openers
+       with no "}" must not rescan the line from every opener. */
+    const words = vttWords(payload.map((l) => {
+      const cut = l.lastIndexOf("}") + 1;
+      const bare = cut ? l.slice(0, cut).replace(/\{\\[^}]*\}/g, "")
+        + l.slice(cut) : l;
+      const gt = bare.lastIndexOf(">") + 1;
+      return gt ? bare.slice(0, gt).replace(/<br\s*\/?>/gi, " ")
+        + bare.slice(gt) : bare;
+    })).text;
     if (words.length > 10000) return false;
     if (words) spoken++;
   }
@@ -3720,11 +4170,21 @@ $("transcriptClose").addEventListener("click", closeTranscript);
 $("transcriptRetry").addEventListener("click", () => {
   if (transcriptState) loadTranscript(transcriptState.chapter);
 });
+let transcriptSearchTimer = null;
 $("transcriptSearch").addEventListener("input", (e) => {
   renderSearchClears();
-  if (!transcriptState) return;
-  transcriptState.query = e.target.value;
-  renderTranscriptList();
+  clearTimeout(transcriptSearchTimer);
+  /* Same 150ms pause as the network search: a common word in a
+     long transcript redrew a thousand passages per keystroke.
+     The field as it stands is what fires, so no keystroke is
+     lost, and clearing answers at once. */
+  const apply = () => {
+    if (!transcriptState) return;
+    transcriptState.query = e.target.value;
+    renderTranscriptList();
+  };
+  if (!e.target.value) apply();
+  else transcriptSearchTimer = setTimeout(apply, 150);
 });
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") closeTranscript();
@@ -3749,6 +4209,7 @@ function resumeNetEntry(workId, entry) {
               trust: known && known.trust,
               transcript_chapters: known && known.transcript_chapters,
               playable_chapters: known && known.playable_chapters,
+              chapter_formats: known && known.chapter_formats,
               split_parts: !!(known && known.split_parts) };
   playNetChapter(entry.chapter, entry.pos);
 }
@@ -3756,13 +4217,14 @@ function listenNetWork(workId) {
   const work = netWorkById(workId);
   if (!work) return;
   const start = () => {
+    forgetNetWait(workId); /* hearing it is the answer; no notice */
     delete netCardState["obra:" + workId]; /* no stale card word */
     renderNetwork();
     recordPosition(); /* keep the shelf place before leaving it */
     /* Fresh, not the card's copy: a download that just landed may
        have brought the transcript with it. */
     const fresh = netWorkById(workId) || work;
-    const chapters = fresh.chapter_count || 1;
+    const chapters = chaptersOf(fresh) || 1;
     const place = netSavedPlace(workId, chapters);
     const playable = playableOf(fresh);
     /* The saved place when that chapter is really here, else the
@@ -3774,6 +4236,7 @@ function listenNetWork(workId) {
                 trust: fresh.trust,
                 transcript_chapters: fresh.transcript_chapters,
                 playable_chapters: fresh.playable_chapters,
+                chapter_formats: fresh.chapter_formats,
                 split_parts: !!fresh.split_parts };
     playNetChapter(chapter, chapter === place.chapter ? place.pos : 0);
   };
@@ -3787,14 +4250,26 @@ function listenNetWork(workId) {
      last asked may start by itself, and anything played, paused
      or loaded after this tap outranks it. */
   const generation = ++playbackGeneration;
+  netListenWaitTokens[workId] = generation;
+  rememberNetWait(workId, "waiting"); /* a reload keeps the ask */
   /* The wait speaks on the card that was tapped: a remote listen
      used to be silence until the play started, and a refusal went
      to the panel screens above. */
   netCardMsg("obra:" + workId, "redeListenWaiting");
   renderNetwork();
+  const endWait = () => {
+    netListenWaiting.delete(workId);
+    if (netListenWaitTokens[workId] === generation) {
+      delete netListenWaitTokens[workId];
+    }
+  };
   netApi("/api/rede/baixar", { work_id: workId })
     .then(() => {
+      /* Given up while the request travelled: the download was
+         still asked for and keeps going, but no loop watches it. */
+      if (netListenWaitTokens[workId] !== generation) return;
       const wait = () => netRefresh().then(() => {
+        if (netListenWaitTokens[workId] !== generation) return;
         const fresh = netWorkById(workId);
         const dl = (netStatus.downloads || {})[workId];
         if (fresh && (fresh.local || (playableOf(fresh) || []).length)) {
@@ -3807,13 +4282,18 @@ function listenNetWork(workId) {
              win (all reproduced). Otherwise the card says it
              arrived, in keyed state a language switch rewords,
              and one tap on Listen hears it. */
-          netListenWaiting.delete(workId);
+          endWait();
           if (generation === playbackGeneration && audio.paused) {
+            forgetNetWait(workId); /* before the render can notice it */
             delete netCardState["obra:" + workId];
             renderNetwork();
             start();
           } else {
-            netCardMsg("obra:" + workId, "redeListenArrived");
+            /* Remembered, named, closeable: polls, a language
+               switch and a reload all keep it standing. */
+            rememberNetWait(workId, "arrived");
+            netCardMsg("obra:" + workId, "redeListenArrived",
+                       [fresh.title]);
             renderNetwork();
           }
           return;
@@ -3821,7 +4301,8 @@ function listenNetWork(workId) {
         if (!fresh) {
           /* Removed or blocked while waiting: the wait ends with
              the card, never a poll (or a held button) forever. */
-          netListenWaiting.delete(workId);
+          endWait();
+          forgetNetWait(workId);
           delete netCardState["obra:" + workId];
           renderNetwork();
           return;
@@ -3831,7 +4312,8 @@ function listenNetWork(workId) {
              cancelled line; the waiting word just steps aside for
              it -- and the wait really ends, instead of polling
              forever for a download the person stopped. */
-          netListenWaiting.delete(workId);
+          endWait();
+          forgetNetWait(workId);
           delete netCardState["obra:" + workId];
           renderNetwork();
           return;
@@ -3841,10 +4323,28 @@ function listenNetWork(workId) {
       wait();
     })
     .catch((e) => {
-      netListenWaiting.delete(workId);
+      /* A newer wait owns the card now; otherwise the refusal is
+         said even to someone who gave up meanwhile -- "the download
+         keeps going" must never stand over a download never asked. */
+      if (netListenWaitTokens[workId] != null
+          && netListenWaitTokens[workId] !== generation) return;
+      endWait();
+      forgetNetWait(workId);
       netCardError("obra:" + workId, e);
       renderNetwork();
     });
+}
+/* "Do not start by yourself, do not warn me" -- nothing else. The
+   poll loop is retired by token, the remembered ask is dropped, the
+   download and the player are not touched, and focus falls back to
+   this work's Listen button, which the render just gave back. */
+function giveUpNetWait(workId) {
+  if (!netListenWaiting.has(workId)) return; /* double tap contained */
+  netListenWaiting.delete(workId);
+  delete netListenWaitTokens[workId];
+  forgetNetWait(workId);
+  netCardMsg("obra:" + workId, "redeListenGaveUp");
+  renderNetwork();
 }
 /* One card action, answered on that card: the success word is
    state set before the refresh re-renders the cards, a refusal is
@@ -3906,39 +4406,124 @@ function exportNetBundle(workId) {
     });
     const named = /filename="([^"]+)"/.exec(
       r.headers.get("Content-Disposition") || "");
-    return r.blob().then((blob) => ({ blob,
+    const missing = Math.max(0, Math.floor(Number(
+      r.headers.get("X-VOX-Missing-Transcripts"))) || 0);
+    return r.blob().then((blob) => ({ blob, missing,
       name: named ? named[1] : "vox-pacote.zip" }));
-  }).then(({ blob, name }) => {
+  }).then(({ blob, name, missing }) => {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url; a.download = name;
     document.body.appendChild(a); a.click(); a.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 60000);
-    netCardMsg(id, "redeBundleDone", [blob.size]);
+    netCardMsg(id, "redeBundleDone", [blob.size, missing]);
   }).catch((e) => netCardError(id,
     e && (e.codigo || e.message) && e.message !== "Failed to fetch"
       ? e : new Error(STR[lang].redeBundleSendFail)))
     .then(() => { netBundleBusy.delete(workId); renderNetwork(); });
 }
 let netBundleImporting = false;
+/* Bundle import progress, the same honest shape as add-audio: only
+   the browser knows how much of the file has been sent, so the bar
+   numbers exactly that (XMLHttpRequest upload events). Sent is not
+   shelved: the app then proves every block before storing anything
+   and exposes no inner phase, so the bar goes indeterminate and
+   the words say so -- never an invented percentage for the check,
+   which alone measured seconds on a large bundle. Cancelling
+   aborts for real, by phase: an interrupted body is refused and
+   its temporary file deleted by the backend, except a file that
+   had already arrived whole at the instant of the tap, which the
+   word names; once sent, an abort only stops the waiting and the
+   import may still land or be refused unseen. The phase is taken
+   at the tap, the button held at once, stray events change nothing. */
+let netBundleState = null; /* {phase, pct, size} */
+let netBundleXhr = null;
+let netBundleCancelled = null; /* phase the tap landed in, or null */
+function cancelBundleImport() {
+  if (!netBundleXhr || !netBundleState || netBundleCancelled) return;
+  netBundleCancelled = netBundleState.phase;
+  renderNetBundleProgress(); /* the word and the held button first */
+  netBundleXhr.abort();
+}
+function renderNetBundleProgress() {
+  const box = $("redeBundleProgress");
+  if (!box) return;
+  box.hidden = !netBundleState;
+  if (!netBundleState) return;
+  const bar = $("redeBundleBar");
+  const d = STR[lang];
+  if (netBundleState.phase === "checking") {
+    bar.removeAttribute("value"); /* indeterminate: not ours to number */
+    $("redeBundleProgressText").textContent = d.redeBundleChecking;
+  } else if (netBundleState.pct == null) {
+    bar.removeAttribute("value");
+    $("redeBundleProgressText").textContent =
+      d.redeBundleSendingPlain(netBundleState.size);
+  } else {
+    bar.setAttribute("value", String(netBundleState.pct));
+    $("redeBundleProgressText").textContent =
+      d.redeBundleSending(netBundleState.pct, netBundleState.size);
+  }
+  const cancel = $("redeBundleCancel");
+  if (cancel) cancel.disabled = !!netBundleCancelled;
+  if (netBundleCancelled) {
+    $("redeBundleProgressText").textContent = d.redeBundleCancelling;
+  }
+}
+function sendBundleFile(file) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", "/api/rede/importar-pacote");
+    xhr.setRequestHeader("X-VOX", "1");
+    xhr.setRequestHeader("Content-Type", "application/zip");
+    xhr.upload.onprogress = (e) => {
+      if (netBundleCancelled) return; /* nothing resurrects a cancel */
+      netBundleState = { phase: "sending", size: file.size,
+        pct: e.lengthComputable && e.total
+          ? Math.min(100, Math.round(100 * e.loaded / e.total)) : null };
+      renderNetBundleProgress();
+    };
+    xhr.upload.onload = () => {
+      if (netBundleCancelled) return;
+      netBundleState = { phase: "checking", size: file.size };
+      renderNetBundleProgress();
+    };
+    xhr.onload = () => {
+      let data = {};
+      try { data = JSON.parse(xhr.responseText || "{}"); } catch (e) { /* below */ }
+      if (xhr.status >= 200 && xhr.status < 300) resolve(data);
+      else reject(bundleRefusal(data, xhr.status));
+    };
+    xhr.onerror = () => reject(new Error(STR[lang].redeBundleSendFail));
+    xhr.onabort = () => {
+      if (!netBundleCancelled) {
+        reject(new Error(STR[lang].redeBundleSendFail));
+        return;
+      }
+      const err = new Error("import canceled");
+      err.bundleCancelled = netBundleCancelled;
+      reject(err);
+    };
+    netBundleXhr = xhr;
+    netBundleCancelled = null;
+    netBundleState = { phase: "sending", pct: null, size: file.size };
+    renderNetBundleProgress();
+    xhr.send(file);
+  });
+}
 function importNetBundle(file) {
   if (!file || netBundleImporting) return;
   if (file.size > BUNDLE_FILE_MAX_BYTES) {
     netFormMsg("bundle", "redeBundleErrTooLarge");
     return;
   }
+  netBundleImported = null; /* a new file retires the old offer */
   netBundleImporting = true;
   const input = $("redeBundleFile");
   if (input) input.disabled = true;
-  netFormMsg("bundle", "redeBundleChecking", [file.size]);
-  fetch("/api/rede/importar-pacote", {
-    method: "POST",
-    headers: { "Content-Type": "application/zip", "X-VOX": "1" },
-    body: file,
-  }).then((r) => r.json().catch(() => ({})).then((data) => {
-    if (!r.ok) throw bundleRefusal(data, r.status);
-    return data;
-  })).then((data) => {
+  delete netFormState.bundle; /* the progress box speaks now */
+  renderNetFormMsgs();
+  sendBundleFile(file).then((data) => {
     const got = (data && data.result) || {};
     /* The title is hostile data and stays data: keyed state rendered
        as text beside the form, never markup. */
@@ -3949,17 +4534,42 @@ function importNetBundle(file) {
       [String(got.title || ""),
        Number.isInteger(got.missing_transcripts)
          ? got.missing_transcripts : 0]);
-    return netRefresh();
-  }).catch((e) => netFormError("bundle",
-    e && e.codigo ? e
-      : new Error(e && e.message && e.message !== "Failed to fetch"
-          ? e.message : STR[lang].redeBundleSendFail)))
-    .then(() => {
+    if (typeof got.work_id === "string" && got.work_id) {
+      netBundleImported = { work_id: got.work_id, seen: false };
+    }
+    return netRefresh().then(renderBundleListen);
+  }).catch((e) => {
+    if (e && e.bundleCancelled) {
+      netFormMsg("bundle", e.bundleCancelled === "checking"
+        ? "redeBundleCancelledChecking" : "redeBundleCancelledSending");
+      netRefresh(); /* the list the word points at, not awaited */
+      return;
+    }
+    netFormError("bundle",
+      e && e.codigo ? e
+        : new Error(e && e.message && e.message !== "Failed to fetch"
+            ? e.message : STR[lang].redeBundleSendFail));
+  }).then(() => {
       netBundleImporting = false;
+      netBundleState = null;
+      netBundleXhr = null;
+      netBundleCancelled = null;
+      renderNetBundleProgress();
       if (input) { input.disabled = false; input.value = ""; }
     });
 }
 function wireNetworkButtons() {
+  document.querySelectorAll("[data-net-chapters]").forEach((el) =>
+    el.addEventListener("toggle", () => {
+      const kept = netDetailsCache[el.getAttribute("data-net-chapters")];
+      if (kept) kept.chapters_open = !!el.open;
+    }));
+  document.querySelectorAll("[data-net-more]").forEach((b) =>
+    b.addEventListener("click", () => {
+      const trust = b.getAttribute("data-net-more");
+      netCardCaps[trust] = (netCardCaps[trust] || 60) + 60;
+      renderNetwork();
+    }));
   document.querySelectorAll("[data-net-listen]").forEach((b) =>
     b.addEventListener("click", () =>
       listenNetWork(b.getAttribute("data-net-listen"))));
@@ -4089,9 +4699,20 @@ function wireNetworkButtons() {
   document.querySelectorAll("[data-net-bundle]").forEach((b) =>
     b.addEventListener("click", () =>
       exportNetBundle(b.getAttribute("data-net-bundle"))));
+  document.querySelectorAll("[data-net-unwait]").forEach((b) =>
+    b.addEventListener("click", () =>
+      giveUpNetWait(b.getAttribute("data-net-unwait"))));
   document.querySelectorAll("[data-net-dismiss]").forEach((b) =>
     b.addEventListener("click", () => {
-      delete netCardState[b.getAttribute("data-net-dismiss")];
+      const id = b.getAttribute("data-net-dismiss");
+      const msg = netCardState[id];
+      /* Closing the arrival closes it for good: the remembered ask
+         goes too, or the next render would draw it right back. */
+      if (msg && msg.key === "redeListenArrived"
+          && id.startsWith("obra:")) {
+        forgetNetWait(id.slice(5));
+      }
+      delete netCardState[id];
       renderNetwork();
     }));
 }
@@ -4390,9 +5011,21 @@ function initNetwork() {
       })
       .catch((err) => netFormError("dir", err));
   });
+  const bundleListen = $("redeBundleListen");
+  if (bundleListen) bundleListen.addEventListener("click", () => {
+    const got = netBundleImported;
+    const work = got && netStatus ? netWorkById(got.work_id) : null;
+    if (!work || !(work.local || (playableOf(work) || []).length)) {
+      renderBundleListen(); /* gone since the render: say it */
+      return;
+    }
+    listenNetWork(got.work_id);
+  });
   const bundleFile = $("redeBundleFile");
   if (bundleFile) bundleFile.addEventListener("change", (e) =>
     importNetBundle(e.target.files[0]));
+  const bundleCancel = $("redeBundleCancel");
+  if (bundleCancel) bundleCancel.addEventListener("click", cancelBundleImport);
   $("redeAddCancel").addEventListener("click", cancelAudioUpload);
   $("redeAddFile").addEventListener("change", (e) => {
     suggestAddTitle(e.target.files[0]);
