@@ -130,6 +130,15 @@ MAX_WORK_BYTES = 4 * 1024 * 1024 * 1024
 MAX_STORE_BYTES = 2 * 1024 * 1024 * 1024     # network shelf disk cap
 AUTO_DOWNLOAD_BYTES_PER_ROUND = 256 * 1024 * 1024
 MAX_UPLOAD_BYTES = 1024 * 1024 * 1024        # add-audio cap
+# Splitting one long added file into parts that play while the rest
+# downloads (see split_long_plan): only both long and heavy, a part
+# about ten minutes and never much past 12 MiB, so the first sound on
+# a 1 Mbit/s link is about a hundred seconds away, not an hour.
+SPLIT_MIN_SECONDS = 1500.0
+SPLIT_MIN_BYTES = 16 * 1024 * 1024
+SPLIT_PART_SECONDS = 600.0
+SPLIT_PART_BYTES = 12 * 1024 * 1024
+SPLIT_TAIL_SECONDS = 120.0
 SERVE_MAX_CONCURRENT = 16
 SERVE_MAX_CONNECTIONS = 32           # simultaneous sockets, hard cap
 SERVE_RATE_PER_MINUTE = 240          # requests per source address
@@ -163,6 +172,32 @@ _DHT_INFOHASH = hashlib.sha1(b"cypheraudio-vox-network-v1").digest()
 
 _HEX64 = re.compile(r"^[0-9a-f]{64}$")
 _ANNOUNCEMENT_FORMAT = "cypheraudio-announcement/1"
+
+
+def _segment_chunks(handle, segments):
+    """Stream one part's segments (header bytes, file ranges) as
+    store-sized chunks, never holding the part in memory."""
+    pending = bytearray()
+    for segment in segments:
+        if isinstance(segment, bytes):
+            pending += segment
+        else:
+            offset, length = segment
+            handle.seek(offset)
+            while length > 0:
+                piece = handle.read(min(length, DEFAULT_CHUNK_SIZE))
+                if not piece:
+                    break
+                length -= len(piece)
+                pending += piece
+                while len(pending) >= DEFAULT_CHUNK_SIZE:
+                    yield bytes(pending[:DEFAULT_CHUNK_SIZE])
+                    del pending[:DEFAULT_CHUNK_SIZE]
+        while len(pending) >= DEFAULT_CHUNK_SIZE:
+            yield bytes(pending[:DEFAULT_CHUNK_SIZE])
+            del pending[:DEFAULT_CHUNK_SIZE]
+    if pending:
+        yield bytes(pending)
 
 
 class NetworkError(Exception):
@@ -1725,6 +1760,8 @@ class NetworkService:
                            validate_audio: bool = False,
                            user_added: bool = False,
                            transcript: bytes | None = None,
+                           split_long: bool = False,
+                           split_outcome: dict | None = None,
                            _reservation: _DiskReservation | None = None):
         """Chunk an audio file into the store as an own work.
 
@@ -1798,33 +1835,88 @@ class NetworkService:
             # moov sits past it, a FLAC with no sample count):
             # display-only ~128 kbit/s.
             duration = max(1.0, size * 8 / 128000)
+        # One long file may be born as parts instead (opt-in, only
+        # what the person adds by hand -- never the starter shelf,
+        # whose deterministic ids every install must keep, and not
+        # yet with a transcript, whose cues would have to be cut and
+        # rebased too).  Any doubt keeps the file whole, below.
+        plan, reason = None, "whole_by_choice"
+        if split_long and user_added:
+            if transcript is not None:
+                reason = "transcript_attached"
+            else:
+                from .audio_probe import split_long_plan
+                try:
+                    with path.open("rb") as handle:
+                        def read_at(offset, count):
+                            handle.seek(offset)
+                            return handle.read(count)
+                        plan, reason = split_long_plan(
+                            read_at, size,
+                            min_seconds=SPLIT_MIN_SECONDS,
+                            min_bytes=SPLIT_MIN_BYTES,
+                            part_seconds=SPLIT_PART_SECONDS,
+                            part_bytes=SPLIT_PART_BYTES,
+                            tail_seconds=SPLIT_TAIL_SECONDS)
+                except OSError:
+                    plan, reason = None, "unsafe"
+        if split_outcome is not None:
+            split_outcome.update(requested=bool(split_long),
+                                 parts=len(plan) if plan else 1,
+                                 reason=reason)
+        pieces = plan or [(((0, size),), float(duration))]
         # First pass hashes without writing: chunk identities,
         # their real sizes, and the manifest are all known before
         # a single byte lands in the store.
-        hashes: list[str] = []
         chunk_sizes: dict[str, int] = {}
+        hashed = []  # (hashes, bytes) per piece
         with path.open("rb") as handle:
-            while True:
-                chunk = handle.read(DEFAULT_CHUNK_SIZE)
-                if not chunk:
-                    break
-                digest = hashlib.sha256(chunk).hexdigest()
-                hashes.append(digest)
-                chunk_sizes[digest] = len(chunk)
-        if sum(chunk_sizes[h] for h in hashes) != size:
-            raise NetworkError(
-                "O arquivo mudou enquanto era lido; tente de novo.")
+            for segments, _seconds in pieces:
+                hashes, piece_bytes = [], 0
+                for chunk in _segment_chunks(handle, segments):
+                    digest = hashlib.sha256(chunk).hexdigest()
+                    hashes.append(digest)
+                    chunk_sizes[digest] = len(chunk)
+                    piece_bytes += len(chunk)
+                expected = sum(len(x) if isinstance(x, bytes) else x[1]
+                               for x in segments)
+                if piece_bytes != expected or not hashes:
+                    raise NetworkError(
+                        "O arquivo mudou enquanto era lido; "
+                        "tente de novo.")
+                hashed.append((hashes, piece_bytes))
+        stored_size = sum(n for _h, n in hashed)
+        lang = language.strip() or "pt-BR"
+        if plan:
+            # Parts, not the author's chapters: neutral ids and a
+            # numbered title, starts counted in samples so they
+            # touch without overlapping.  Ordinary chapters in the
+            # current schema, so an old node downloads them in
+            # order and plays part one while the rest arrives.
+            chapters, start_at = [], 0.0
+            for index, ((_seg, seconds), (hashes, nbytes)) in \
+                    enumerate(zip(pieces, hashed), 1):
+                suffix = f" — {index}/{len(pieces)}"
+                chapters.append(Chapter(
+                    id=f"parte-{index}",
+                    title=title.strip()[:1024 - len(suffix)] + suffix,
+                    start_seconds=start_at,
+                    duration_seconds=float(seconds),
+                    chunk_hashes=hashes, size_bytes=nbytes,
+                    language=lang))
+                start_at += float(seconds)
+        else:
+            chapters = [Chapter(
+                id="capitulo-1", title=title.strip(), start_seconds=0,
+                duration_seconds=float(duration),
+                chunk_hashes=hashed[0][0],
+                size_bytes=size, language=lang,
+                transcript_hash=hashlib.sha256(transcript).hexdigest()
+                if transcript is not None else None)]
         manifest = WorkManifest(
             title=title.strip(), author=author.strip(),
-            language=language.strip() or "pt-BR",
-            license=license_text.strip(),
-            chapters=[Chapter(
-                id="capitulo-1", title=title.strip(), start_seconds=0,
-                duration_seconds=float(duration), chunk_hashes=hashes,
-                size_bytes=size, language=language.strip() or "pt-BR",
-                transcript_hash=hashlib.sha256(transcript).hexdigest()
-                if transcript is not None else None)],
-            created_at=created_at)
+            language=lang, license=license_text.strip(),
+            chapters=chapters, created_at=created_at)
         try:
             manifest.validate()
         except ValueError:
@@ -1862,13 +1954,14 @@ class NetworkService:
             # copy): exactly the net room materialization can
             # still need, so the reservation handed to it holds.
             held = 0
-            for ext in self._AUDIO_EXTENSIONS:
-                try:
-                    held += (self.audio_dir / work_id
-                             / f"0{ext}").stat().st_size
-                except OSError:
-                    pass
-            needed += max(0, size - held)
+            for index in range(len(pieces)):
+                for ext in self._AUDIO_EXTENSIONS:
+                    try:
+                        held += (self.audio_dir / work_id
+                                 / f"{index}{ext}").stat().st_size
+                    except OSError:
+                        pass
+            needed += max(0, stored_size - held)
             self._prune_unpinned(needed=needed - (
                 _reservation.remaining if _reservation else 0))
         # One shared account, claimed before a byte is written: a
@@ -1896,8 +1989,11 @@ class NetworkService:
         written: list[str] = []
         try:
             with path.open("rb") as handle:
-                for digest in hashes:
-                    chunk = handle.read(DEFAULT_CHUNK_SIZE)
+                stream = (chunk for segments, _s in pieces
+                          for chunk in _segment_chunks(handle, segments))
+                for digest in (h for hashes, _n in hashed
+                               for h in hashes):
+                    chunk = next(stream, b"")
                     if hashlib.sha256(chunk).hexdigest() != digest:
                         raise NetworkError(
                             "O arquivo mudou enquanto era guardado; "
@@ -1938,7 +2034,9 @@ class NetworkService:
 
     def add_audio(self, path, *, title: str, author: str,
                   license_text: str, language: str = "pt-BR",
-                  transcript: bytes | None = None) -> str:
+                  transcript: bytes | None = None,
+                  split_long: bool = False,
+                  split_outcome: dict | None = None) -> str:
         """Add the user's own audio to their shelf (announced when
         the network is on; stored locally either way).
 
@@ -1953,7 +2051,8 @@ class NetworkService:
         work_id, reservation = self._add_audio_ingest(
             path, title=title, author=author,
             license_text=license_text, language=language,
-            transcript=transcript)
+            transcript=transcript, split_long=split_long,
+            split_outcome=split_outcome)
         with reservation:
             self.materialize(work_id, _reservation=reservation)
         return work_id
@@ -1961,6 +2060,8 @@ class NetworkService:
     def _add_audio_ingest(self, path, *, title: str, author: str,
                           license_text: str, language: str = "pt-BR",
                           transcript: bytes | None = None,
+                          split_long: bool = False,
+                          split_outcome: dict | None = None,
                           _reservation: _DiskReservation | None = None):
         """Store an added work, holding its playable copy's room.
 
@@ -1982,7 +2083,8 @@ class NetworkService:
             license_text=license_text, language=language,
             duration=None, created_at=_iso_now(),
             validate_audio=True, user_added=True,
-            transcript=transcript, _reservation=_reservation)
+            transcript=transcript, split_long=split_long,
+            split_outcome=split_outcome, _reservation=_reservation)
         # The user adding it by hand outranks an earlier removal.
         self._clear_removed(work_id)
         return work_id, reservation
@@ -3268,6 +3370,15 @@ class NetworkService:
                     in enumerate(manifest.chapters)
                     if self._chapter_playable(chapter, local_chunks)]
 
+        def split_parts(work_id: str) -> bool:
+            # Derived, never a manifest field: sequential parte-N
+            # ids are a split file, so the interface can say "parts"
+            # instead of pretending the author wrote sixty chapters.
+            manifest = local_manifest(work_id)
+            return bool(manifest and len(manifest.chapters) >= 2
+                        and all(c.id == f"parte-{i}" for i, c in
+                                enumerate(manifest.chapters, 1)))
+
         probe_budget = [8]  # new chapters measured per poll
 
         def durations(work_id: str) -> dict:
@@ -3306,6 +3417,7 @@ class NetworkService:
                 "local": is_local(work_id),
                 "transcript_chapters": transcript_chapters(work_id),
                 "playable_chapters": playable_chapters(work_id),
+                    "split_parts": split_parts(work_id),
                 **durations(work_id),
                 "pinned": work_id in pinned or True,
                 "first_seen": first_seen.get(work_id),
@@ -3343,6 +3455,7 @@ class NetworkService:
                         transcript_chapters(entry.work_id),
                     "playable_chapters":
                         playable_chapters(entry.work_id),
+                    "split_parts": split_parts(entry.work_id),
                     **durations(entry.work_id),
                     "pinned": entry.work_id in pinned,
                     "first_seen": first_seen.get(entry.work_id),
@@ -3368,6 +3481,7 @@ class NetworkService:
                     "transcript_chapters":
                         transcript_chapters(work_id),
                     "playable_chapters": playable_chapters(work_id),
+                    "split_parts": split_parts(work_id),
                     **durations(work_id),
                     "pinned": work_id in pinned,
                     "first_seen": first_seen.get(work_id),
@@ -4000,8 +4114,16 @@ class NetworkService:
             return ".wav"
         if data[:4] == b"fLaC":
             return ".flac"
-        if data[:3] == b"ID3" or data[:2] in (b"\xff\xfb", b"\xff\xf3",
-                                              b"\xff\xf2"):
+        if data[:3] == b"ID3" or (
+                len(data) >= 4 and data[0] == 0xFF
+                and (data[1] & 0xE0) == 0xE0
+                and (data[1] >> 3) & 3 != 1      # reserved version
+                and (data[1] >> 1) & 3 != 0      # a layer: not ADTS
+                and (data[2] >> 4) not in (0, 15)
+                and (data[2] >> 2) & 3 != 3):
+            # Any real frame, not three memorized ones: a tagless
+            # part two can start FF FA (CRC) or another layer, and
+            # used to be born ".audio" no player would open.
             return ".mp3"
         if len(data) > 8 and data[4:8] == b"ftyp":
             return ".m4a"
@@ -5280,6 +5402,10 @@ def handle_local_api(service: NetworkService, handler) -> bool:
             author = (query.get("autor") or [""])[0][:500]
             license_text = (query.get("licenca") or [""])[0][:500]
             language = (query.get("idioma") or ["pt-BR"])[0][:50]
+            # Opt-in only, exactly "1": absent is the whole file,
+            # byte for byte, as every older interface sends it.
+            split_long = (query.get("dividir") or ["0"])[0] == "1"
+            split_outcome: dict = {}
             length = int(handler.headers.get("Content-Length") or 0)
             # An optional transcript rides FIRST in the same body,
             # its byte count declared here, the audio after it: one
@@ -5357,7 +5483,8 @@ def handle_local_api(service: NetworkService, handler) -> bool:
                 work_id, room = service._add_audio_ingest(
                     tmp, title=title, author=author,
                     license_text=license_text, language=language,
-                    transcript=transcript, _reservation=room)
+                    transcript=transcript, split_long=split_long,
+                    split_outcome=split_outcome, _reservation=room)
                 # Stored and verified: the temporary goes before
                 # the playable copy is written into its room.
                 tmp.unlink(missing_ok=True)
@@ -5366,6 +5493,7 @@ def handle_local_api(service: NetworkService, handler) -> bool:
                 tmp.unlink(missing_ok=True)
                 room.release()
             _api_send(handler, 200, {"ok": True, "work_id": work_id,
+                                     "split": split_outcome,
                                      "status": service.status()})
             return True
         data = _api_read_json(handler)

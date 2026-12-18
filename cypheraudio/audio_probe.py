@@ -50,6 +50,7 @@ __all__ = [
     "id3v2_length",
     "probe_bytes",
     "duration_from_tail",
+    "split_long_plan",
     "probe_file",
     "seconds_for_bytes",
 ]
@@ -1448,6 +1449,301 @@ def duration_from_tail(read_at, total_size: int,
     except (struct.error, IndexError, OverflowError, ValueError, OSError):
         return None
     return None
+
+
+# ---------------------------------------------------------------------------
+# Splitting a long single file into playable parts, without re-encoding
+# ---------------------------------------------------------------------------
+#
+# Play-while-downloading works per verified chapter, so a ten-hour
+# audiobook added as one file can only play after the last byte.  The
+# fix belongs at creation: cut the stream where the format itself
+# allows a clean cut, so each part is an ordinary chapter every node
+# already understands.  No codec is bundled and none is needed --
+# MP3 and ADTS cut on frame boundaries, WAV on sample frames behind a
+# synthesized header.  Ogg, FLAC, M4A and WebM would need a remuxer
+# (page CRCs and granules, seek tables, sample tables, clusters), so
+# they are honestly not split here.  Any doubt -- a broken frame
+# chain past the head window the ingest gate saw, geometry that
+# contradicts itself, a tag bigger than a part -- returns no plan and
+# the caller stores the file whole, exactly as before: nothing that
+# is accepted today is refused for this, and nothing is ever split
+# in the dark.  A plan is segments per part (literal header bytes, or
+# ``(offset, length)`` into the original), so the caller streams it
+# by offsets and never holds the file in memory.
+#
+# What splitting costs, said plainly wherever it is offered: the work
+# holds the parts, not the one original file.  An MP3 Xing/Info/VBRI
+# header frame is dropped (kept, it would promise the whole book's
+# duration and seek table inside part one) and each Layer III part
+# gets a fresh Xing header naming its own frames and bytes -- without
+# one, a VBR part's duration is a player's bitrate guess (measured:
+# 18.37 s shown for a 20.01 s part).  The ID3v2 tag rides only
+# on part one and an ID3v1 tag only on the last, WAV extra chunks
+# (LIST, bext, cue) are lost, and an MP3 seam is not gapless -- the
+# bit reservoir can blur a fraction of a second where a part begins.
+
+
+class _PartBuilder:
+    """Greedy parts from a frame stream: close at the first frame
+    boundary past the time or byte target, whichever comes first."""
+
+    def __init__(self, prefix, rate, part_seconds, part_bytes):
+        self.parts = []          # [segments, samples, bytes]
+        self.rate, self.part_seconds = rate, part_seconds
+        self.part_bytes = part_bytes
+        self.current = [list(prefix), 0, sum(
+            len(s) if isinstance(s, bytes) else s[1] for s in prefix)]
+
+    def add(self, offset, length, samples):
+        segments = self.current[0]
+        if segments and not isinstance(segments[-1], bytes) \
+                and segments[-1][0] + segments[-1][1] == offset:
+            segments[-1] = (segments[-1][0], segments[-1][1] + length)
+        else:
+            segments.append((offset, length))
+        self.current[1] += samples
+        self.current[2] += length
+        if self.current[1] / self.rate >= self.part_seconds \
+                or self.current[2] >= self.part_bytes:
+            self.parts.append(self.current)
+            self.current = [[], 0, 0]
+
+    def finish(self, suffix, tail_seconds):
+        if self.current[1]:
+            self.parts.append(self.current)
+        if suffix and self.parts:
+            self.parts[-1][0].append(suffix)
+            self.parts[-1][2] += suffix[1]
+        # A short tail folds into the part before it, but never so
+        # far that the byte target stops meaning anything (a WAV
+        # part closed by bytes is itself under two minutes).
+        if len(self.parts) >= 2 \
+                and self.parts[-1][1] / self.rate < tail_seconds \
+                and self.parts[-1][2] + self.parts[-2][2] \
+                <= self.part_bytes * 5 // 4:
+            tail = self.parts.pop()
+            self.parts[-1][0] += tail[0]
+            self.parts[-1][1] += tail[1]
+            self.parts[-1][2] += tail[2]
+        total = sum(p[1] for p in self.parts) / self.rate
+        return [(tuple(p[0]), p[1] / self.rate) for p in self.parts], total
+
+
+def _buffered(read_at, total):
+    """One cached megabyte, so walking a million frame headers is
+    not a million seeks on a cheap machine."""
+    cache = [-1, b""]
+
+    def read(offset, count):
+        if count > 65536:
+            return read_at(offset, count)
+        block = offset // 1048576
+        if block != cache[0]:
+            cache[0] = block
+            cache[1] = read_at(block * 1048576, 1048576)
+        start = offset - block * 1048576
+        if start + count <= len(cache[1]):
+            return cache[1][start:start + count]
+        return read_at(offset, count)
+    return read
+
+
+def _split_mp3(read, total, targets):
+    tag = id3v2_length(read(0, 10))
+    if tag is not None and (tag < 0 or tag >= total
+                            or tag >= targets["part_bytes"]):
+        return None, "unsafe"
+    start = tag or 0
+    end, suffix = total, None
+    if end - start > 128 and read(end - 128, 3) == b"TAG":
+        end, suffix = end - 128, (end - 128, 128)
+    first = _parse_mp3_frame_header(read(start, 4), 0)
+    if first is None:
+        return None, "unsafe"
+    offset = start
+    if first[5][1] == 3:  # Layer III: a Xing/Info/VBRI header frame?
+        head = read(start, min(first[3], 64))
+        crc = 2 if len(head) > 1 and not head[1] & 1 else 0
+        if any(head[o:o + 4] in (b"Xing", b"Info", b"VBRI")
+               for o in (13 + crc, 21 + crc, 36 + crc, 36)):
+            offset += first[3]  # metadata promising the whole file
+    builder = _PartBuilder([(0, start)] if start else [], first[1],
+                           targets["part_seconds"],
+                           targets["part_bytes"])
+    while offset < end:
+        parsed = _parse_mp3_frame_header(read(offset, 4), 0)
+        if parsed is None or parsed[5] != first[5] \
+                or offset + parsed[3] > end:
+            return None, "unsafe"
+        builder.add(offset, parsed[3], parsed[4])
+        offset += parsed[3]
+    if offset != end or not builder.parts and not builder.current[1]:
+        return None, "unsafe"
+    parts, total_seconds = builder.finish(suffix,
+                                          targets["tail_seconds"])
+    if first[5][1] != 3:
+        return parts, total_seconds  # Layers I/II carry no Xing
+    headed = []
+    for segments, seconds in parts:
+        tag_bytes = segments[0][1] if start and segments[0] == (0, start) \
+            else 0
+        audio = segments[1] if tag_bytes else segments[0]
+        header = bytearray(read(audio[0], 4))
+        header[1] |= 1  # no CRC over a header we are writing
+        parsed = _parse_mp3_frame_header(bytes(header), 0)
+        place = (21 if parsed[2] == 1 else 36) \
+            if first[5][0] == 3 else (13 if parsed[2] == 1 else 21)
+        while parsed[3] < place + 16 and (header[2] >> 4) < 14:
+            header[2] += 16  # a frame big enough for the fields
+            parsed = _parse_mp3_frame_header(bytes(header), 0)
+        if parsed[3] < place + 16:
+            return None, "unsafe"
+        xing = bytearray(parsed[3])
+        xing[:4] = header
+        xing[place:place + 4] = b"Xing"
+        nbytes = sum(x[1] for x in segments) - tag_bytes \
+            - (128 if suffix and segments[-1] == suffix else 0)
+        frames = round(seconds * first[1] / first[4])
+        struct.pack_into(">III", xing, place + 4, 3, frames + 1,
+                         nbytes + len(xing))
+        at = 1 if tag_bytes else 0
+        headed.append((segments[:at] + (bytes(xing),) + segments[at:],
+                       seconds))
+    return headed, total_seconds
+
+
+def _split_adts(read, total, targets):
+    end, suffix = total, None
+    if end > 128 and read(end - 128, 3) == b"TAG":
+        end, suffix = end - 128, (end - 128, 128)
+    offset, first, builder = 0, None, None
+    while offset < end:
+        h = read(offset, 7)
+        if len(h) < 7:
+            return None, "unsafe"
+        rate_index = (h[2] >> 2) & 0x0F
+        if h[0] != 0xFF or (h[1] & 0xF6) != 0xF0 \
+                or rate_index >= len(_ADTS_RATES):
+            return None, "unsafe"
+        length = ((h[3] & 3) << 11) | (h[4] << 3) | (h[5] >> 5)
+        key = (h[1] & 9, h[2] & 0xFD, h[3] & 0xC0)
+        if length <= (7 if h[1] & 1 else 9) or offset + length > end:
+            return None, "unsafe"
+        if first is None:
+            first = key
+            builder = _PartBuilder([], _ADTS_RATES[rate_index],
+                                   targets["part_seconds"],
+                                   targets["part_bytes"])
+        elif key != first:
+            return None, "unsafe"
+        builder.add(offset, length, ((h[6] & 3) + 1) * 1024)
+        offset += length
+    if builder is None or offset != end:
+        return None, "unsafe"
+    return builder.finish(suffix, targets["tail_seconds"])
+
+
+def _split_wav(read, total, targets):
+    fmt = data = None
+    offset = 12
+    while offset + 8 <= total:
+        head = read(offset, 8)
+        chunk_id, size = head[:4], struct.unpack_from("<I", head, 4)[0]
+        body = offset + 8
+        if chunk_id == b"fmt ":
+            if fmt is not None or data is not None \
+                    or not 16 <= size <= 4096 or body + size > total:
+                return None, "unsafe"
+            fmt = read(body, size)
+        elif chunk_id == b"data":
+            if fmt is None or data is not None:
+                return None, "unsafe"
+            data = (body, min(size, total - body))
+        if size > total - body:
+            break  # truncated or placeholder final chunk
+        offset = body + size + (size & 1)
+    if fmt is None or data is None:
+        return None, "unsafe"
+    audio_format, channels, rate, _br, align, bits = \
+        struct.unpack_from("<HHIIHH", fmt)
+    if audio_format not in (1, 3, 0xFFFE) \
+            or not 1 <= channels <= _MAX_CHANNELS \
+            or not _MIN_SAMPLE_RATE <= rate <= _MAX_SAMPLE_RATE \
+            or bits not in (8, 16, 24, 32, 64) \
+            or align != channels * (bits // 8):
+        return None, "unsafe"
+    frame = align
+    frames = data[1] // frame
+    header_len = 12 + 8 + len(fmt) + (len(fmt) & 1) + 8
+    per = max(1, min(int(targets["part_seconds"] * rate),
+                     (targets["part_bytes"] - header_len) // frame))
+    ranges = []
+    done = 0
+    while done < frames:
+        take = min(per, frames - done)
+        ranges.append((done, take))
+        done += take
+    if len(ranges) >= 2 and ranges[-1][1] / rate < targets["tail_seconds"] \
+            and header_len + (ranges[-1][1] + ranges[-2][1]) * frame \
+            <= targets["part_bytes"] * 5 // 4:
+        last = ranges.pop()
+        ranges[-1] = (ranges[-1][0], ranges[-1][1] + last[1])
+    parts = []
+    for begin, count in ranges:
+        nbytes = count * frame
+        riff = 4 + (8 + len(fmt) + (len(fmt) & 1)) \
+            + 8 + nbytes + (nbytes & 1)
+        header = b"RIFF" + struct.pack("<I", riff) + b"WAVEfmt " \
+            + struct.pack("<I", len(fmt)) + fmt \
+            + (b"\0" if len(fmt) & 1 else b"") \
+            + b"data" + struct.pack("<I", nbytes)
+        segments = (header, (data[0] + begin * frame, nbytes)) \
+            + ((b"\0",) if nbytes & 1 else ())
+        parts.append((segments, count / rate))
+    return parts, frames / rate
+
+
+def split_long_plan(read_at, total_size: int, *, min_seconds=1500.0,
+                    min_bytes=16 * 1024 * 1024, part_seconds=600.0,
+                    part_bytes=12 * 1024 * 1024, tail_seconds=120.0):
+    """``(parts, reason)``: how to cut one long file into parts that
+    each play on their own, or ``(None, reason)`` to keep it whole.
+
+    Reasons are ``"split"``, ``"too_small"``, ``"too_short"``,
+    ``"unsupported_format"`` (Ogg/FLAC/M4A/WebM need a remuxer) and
+    ``"unsafe"`` (the stream past the head window did not prove a
+    clean cut).  Only a file both long and heavy splits -- a heavy
+    three-minute WAV is a song, not chapters -- and every part's
+    seconds come from counted samples, never a bitrate guess.
+    ``read_at(offset, count)`` reads the real file by offsets.
+    """
+    if total_size <= min_bytes:
+        return None, "too_small"
+    targets = {"part_seconds": part_seconds, "part_bytes": part_bytes,
+               "tail_seconds": tail_seconds}
+    try:
+        read = _buffered(read_at, total_size)
+        head = read(0, 12)
+        if head[:4] == b"RIFF" and head[8:12] == b"WAVE":
+            plan = _split_wav(read, total_size, targets)
+        elif len(head) >= 2 and head[0] == 0xFF \
+                and (head[1] & 0xF6) == 0xF0:
+            plan = _split_adts(read, total_size, targets)
+        elif head[:3] == b"ID3" or (len(head) >= 2 and head[0] == 0xFF
+                                    and (head[1] & 0xE0) == 0xE0):
+            plan = _split_mp3(read, total_size, targets)
+        else:
+            return None, "unsupported_format"
+    except (struct.error, IndexError, OverflowError, ValueError,
+            OSError, ZeroDivisionError):
+        return None, "unsafe"
+    parts, total = plan if plan[0] is not None else (None, plan[1])
+    if parts is None:
+        return None, total
+    if total <= min_seconds or len(parts) < 2:
+        return None, "too_short"
+    return parts, "split"
 
 
 # ---------------------------------------------------------------------------
