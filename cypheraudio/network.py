@@ -3943,11 +3943,67 @@ class NetworkService:
                 manifest.total_size_bytes - audio_seen)
             if reservation is None:
                 raise space_error
+            # A chapter's words arrive when that chapter closes,
+            # not after the whole work: whoever can already listen
+            # can already search. Transcripts ride as chunks,
+            # verified by hash, each claiming its real room in the
+            # same account when it arrives -- never the room the
+            # audio reserved, so one that does not fit, or that
+            # nobody serves yet, is left for the closing sweep
+            # below, which asks again. A corrupted local copy is
+            # healed like a corrupted audio chunk, never trusted
+            # by name; a shared transcript is asked once per sweep.
+            words_tried: set[str] = set()
+
+            def fetch_words(chapter) -> None:
+                text = chapter.transcript_hash
+                if not text or text in words_tried or \
+                        self._transcript_verified(text):
+                    return
+                words_tried.add(text)
+                self._raise_if_cancelled(work_id)
+                try:
+                    data = self._fetch_chunk_anywhere(
+                        text, work_id, records)
+                except NetworkError:
+                    return
+                self._raise_if_cancelled(work_id)
+                path = self.root / "node" / "chunks" / text
+                try:
+                    held = path.stat().st_size
+                except OSError:
+                    held = None
+                delta = len(data) - (held or 0)
+                room = self._reserve_disk(delta)
+                if room is None:
+                    return
+                with room:
+                    with room.landing(delta):
+                        self.store.put_chunk(text, data)
+                if held is None:
+                    fetched.append(text)
+
+            # Which chapters each chunk can close, counted once:
+            # shared audio closes every chapter naming it.
+            missing = [len(set(c.chunk_hashes))
+                       for c in manifest.chapters]
+            closes: dict[str, list[int]] = {}
+            for index, chapter in enumerate(manifest.chapters):
+                for chunk in set(chapter.chunk_hashes):
+                    closes.setdefault(chunk, []).append(index)
+
+            def chunk_here(chunk_hash: str) -> None:
+                for index in closes.get(chunk_hash, ()):
+                    missing[index] -= 1
+                    if not missing[index]:
+                        fetch_words(manifest.chapters[index])
+
             for chunk_hash in wanted:
                 self._raise_if_cancelled(work_id)
                 if self.store.has_chunk(chunk_hash):
                     try:
                         if self.store.get_chunk(chunk_hash) is not None:
+                            chunk_here(chunk_hash)
                             continue
                     except ValueError:
                         pass  # corrupted local copy: refetch replaces
@@ -3983,33 +4039,18 @@ class NetworkService:
                 done += 1
                 with self._lock:
                     self._downloads[work_id]["done"] = done
+                chunk_here(chunk_hash)
             # The audio is in; room it did not need (chunks shared
             # between chapters) goes back before anything else asks.
             reservation.release()
-            # Transcripts ride as chunks too, when declared; each
-            # one claims its real room in the same account when it
-            # arrives, never on a measurement from before the audio
-            # (or another work) landed. One that no longer fits is
-            # left for a later attempt, as before.
+            # The closing sweep asks once more for any words that
+            # did not fit beside the audio reservation or that
+            # nobody served when their chapter closed -- a peer
+            # that came online during a long download still counts.
+            words_tried.clear()
             for chapter in manifest.chapters:
                 self._raise_if_cancelled(work_id)
-                if chapter.transcript_hash and \
-                        not self.store.has_chunk(
-                            chapter.transcript_hash):
-                    try:
-                        data = self._fetch_chunk_anywhere(
-                            chapter.transcript_hash, work_id, records)
-                    except NetworkError:
-                        continue
-                    self._raise_if_cancelled(work_id)
-                    room = self._reserve_disk(len(data))
-                    if room is None:
-                        continue
-                    with room:
-                        with room.landing(len(data)):
-                            self.store.put_chunk(
-                                chapter.transcript_hash, data)
-                    fetched.append(chapter.transcript_hash)
+                fetch_words(chapter)
             # Last gate: a cancel that landed with the final chunk
             # still wins over materializing and pinning the work.
             self._raise_if_cancelled(work_id)

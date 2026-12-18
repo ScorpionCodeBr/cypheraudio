@@ -122,7 +122,13 @@ desenhado para essa realidade primeiro:
   caminho nunca toca pela metade. Uma obra de capítulo único, por
   isso, espera esse capítulo — blocos verificados sozinhos não fazem
   uma duração nem um avanço honestos. Os downloads vão na ordem dos
-  capítulos e retomam de onde pararam. Desde a 1.6.17, um arquivo
+  capítulos e retomam de onde pararam. Desde a 1.6.20, a
+  transcrição de cada capítulo é buscada e verificada por hash no
+  momento em que o áudio daquele capítulo fecha, para o capítulo
+  que você já pode ouvir já ser pesquisável; palavras que ninguém
+  serve ainda, ou que não cabem ao lado do áudio, são pedidas de
+  novo no fechamento do download, nunca prometidas antes de
+  provadas. Desde a 1.6.17, um arquivo
   único longo e pesado que você mesmo coloca (mais de 25 minutos e
   mais de 16 MiB) pode nascer em partes, oferecido já marcado no
   formulário: MP3, AAC-ADTS e WAV são cortados na fronteira de
