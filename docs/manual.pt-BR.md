@@ -483,6 +483,21 @@ em outro formato, converta para um desses antes.
 Se o erro menciona direitos ou proveniência, é um lembrete para
 compartilhar só o que você tem o direito de compartilhar (passo 4).
 
+**Meu áudio longo entrou inteiro, não em partes** — A divisão é
+oferecida, já marcada, só para um arquivo que você mesmo coloca com
+mais de 16 MiB, e só acontece quando o arquivo também tem mais de
+25 minutos e é MP3, AAC-ADTS ou WAV, cortado sem recodificar em
+partes de uns 10 minutos, cada uma tocável sozinha. Ogg, FLAC, M4A
+e WebM ainda não dá para dividir aqui; arquivo com transcrição,
+curto ou leve demais, ou que não dá para cortar com segurança
+também entra inteiro, e o formulário diz qual foi o caso.
+Desmarcar guarda o arquivo único original, byte a byte; dividido,
+a obra guarda as partes, e a emenda de MP3 não é gapless — uma
+fração de segundo pode borrar onde a parte começa. Nada aqui precisa
+de servidor, e ainda não existe rede viva de voluntários: as partes
+ajudam quem baixa de um detentor de fato alcançável, limites de NAT
+incluídos.
+
 **Tudo funcionou, mas devagar** — Áudio é mais pesado que texto, e
 aparelhos baratos e links fracos são exatamente para o que o VOX é
 desenhado, então a lentidão deve ser suportável, não ausente: os

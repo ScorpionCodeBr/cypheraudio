@@ -122,7 +122,22 @@ desenhado para essa realidade primeiro:
   caminho nunca toca pela metade. Uma obra de capítulo único, por
   isso, espera esse capítulo — blocos verificados sozinhos não fazem
   uma duração nem um avanço honestos. Os downloads vão na ordem dos
-  capítulos e retomam de onde pararam.
+  capítulos e retomam de onde pararam. Desde a 1.6.17, um arquivo
+  único longo e pesado que você mesmo coloca (mais de 25 minutos e
+  mais de 16 MiB) pode nascer em partes, oferecido já marcado no
+  formulário: MP3, AAC-ADTS e WAV são cortados na fronteira de
+  quadro ou de amostra, sem recodificar, em partes de uns 10
+  minutos, cada uma tocável sozinha, para a primeira tocar enquanto
+  o resto viaja. O preço vem na mesma frase: a obra guarda as
+  partes, não o arquivo único original — desmarque para guardar o
+  arquivo inteiro, byte a byte. Ogg, FLAC, M4A e WebM ainda não dá
+  para dividir aqui e entram inteiros, dito com clareza; o mesmo
+  para arquivo com transcrição, curto ou leve demais para valer, ou
+  que não dá para cortar com segurança. A emenda de MP3 não é
+  gapless (uma fração de segundo pode borrar onde a parte começa),
+  e os cards dizem "partes", nunca capítulos inventados. Ainda não
+  existe rede viva de voluntários, e os limites de NAT seguem os
+  declarados abaixo.
 - **Prateleira da rede encontrável, e erros honestos.** As obras da
   rede têm busca própria, sem depender de acento (título, autor,
   curador), ao lado da busca da prateleira, e cada card diz quantos

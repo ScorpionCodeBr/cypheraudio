@@ -118,6 +118,11 @@
         <label><span data-i18n="redeAddTranscript">Transcrição (.vtt ou .srt, opcional)</span>
           <input type="file" id="redeAddTranscriptFile" accept=".vtt,.srt,text/vtt,application/x-subrip"></label>
         <p class="notes" data-i18n="redeAddTranscriptNote">A transcrição só entra junto, na criação: uma obra que já está na prateleira não muda — para dar transcrição a ela, coloque o áudio de novo com a transcrição, e nasce uma obra nova. De um .vtt o VOX guarda os bytes exatos; um .srt ele converte para WebVTT ao criar a obra, e o hash prova a transcrição convertida guardada, verificável por quem baixar — nunca que o texto combina com o áudio. Só você sabe se o texto combina com o áudio.</p>
+        <div id="redeAddSplitRow" hidden>
+          <label id="redeAddSplitLabel" class="split-check"><input type="checkbox" id="redeAddSplit" checked>
+            <span data-i18n="redeAddSplit">Dividir em partes para começar a ouvir antes de baixar tudo (recomendado). A obra guarda as partes, não o arquivo único original; desmarque para guardar o arquivo inteiro, byte a byte.</span></label>
+          <p id="redeAddSplitNote" class="notes" data-i18n="redeAddSplitTranscript" hidden>Com transcrição, a obra entra inteira por enquanto.</p>
+        </div>
         <p><button type="button" id="redeAddBtn" class="btn-play" data-i18n="redeAddBtn">Colocar na minha prateleira</button></p>
         <p id="redeAddProgress" class="rede-progress" hidden>
           <progress id="redeAddBar" max="100"></progress>

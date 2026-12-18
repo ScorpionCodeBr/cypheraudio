@@ -484,3 +484,10 @@ body.installed .category{margin-top:24px}
 .shelf{grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr))}
 
 .rede-search{margin-top:14px}
+
+/* Split-into-parts choice: a real touch target, words wrap beside
+   the box instead of under it, nothing wider than the phone. */
+.rede-grid label.split-check{display:flex;gap:12px;align-items:flex-start;
+  margin:16px 0 4px;min-height:48px;cursor:pointer;overflow-wrap:anywhere}
+.split-check input[type="checkbox"]{flex:0 0 auto;width:24px;height:24px;
+  margin:2px 0 0;accent-color:var(--gold-soft);cursor:pointer}

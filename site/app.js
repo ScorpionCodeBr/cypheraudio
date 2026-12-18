@@ -125,6 +125,10 @@ const STR = {
     redeUnblock: "Desbloquear", redeTrustOwn: "você", redeTrustFollowed: "seguido",
     redeTrustNew: "novo", redeWorksWord: (n) => n + (n === 1 ? " obra" : " obras"),
     redeChaptersWord: (n) => n + (n === 1 ? " capítulo" : " capítulos"),
+    redePartsWord: (n) => n + (n === 1 ? " parte" : " partes"),
+    redePart: (i, n) => "Parte " + i + " de " + n,
+    redeResumePart: (i, n) => "parte " + i + " de " + n,
+    redePlayableNowParts: (list, n, busy) => "Já dá para ouvir " + (list.length === 1 ? "a parte " : "as partes ") + list.join(", ") + " de " + n + " — " + (busy ? "o resto continua baixando enquanto você ouve." : "o resto ainda não baixou por completo."),
     redeWithTranscript: "com transcrição",
     redeCuratedBy: (n) => "Curadoria de " + n,
     redeShelfName: (id) => "Prateleira VOX " + id,
@@ -149,6 +153,12 @@ const STR = {
     redeAddDoneTranscriptSrt: "Áudio colocado na sua prateleira, com o .srt convertido para WebVTT na criação — é a transcrição convertida que o hash prova. Ao ouvir, você pode abrir a transcrição, buscar uma palavra e pular para a fala.",
     redeAddTranscriptInvalid: "Esse arquivo não é uma transcrição válida: aceito WebVTT (.vtt começando com WEBVTT) ou SRT (.srt), em UTF-8 ou Windows-1252, com os tempos e o texto de cada fala e o fim nunca antes do começo. Um texto comum, sem tempos, não serve aqui. Nada foi enviado: corrija, escolha outra transcrição ou retire-a — o áudio escolhido continua aqui.",
     redeAddTranscriptLarge: "A transcrição é grande demais para um capítulo (o limite é de 4 MB de texto, dias de fala). Nada foi enviado: escolha uma transcrição menor ou retire a transcrição — o áudio escolhido continua aqui.",
+    redeAddSplit: "Dividir em partes para começar a ouvir antes de baixar tudo (recomendado). A obra guarda as partes, não o arquivo único original; desmarque para guardar o arquivo inteiro, byte a byte.",
+    redeAddSplitTranscript: "Com transcrição, a obra entra inteira por enquanto.",
+    redeSplitDone: (n) => "Dividido em " + n + " partes: quem baixar começa a ouvir a primeira enquanto o resto chega.",
+    redeSplitUnsupported: "Este formato (Ogg, FLAC, M4A ou WebM) ainda não dá para dividir aqui; entrou inteiro, e quem baixar espera o download todo para ouvir.",
+    redeSplitUnsafe: "Não deu para dividir este arquivo com segurança; entrou inteiro.",
+    redeSplitTooShort: "Curto ou leve demais para valer a divisão; entrou inteiro.",
     redeManualTitle: "Encontrar alguém manualmente",
     redeManualText: "A descoberta automática já procura pares na sua rede de casa e na rede distribuída pública. Se quiser, adicione o endereço de um par ou de um ponto de encontro que alguém te passou, ou importe um arquivo de diretório.",
     redePeerLabel: "Endereço de um par", redePeerBtn: "Adicionar par",
@@ -331,6 +341,10 @@ const STR = {
     redeUnblock: "Unblock", redeTrustOwn: "you", redeTrustFollowed: "followed",
     redeTrustNew: "new", redeWorksWord: (n) => n + (n === 1 ? " work" : " works"),
     redeChaptersWord: (n) => n + (n === 1 ? " chapter" : " chapters"),
+    redePartsWord: (n) => n + (n === 1 ? " part" : " parts"),
+    redePart: (i, n) => "Part " + i + " of " + n,
+    redeResumePart: (i, n) => "part " + i + " of " + n,
+    redePlayableNowParts: (list, n, busy) => "You can already hear " + (list.length === 1 ? "part " : "parts ") + list.join(", ") + " of " + n + " — " + (busy ? "the rest keeps downloading while you listen." : "the rest has not downloaded in full yet."),
     redeWithTranscript: "with transcript",
     redeCuratedBy: (n) => "Curated by " + n,
     redeShelfName: (id) => "VOX shelf " + id,
@@ -355,6 +369,12 @@ const STR = {
     redeAddDoneTranscriptSrt: "Audio added to your shelf, with the .srt converted to WebVTT at creation — the converted transcript is what the hash proves. While listening, you can open the transcript, search a word and jump to the passage.",
     redeAddTranscriptInvalid: "That file is not a valid transcript: WebVTT (.vtt starting with WEBVTT) or SRT (.srt) will do, in UTF-8 or Windows-1252, with each line's times and words and no end before its start. Plain text, with no times, will not. Nothing was sent: fix it, choose another transcript, or remove it — the audio you chose is still here.",
     redeAddTranscriptLarge: "The transcript is too large for one chapter (the limit is 4 MB of text, days of speech). Nothing was sent: choose a smaller transcript or remove the transcript — the audio you chose is still here.",
+    redeAddSplit: "Split it into parts so listening can start before the whole download lands (recommended). The work keeps the parts, not the single original file; untick to keep the whole file, byte for byte.",
+    redeAddSplitTranscript: "With a transcript, the work goes in whole for now.",
+    redeSplitDone: (n) => "Split into " + n + " parts: whoever downloads it starts hearing the first while the rest arrives.",
+    redeSplitUnsupported: "This format (Ogg, FLAC, M4A or WebM) cannot be split here yet; it went in whole, and whoever downloads it waits for the full download to listen.",
+    redeSplitUnsafe: "This file could not be split safely; it went in whole.",
+    redeSplitTooShort: "Too short or too light to be worth splitting; it went in whole.",
     redeManualTitle: "Find someone manually",
     redeManualText: "Automatic discovery already looks for peers on your home network and on the public distributed network. If you like, add a peer or meeting-point address someone gave you, or import a directory file.",
     redePeerLabel: "Peer address", redePeerBtn: "Add peer",
@@ -1032,7 +1052,7 @@ function updateNow() {
     $("nowTitle").textContent = netPlay.title;
     $("nowSub").textContent = netPlay.author
       + (netPlay.chapters > 1
-          ? " · " + d.redeChapter(netPlay.chapter + 1, netPlay.chapters) : "");
+          ? " · " + (netPlay.split_parts ? d.redePart : d.redeChapter)(netPlay.chapter + 1, netPlay.chapters) : "");
     $("playerInitials").textContent = initials(netPlay.author);
     $("downloadNow").hidden = true;
     updateShareControl();
@@ -1089,7 +1109,7 @@ function updateMediaMetadata() {
       title: netPlay ? netPlay.title : title(t),
       artist: netPlay
         ? netPlay.author + (netPlay.chapters > 1
-            ? " · " + STR[lang].redeChapter(netPlay.chapter + 1, netPlay.chapters) : "")
+            ? " · " + (netPlay.split_parts ? STR[lang].redePart : STR[lang].redeChapter)(netPlay.chapter + 1, netPlay.chapters) : "")
         : t.composer + (performer(t) ? " · " + performer(t) : ""),
       album: "CypherAudio VOX",
       artwork: [{ src: "icon.svg", sizes: "any", type: "image/svg+xml" }],
@@ -1473,7 +1493,7 @@ function renderContinue() {
         who: (work && work.author) || entry.author || "",
         dur: entry.dur || 0,
         extra: chapters > 1
-          ? " · " + d.redeResumeChapter(Math.min(entry.chapter, chapters - 1) + 1, chapters)
+          ? " · " + ((work && work.split_parts) ? d.redeResumePart : d.redeResumeChapter)(Math.min(entry.chapter, chapters - 1) + 1, chapters)
           : "",
         open: () => (work ? listenNetWork(workId)
                            : resumeNetEntry(workId, entry)),
@@ -2158,6 +2178,22 @@ function netMsg(text) { const el = $("redeMsg"); if (el) el.textContent = text |
 const NET_FORM_MSGS = { add: "redeAddMsg", peer: "redePeerMsg",
                         point: "redePointMsg", dir: "redeDirMsg" };
 const netFormState = {};
+/* What the backend truly did about splitting, said in the person's
+   language beside the success word. whole_by_choice is silence (the
+   person unticked it, or never saw the box); an unknown reason is
+   silence too, never a guess. Kept as raw state so a language
+   switch rewords it. */
+function splitReasonText(split) {
+  if (!split || !split.requested) return "";
+  const d = STR[lang];
+  const n = Math.floor(Number(split.parts));
+  if (split.reason === "split" && n >= 2 && n <= 10000) return d.redeSplitDone(n);
+  if (split.reason === "unsupported_format") return d.redeSplitUnsupported;
+  if (split.reason === "unsafe") return d.redeSplitUnsafe;
+  if (split.reason === "too_short" || split.reason === "too_small") return d.redeSplitTooShort;
+  if (split.reason === "transcript_attached") return d.redeAddSplitTranscript;
+  return "";
+}
 function netMsgText(msg) {
   if (!msg) return "";
   if (msg.text != null) return msg.text;
@@ -2165,10 +2201,12 @@ function netMsgText(msg) {
   /* Args stay raw in state, so a language switch rewords a
      generated curator name too; curatorName only touches the
      exact shapes our own backend generates. */
-  return typeof value === "function"
+  const base = typeof value === "function"
     ? value(...(msg.args || []).map(
         (a) => typeof a === "string" ? curatorName(a) : a))
     : (value || "");
+  const extra = splitReasonText(msg.split);
+  return extra ? base + " " + extra : base;
 }
 function renderNetFormMsgs() {
   Object.keys(NET_FORM_MSGS).forEach((form) => {
@@ -2221,8 +2259,8 @@ function renderNetNotices(shown) {
     + esc(id) + '">' + esc(STR[lang].redeDismiss) + "</button></p>"
   ).join("");
 }
-function netFormMsg(form, key, args) {
-  netFormState[form] = { key, args };
+function netFormMsg(form, key, args, split) {
+  netFormState[form] = { key, args, split };
   renderNetFormMsgs();
 }
 function netFormError(form, err) {
@@ -2254,6 +2292,7 @@ function netRefresh() {
           netPlay.trust = fresh.trust;
           netPlay.transcript_chapters = fresh.transcript_chapters;
           netPlay.playable_chapters = fresh.playable_chapters;
+          netPlay.split_parts = !!fresh.split_parts;
           /* A chapter waited on may just have landed: the player
              line turns from waiting to arrived by itself, without
              sound starting unasked. */
@@ -2448,7 +2487,7 @@ function netWorkCard(w, d) {
      was a badge on almost every card saying nothing, crowding the
      row on a cheap phone. Chapters are news from two on. */
   const chaptersBadge = chapterCount >= 2 && chapterCount <= 10000
-    ? '<span class="badge">' + esc(d.redeChaptersWord(chapterCount))
+    ? '<span class="badge">' + esc((w.split_parts ? d.redePartsWord : d.redeChaptersWord)(chapterCount))
       + "</span>" : "";
   const duration = Number(w.duration_seconds);
   const durationBadge = isFinite(duration) && duration > 0
@@ -2489,7 +2528,7 @@ function netWorkCard(w, d) {
     + (dl && dl.error ? '<p class="meta" role="alert">'
         + esc(dl.error) + "</p>" : "")
     + (playable.length ? '<p class="meta" role="status">'
-        + esc(d.redePlayableNow(playable.map((i) => i + 1),
+        + esc((w.split_parts ? d.redePlayableNowParts : d.redePlayableNow)(playable.map((i) => i + 1),
                                 w.chapter_count || playable.length,
                                 !!downloading && !dl.cancelling))
         + "</p>" : "")
@@ -2545,7 +2584,7 @@ function playNetChapter(chapter, startAt, onBeyondEnd) {
   $("nowTitle").textContent = netPlay.title;
   $("nowSub").textContent = netPlay.author
     + (netPlay.chapters > 1
-        ? " · " + d.redeChapter(chapter + 1, netPlay.chapters) : "");
+        ? " · " + (netPlay.split_parts ? d.redePart : d.redeChapter)(chapter + 1, netPlay.chapters) : "");
   $("playerInitials").textContent = initials(netPlay.author);
   $("downloadNow").hidden = true;
   current = -1;
@@ -3108,7 +3147,8 @@ function resumeNetEntry(workId, entry) {
               chapters: entry.chapters, chapter: entry.chapter,
               trust: known && known.trust,
               transcript_chapters: known && known.transcript_chapters,
-              playable_chapters: known && known.playable_chapters };
+              playable_chapters: known && known.playable_chapters,
+              split_parts: !!(known && known.split_parts) };
   playNetChapter(entry.chapter, entry.pos);
 }
 function listenNetWork(workId) {
@@ -3130,7 +3170,8 @@ function listenNetWork(workId) {
                 chapters, chapter,
                 trust: fresh.trust,
                 transcript_chapters: fresh.transcript_chapters,
-                playable_chapters: fresh.playable_chapters };
+                playable_chapters: fresh.playable_chapters,
+                split_parts: !!fresh.split_parts };
     playNetChapter(chapter, chapter === place.chapter ? place.pos : 0);
   };
   /* A verified chapter already here plays now, download running or
@@ -3453,6 +3494,8 @@ function clearAddForm() {
    "redeAddAuthorInput"].forEach((id) => { $(id).value = ""; });
   $("redeAddLicenseInput").selectedIndex = 0; /* the safe default */
   addTitleSuggested = "";
+  $("redeAddSplit").checked = true; /* the next large file starts ticked */
+  renderAddSplit();
 }
 /* "Escolha o arquivo e preencha título e autor" left focus on the
    button, screens below the empty field on a phone. The first
@@ -3467,6 +3510,30 @@ function focusFirstMissingAddField(file, title, author) {
     if (el && typeof el.focus === "function") el.focus();
   }
   return id;
+}
+/* A long heavy single file is one chapter, and a chapter only
+   plays whole -- so above the backend's own weight line (16 MiB)
+   the form offers, ticked, to be born in parts that each play
+   alone, price in the same sentence: the work keeps the parts,
+   not the single original. With a transcript chosen the box gives
+   way to the plain word that it goes in whole for now. Length is
+   the backend's to measure; if splitting turns out not to be
+   worth it or not safe, its reason is said after the add. */
+const SPLIT_MIN_BYTES = 16 * 1024 * 1024;
+function renderAddSplit() {
+  const row = $("redeAddSplitRow");
+  if (!row) return;
+  const file = $("redeAddFile").files[0];
+  const transcript = $("redeAddTranscriptFile").files[0];
+  row.hidden = !(file && file.size > SPLIT_MIN_BYTES);
+  $("redeAddSplitLabel").hidden = !!transcript;
+  $("redeAddSplitNote").hidden = !transcript;
+  $("redeAddSplit").disabled = !!transcript;
+}
+function addSplitWanted(file, transcriptFile) {
+  const box = $("redeAddSplit");
+  return !!(file && file.size > SPLIT_MIN_BYTES && !transcriptFile
+            && box && box.checked && !box.disabled);
 }
 function initNetwork() {
   if (!NET_LOCAL) return;
@@ -3514,8 +3581,12 @@ function initNetwork() {
       .catch((err) => netFormError("dir", err));
   });
   $("redeAddCancel").addEventListener("click", cancelAudioUpload);
-  $("redeAddFile").addEventListener("change", (e) =>
-    suggestAddTitle(e.target.files[0]));
+  $("redeAddFile").addEventListener("change", (e) => {
+    suggestAddTitle(e.target.files[0]);
+    $("redeAddSplit").checked = true; /* recommended, each new file */
+    renderAddSplit();
+  });
+  $("redeAddTranscriptFile").addEventListener("change", renderAddSplit);
   $("redeAddBtn").addEventListener("click", () => {
     const file = $("redeAddFile").files[0];
     const title = $("redeAddTitleInput").value.trim();
@@ -3531,13 +3602,14 @@ function initNetwork() {
     const query = "?titulo=" + encodeURIComponent(title)
       + "&autor=" + encodeURIComponent(author)
       + "&licenca=" + encodeURIComponent($("redeAddLicenseInput").value)
-      + "&idioma=" + encodeURIComponent(lang === "pt" ? "pt-BR" : "en");
+      + "&idioma=" + encodeURIComponent(lang === "pt" ? "pt-BR" : "en")
+      + (addSplitWanted(file, transcriptFile) ? "&dividir=1" : "");
     const send = (body, fullQuery, done) => {
       $("redeAddBtn").disabled = true;
       sendAudioFile(body, fullQuery)
-        .then(() => {
+        .then((data) => {
           clearAddForm(); /* only success empties it; see above */
-          netFormMsg("add", done);
+          netFormMsg("add", done, undefined, data && data.split);
           return netRefresh();
         })
         .catch((err) => {

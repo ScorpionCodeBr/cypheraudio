@@ -111,6 +111,20 @@ designed for that reality first:
   is never played in part. A single-chapter work therefore waits for
   that chapter -- verified blocks alone do not make an honest
   duration or seek. Downloads run in chapter order and resume.
+  Since 1.6.17 a long, heavy single file you add yourself (over
+  25 minutes and over 16 MiB) can be born in parts instead, offered
+  ticked in the form: MP3, AAC-ADTS and WAV are cut on frame or
+  sample boundaries without re-encoding, into parts of about
+  10 minutes, each playable alone, so the first plays while the
+  rest travels. The price is in the same sentence: the work keeps
+  the parts, not the single original file -- untick to keep the
+  whole file, byte for byte. Ogg, FLAC, M4A and WebM cannot be
+  split here yet and go in whole, said plainly; so does a file with
+  a transcript, one too short or light to be worth it, or one that
+  cannot be cut safely. An MP3 seam is not gapless (a fraction of a
+  second can blur where a part begins), and cards say "parts",
+  never invented chapters. There is still no live volunteer
+  network, and NAT limits stand as declared below.
 - **A findable network shelf, and honest errors.** Network works
   have their own accent-free search (title, author, curator) beside
   the shelf search, and each card says how many chapters the work

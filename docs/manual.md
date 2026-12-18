@@ -468,6 +468,20 @@ it to one of these first. If
 the error mentions rights or provenance, it is reminding you to share
 only what you have the right to share (step 4).
 
+**My long audio went in whole, not in parts** — Splitting is
+offered, ticked, only for a file you add yourself that is over
+16 MiB, and it happens only when the file is also over 25 minutes
+and is MP3, AAC-ADTS or WAV, cut without re-encoding into parts of
+about 10 minutes that each play alone. Ogg, FLAC, M4A and WebM
+cannot be split here yet; a file with a transcript, one too short
+or light, or one that cannot be cut safely also goes in whole, and
+the form says which. Unticking keeps the single original file,
+byte for byte; split, the work keeps the parts instead, and an MP3
+seam is not gapless -- a fraction of a second can blur where a part
+begins. Nothing here needs a server, and there is still no live
+volunteer network: parts help whoever downloads from a holder who
+is actually reachable, NAT limits included.
+
 **Everything worked, but slowly** — Audio is heavier than text, and
 cheap devices and weak links are exactly what VOX is designed for, so
 slowness is expected to be survivable, not absent: chapters arrive one
