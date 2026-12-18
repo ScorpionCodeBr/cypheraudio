@@ -849,6 +849,25 @@ voluntários, e os limites de NAT estão declarados. Instalador sem
 assinatura, SmartScreen explicado no site; o Windows não foi
 executado aqui.
 
+A versão 1.6.30 diz o que cada capítulo guardado prova dos próprios
+bytes: o codec onde a sondagem lê um (Vorbis/Opus em Ogg e WebM, a
+camada MPEG — Layer II não é MP3 —, WAV, FLAC, AAC), só o contêiner
+no M4A, nada até estar aqui e medido. O tocador pergunta ao navegador
+só sobre isso; capítulo recusado nomeia o navegador como o limite em
+português e inglês, mantém título, transcrição e download real do
+arquivo, e não mexe no lugar salvo. Importação de pacote verificada
+oferece "Ouvir agora" ao lado da palavra de sucesso, duplicada
+também. E o manifesto provado por hash agora vence onde você age —
+título, autor, licença, capítulos e tamanho no card, no tocador e no
+orçamento do download automático, que debita o tamanho que chegou de
+verdade, não uma entrada de catálogo que pode mentir —, enquanto obra
+inteira sem a transcrição opcional volta a fazer pacote, com a falta
+contada em voz alta, para a cadeia de mão em mão não quebrar no
+segundo salto. Nenhum áudio novo; a rede opt-in continua desligada
+por padrão, ainda não existe rede viva de voluntários, e os limites
+de NAT estão declarados. Instalador sem assinatura, SmartScreen
+explicado no site; o Windows não foi executado aqui.
+
 ## Versão 1.1.0: rede com opt-in
 
 O instalador agora carrega a malha com opt-in

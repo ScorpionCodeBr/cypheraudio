@@ -786,6 +786,25 @@ stays off by default, there is still no live volunteer network,
 and NAT limits are declared. Unsigned installer, SmartScreen
 explained on the site; Windows was not run here.
 
+Version 1.6.30 names what each held chapter proves from its own
+bytes: codec where the probe reads one (Ogg and WebM Vorbis/Opus,
+the MPEG layer -- Layer II is not MP3 -- WAV, FLAC, AAC), the
+container alone for M4A, nothing until held and measured. The
+player asks the browser only about that; a refused chapter names
+the browser as the limit in Portuguese and English, keeps its
+title, transcript and a real download of its file, and leaves the
+saved place untouched. A verified bundle import offers "Listen
+now" beside the success word, duplicates too. And the hash-proven
+manifest now wins where the person acts -- title, author, license,
+chapters and size on the card, in the player and in the
+auto-download budget, which debits the size that really arrived,
+not a catalog entry that may lie -- while a whole work without its
+optional transcript bundles again, the lack counted aloud, so the
+hand-to-hand chain does not break at the second hop. No new audio;
+the opt-in network stays off by default, there is still no live
+volunteer network, and NAT limits are declared. Unsigned installer,
+SmartScreen explained on the site; Windows was not run here.
+
 ## Version 1.1.0: opt-in network
 
 The installer now carries the opt-in mesh (`cypheraudio/network.py`
