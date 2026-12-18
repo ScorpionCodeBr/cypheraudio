@@ -35,6 +35,7 @@ def run(script):
 
 STUBS = """
 let lang="pt", netPlay=null, current=0, unplayedLink=false;
+let playbackGeneration=0, audioFormatRefused=null, audioTapNeeded=false;
 let tracks=[{id:"a",sha256:"h1",duration_seconds:300,file:"a.ogg"}];
 let pendingStart=null, pendingBeyondEnd=null, pendingFraction=null,
     resumeDismissed=null, lastResumeSave=0;
