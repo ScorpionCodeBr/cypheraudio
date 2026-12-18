@@ -291,8 +291,12 @@ class GateTests(unittest.TestCase):
                 self.add(data)
 
     def test_other_formats_keep_their_verdicts(self):
-        m4a = b"\x00\x00\x00\x18ftypM4A " + bytes(100000)
-        aac = b"\xff\xf1" + bytes(100000)
+        # Sane containers, not the forged heads the old shortcuts
+        # waved through (see test_aac_m4a_probe_20261218).
+        from tests.test_aac_m4a_probe_20261218 import adts_frame
+        from tests.test_aac_m4a_probe_20261218 import m4a as m4a_bytes
+        m4a = m4a_bytes(mdat_bytes=100000)
+        aac = adts_frame(417) * 300
         for data in (m4a, aac, wav_bytes(400000), ogg_bytes(60000)):
             self.assertTrue(self.download_gate(data))
             self.assertTrue(self.playable(data))
