@@ -145,6 +145,7 @@ async function loadSite(options) {
     open(method, url) { this.method = method; this.url = url; }
     setRequestHeader(k, v) { this.headers[k] = v; }
     send(body) { this.body = body; }
+    abort() { this.aborts = (this.aborts || 0) + 1; }
   }
   const ctx = {
     document, window, navigator: {}, console,
@@ -301,12 +302,33 @@ if (scenario === "add_transcript") {
   assert(msg().includes("Áudio colocado na sua prateleira"),
          "the plain success stays plain: " + msg());
 
-  // 6. The same refusal in English, beside the same form.
+  // 6. The crossing: cancelling an upload that carries a
+  // transcript aborts that same single request, with the honest
+  // word for the phase, and the form is usable again at once.
+  fill(new Blob([vttBytes], { type: "text/vtt" }));
+  $("redeAddBtn").click();
+  await settle();
+  const canceled = page.xhrs[3];
+  assert(canceled.url.includes("transcricao_bytes="),
+         "the canceled request is the one carrying the transcript");
+  canceled.upload.onprogress(
+    { lengthComputable: true, loaded: 10, total: 100 });
+  $("redeAddCancel").click();
+  assert(canceled.aborts === 1, "the tap aborts the combined request");
+  canceled.onabort();
+  await settle();
+  assert(msg().includes("Envio cancelado"),
+         "the sending-phase word, not a generic failure: " + msg());
+  assert($("redeAddBtn").disabled === false
+         && $("redeAddProgress").hidden === true,
+         "nothing stuck after cancelling with a transcript");
+
+  // 7. The same refusal in English, beside the same form.
   $("langEn").click();
   fill(new Blob(["1\n00:00:00,000 --> 00:00:02,000\nSubtitle.\n"]));
   $("redeAddBtn").click();
   await settle();
-  assert(page.xhrs.length === 3, "still nothing sent in English");
+  assert(page.xhrs.length === 4, "still nothing sent in English");
   assert(msg().includes("Nothing was sent")
          && msg().includes("still here"),
          "the refusal follows the page language: " + msg());

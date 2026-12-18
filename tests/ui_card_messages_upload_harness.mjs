@@ -144,6 +144,10 @@ async function loadSite(options) {
     open(method, url) { this.method = method; this.url = url; }
     setRequestHeader(k, v) { this.headers[k] = v; }
     send(body) { this.body = body; }
+    // Recorded, not answered: the scenario fires onabort itself, as
+    // the browser would, so the instant between the tap and the
+    // abort event can be inspected too.
+    abort() { this.aborts = (this.aborts || 0) + 1; }
   }
   const ctx = {
     document, window, navigator: {}, console,
@@ -456,6 +460,128 @@ if (scenario === "card_messages") {
   assert($("redeAddProgress").hidden === true
          && $("redeAddBtn").disabled === false,
          "nothing stuck after a dead request");
+} else if (scenario === "cancel_upload_sending"
+           || scenario === "cancel_upload_saving") {
+  // Stopping an add-audio upload, in the phase the tap lands in.
+  // Sending: the backend throws an interrupted body away, so the
+  // word may say so -- with the one honest edge, a file that had
+  // already arrived whole at the instant of the tap. Saving: the
+  // file is already with the app and an abort only stops the
+  // waiting, so the word must never promise nothing was added.
+  const saving = scenario === "cancel_upload_saving";
+  const status = { enabled: false, peers_online: 0, downloads: {},
+                   blocked_works: [], works: [], curators: [],
+                   last_error: "" };
+  let statusReads = 0;
+  const api = (url) => {
+    if (url === "/api/rede/status") {
+      statusReads++;
+      return reply(true, JSON.parse(JSON.stringify(status)));
+    }
+    throw new Error("upload must not go through fetch: " + url);
+  };
+  const page = await loadSite({ api });
+  const $ = page.$;
+  // Nothing in flight: the control is a no-op, never a crash.
+  $("redeAddCancel").click();
+  assert(page.xhrs.length === 0, "cancel with no upload sends nothing");
+  const fill = () => {
+    $("redeAddFile").files = [{ type: "audio/mpeg", name: "aula.mp3",
+                                size: 100 }];
+    $("redeAddTitleInput").value = "Aula grande";
+    $("redeAddAuthorInput").value = "Autora";
+    $("redeAddLicenseInput").value = "CC0";
+  };
+  fill();
+  $("redeAddBtn").click();
+  const xhr = page.xhrs[0];
+  assert($("redeAddProgress").hidden === false
+         && $("redeAddCancel").disabled === false,
+         "cancel stands with the progress, live from the first byte");
+  if (saving) {
+    xhr.upload.onprogress({ lengthComputable: true, loaded: 100,
+                            total: 100 });
+    xhr.upload.onload();
+    assert($("redeAddProgressText").textContent
+             .includes("conferindo e guardando"),
+           "in the saving phase before the tap");
+  } else {
+    xhr.upload.onprogress({ lengthComputable: true, loaded: 25,
+                            total: 100 });
+  }
+  const readsBefore = statusReads;
+  $("redeAddCancel").click();
+  assert(xhr.aborts === 1, "the tap aborts the real request");
+  assert($("redeAddCancel").disabled === true
+         && $("redeAddProgressText").textContent.includes("Cancelando"),
+         "immediate word, button held: "
+         + $("redeAddProgressText").textContent);
+  // An impatient second tap (the stub fires even a disabled button,
+  // so the guard itself is what is proven) aborts nothing twice,
+  // and a stray progress event cannot resurrect the upload.
+  $("redeAddCancel").click();
+  xhr.upload.onprogress({ lengthComputable: true, loaded: 90,
+                          total: 100 });
+  if (!saving) xhr.upload.onload();
+  assert(xhr.aborts === 1, "double tap aborts once");
+  assert($("redeAddProgressText").textContent.includes("Cancelando"),
+         "stray events do not resurrect it: "
+         + $("redeAddProgressText").textContent);
+  xhr.onabort();
+  await settle();
+  const msg = $("redeAddMsg").textContent;
+  if (saving) {
+    assert(msg.includes("já tinha sido enviado")
+           && msg.includes("pode terminar de conferir"),
+           "saving word promises no undo: " + msg);
+    assert(!msg.includes("nada foi adicionado")
+           && !msg.includes("não entra na sua prateleira"),
+           "never claims nothing was added: " + msg);
+  } else {
+    assert(msg.includes("Envio cancelado")
+           && msg.includes("interrompido não entra na sua prateleira"),
+           "sending word says what the backend does: " + msg);
+    assert(msg.includes("já tivesse chegado inteiro"),
+           "and names the one race it cannot rule out: " + msg);
+  }
+  assert(msg.includes("confira a lista"),
+         "points at the list before a re-send: " + msg);
+  assert($("redeAddProgress").hidden === true
+         && $("redeAddBtn").disabled === false,
+         "nothing stuck; the form is usable again");
+  assert(statusReads > readsBefore,
+         "the list is re-read, in case the file had arrived");
+  // The 5-second poll keeps the word standing, and the language
+  // switch re-renders it rather than freezing Portuguese.
+  page.intervals.forEach((fn) => fn());
+  await settle();
+  assert($("redeAddMsg").textContent === msg, "poll keeps the word");
+  $("langEn").click();
+  const en = $("redeAddMsg").textContent;
+  assert(saving ? en.includes("already been sent")
+                    && en.includes("may finish checking")
+                : en.includes("Upload canceled")
+                    && en.includes("already arrived whole"),
+         "EN parity for the same phase: " + en);
+  $("langPt").click();
+  // A new upload after the cancel really works, cancel live again.
+  fill();
+  $("redeAddBtn").click();
+  assert(page.xhrs.length === 2, "a new upload goes out");
+  assert($("redeAddCancel").disabled === false,
+         "cancel live again for the new upload");
+  const again = page.xhrs[1];
+  again.upload.onload();
+  again.status = 200;
+  again.responseText = JSON.stringify({ ok: true,
+                                        work_id: "x".repeat(64) });
+  again.onload();
+  await settle();
+  assert($("redeAddMsg").textContent
+           .includes("Áudio colocado na sua prateleira"),
+         "the re-send lands: " + $("redeAddMsg").textContent);
+  assert($("redeAddProgress").hidden === true
+         && $("redeAddBtn").disabled === false, "and leaves no stuck bar");
 } else {
   console.error("unknown scenario", scenario);
   process.exit(2);

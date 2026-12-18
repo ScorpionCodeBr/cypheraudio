@@ -192,6 +192,10 @@ desenhado para essa realidade primeiro:
   verificados, não finge nada completo, guarda o que já foi
   verificado para um novo download continuar, e a sincronização
   automática não desfaz o seu cancelamento na mesma sessão.
+  Colocar um áudio também pode parar, ao lado do progresso: um
+  envio interrompido é jogado fora e nunca é adicionado, e se o
+  arquivo já tinha sido enviado a página diz isso com clareza, em
+  vez de prometer um desfazer que ela não consegue fazer.
 - **Tocador web offline.** Uma página de tocador instalável, sem conta
   e com zero requisições externas: abra, escolha uma obra, ouça. Desde
   a 1.6.6, a página e o catálogo do site público também abrem sem
