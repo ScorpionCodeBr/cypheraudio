@@ -1064,13 +1064,10 @@ function initMediaSession() {
   });
   on("pause", () => audio.pause());
   on("stop", () => { audio.pause(); audio.currentTime = 0; });
-  on("seekbackward", (details) => {
-    audio.currentTime = Math.max(0, audio.currentTime - ((details && details.seekOffset) || 15));
-  });
-  on("seekforward", (details) => {
-    audio.currentTime = Math.min(audio.duration || 0,
-      audio.currentTime + ((details && details.seekOffset) || 15));
-  });
+  on("seekbackward", (details) =>
+    skipBy(-((details && details.seekOffset) || 15)));
+  on("seekforward", (details) =>
+    skipBy((details && details.seekOffset) || 15));
   on("seekto", (details) => {
     if (details && isFinite(details.seekTime)) audio.currentTime = details.seekTime;
   });
@@ -1113,6 +1110,13 @@ let pendingStart = null;        /* seek waiting for loadedmetadata */
 let pendingBeyondEnd = null;    /* told, not clamped, when that seek
                                    lands past the real duration */
 let lastResumeSave = 0;
+let pendingFraction = null;     /* a seek dragged before metadata, when
+                                   no duration is known yet to turn the
+                                   bar's fraction into seconds */
+let resumeDismissed = null;     /* key just taken out of "Continue
+                                   listening" while it sits paused in
+                                   the player; closing the app must not
+                                   quietly put it back */
 
 function resumeStorage() {
   try { return localStorage; } catch (e) { return null; }
@@ -1193,7 +1197,18 @@ function saveNetPlace(chapter, pos, dur) {
    chapter clears the place. A pending resume seek suppresses
    saving, so the 0:00 a fresh <audio> reports can never erase it. */
 function recordPosition() {
-  if (pendingStart !== null) return;
+  if (pendingStart !== null || pendingFraction !== null) return;
+  /* "Tirar da lista" on the work paused in the player used to be
+     undone by the very next save -- pagehide on closing the app put
+     it straight back (reproduced in a real browser). The dismissal
+     holds while it stays paused; pressing play is a new intent and
+     clears it, so a place heard again is saved again. */
+  const hereKey = netPlay ? netResumeKey(netPlay.work_id)
+    : (current >= 0 && tracks[current] ? trackKey(tracks[current]) : "");
+  if (resumeDismissed && resumeDismissed === hereKey) {
+    if (audio.paused) return;
+    resumeDismissed = null;
+  }
   /* A deep link loaded paused and not yet played or seeked by the
      person must never overwrite (or erase) the saved resume place:
      pagehide, tab switches and stray pause events all land here. */
@@ -1248,6 +1263,7 @@ function seekWhenReady(seconds, onBeyondEnd) {
      of the last second playing as if it were the passage. Returns
      false only when that refusal is already known. */
   pendingStart = seconds;
+  pendingFraction = null;   /* the latest intent wins, either shape */
   pendingBeyondEnd = onBeyondEnd || null;
   let refused = false;
   const apply = () => {
@@ -1268,6 +1284,61 @@ function seekWhenReady(seconds, onBeyondEnd) {
   if (audio.readyState >= 1) apply();
   else audio.addEventListener("loadedmetadata", apply);
   return !refused;
+}
+/* Skipping and dragging before the metadata arrives -- the normal
+   case on a slow connection, a deep link or a resume still loading.
+   The bar and the +/- buttons used to read a <audio> that reported
+   0:00 and no duration: dragging threw the pending place away and
+   landed nowhere, and +30s/-15s were silently ignored, the pending
+   seek then landing on the un-skipped second (all reproduced in a
+   real browser in the pre-metadata state). Now the intent itself
+   moves: a skip adjusts the place the person is looking at, and a
+   drag becomes a pending seek -- in seconds when a duration is
+   known (the shelf always knows), as a fraction applied on
+   loadedmetadata when none is. */
+function knownDuration() {
+  if (isFinite(audio.duration) && audio.duration > 0) return audio.duration;
+  const t = !netPlay && current >= 0 ? tracks[current] : null;
+  return (t && t.duration_seconds) || 0;
+}
+function renderSeekAria(pos, dur) {
+  /* The bar is 0-1000; a screen reader must hear the time, not
+     "200". The offline player already said it this way. */
+  $("seek").setAttribute("aria-valuetext",
+    dur > 0 ? fmt(pos) + " / " + fmt(dur) : fmt(pos));
+}
+function skipBy(delta) {
+  if (!netPlay && current < 0) return;   /* nothing loaded: no ghost */
+  if (pendingFraction !== null) return;  /* no duration to skip within */
+  clearLinkHold();
+  if (netPlay && delta < 0) netPlay.finished = false;
+  const dur = isFinite(audio.duration) && audio.duration > 0
+    ? audio.duration : 0;
+  const base = pendingStart !== null ? pendingStart : (audio.currentTime || 0);
+  let target = Math.max(0, base + delta);
+  if (dur) target = Math.min(dur, target);
+  if (pendingStart !== null || audio.readyState < 1) seekWhenReady(target);
+  else audio.currentTime = target;
+  renderSeekAria(target, dur || knownDuration());
+}
+function seekToFraction(fraction) {
+  if (!isFinite(fraction)) return;
+  fraction = Math.min(1, Math.max(0, fraction));
+  clearLinkHold();   /* the person's own seek wins over any resume */
+  if (netPlay) netPlay.finished = false;
+  const dur = isFinite(audio.duration) && audio.duration > 0
+    ? audio.duration : 0;
+  if (dur) {
+    pendingStart = null; pendingFraction = null; pendingBeyondEnd = null;
+    audio.currentTime = fraction * dur;
+    renderSeekAria(audio.currentTime, dur);
+  } else if (knownDuration()) {
+    seekWhenReady(fraction * knownDuration());
+    renderSeekAria(fraction * knownDuration(), knownDuration());
+  } else {
+    pendingStart = null; pendingBeyondEnd = null;
+    pendingFraction = fraction;
+  }
 }
 /* The 5-second poll used to rebuild every card and continue row
    even when nothing had changed, so keyboard and screen-reader
@@ -1384,6 +1455,7 @@ function renderContinue() {
     remove.setAttribute("aria-label", d.continueRemove + ": " + r.name);
     remove.textContent = d.continueRemove;
     remove.addEventListener("click", () => {
+      resumeDismissed = r.key;
       forgetResume(r.key);
       renderContinue();
     });
@@ -1589,7 +1661,7 @@ function applyDeepLink() {
   netPlay = null;
   current = i;
   queue = tracks.map((_, j) => j);
-  pendingStart = null;
+  pendingStart = null; pendingFraction = null;
   unplayedLink = true;
   clearAudioError();
   audio.src = t.file;
@@ -1630,7 +1702,7 @@ function playTrack(i, startAt) {
   }
   if (switched) {
     current = i;
-    pendingStart = null;
+    pendingStart = null; pendingFraction = null;
     clearAudioError();
     audio.src = t.file;
     audio.playbackRate = Number($("speed").value);
@@ -1679,15 +1751,8 @@ $("playBtn").addEventListener("click", () => {
 });
 $("prevBtn").addEventListener("click", () => stepQueue(-1));
 $("nextBtn").addEventListener("click", () => stepQueue(1));
-$("backBtn").addEventListener("click", () => {
-  clearLinkHold();
-  if (netPlay) netPlay.finished = false;
-  audio.currentTime = Math.max(0, audio.currentTime - 15);
-});
-$("forwardBtn").addEventListener("click", () => {
-  clearLinkHold();
-  audio.currentTime = Math.min(audio.duration || 0, audio.currentTime + 30);
-});
+$("backBtn").addEventListener("click", () => skipBy(-15));
+$("forwardBtn").addEventListener("click", () => skipBy(30));
 $("shareBtn").addEventListener("click", copyTrackLink);
 $("moreBtn").addEventListener("click", () => {
   playerOpen = !playerOpen;
@@ -1729,19 +1794,37 @@ document.querySelectorAll("#categoryChips .filter-chip").forEach((chip) =>
     view = { type: "home" };
     renderShelf();
   }));
-$("speed").addEventListener("change", (e) => { audio.playbackRate = Number(e.target.value); });
-$("sleep").addEventListener("change", (e) => armSleep(Number(e.target.value) || 0));
-$("seek").addEventListener("input", (e) => {
-  pendingStart = null; /* the person's own seek wins over any resume */
-  clearLinkHold();
-  if (netPlay) netPlay.finished = false;
-  if (isFinite(audio.duration) && audio.duration > 0) {
-    audio.currentTime = (Number(e.target.value) / 1000) * audio.duration;
-  }
+/* The speed a person chose is how they listen -- an audiobook at
+   1.5x reopened at 1x every time, while the offline player already
+   kept it. This device only, only a speed the control really
+   offers; corrupt or invented storage simply means 1x. */
+const SPEED_KEY = "vox:speed:v1";
+const SPEED_OPTIONS = [0.75, 1, 1.25, 1.5, 2];
+function restoreSpeed() {
+  const store = resumeStorage();
+  let saved = null;
+  try { saved = store ? Number(store.getItem(SPEED_KEY)) : null; }
+  catch (e) { saved = null; }
+  if (!SPEED_OPTIONS.includes(saved)) return;
+  $("speed").value = String(saved);
+  audio.playbackRate = saved;
+}
+restoreSpeed();
+$("speed").addEventListener("change", (e) => {
+  const speed = Number(e.target.value);
+  if (!SPEED_OPTIONS.includes(speed)) return;
+  audio.playbackRate = speed;
+  const store = resumeStorage();
+  try { if (store) store.setItem(SPEED_KEY, String(speed)); }
+  catch (e) { /* full or blocked: the speed still works this session */ }
 });
+$("sleep").addEventListener("change", (e) => armSleep(Number(e.target.value) || 0));
+$("seek").addEventListener("input", (e) =>
+  seekToFraction(Number(e.target.value) / 1000));
 audio.addEventListener("play", () => {
   clearAudioError(); /* it plays: any older failure is history */
   clearLinkHold();   /* actually playing ends the link's protection */
+  resumeDismissed = null;   /* and a dismissal: this place counts again */
   setPlayingUI(true);
   renderContinue();
 });
@@ -1855,7 +1938,14 @@ audio.addEventListener("ended", () => {
   else setPlayingUI(false);
 });
 audio.addEventListener("loadedmetadata", () => {
+  if (pendingFraction !== null
+      && isFinite(audio.duration) && audio.duration > 0) {
+    const fraction = pendingFraction;
+    pendingFraction = null;
+    try { audio.currentTime = fraction * audio.duration; } catch (e) {}
+  }
   $("totTime").textContent = fmt(audio.duration);
+  renderSeekAria(audio.currentTime || 0, audio.duration || 0);
   updateMediaPosition(true);
 });
 audio.addEventListener("seeked", () => updateMediaPosition(true));
@@ -1865,6 +1955,7 @@ audio.addEventListener("timeupdate", () => {
   $("curTime").textContent = fmt(audio.currentTime);
   if (isFinite(audio.duration) && audio.duration > 0) {
     $("seek").value = String(Math.round((audio.currentTime / audio.duration) * 1000));
+    renderSeekAria(audio.currentTime, audio.duration);
     $("totTime").textContent = fmt(audio.duration);
   }
   updateMediaPosition(false);
@@ -1880,10 +1971,20 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden) recordPosition();
 });
 document.addEventListener("keydown", (e) => {
-  if (/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
-  if (e.code === "Space") { e.preventDefault(); $("playBtn").click(); }
-  if (e.key === "ArrowRight") audio.currentTime = Math.min(audio.duration || 0, audio.currentTime + 15);
-  if (e.key === "ArrowLeft") audio.currentTime = Math.max(0, audio.currentTime - 15);
+  /* A keyboard is a way to use every control, not only the player.
+     Space used to be stolen from the focused button or link --
+     pressing it on "Mais" started the music instead of opening
+     "Mais" (reproduced) -- Ctrl+arrow sought, and a bare arrow
+     scrolled the page and sought at once. The offline player
+     already left buttons and links their Space. */
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const el = document.activeElement;
+  const tag = el && el.tagName ? el.tagName : "";
+  if (/INPUT|SELECT|TEXTAREA/.test(tag) || (el && el.isContentEditable)) return;
+  if (e.code === "Space" && tag !== "BUTTON" && tag !== "A") {
+    e.preventDefault(); $("playBtn").click();
+  } else if (e.key === "ArrowRight") { e.preventDefault(); skipBy(15); }
+  else if (e.key === "ArrowLeft") { e.preventDefault(); skipBy(-15); }
 });
 $("langPt").addEventListener("click", () => setLang("pt"));
 $("langEn").addEventListener("click", () => setLang("en"));
@@ -2311,7 +2412,7 @@ function playNetChapter(chapter, startAt, onBeyondEnd) {
   $("playerInitials").textContent = initials(netPlay.author);
   $("downloadNow").hidden = true;
   current = -1;
-  pendingStart = null;
+  pendingStart = null; pendingFraction = null;
   unplayedLink = false;
   shareState = null;
   updateShareControl();
@@ -2829,11 +2930,17 @@ $("transcriptBtn").addEventListener("click", () => {
   renderTranscript();
   if (st.open) scrollTranscriptToActive();
 });
-$("transcriptClose").addEventListener("click", () => {
-  if (!transcriptState) return;
+function closeTranscript() {
+  if (!transcriptState || !transcriptState.open) return;
   transcriptState.open = false;
   renderTranscript();
-});
+  /* Focus was inside the sheet that just hid, so it fell to the
+     body and a keyboard person restarted from the top of the page
+     (reproduced). It goes back to the control that opened it. */
+  const btn = $("transcriptBtn");
+  if (btn && !btn.hidden && typeof btn.focus === "function") btn.focus();
+}
+$("transcriptClose").addEventListener("click", closeTranscript);
 $("transcriptRetry").addEventListener("click", () => {
   if (transcriptState) loadTranscript(transcriptState.chapter);
 });
@@ -2843,10 +2950,7 @@ $("transcriptSearch").addEventListener("input", (e) => {
   renderTranscriptList();
 });
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && transcriptState && transcriptState.open) {
-    transcriptState.open = false;
-    renderTranscript();
-  }
+  if (e.key === "Escape") closeTranscript();
 });
 
 /* The saved place of a network work, clamped to the work as it is
