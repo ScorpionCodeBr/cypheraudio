@@ -29,7 +29,8 @@ class El {
     this._text = ""; this.hidden = false; this.value = "";
     this.attrs = {}; this.listeners = {}; this.className = ""; this.id = "";
     this.options = []; this.files = []; this.style = {}; this.disabled = false;
-    this.dataset = {};
+    this.dataset = {}; this.offsetTop = 0; this.offsetHeight = 44;
+    this.clientHeight = 132; this.scrollTop = 0;
     let html = "";
     Object.defineProperty(this, "innerHTML", {
       get: () => html,
@@ -68,6 +69,15 @@ class El {
   }
   allHtml() {
     return [this.innerHTML, ...this.children.map((c) => c.allHtml())].join("\n");
+  }
+  querySelector(sel) {
+    // Real children only: the chip box brings its active chip inside
+    // its own scroll, and a rebuilt chip is refound for focus.
+    const attr = /^\[([a-z-]+)="([^"]*)"\]$/.exec(sel);
+    return this.children.find((c) => attr
+      ? c.attrs[attr[1]] === attr[2]
+      : sel.split(".").filter(Boolean)
+          .every((k) => c.className.split(" ").includes(k))) || null;
   }
   querySelectorAll(sel) {
     this._cache ||= new Map();

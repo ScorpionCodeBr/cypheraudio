@@ -289,7 +289,8 @@ button.chapter-row:hover{background:var(--bg-soft)}
 .transcript h2{margin:0;font-size:1.3rem}
 .transcript-sub{margin:2px 0 0;color:var(--muted);font-size:.92rem;overflow-wrap:anywhere}
 .transcript-head .btn-dl{min-height:44px;padding:8px 16px;flex:0 0 auto}
-.transcript-chapters{margin-top:12px}
+.transcript-chapters{margin-top:12px;max-height:132px;overflow-y:auto;
+  flex:0 1 auto;padding-right:4px}
 .transcript-chapters:empty{display:none}
 .transcript-chapters .chip.is-active{background:var(--plum);
   border-color:var(--plum);color:var(--on-plum);font-weight:700}

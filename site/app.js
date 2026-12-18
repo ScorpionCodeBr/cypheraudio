@@ -1864,6 +1864,34 @@ let netRenderKey = "";
    starts the pages over. */
 let netCardCaps = {};
 let continueRenderKey = "";
+/* Continue measures the book, not the chapter it stopped in: part
+   3 of 180 at 9 of 10 minutes read "1:00 left" with the bar at 90%.
+   Complete measured chapter durations give the exact whole; without
+   them the bar counts chapters and no hours are invented. One
+   chapter (and every shelf track) keeps today's words exactly. */
+function continueProgress(entry, dur, chapters, durations) {
+  const pos = Math.max(0, Number(entry && entry.pos) || 0);
+  if (!(chapters > 1)) {
+    return { left: dur > pos ? dur - pos : null,
+             pct: dur > 0 ? Math.min(100, Math.max(0,
+               Math.round((pos / dur) * 100))) : 0 };
+  }
+  const ch = Math.min(chapters - 1,
+    Math.max(0, Math.floor(Number(entry.chapter) || 0)));
+  if (Array.isArray(durations) && durations.length === chapters
+      && durations.every((n) => Number.isFinite(n) && n > 0)) {
+    const total = durations.reduce((a, n) => a + n, 0);
+    const heard = durations.slice(0, ch).reduce((a, n) => a + n, 0)
+      + Math.min(pos, durations[ch]);
+    return { left: total > heard ? total - heard : null,
+             pct: Math.min(100, Math.max(0,
+               Math.round((heard / total) * 100))) };
+  }
+  const inside = dur > 0 ? Math.min(1, pos / dur) : 0;
+  return { left: null,
+           pct: Math.min(100, Math.max(0,
+             Math.round(((ch + inside) / chapters) * 100))) };
+}
 function renderContinue() {
   const wrap = $("continueWrap");
   const list = $("continueList");
@@ -1877,6 +1905,7 @@ function renderContinue() {
     .map((r) => ({
       entry: r.entry, key: trackKey(r.t), name: title(r.t),
       who: r.t.composer, dur: r.t.duration_seconds || r.entry.dur || 0,
+      chapters: 1, durations: null,
       extra: "", open: () => playTrack(r.i, r.entry.pos),
     }));
   /* Network works, installed app only. Once the local status has
@@ -1895,7 +1924,8 @@ function renderContinue() {
         entry, key,
         name: (work && work.title) || entry.title || d.redeTitle,
         who: (work && work.author) || entry.author || "",
-        dur: entry.dur || 0,
+        dur: entry.dur || 0, chapters,
+        durations: (work && work.chapter_durations) || null,
         extra: chapters > 1
           ? " · " + ((work && work.split_parts) ? d.redeResumePart : d.redeResumeChapter)(Math.min(entry.chapter, chapters - 1) + 1, chapters)
           : "",
@@ -1906,19 +1936,22 @@ function renderContinue() {
   }
   rows.sort((a, b) => b.entry.at - a.entry.at);
   const shown = rows.slice(0, RESUME_SHOWN);
+  shown.forEach((r) => {
+    r.progress = continueProgress(r.entry, r.dur, r.chapters,
+                                  r.durations);
+  });
   const key = JSON.stringify([lang, !!netStatus, shown.map((r) => [
     r.key, r.name, r.who, r.dur, r.extra, r.entry.pos, r.entry.at,
-    r.entry.chapter])]);
+    r.entry.chapter, r.progress.left, r.progress.pct])]);
   if (key === continueRenderKey) return;
   continueRenderKey = key;
   const savedFocus = captureFocus(list);
   list.innerHTML = "";
   wrap.hidden = !shown.length;
   shown.forEach((r) => {
-    const { entry, dur } = r;
-    const left = dur > entry.pos ? fmt(dur - entry.pos) : "";
-    const pct = dur > 0
-      ? Math.min(100, Math.max(0, Math.round((entry.pos / dur) * 100))) : 0;
+    const { entry } = r;
+    const left = r.progress.left ? fmt(r.progress.left) : "";
+    const pct = r.progress.pct;
     const row = document.createElement("div");
     row.className = "continue-row";
     const main = document.createElement("button");
@@ -4312,6 +4345,14 @@ function renderTranscriptHead() {
     });
     return chip;
   }) : []));
+  /* 180 parts are a wall of chips: the box scrolls on its own (CSS
+     cap) and the active chip is brought inside it by arithmetic,
+     never scrollIntoView, which would move the whole page too. */
+  const active = box.querySelector(".chip.is-active");
+  if (active) {
+    box.scrollTop = Math.max(0, active.offsetTop - box.offsetTop
+      - (box.clientHeight - active.offsetHeight) / 2);
+  }
 }
 function renderTranscriptList() {
   const st = transcriptState;

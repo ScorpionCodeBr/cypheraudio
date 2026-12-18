@@ -3094,11 +3094,15 @@ class NetworkService:
 
         deltas = {h: n - held(self.root / "node" / "chunks" / h)
                   for h, n in sizes.items()}
+        # The identity once: work_id rehashes the whole manifest,
+        # so reading it per chapter and extension made a 180-part
+        # book quadratic -- minutes before a preview said a word.
+        work_id = manifest.work_id
         manifest_delta = len(canonical_json(manifest.to_dict())) - held(
             self.root / "node" / "manifests"
-            / f"{manifest.work_id}.json")
+            / f"{work_id}.json")
         copy_held = sum(
-            held(self.audio_dir / manifest.work_id / f"{i}{ext}")
+            held(self.audio_dir / work_id / f"{i}{ext}")
             for i in range(len(manifest.chapters))
             for ext in self._AUDIO_EXTENSIONS)
         needed = sum(max(0, d) for d in deltas.values()) \
@@ -5144,12 +5148,16 @@ class NetworkService:
         here at its true size asks nothing; one a rebuild replaces
         asks only its growth, exactly as materialization bills it.
         """
+        # The identity once, outside the loop (see _bundle_room):
+        # per chapter and extension it rehashed the whole manifest,
+        # so a big book paid minutes before its first byte.
+        work_id = manifest.work_id
         room = 0
         for index, chapter in enumerate(manifest.chapters):
             held = 0
             for ext in self._AUDIO_EXTENSIONS:
                 try:
-                    held += (self.audio_dir / manifest.work_id
+                    held += (self.audio_dir / work_id
                              / f"{index}{ext}").stat().st_size
                 except OSError:
                     pass
