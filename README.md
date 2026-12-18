@@ -116,8 +116,9 @@ designed for that reality first:
   chapter you can already hear is already searchable; words nobody
   serves yet, or that do not fit beside the audio, are asked again
   when the download closes, never promised before they are proven.
-  Since 1.6.17 a long, heavy single file you add yourself (over
-  25 minutes and over 16 MiB) can be born in parts instead, offered
+  Since 1.6.17 a long single file you add yourself (over
+  25 minutes; duration decides, down to a 2 MiB floor, so an hour
+  of speech in Opus counts) can be born in parts instead, offered
   ticked in the form: MP3, AAC-ADTS and WAV are cut on frame or
   sample boundaries, and Ogg Vorbis/Opus on page boundaries with
   every page CRC-checked first, all without re-encoding, into

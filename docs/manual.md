@@ -476,8 +476,10 @@ the error mentions rights or provenance, it is reminding you to share
 only what you have the right to share (step 4).
 
 **My long audio went in whole, not in parts** — Splitting is
-offered, ticked, only for a file you add yourself that is over
-16 MiB, and it happens only when the file is also over 25 minutes
+offered, ticked, for a file you add yourself that is over 25
+minutes -- duration decides, so an hour of speech well compressed
+counts however light it is, down to a 2 MiB floor under which the
+whole file arrives about as fast as a first part would --
 and is MP3, AAC-ADTS, WAV or Ogg Vorbis/Opus, cut without
 re-encoding into parts of about 10 minutes that each play alone.
 FLAC (including in an Ogg coat), M4A and WebM cannot be split here

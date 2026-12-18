@@ -3,7 +3,10 @@
 The backend can be born in parts (opt-in, dividir=1), but nobody
 could ask for it and nobody was told what truly happened. Contract
 locked here, running the real strings and functions from site/app.js
-in Node (not copies): a file over 16 MiB shows the ticked box with
+in Node (not copies): a file over the low byte floor shows the ticked box with
+(cycle 34: duration decides -- the browser clock is stubbed away
+in Node, so the unknown-clock fallback is what runs here; the
+clock itself is locked in the cycle 34 test),
 the price in the same sentence; since cycle 26 a transcript keeps
 the box usable, the note saying the words are cut along and what
 survives, and the result names the parts carrying words only from
@@ -40,7 +43,7 @@ const must=(c,m)=>{if(!c){console.error(m);process.exit(1);}};
 let lang="pt"; const curatorName=(s)=>s; const SITE_URL="https://example.invalid/";
 const els={}; const $=(id)=>(els[id] ||= {hidden:false,disabled:false,
   checked:true,files:[]});
-""" + STR + "\nconst SPLIT_MIN_BYTES = 16 * 1024 * 1024;\n" + "\n".join(
+""" + STR + "\n" + re.search(r"const SPLIT_MIN_BYTES.*?const SPLIT_MIN_SECONDS = \d+;", APP, re.S).group(0) + "\n" + "\n".join(
             fn(n) for n in ("splitReasonText", "netMsgText",
                             "renderAddSplit", "addSplitWanted")) + body
         p = subprocess.run(["node", "-e", script], capture_output=True,
@@ -49,11 +52,11 @@ const els={}; const $=(id)=>(els[id] ||= {hidden:false,disabled:false,
 
     def test_box_only_for_heavy_file_and_transcript_cut_along(self):
         self.run_js("""
-const big={size:16*1024*1024+1}, edge={size:16*1024*1024};
+const big={size:SPLIT_MIN_BYTES+1}, edge={size:SPLIT_MIN_BYTES};
 $("redeAddFile").files=[]; renderAddSplit();
 must($("redeAddSplitRow").hidden,"no file, no box");
 $("redeAddFile").files=[edge]; renderAddSplit();
-must($("redeAddSplitRow").hidden,"exactly 16 MiB is the backend too_small line");
+must($("redeAddSplitRow").hidden,"exactly the floor is the backend too_small line");
 $("redeAddFile").files=[big]; renderAddSplit();
 must(!$("redeAddSplitRow").hidden && !$("redeAddSplitLabel").hidden
   && $("redeAddSplitNote").hidden && !$("redeAddSplit").disabled,"heavy: box shown");

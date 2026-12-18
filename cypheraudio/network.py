@@ -133,11 +133,18 @@ MAX_STORE_BYTES = 2 * 1024 * 1024 * 1024     # network shelf disk cap
 AUTO_DOWNLOAD_BYTES_PER_ROUND = 256 * 1024 * 1024
 MAX_UPLOAD_BYTES = 1024 * 1024 * 1024        # add-audio cap
 # Splitting one long added file into parts that play while the rest
-# downloads (see split_long_plan): only both long and heavy, a part
-# about ten minutes and never much past 12 MiB, so the first sound on
-# a 1 Mbit/s link is about a hundred seconds away, not an hour.
+# downloads (see split_long_plan): duration decides, bytes only set
+# a low floor. A heavy line here (16 MiB, until cycle 34) punished
+# exactly the central case -- speech well compressed: an hour of
+# Opus at 24 kbit/s is 10.3 MiB and went in whole, so a weak link
+# waited for all of it before the first second, while a fat MP3 of
+# the same hour split. Measured: part overhead is a few hundred
+# bytes, parts are about ten minutes (tail never under two, never
+# much past 12 MiB), and under 2 MiB the whole file is about a
+# minute even at 256 kbit/s, so splitting would save less than its
+# own ceremony. Above the floor, over 25 counted minutes splits.
 SPLIT_MIN_SECONDS = 1500.0
-SPLIT_MIN_BYTES = 16 * 1024 * 1024
+SPLIT_MIN_BYTES = 2 * 1024 * 1024
 SPLIT_PART_SECONDS = 600.0
 SPLIT_PART_BYTES = 12 * 1024 * 1024
 SPLIT_TAIL_SECONDS = 120.0
@@ -420,6 +427,29 @@ def _read_json_typed(path: Path, kind: type, default):
 _GENERATED_SHELF_NAME = re.compile(
     r"^(prateleira vox|vox shelf) ([0-9a-f]{8}|local)$"
     r"|^(curador|curator) [0-9a-f]{12}…$", re.IGNORECASE)
+# Joiners and variation selectors a display field may legitimately
+# carry (Persian, Indic, emoji) -- and exactly what can dress a
+# generated name so the exact shape misses while the screen reads
+# the same words.
+_NAME_INVISIBLES = re.compile("[\u200c\u200d\ufe00-\ufe0f"
+                              "\U000e0100-\U000e01ef]")
+
+
+def _generated_shelf_name(name: str) -> str | None:
+    """The generated shape ``name`` wears once disguises are folded,
+    or ``None``.  Detection only -- the signed catalog and a chosen
+    name are never rewritten by this.  HTML collapses a double space
+    and a joiner shows nothing, so "Prateleira VOX  deadbeef", a
+    no-break space, a trailing space or joiner, fullwidth letters
+    (NFKC) and "..." for the ellipsis all read on screen as another
+    key's generated name and must be caught as one.  A name that
+    folds to anything else -- extra words, a code of another length
+    -- is a chosen name and stays one."""
+    folded = " ".join(_NAME_INVISIBLES.sub(
+        "", unicodedata.normalize("NFKC", name)).split())
+    if folded.endswith("..."):
+        folded = folded[:-3] + "…"
+    return folded if _GENERATED_SHELF_NAME.match(folded) else None
 
 
 def _checked_shelf_name(value: object) -> str:
@@ -458,7 +488,7 @@ def _checked_shelf_name(value: object) -> str:
             "Escreva o nome só com letras, números e sinais "
             "visíveis. Nada foi mudado.",
             code="shelf_name_invisible") from None
-    if _GENERATED_SHELF_NAME.match(name):
+    if _generated_shelf_name(name):
         raise NetworkError(
             "Esse é o formato do nome automático de uma prateleira "
             "(o código da chave), então ele não pode ser escolhido "
@@ -479,8 +509,9 @@ def _display_curator_name(name: str, public_key: str) -> str:
     longer than a chosen one may be is cut for the screen (64 plus
     an ellipsis). The signed catalog re-served to peers is never
     rewritten -- this is display only."""
-    if _GENERATED_SHELF_NAME.match(name):
-        code = re.search(r"[0-9a-f]{8,12}", name.lower())
+    generated = _generated_shelf_name(name)
+    if generated:
+        code = re.search(r"[0-9a-f]{8,12}", generated.lower())
         if not code or not public_key.lower().startswith(code.group(0)):
             return "Prateleira VOX " + public_key[:8]
     if len(name) > MAX_SHELF_NAME_CHARS:

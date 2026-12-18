@@ -129,8 +129,9 @@ desenhado para essa realidade primeiro:
   serve ainda, ou que não cabem ao lado do áudio, são pedidas de
   novo no fechamento do download, nunca prometidas antes de
   provadas. Desde a 1.6.17, um arquivo
-  único longo e pesado que você mesmo coloca (mais de 25 minutos e
-  mais de 16 MiB) pode nascer em partes, oferecido já marcado no
+  único longo que você mesmo coloca (mais de 25 minutos; quem
+  decide é a duração, até um piso de 2 MiB, então uma hora de fala
+  em Opus conta) pode nascer em partes, oferecido já marcado no
   formulário: MP3, AAC-ADTS e WAV são cortados na fronteira de
   quadro ou de amostra, e Ogg Vorbis/Opus na fronteira de página,
   com o CRC de cada página conferido antes, tudo sem recodificar,
