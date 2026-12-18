@@ -69,11 +69,19 @@ from typing import Any, Optional, Union
 from .catalog import SignedCatalog
 from .manifest import WorkManifest, canonical_json
 
-__all__ = ["export_bundle", "import_bundle", "bundle_info", "BUNDLE_FORMAT"]
+__all__ = ["export_bundle", "import_bundle", "bundle_info", "BUNDLE_FORMAT",
+           "MAX_BUNDLE_TOTAL_BYTES"]
 
 BUNDLE_FORMAT = "cypheraudio-bundle/1"
 
-_DEFAULT_MAX_TOTAL_BYTES = 512_000_000
+# The format's size cap, in both directions: the declared entries
+# together, and the work itself counted per chunk reference -- one
+# chunk repeated a thousand times is a gigabyte chapter in a
+# two-kilobyte zip, and used to pass a cap that only totalled the
+# entries. Export refuses past it too, so it never mints a bundle
+# its own importer would refuse.
+MAX_BUNDLE_TOTAL_BYTES = 512_000_000
+_DEFAULT_MAX_TOTAL_BYTES = MAX_BUNDLE_TOTAL_BYTES
 # bundle.json holds only a manifest and an optional catalog; anything
 # larger than this is not a plausible bundle description and is
 # rejected before it is read into memory.
@@ -343,6 +351,7 @@ def export_bundle(
     chunks: dict[str, bytes],
     catalog_dict: Optional[dict] = None,
     transcripts: Optional[dict[str, str]] = None,
+    max_total_bytes: int = _DEFAULT_MAX_TOTAL_BYTES,
 ) -> dict:
     """Write a bundle zip to *path* and return a summary dict.
 
@@ -358,11 +367,17 @@ def export_bundle(
     Returns ``{"path": str, "chunks": int, "bytes": int}`` where
     ``bytes`` is the size of the bundle file on disk.
     """
+    max_total_bytes = _check_max_total_bytes(max_total_bytes)
     destination = Path(path)
     if destination.is_dir():
         raise ValueError(f"bundle path is a directory: {path}")
 
     manifest = _parse_manifest(manifest_dict)
+    if manifest.total_size_bytes > max_total_bytes:
+        raise ValueError(
+            f"work of {manifest.total_size_bytes} bytes exceeds the "
+            f"cap of {max_total_bytes} bytes for one bundle"
+        )
     _verify_catalog(catalog_dict, manifest)
     if not isinstance(chunks, dict):
         raise ValueError("chunks must be a dict of hash to bytes")
@@ -465,6 +480,14 @@ def export_bundle(
         raise ValueError(f"manifest or catalog is not JSON data: {exc}") from exc
     if len(bundle_json) > _MAX_BUNDLE_JSON_BYTES:
         raise ValueError("bundle.json would be implausibly large")
+    declared = len(bundle_json) \
+        + sum(len(data) for data in verified.values()) \
+        + sum(len(raw) for raw in transcript_entries.values())
+    if declared > max_total_bytes:
+        raise ValueError(
+            f"bundle declared size exceeds the cap of "
+            f"{max_total_bytes} bytes"
+        )
 
     parent = destination.parent if str(destination.parent) else Path(".")
     fd, tmp_name = tempfile.mkstemp(
@@ -957,6 +980,14 @@ def _open_and_validate(
                 for chunk_hash, info in chunk_infos.items()
             },
         )
+        # Per reference, not per entry: a chunk repeated through a
+        # chapter materializes at its repeated size, so the work
+        # itself must fit the cap however small the zip is.
+        if manifest.total_size_bytes > max_total_bytes:
+            raise ValueError(
+                f"work of {manifest.total_size_bytes} bytes exceeds "
+                f"the cap of {max_total_bytes} bytes for one bundle"
+            )
         _verify_catalog(bundle["catalog"], manifest)
 
         chapters = {chapter.id: chapter for chapter in manifest.chapters}

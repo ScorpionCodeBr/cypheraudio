@@ -262,6 +262,25 @@ Um pacote (bundle) é um arquivo único contendo uma obra, feito para
 viajar sem servidor — por cabo, cartão de memória, rede local ou
 qualquer jeito de mover um arquivo para outro aparelho.
 
+**No aplicativo instalado, sem comandos.** Uma obra que está inteira no
+seu aparelho tem “Pacote para outro aparelho” no card, com o tamanho
+dito antes do toque; o arquivo verificado baixa nesse aparelho, pronto
+para você levar como quiser. No outro aparelho, “Importar um pacote de
+outro aparelho” (na seção da rede VOX, que está lá com a rede ligada ou
+desligada) recebe o arquivo: cada bloco do áudio, a transcrição e o
+manifesto são conferidos antes de guardar qualquer coisa, então pacote
+danificado ou adulterado não entra, obra que você já tem completa é
+dita como já sua em vez de duplicada, cópia parcial é completada, e
+transcrição que o pacote não trouxe é contada em voz alta. A obra
+aparece pronta para ouvir, em “De pacotes que você importou”. Nenhuma
+direção liga a rede nem anuncia nada, e o arquivo não leva o nome da
+sua prateleira nem a sua chave. Um pacote leva uma obra, até cerca de
+512 MB; obra maior recusa em palavras claras em vez de viajar quebrada.
+O site público não tem backend, então essa porta só existe no
+aplicativo instalado.
+
+A mesma viagem por linha de comando, para uma pasta de nó:
+
 Exporte uma obra como pacote:
 
 ```sh

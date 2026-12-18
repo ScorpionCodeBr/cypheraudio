@@ -101,9 +101,15 @@ designed for that reality first:
   distributed hash table bootstrap, replaceable meeting points anyone
   can run, and manual peer/directory reserve paths. See
   [`docs/network.md`](docs/network.md).
-- **Bundles, phone to phone.** A work can be exported as a bundle and
-  imported on another device — by cable, memory card, local network, or
-  any file transfer — fully hash-verified on arrival, no server needed.
+- **Bundles, phone to phone.** In the installed app, any work wholly on
+  the device has a "Bundle for another device" button on its card, and
+  "Import a bundle" receives one — by cable, USB stick, message, or any
+  file transfer. Everything is proven before a byte is stored (hashes,
+  manifest, transcripts, real audio, the disk cap), a duplicate is said
+  so, a partial copy is completed, and neither direction switches the
+  network on or announces anything; the file carries neither your name
+  nor your key. One bundle, one work, up to about 512 MB — the format's
+  own cap, said in the interface. The command line does the same.
 - **Play while downloading.** In the installed app, a network work
   starts playing as soon as one whole chapter is here, hash-verified
   and real audio, while the rest keeps downloading; the card names

@@ -45,7 +45,7 @@ const STR = {
     how2t: "Guarde no aparelho",
     how2: "Baixe a faixa que quiser guardar. O arquivo é seu, livre, e o código de verificação (hash) está em cada card.",
     how3t: "Passe de aparelho em aparelho",
-    how3: "Com o VOX instalado, você pode conectar à rede (só se quiser: vem desligada) e os áudios de outras prateleiras aparecem no seu catálogo, sincronizando de nó em nó sem servidor central. Pacotes verificados também viajam de aparelho para aparelho, mesmo sem internet.",
+    how3: "Com o VOX instalado, você pode conectar à rede (só se quiser: vem desligada) e os áudios de outras prateleiras aparecem no seu catálogo, sincronizando de nó em nó sem servidor central. E, também no aplicativo instalado, cada obra que você já tem vira um pacote verificado para levar a outro aparelho — pen drive, mensagem, sem internet — e quem recebe importa conferindo tudo antes de guardar.",
     choose: "Escolha o que você quer ouvir",
     speed: "Velocidade",
     download: "Baixar",
@@ -192,6 +192,27 @@ const STR = {
     redeShelfErrGenerated: "Esse é o formato do nome automático de uma prateleira (o código da chave), então ele não pode ser escolhido à mão — pareceria a prateleira de outra chave. Escolha um nome seu. Nada foi mudado.",
     redeShelfErrDisk: "Não consegui guardar o nome no disco (talvez ele esteja cheio). O nome de antes continua valendo; tente de novo.",
     redeErrInvalidRequest: "Pedido inválido. Nada foi mudado.",
+    redeBundleGroup: "De pacotes que você importou",
+    redeBundleBtn: (n) => "Pacote para outro aparelho · ≈ " + fmtBytes(n),
+    redeBundleMaking: "Preparando o pacote verificado… em obra grande, pode levar um pouco.",
+    redeBundleDone: (n) => "Pacote pronto (" + fmtBytes(n) + "), baixado neste aparelho. Leve o arquivo como você quiser — pen drive, mensagem, cabo — e, no outro VOX, use “Importar um pacote”. Sem internet, sem conta, e a rede continua como estava; o pacote não leva seu nome nem a sua chave.",
+    redeBundleTitle: "Importar um pacote de outro aparelho",
+    redeBundleText: "Alguém passou um pacote do VOX (.zip) para você? Escolha o arquivo: o VOX confere cada bloco do áudio, a transcrição e o manifesto antes de guardar qualquer coisa — pacote danificado ou adulterado não entra. Funciona sem internet, não liga a rede e não anuncia nada. Um pacote leva uma obra, até cerca de 512 MB. Para fazer um, use “Pacote para outro aparelho” no card de uma obra que já está aqui.",
+    redeBundleFile: "Arquivo do pacote (.zip)",
+    redeBundleChecking: (n) => "Recebendo e conferindo o pacote (" + fmtBytes(n) + ")… nada entra antes de tudo conferir.",
+    redeBundleImported: (t, n) => "“" + t + "” entrou neste aparelho, verificada e pronta para ouvir na lista acima. A rede continua como estava." + (n ? " Só a transcrição de " + (n === 1 ? "1 capítulo" : n + " capítulos") + " não veio no pacote." : ""),
+    redeBundleCompleted: (t, n) => "“" + t + "” ficou completa e verificada neste aparelho, pronta para ouvir na lista acima." + (n ? " Só a transcrição de " + (n === 1 ? "1 capítulo" : n + " capítulos") + " não veio no pacote." : ""),
+    redeBundleAlready: (t, n) => "Você já tinha “" + t + "” completa e verificada aqui; nada foi duplicado." + (n ? " A transcrição de " + (n === 1 ? "1 capítulo" : n + " capítulos") + " continua faltando: ela não veio no pacote." : ""),
+    redeBundleSendFail: "Não consegui falar com o VOX neste aparelho. Tente de novo.",
+    redeBundleErrInvalid: "Esse arquivo não passou na conferência de pacote do VOX: ele pode estar danificado, adulterado, incompleto ou nem ser um pacote do VOX. Nada foi guardado.",
+    redeBundleErrTooLarge: "Grande demais para um pacote: um pacote do VOX leva até cerca de 512 MB por obra. Nada foi mudado.",
+    redeBundleErrBlocked: "Esta obra está bloqueada por você neste aparelho. Desbloqueie primeiro, se quiser mesmo ficar com ela.",
+    redeBundleErrNoSpace: "Não há espaço reservado para esta obra na prateleira da rede (o limite é de 2 GB, contando os blocos e a cópia que toca). Nada foi guardado. Remova obras baixadas que você não quer guardar e tente de novo.",
+    redeBundleErrNotAudio: "O áudio dentro do pacote não parece um áudio válido, então nada foi guardado.",
+    redeBundleErrIncomplete: "Não deu para fazer o pacote desta obra: ela não está completa e verificada neste aparelho (falta áudio ou transcrição, ou algo não conferiu), ou não cabe no formato de pacote. Nenhum arquivo foi criado.",
+    redeBundleErrUnknown: "Obra desconhecida neste aparelho.",
+    redeBundleErrBusy: "Esta obra está baixando agora. Aguarde terminar e tente de novo.",
+    redeBundleErrDisk: "Não consegui guardar isso neste aparelho. Confira se há espaço livre no disco e tente de novo.",
     redeCuratorKey: (id) => "chave " + id,
     redeEmpty: "Nenhuma obra da rede ainda. Conecte-se e aguarde a sincronização — ou adicione um par manualmente.",
     redeChapter: (i, n) => "Capítulo " + i + " de " + n,
@@ -286,7 +307,7 @@ const STR = {
     how2t: "Keep it on your device",
     how2: "Download any track you want to keep. The file is yours, free, and its verification code (hash) is on every card.",
     how3t: "Pass it device to device",
-    how3: "With VOX installed, you can connect to the network (only if you want: it starts off) and audio from other shelves appears in your catalog, syncing node to node with no central server. Verified bundles also travel device to device, even offline.",
+    how3: "With VOX installed, you can connect to the network (only if you want: it starts off) and audio from other shelves appears in your catalog, syncing node to node with no central server. And, also in the installed app, any work you already hold becomes a verified bundle to carry to another device — USB stick, message, no internet — and whoever receives it imports it with everything checked before anything is stored.",
     choose: "Choose what you want to hear",
     speed: "Speed",
     download: "Download",
@@ -433,6 +454,27 @@ const STR = {
     redeShelfErrGenerated: "That is the shape of a shelf's automatic name (the key's code), so it cannot be chosen by hand — it would look like another key's shelf. Choose a name of your own. Nothing was changed.",
     redeShelfErrDisk: "I could not save the name to disk (it may be full). The name from before still stands; please try again.",
     redeErrInvalidRequest: "Invalid request. Nothing was changed.",
+    redeBundleGroup: "From bundles you imported",
+    redeBundleBtn: (n) => "Bundle for another device · ≈ " + fmtBytes(n),
+    redeBundleMaking: "Preparing the verified bundle… a large work can take a little while.",
+    redeBundleDone: (n) => "Bundle ready (" + fmtBytes(n) + "), downloaded on this device. Carry the file however you like — USB stick, message, cable — and, in the other VOX, use “Import a bundle”. No internet, no account, and the network stays as it was; the bundle carries neither your name nor your key.",
+    redeBundleTitle: "Import a bundle from another device",
+    redeBundleText: "Did someone hand you a VOX bundle (.zip)? Choose the file: VOX checks every audio block, the transcript, and the manifest before storing anything — a damaged or tampered bundle does not get in. It works offline, does not switch the network on, and announces nothing. One bundle carries one work, up to about 512 MB. To make one, use “Bundle for another device” on the card of a work already here.",
+    redeBundleFile: "Bundle file (.zip)",
+    redeBundleChecking: (n) => "Receiving and checking the bundle (" + fmtBytes(n) + ")… nothing gets in before everything checks out.",
+    redeBundleImported: (t, n) => "“" + t + "” is on this device now, verified and ready to hear in the list above. The network stays as it was." + (n ? " Only the transcript of " + (n === 1 ? "1 chapter" : n + " chapters") + " did not come in the bundle." : ""),
+    redeBundleCompleted: (t, n) => "“" + t + "” is complete and verified on this device now, ready to hear in the list above." + (n ? " Only the transcript of " + (n === 1 ? "1 chapter" : n + " chapters") + " did not come in the bundle." : ""),
+    redeBundleAlready: (t, n) => "You already had “" + t + "” complete and verified here; nothing was duplicated." + (n ? " The transcript of " + (n === 1 ? "1 chapter" : n + " chapters") + " is still missing: it did not come in the bundle." : ""),
+    redeBundleSendFail: "I could not talk to VOX on this device. Please try again.",
+    redeBundleErrInvalid: "That file did not pass the VOX bundle check: it may be damaged, tampered with, incomplete, or not a VOX bundle at all. Nothing was stored.",
+    redeBundleErrTooLarge: "Too large for a bundle: a VOX bundle carries up to about 512 MB per work. Nothing was changed.",
+    redeBundleErrBlocked: "This work is blocked by you on this device. Unblock it first if you really want to keep it.",
+    redeBundleErrNoSpace: "There is no room reserved for this work on the network shelf (the limit is 2 GB, counting the blocks and the playable copy). Nothing was stored. Remove downloaded works you do not want to keep and try again.",
+    redeBundleErrNotAudio: "The audio inside the bundle does not look like valid audio, so nothing was stored.",
+    redeBundleErrIncomplete: "I could not make this work's bundle: it is not complete and verified on this device (audio or a transcript is missing, or something did not check out), or it does not fit the bundle format. No file was created.",
+    redeBundleErrUnknown: "Work unknown on this device.",
+    redeBundleErrBusy: "This work is downloading right now. Wait for it to finish and try again.",
+    redeBundleErrDisk: "I could not store that on this device. Check there is free disk space and try again.",
     redeCuratorKey: (id) => "key " + id,
     redeEmpty: "No network works yet. Connect and wait for sync — or add a peer manually.",
     redeChapter: (i, n) => "Chapter " + i + " of " + n,
@@ -1537,7 +1579,8 @@ function seekToFraction(fraction) {
    is gone. Header words still update every poll. */
 const FOCUS_ATTRS = ["data-net-listen", "data-net-download",
   "data-net-cancel", "data-net-pin", "data-net-remove", "data-net-block",
-  "data-net-unblock", "data-curator", "data-net-dismiss",
+  "data-net-unblock", "data-net-bundle", "data-curator",
+  "data-net-dismiss",
   "data-continue", "data-continue-remove"];
 function captureFocus(box) {
   const a = document.activeElement;
@@ -2364,7 +2407,7 @@ function netMsg(text) { const el = $("redeMsg"); if (el) el.textContent = text |
    The top panel keeps only what belongs to the whole network (connect, sync, the poll's last error). */
 const NET_FORM_MSGS = { add: "redeAddMsg", peer: "redePeerMsg",
                         point: "redePointMsg", dir: "redeDirMsg",
-                        shelf: "redeShelfMsg" };
+                        shelf: "redeShelfMsg", bundle: "redeBundleMsg" };
 /* Typed but not yet saved: the 5-second poll must never erase a
    name being written, so it only fills the field while untouched. */
 let netShelfNameDirty = false;
@@ -2464,6 +2507,9 @@ const netCardState = {};
    download requests and ran two poll loops, so playback started
    twice (reproduced). One wait per work, freed on every ending. */
 const netListenWaiting = new Set();
+/* Bundles being built, by work: one at a time per card, held across
+   the poll like a remote listen, freed on every ending. */
+const netBundleBusy = new Set();
 function netCardMsg(id, key, args) { netCardState[id] = { key, args }; }
 function netCardError(id, err) {
   netCardState[id] = { ...netErrorState(err), error: true };
@@ -2505,6 +2551,15 @@ const NET_ERROR_KEYS = {
   shelf_name_generated: "redeShelfErrGenerated",
   shelf_name_disk: "redeShelfErrDisk",
   invalid_request: "redeErrInvalidRequest",
+  bundle_invalid: "redeBundleErrInvalid",
+  bundle_too_large: "redeBundleErrTooLarge",
+  bundle_blocked: "redeBundleErrBlocked",
+  bundle_no_space: "redeBundleErrNoSpace",
+  bundle_not_audio: "redeBundleErrNotAudio",
+  bundle_incomplete: "redeBundleErrIncomplete",
+  bundle_unknown: "redeBundleErrUnknown",
+  bundle_busy: "redeBundleErrBusy",
+  bundle_disk: "redeBundleErrDisk",
 };
 function netErrorState(err) {
   const key = err && Object.prototype.hasOwnProperty
@@ -2657,17 +2712,22 @@ function renderNetwork() {
           ? " · " + st.my_addresses.join(" · ") : "");
   if (st.last_error) netMsg(st.last_error);
   renderShelfNameForm(st);
+  /* An older local app has no bundle door: no form it cannot serve.
+     The public site never reaches here at all (loopback only). */
+  const bundleBox = $("redeBundleBox");
+  if (bundleBox) bundleBox.hidden = !st.bundles;
   st.sharedCuratorKeys = sharedCuratorKeys(st.curators);
   const key = JSON.stringify([lang, st.enabled, st.works, st.curators,
     st.shelf_name,
     st.blocked_works, st.downloads, netCardState, netQuery,
-    [...netListenWaiting]]);
+    st.bundles, [...netListenWaiting], [...netBundleBusy]]);
   if (key === netRenderKey) return;
   netRenderKey = key;
   const savedFocus = captureFocus(box);
 
   const groups = [
     ["own", d.redeOwn, ""],
+    ["bundle", d.redeBundleGroup, ""],
     ["followed", d.redeFollowed, ""],
     ["new", d.redeNew, d.redeNewNote],
   ];
@@ -2864,6 +2924,17 @@ function netWorkCard(w, d) {
     + (w.trust !== "own"
         ? '<button type="button" class="btn-dl" data-net-block="'
           + esc(w.work_id) + '">' + esc(d.redeBlockWork) + "</button>"
+        : "")
+    /* The bundle door, on a work wholly here: the size said before
+       the tap (about the audio; the exact file is told when ready),
+       and only when this local app says it can build one. Its
+       own row: squeezed beside Listen it stood 77 px tall on a
+       360 px phone (measured in Chromium). */
+    + (w.local && netStatus.bundles
+        ? '<button type="button" class="btn-dl rede-bundle-btn"'
+          + (netBundleBusy.has(w.work_id) ? " disabled" : "")
+          + ' data-net-bundle="' + esc(w.work_id) + '">'
+          + esc(d.redeBundleBtn(w.total_size_bytes)) + "</button>"
         : "")
     + "</div>"
     + netCardMsgHtml("obra:" + w.work_id);
@@ -3569,6 +3640,91 @@ function stopNetPlayback(workId) {
   updateNow();
   setPlayingUI(false);
 }
+/* Device-to-device bundles, the installed app's door. Export is a
+   POST under the same gate as every mutation, never a bare link, so
+   a refusal (incomplete, too large, blocked) answers on the card in
+   words instead of downloading as a broken file; the verified file
+   the app answers with is saved here under the name it chose. Import
+   sends the raw file and the app proves everything before shelving;
+   neither direction touches the network switch. The file cap mirrors
+   the backend's (the format's contents plus its zip coat), checked
+   here so a huge wrong file is refused before it travels, and the
+   backend still has the last word. */
+const BUNDLE_FILE_MAX_BYTES = 512000000 + 4 * 1024 * 1024;
+function bundleRefusal(data, status) {
+  const err = new Error((data && data.erro) || status);
+  if (data) { err.codigo = data.codigo; err.parametros = data.parametros; }
+  return err;
+}
+function exportNetBundle(workId) {
+  if (netBundleBusy.has(workId)) return;
+  netBundleBusy.add(workId);
+  const id = "obra:" + workId;
+  netCardMsg(id, "redeBundleMaking");
+  renderNetwork();
+  fetch("/api/rede/exportar-pacote", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-VOX": "1" },
+    body: JSON.stringify({ work_id: workId }),
+  }).then((r) => {
+    if (!r.ok) return r.json().catch(() => ({})).then((data) => {
+      throw bundleRefusal(data, r.status);
+    });
+    const named = /filename="([^"]+)"/.exec(
+      r.headers.get("Content-Disposition") || "");
+    return r.blob().then((blob) => ({ blob,
+      name: named ? named[1] : "vox-pacote.zip" }));
+  }).then(({ blob, name }) => {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+    netCardMsg(id, "redeBundleDone", [blob.size]);
+  }).catch((e) => netCardError(id,
+    e && (e.codigo || e.message) && e.message !== "Failed to fetch"
+      ? e : new Error(STR[lang].redeBundleSendFail)))
+    .then(() => { netBundleBusy.delete(workId); renderNetwork(); });
+}
+let netBundleImporting = false;
+function importNetBundle(file) {
+  if (!file || netBundleImporting) return;
+  if (file.size > BUNDLE_FILE_MAX_BYTES) {
+    netFormMsg("bundle", "redeBundleErrTooLarge");
+    return;
+  }
+  netBundleImporting = true;
+  const input = $("redeBundleFile");
+  if (input) input.disabled = true;
+  netFormMsg("bundle", "redeBundleChecking", [file.size]);
+  fetch("/api/rede/importar-pacote", {
+    method: "POST",
+    headers: { "Content-Type": "application/zip", "X-VOX": "1" },
+    body: file,
+  }).then((r) => r.json().catch(() => ({})).then((data) => {
+    if (!r.ok) throw bundleRefusal(data, r.status);
+    return data;
+  })).then((data) => {
+    const got = (data && data.result) || {};
+    /* The title is hostile data and stays data: keyed state rendered
+       as text beside the form, never markup. */
+    netFormMsg("bundle",
+      got.state === "already" ? "redeBundleAlready"
+        : got.state === "completed" ? "redeBundleCompleted"
+        : "redeBundleImported",
+      [String(got.title || ""),
+       Number.isInteger(got.missing_transcripts)
+         ? got.missing_transcripts : 0]);
+    return netRefresh();
+  }).catch((e) => netFormError("bundle",
+    e && e.codigo ? e
+      : new Error(e && e.message && e.message !== "Failed to fetch"
+          ? e.message : STR[lang].redeBundleSendFail)))
+    .then(() => {
+      netBundleImporting = false;
+      if (input) { input.disabled = false; input.value = ""; }
+    });
+}
 function wireNetworkButtons() {
   document.querySelectorAll("[data-net-listen]").forEach((b) =>
     b.addEventListener("click", () =>
@@ -3680,6 +3836,9 @@ function wireNetworkButtons() {
         public_key: key, acao: action,
       }), () => netCardMsg(id, done, [(curator && curator.name) || ""]));
     }));
+  document.querySelectorAll("[data-net-bundle]").forEach((b) =>
+    b.addEventListener("click", () =>
+      exportNetBundle(b.getAttribute("data-net-bundle"))));
   document.querySelectorAll("[data-net-dismiss]").forEach((b) =>
     b.addEventListener("click", () => {
       delete netCardState[b.getAttribute("data-net-dismiss")];
@@ -3976,6 +4135,9 @@ function initNetwork() {
       })
       .catch((err) => netFormError("dir", err));
   });
+  const bundleFile = $("redeBundleFile");
+  if (bundleFile) bundleFile.addEventListener("change", (e) =>
+    importNetBundle(e.target.files[0]));
   $("redeAddCancel").addEventListener("click", cancelAudioUpload);
   $("redeAddFile").addEventListener("change", (e) => {
     suggestAddTitle(e.target.files[0]);
