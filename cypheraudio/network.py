@@ -1634,11 +1634,10 @@ class NetworkService:
         cannot play it -- and a small tag never allowed it either.
         """
         from .audio_probe import probe_bytes
-        if not mp3_only and len(head) > 8 and head[4:8] == b"ftyp":
-            return True  # m4a/mp4 audio container
-        if not mp3_only and len(head) >= 2 and head[0] == 0xFF and \
-                (head[1] & 0xF6) == 0xF0:
-            return True  # AAC (ADTS) frame sync, layer bits zero
+        # No shallow shortcuts: a bare ftyp or two ADTS sync bytes
+        # used to catalogue junk, photos, and DRM as works that never
+        # play. M4A must walk its boxes and AAC its frame chain in
+        # the probe, exactly like every other format.
         try:
             found = probe_bytes(head, total_size=total_size).format
             return found == "mp3" if mp3_only else found != "unknown"
@@ -1778,8 +1777,9 @@ class NetworkService:
             except Exception:
                 duration = None
         if not duration or duration <= 0:
-            # Only what the probe cannot measure (M4A/AAC, a FLAC
-            # with no sample count): display-only ~128 kbit/s.
+            # Only what the window cannot measure (an M4A whose
+            # moov sits past it, a FLAC with no sample count):
+            # display-only ~128 kbit/s.
             duration = max(1.0, size * 8 / 128000)
         # First pass hashes without writing: chunk identities,
         # their real sizes, and the manifest are all known before

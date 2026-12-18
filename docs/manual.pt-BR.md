@@ -466,7 +466,8 @@ dele: o arquivo foi danificado ou alterado no transporte. Pegue uma
 cópia nova do pacote e importe de novo. Não tente forçar; a recusa é a
 proteção funcionando.
 
-**A ingestão rejeita meu arquivo** — O VOX lê áudio WAV, MP3, Ogg e FLAC. Se
+**A ingestão rejeita meu arquivo** — O VOX lê áudio WAV, MP3, Ogg, FLAC, AAC
+e M4A, julgado pelo conteúdo, nunca pelo nome. Se
 a sua gravação está em outro formato, converta para um desses antes.
 Se o erro menciona direitos ou proveniência, é um lembrete para
 compartilhar só o que você tem o direito de compartilhar (passo 4).

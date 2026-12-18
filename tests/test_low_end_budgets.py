@@ -91,9 +91,13 @@ PACKAGE_MODULE_CAP = 32
 # comments included), and from 672 KiB when the shared shelf disk
 # account landed on top of transcripts in and out (measured 699,438
 # bytes, of which the reservation ledger and its six writers are
-# ~13 KB, comments included). The cap still bites on accidental
-# bloat; it is a guardrail, not a target.
-PACKAGE_SOURCE_CAP_BYTES = 704 * 1024
+# ~13 KB, comments included), and from 704 KiB in one 32 KiB step
+# when real AAC/M4A probing (ADTS frame chain, ISO-BMFF box walk,
+# +8,666 bytes) and measured local durations in the status (+3,630
+# bytes) landed together on 712,121 measured bytes -- 724,452 with
+# the gate wiring, past 720,896 with no quality cut to fit. The cap
+# still bites on accidental bloat; it is a guardrail, not a target.
+PACKAGE_SOURCE_CAP_BYTES = 736 * 1024
 PACKAGE_IMPORT_CAP_SECONDS = 5.0
 
 

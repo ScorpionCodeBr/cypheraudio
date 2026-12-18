@@ -798,7 +798,8 @@ def cmd_ingest(args: argparse.Namespace) -> int:
     if detected == "unknown":
         # A duration override cannot turn foreign bytes into audio.
         raise ValueError(
-            f"could not recognize {source} as WAV, MP3, Ogg, or FLAC "
+            f"could not recognize {source} as WAV, MP3, Ogg, FLAC, "
+            "AAC, or M4A "
             "audio from its contents; convert it to one of those first"
         )
     probed = getattr(info, "duration_seconds", None)
@@ -1793,7 +1794,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=cmd_demo)
 
     p = sub.add_parser("ingest", help="add an audio file as a one-chapter work")
-    p.add_argument("file", help="audio file (WAV, MP3, Ogg, FLAC)")
+    p.add_argument("file", help="audio file (WAV, MP3, Ogg, FLAC, AAC, M4A)")
     p.add_argument("--title", required=True, help="title of the work")
     p.add_argument("--author", required=True, help="author of the work")
     p.add_argument("--language", default="pt-BR",

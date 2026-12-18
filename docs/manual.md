@@ -451,7 +451,8 @@ file was damaged or changed in transit. Get a fresh copy of the bundle
 and import again. Do not try to force it; the refusal is the protection
 working.
 
-**Ingest rejects my file** — VOX reads WAV, MP3, Ogg, and FLAC audio. If your
+**Ingest rejects my file** — VOX reads WAV, MP3, Ogg, FLAC, AAC, and M4A
+audio, judged by its contents, never its name. If your
 recording is in another format, convert it to one of these first. If
 the error mentions rights or provenance, it is reminding you to share
 only what you have the right to share (step 4).
