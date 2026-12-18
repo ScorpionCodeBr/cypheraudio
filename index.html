@@ -14,6 +14,7 @@
 </head>
 <body id="page">
 <a class="skip-link" href="#shelfTitle" data-i18n="skip">Ir direto à prateleira</a>
+<a class="skip-link" id="skipPlayer" href="#player" data-i18n="skipPlayer" aria-keyshortcuts="Alt+P">Ir direto ao tocador (Alt+P)</a>
 <header class="hero">
   <nav class="topbar" aria-label="VOX">
     <p class="brand"><svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="12" width="3.4" height="8" rx="1.7"/><rect x="9.5" y="7" width="3.4" height="18" rx="1.7"/><rect x="16" y="10" width="3.4" height="12" rx="1.7"/><rect x="22.5" y="4" width="3.4" height="24" rx="1.7"/></svg><span>CypherAudio <strong>VOX</strong></span><span id="appVersion" class="app-version"></span></p>
@@ -55,11 +56,12 @@
 
   <section aria-labelledby="shelfTitle" class="shelf-wrap">
     <div class="shelf-head">
-      <h2 id="shelfTitle" data-i18n="shelf">Na prateleira</h2>
+      <h2 id="shelfTitle" tabindex="-1" data-i18n="shelf">Na prateleira</h2>
       <p id="shelfCount" class="muted" role="status"></p>
     </div>
     <p id="offlineNote" class="muted" role="status" hidden></p>
     <p id="shelfError" class="error" role="alert" hidden></p>
+    <button type="button" id="shelfRetry" class="btn-dl" hidden>Tentar de novo</button>
     <div class="shelf-tools">
       <div class="search-box">
         <label for="shelfSearch" data-i18n="searchLabel">Buscar na prateleira</label>
@@ -223,9 +225,9 @@
       <article>
         <h3 data-i18n="downloadWinT">Para Windows</h3>
         <p data-i18n="downloadWin">Instalador passo a passo em português, sem precisar ser administrador e sem instalar nenhum outro programa. Ele deixa o ícone “VOX — Áudio” na sua área de trabalho e já vem com uma prateleira inicial de 8 faixas livres para ouvir sem internet. Um clique no ícone e o VOX abre na janela própria dele — sem virar aba do navegador —, já com a prateleira inicial pronta para ouvir.</p>
-        <p class="download-action"><a id="downloadExe" class="btn-play" href="download/CypherAudio-Setup-1.6.44.exe" download data-i18n="downloadWinBtn">Baixar o VOX para Windows · 28 MB</a></p>
-        <p class="meta">CypherAudio-Setup-1.6.44.exe · 27.846.773 bytes<br>
-        sha256 <span class="hash">cb301e3d2082a7e6eb90a87e4df64a09453cf92abc9e6e91432a5b67a02daccd</span></p>
+        <p class="download-action"><a id="downloadExe" class="btn-play" href="download/CypherAudio-Setup-1.6.45.exe" download data-i18n="downloadWinBtn">Baixar o VOX para Windows · 28 MB</a></p>
+        <p class="meta">CypherAudio-Setup-1.6.45.exe · 27.852.074 bytes<br>
+        sha256 <span class="hash">f5ec50e517414078d223dbb22abca640e0f3416b5b28dbfa2ec9e8bc1daf5760</span></p>
         <p data-i18n="downloadSmart">O instalador ainda não tem assinatura digital paga, então o Windows SmartScreen pode mostrar um aviso azul na primeira vez: clique em “Mais informações” e depois em “Executar assim mesmo”. A impressão digital acima confere o arquivo byte a byte. Se você quiser verificar, abra o PowerShell, cole o comando abaixo e aperte Enter — ele supõe que o arquivo ficou na sua pasta Downloads; se você salvou em outro lugar, troque o caminho. O resultado tem que ser igual à impressão digital; se não for, não abra, baixe de novo.</p>
         <!-- Static, like the pins above, and gated by test against the
              real installer link, bytes, hash and sidecar file: a release
@@ -233,8 +235,8 @@
              lives inside this section, which the payload builder swaps
              whole and the installed app rewrites, so no dead link or
              phone promise ever rides inside the app. -->
-        <p class="meta card-note hash-cmd"><code>Get-FileHash "$env:USERPROFILE\Downloads\CypherAudio-Setup-1.6.44.exe"</code></p>
-        <p class="card-note"><span data-i18n="downloadSidecarBefore">Quem confere por automação pode usar o </span><a id="downloadSidecar" href="download/CypherAudio-Setup-1.6.44.exe.sha256" download data-i18n="downloadSidecarLink">arquivo de conferência (.sha256)</a><span data-i18n="downloadSidecarAfter">. Ele mora no mesmo site do instalador: pega arquivo corrompido ou trocado no caminho, mas não prova quem fez o VOX — se o site fosse invadido, os dois poderiam ser trocados juntos.</span></p>
+        <p class="meta card-note hash-cmd"><code>Get-FileHash "$env:USERPROFILE\Downloads\CypherAudio-Setup-1.6.45.exe"</code></p>
+        <p class="card-note"><span data-i18n="downloadSidecarBefore">Quem confere por automação pode usar o </span><a id="downloadSidecar" href="download/CypherAudio-Setup-1.6.45.exe.sha256" download data-i18n="downloadSidecarLink">arquivo de conferência (.sha256)</a><span data-i18n="downloadSidecarAfter">. Ele mora no mesmo site do instalador: pega arquivo corrompido ou trocado no caminho, mas não prova quem fez o VOX — se o site fosse invadido, os dois poderiam ser trocados juntos.</span></p>
       </article>
       <article>
         <h3 data-i18n="downloadPhoneT">No celular</h3>
@@ -250,6 +252,7 @@
 </main>
 
 <div class="player is-empty" id="player" role="region" aria-label="Tocador">
+  <h2 class="visually-hidden" data-i18n="playerLabel">Tocador</h2>
   <div class="player-info">
     <div class="player-cover" id="playerCover" aria-hidden="true"><span id="playerInitials">♪</span></div>
     <div class="player-meta">
@@ -265,7 +268,7 @@
     <div class="controls">
       <button id="prevBtn" type="button" class="ctl" aria-label="Faixa anterior"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2v14H6zM20 5v14L9.5 12z"/></svg></button>
       <button id="backBtn" type="button" class="ctl ctl-text" aria-label="Voltar 15 segundos">-15s</button>
-      <button id="playBtn" type="button" class="play" aria-label="Tocar" aria-pressed="false">
+      <button id="playBtn" type="button" class="play" aria-label="Tocar" aria-pressed="false" aria-keyshortcuts="Alt+P">
         <svg id="iconPlay" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
         <svg id="iconPause" viewBox="0 0 24 24" aria-hidden="true" hidden><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>
       </button>

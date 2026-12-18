@@ -85,12 +85,20 @@ self.addEventListener("install", function (event) {
      makes the page open offline later. One file failing (a flaky
      connection mid-install) must not abort the whole worker: the
      network-first path below fills whatever is missing on the next
-     online load. "reload" so the copy kept is the site's, not an
-     older HTTP-cached one. */
+     online load. The browser's own HTTP cache is welcome here:
+     on a first visit the page has just downloaded most of this
+     shell seconds earlier, and forcing "reload" paid the whole
+     shell a second time -- measured at more than the page itself,
+     on exactly the expensive connection this worker exists for,
+     competing with the first play. There is no older copy on a
+     first visit, and network-first replaces every entry on the
+     next online load anyway, so nothing stale can settle. The
+     cache name stays: the entries did not change shape, and
+     evicting them would bill every kept phone a fresh shell. */
   event.waitUntil(
     caches.open(CACHE_NAME).then(function (cache) {
       return Promise.all(SHELL.map(function (name) {
-        return fetch(shellUrl(name), { cache: "reload" })
+        return fetch(shellUrl(name))
           .then(function (response) {
             return response.ok && !response.redirected
               ? cache.put(shellUrl(name), response) : null;

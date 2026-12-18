@@ -11,6 +11,7 @@ const SITE_URL = "https://scorpioncodebr.github.io/cypheraudio/";
 const STR = {
   pt: {
     skip: "Ir direto à prateleira",
+    skipPlayer: "Ir direto ao tocador (Alt+P)",
     heroDownload: "Baixar o VOX · no celular",
     heroRede: "Rede e pacotes",
     badgeFree: "Domínio público e CC0", badgeNoAccount: "Sem conta",
@@ -59,7 +60,8 @@ const STR = {
     loadingAudio: "Carregando o áudio… numa conexão lenta, pode levar alguns segundos.",
     audioStalled: "A conexão está muito lenta ou caiu no meio, e o áudio não veio. Seu lugar está guardado: quando ela voltar, toque em pausar e depois em tocar, ou recarregue a página.",
     offlineNote: "Você está sem internet agora: a prateleira abre, mas a música em si não vem. Uma faixa que você já baixou e o VOX instalado tocam sem internet.",
-    loadError: "Não consegui carregar a prateleira agora. Confira a conexão e recarregue a página.",
+    loadError: "Não consegui carregar a prateleira agora. Confira a conexão e tente de novo — só a lista de músicas é buscada outra vez, a página não recarrega.",
+    shelfRetry: "Tentar de novo",
     audioError: "Não consegui tocar este áudio: o arquivo pode estar inválido ou incompleto. Se outra pessoa da rede ainda tiver esta obra, remover deste aparelho e baixar de novo pode ajudar; ou escolha outra obra.",
     audioErrorShelf: "Não consegui tocar esta faixa: o arquivo pode estar inválido ou incompleto. Recarregue a página ou escolha outra faixa da prateleira.",
     audioErrorOffline: "Você está sem conexão (ou ela caiu no meio): a prateleira abre offline, mas a música em si precisa de conexão, de um arquivo que você tenha baixado ou do VOX instalado. O arquivo não está inválido — tente de novo quando a conexão voltar.",
@@ -170,6 +172,14 @@ const STR = {
     redeIntentDate: (day, month) => day + "/" + month,
     redeIntentSoon: "já já",
     redePauseDownload: "Pausar", redeContinueDownload: "Continuar",
+    redeWaiting: "Pedidos seus esperando",
+    redeWaitingNotInCatalogs: "Você pediu esta obra, mas ela não está mais nos catálogos que este aparelho conhece. Eu guardo o seu pedido e tento de novo quando alguém que a guarda aparecer — sem promessa de quando, porque isso depende de quem estiver na rede.",
+    redeWaitingCuratorBlocked: "Você bloqueou o curador desta obra, então ela saiu da lista e este pedido não vai baixar. Cancele o pedido, ou desbloqueie o curador se mudou de ideia.",
+    redeWaitingUnknown: "Este aparelho guarda um pedido antigo sem o nome da obra. Você pode deixar esperando ou cancelar.",
+    redeWaitingSavedName: "Nome como estava no catálogo quando você pediu.",
+    redeWaitingUnblockCurator: "Desbloquear o curador",
+    redeWaitingWord: (n) => n + (n === 1 ? " pedido esperando" : " pedidos esperando"),
+    redeShowMoreWaiting: (shown, total) => "Mostrar mais — você está vendo " + shown + " de " + total + " pedidos esperando",
     redeRange: (a, b) => a + " a " + b,
     redeRangesMore: (n) => "e mais " + n,
     redeRemovePartialConfirm: (t, x, y) => "Remover o que já baixou de “" + t + "”? Isso apaga os " + x + " de " + y + " blocos guardados neste aparelho (blocos que outra obra usa ficam) e libera o espaço. Para ouvir depois, você baixaria de novo do começo.",
@@ -403,6 +413,7 @@ const STR = {
   },
   en: {
     skip: "Skip to the shelf",
+    skipPlayer: "Skip to the player (Alt+P)",
     heroDownload: "Download VOX · on your phone",
     heroRede: "Network and bundles",
     badgeFree: "Public domain and CC0", badgeNoAccount: "No account",
@@ -451,7 +462,8 @@ const STR = {
     loadingAudio: "Loading the audio… on a slow connection this can take a few seconds.",
     audioStalled: "The connection is very slow or dropped midway, and the audio has not arrived. Your place is kept: when it comes back, tap pause and then play, or reload the page.",
     offlineNote: "You are offline right now: the shelf opens, but the music itself does not arrive. A track you already downloaded and VOX installed play with no internet.",
-    loadError: "I could not load the shelf right now. Check your connection and reload the page.",
+    loadError: "I could not load the shelf right now. Check your connection and try again -- only the track list is fetched again, the page does not reload.",
+    shelfRetry: "Try again",
     audioError: "I could not play this audio: the file may be invalid or incomplete. If someone on the network still holds this work, removing it from this device and downloading it again may help; or choose another work.",
     audioErrorShelf: "I could not play this track: the file may be invalid or incomplete. Reload the page or choose another track from the shelf.",
     audioErrorOffline: "You are offline (or the connection dropped): the shelf opens offline, but the music itself needs a connection, a file you downloaded, or VOX installed. The file is not invalid — try again when the connection is back.",
@@ -562,6 +574,14 @@ const STR = {
     redeIntentDate: (day, month) => month + "/" + day,
     redeIntentSoon: "shortly",
     redePauseDownload: "Pause", redeContinueDownload: "Continue",
+    redeWaiting: "Your waiting asks",
+    redeWaitingNotInCatalogs: "You asked for this work, but it is no longer in the catalogs this device knows. I keep your ask and try again when someone who holds it shows up — no promise of when, because that depends on who is on the network.",
+    redeWaitingCuratorBlocked: "You blocked this work's curator, so it left the list and this ask will not download. Cancel the ask, or unblock the curator if you changed your mind.",
+    redeWaitingUnknown: "This device holds an old ask without the work's name. You can leave it waiting or cancel it.",
+    redeWaitingSavedName: "Name as the catalog had it when you asked.",
+    redeWaitingUnblockCurator: "Unblock the curator",
+    redeWaitingWord: (n) => n + (n === 1 ? " waiting ask" : " waiting asks"),
+    redeShowMoreWaiting: (shown, total) => "Show more — you are seeing " + shown + " of " + total + " waiting asks",
     redeRange: (a, b) => a + " to " + b,
     redeRangesMore: (n) => "and " + n + " more",
     redeRemovePartialConfirm: (t, x, y) => "Remove what already downloaded of “" + t + "”? This deletes the " + x + " of " + y + " blocks stored on this device (blocks another work uses stay) and frees the space. To listen later, you would download again from the start.",
@@ -835,6 +855,8 @@ function setLang(next) {
 }
 let tracks = [];
 let shelfSettled = false; /* shelf answered, or failed: heights are real */
+let shelfFailed = false; /* the list did not arrive; a retry door is up */
+let shelfLoading = false; /* one list fetch at a time, taps included */
 let current = -1;
 let queue = []; /* global track indexes, in the order next/prev walks */
 let view = { type: "home" }; /* or { type: "author", composer } */
@@ -1014,6 +1036,7 @@ function applyLang() {
   renderPlayerError();
   renderPlayerLoading();
   renderOfflineNote();
+  renderShelfError();
   renderNetFormMsgs();
   renderNetUpload();
   renderBundlePreview();
@@ -2266,6 +2289,61 @@ function focusAfterContinueRemove(list) {
     next.focus({ preventScroll: true });
   }
 }
+
+/* Pausing from the middle of the page cost 117 Tabs in real Chromium
+   (24 network works, cycle 52; 134 from the top of an empty page,
+   worse with a full catalog), and the same road back. Alt+P -- P for
+   pausar and player, one key in both languages, never a bare letter
+   (WCAG 2.1.4, and screen-reader quick navigation owns bare keys) --
+   alternates between where the person is and Play/Pause. The fixed
+   bar is already on screen, so going never scrolls the page and the
+   visual place stays; the bar itself scrolls inside since cycle 52,
+   so only the bar is nudged when Play sits outside it at extreme
+   zoom. Coming back reuses capture/restoreFocus: a poll may redraw
+   the card while focus is in the player, and the same work's new
+   button is the destination, the shelf search the honest floor,
+   never BODY. Arriving by Tab with no place saved, Alt+P only lands
+   on Play; it invents no jump away. */
+let focusBeforePlayer = null;
+function goToPlayer() {
+  const player = $("player"), play = $("playBtn");
+  if (!player || !play) return;
+  const inside = (el) => !!(el && typeof player.contains === "function"
+    && player.contains(el));
+  const a = document.activeElement;
+  if (inside(a) && focusBeforePlayer) {
+    const back = focusBeforePlayer; focusBeforePlayer = null;
+    if (back.el && back.el.isConnected !== false && !back.el.hidden
+        && !back.el.disabled && typeof back.el.focus === "function") {
+      back.el.focus(); /* no preventScroll: the card must reappear */
+    }
+    if (document.activeElement === a && back.saved) {
+      restoreFocus(document, back.saved);
+      /* restoreFocus holds still for redraws; a deliberate return
+         shows the place (scroll-padding keeps the bar off it). */
+      const el = document.activeElement;
+      if (el && el !== a && typeof el.scrollIntoView === "function") {
+        el.scrollIntoView({ block: "nearest" });
+      }
+    }
+    if (document.activeElement === a
+        || !document.activeElement
+        || document.activeElement.tagName === "BODY") {
+      $("shelfSearch").focus();
+    }
+    return;
+  }
+  if (a && a !== document.body && a.tagName !== "BODY" && !inside(a)) {
+    focusBeforePlayer = { el: a, saved: captureFocus(document) };
+  }
+  play.focus({ preventScroll: true });
+  if (typeof play.getBoundingClientRect === "function"
+      && typeof player.getBoundingClientRect === "function") {
+    const b = play.getBoundingClientRect(), p = player.getBoundingClientRect();
+    if (b.top < p.top) player.scrollTop -= p.top - b.top;
+    else if (b.bottom > p.bottom) player.scrollTop += b.bottom - p.bottom;
+  }
+}
 let netRenderKey = "";
 /* Cards drawn per network group this session (60 until the person
    asks for more). Measured in real Chromium at 360px, CPU 4x,
@@ -3390,6 +3468,24 @@ document.addEventListener("keydown", (e) => {
      "Mais" (reproduced) -- Ctrl+arrow sought, and a bare arrow
      scrolled the page and sought at once. The offline player
      already left buttons and links their Space. */
+  if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === "KeyP"
+      && !e.repeat) {
+    /* e.code is the physical key (same place on ABNT and US);
+       !ctrlKey leaves AltGr alone; a held key must not flip back
+       and forth. A text field is the person's (Alt+P types a
+       character on some systems), so there the shortcut does not
+       act -- Escape or Tab first, a stated limit. Buttons, SELECT,
+       range and checkbox do act: a card button is exactly where
+       the person leaves from. */
+    const el0 = document.activeElement;
+    const tag0 = el0 && el0.tagName ? el0.tagName : "";
+    const typing = tag0 === "TEXTAREA" || !!(el0 && el0.isContentEditable)
+      || (tag0 === "INPUT"
+          && /^(text|search|url|email|password|number|tel|)$/
+            .test(el0.type || ""));
+    if (typing) return;
+    e.preventDefault(); goToPlayer(); return;
+  }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   const el = document.activeElement;
   const tag = el && el.tagName ? el.tagName : "";
@@ -3403,29 +3499,107 @@ document.addEventListener("keydown", (e) => {
     e.preventDefault(); skipBy(e.key === "ArrowRight" ? 30 : -15) /* the same jumps as the buttons */;
   }
 });
+/* The skip link is the sign that teaches Alt+P; without JavaScript
+   its href still reaches the player. With it, no "#player" dirties
+   the history or a shareable link. */
+if ($("skipPlayer")) {
+  $("skipPlayer").addEventListener("click", (e) => {
+    e.preventDefault(); goToPlayer();
+  });
+}
 $("langPt").addEventListener("click", () => setLang("pt"));
 $("langEn").addEventListener("click", () => setLang("en"));
 
 initMediaSession();
 initResumeMemory();
 
-fetch("shelf.json")
-  .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
-  .then((data) => {
-    tracks = Array.isArray(data) ? data : (data.tracks || []);
-    shelfSettled = true;
-    applyLang();
-    applyDeepLink();
-    scrollToNetworkAnchor();
-  })
-  .catch(() => {
-    const err = $("shelfError");
-    err.textContent = STR[lang].loadError;
-    err.hidden = false;
-    shelfSettled = true;
-    applyLang();
-    scrollToNetworkAnchor();
-  });
+/* The shelf list, bounded before it is believed. It comes from
+   this site's own origin, so this is not a trust boundary -- it
+   is a cheap phone's boundary: a giant or corrupted shelf.json
+   used to render without any declared limit, and unbounded is
+   not fast. At most 2,000 tracks (the shelf holds dozens),
+   string fields cut at 2,000 characters, chapters at 500,
+   numbers kept only when finite, and a track whose file is not
+   a plain relative path of this site is dropped whole, never
+   handed to the player as a scheme, a host or a step outside. */
+function cleanShelfTracks(data) {
+  const list = Array.isArray(data) ? data
+    : (data && Array.isArray(data.tracks) ? data.tracks : []);
+  const out = [];
+  for (const raw of list.slice(0, 2000)) {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) continue;
+    const file = typeof raw.file === "string" ? raw.file : "";
+    if (!/^[A-Za-z0-9][A-Za-z0-9._\/-]*$/.test(file)
+        || file.split("/").includes("..")) continue;
+    const track = {};
+    for (const [key, value] of Object.entries(raw)) {
+      if (typeof value === "string") track[key] = value.slice(0, 2000);
+      else if (typeof value === "number" && Number.isFinite(value)) {
+        track[key] = value;
+      } else if (typeof value === "boolean") track[key] = value;
+    }
+    track.file = file;
+    track.chapters = (Array.isArray(raw.chapters) ? raw.chapters : [])
+      .slice(0, 500)
+      .filter((c) => c && typeof c === "object" && !Array.isArray(c))
+      .map((c) => {
+        const chapter = {};
+        for (const [key, value] of Object.entries(c)) {
+          if (typeof value === "string") chapter[key] = value.slice(0, 2000);
+          else if (typeof value === "number" && Number.isFinite(value)) {
+            chapter[key] = value;
+          }
+        }
+        return chapter;
+      });
+    out.push(track);
+  }
+  return out;
+}
+function renderShelfError() {
+  const err = $("shelfError");
+  const retry = $("shelfRetry");
+  if (err) {
+    err.textContent = shelfFailed ? STR[lang].loadError : "";
+    err.hidden = !shelfFailed;
+  }
+  if (retry) {
+    retry.textContent = STR[lang].shelfRetry;
+    retry.hidden = !shelfFailed;
+    retry.disabled = shelfLoading;
+  }
+}
+/* Only the list is fetched again. Reloading the whole page to
+   retry one small JSON repays the HTML, the style and the script
+   on the connection that just failed, and loses the person's
+   place and session language for nothing. */
+function loadShelf() {
+  if (shelfLoading) return;
+  shelfLoading = true;
+  renderShelfError();
+  fetch("shelf.json")
+    .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then((data) => {
+      tracks = cleanShelfTracks(data);
+      shelfFailed = false;
+      shelfSettled = true;
+      shelfLoading = false;
+      applyLang();
+      applyDeepLink();
+      scrollToNetworkAnchor();
+    })
+    .catch(() => {
+      shelfFailed = true;
+      shelfSettled = true;
+      shelfLoading = false;
+      applyLang();
+      scrollToNetworkAnchor();
+    });
+}
+if ($("shelfRetry")) {
+  $("shelfRetry").addEventListener("click", loadShelf);
+}
+loadShelf();
 
 /* ---- Rede VOX (opt-in mesh) -------------------------------------------
    Only in the installed app: the section stays hidden unless the local
@@ -3991,6 +4165,22 @@ function clockLine(st) {
   if (c.direction === "ahead") return STR[lang].redeClockAhead;
   return "";
 }
+/* Asks whose work is in no list this status carries (a catalog
+   was replaced, its curator was blocked, an old ask kept no name):
+   identity and reason only, in the queue's own order, the state
+   still coming from download_intents. An older app sends no field
+   and the screen stays today's; anything mangled says nothing, and
+   an id the works list does carry is never drawn twice. */
+function waitingAsksOf(st) {
+  if (!Array.isArray(st.waiting_asks)) return [];
+  const listed = new Set((st.works || []).map((w) => w && w.work_id));
+  return st.waiting_asks.filter((a) => a && typeof a === "object"
+    && typeof a.work_id === "string" && a.work_id
+    && !listed.has(a.work_id)
+    && (a.why_hidden === "curator_blocked"
+        || a.why_hidden === "not_in_catalogs"
+        || a.why_hidden === "unknown"));
+}
 function renderNetwork() {
   const box = $("rede");
   if (!box || !netStatus) return;
@@ -4065,6 +4255,11 @@ function renderNetwork() {
                 || it.last_error_code === "blocked"
                 ? it.last_error_code : null];
     }),
+    /* A waiting ask repaints on what its card shows (id, reason,
+       resolved name and where that name came from); its state is
+       already in the key through the intents above. */
+    waitingAsksOf(st).map((a) => [a.work_id, a.why_hidden, a.title,
+      a.author, a.name_from, a.saved_kind, a.curator]),
     netCardState, netQuery, netCardCaps, netSortRecent,
     new Date().toDateString(), tracks.length,
     st.bundles, st.bundle_max_bytes, st.work_details,
@@ -4093,6 +4288,9 @@ function renderNetwork() {
     ["own", d.redeOwn, ""],
     ["bundle", d.redeBundleGroup, ""],
     ["followed", d.redeFollowed, ""],
+    /* The person's own asks before discovery: a waiting ask is
+       theirs, not something the network is offering. */
+    ["waiting", d.redeWaiting, ""],
     ["new", d.redeNew, d.redeNewNote],
   ];
   const obras = $("redeObras");
@@ -4111,9 +4309,15 @@ function renderNetwork() {
     [c.name, curatorName(c.name), c.public_key].join(" ")));
   const blockedWorks = blockedAll.filter((w) =>
     netQueryMatches([w.title, w.author, w.work_id].join(" ")));
+  /* Waiting asks are searched and counted too, or the search would
+     say "nothing by that name" over an ask standing on screen. */
+  const waitingAll = waitingAsksOf(st);
+  const waitingAsks = waitingAll.filter((a) =>
+    netQueryMatches([a.title, a.author, a.work_id].join(" ")));
   const searchBox = $("redeSearchBox");
   if (searchBox) searchBox.hidden = !((st.works || []).length
-    || curators.length || blockedAll.length || searching);
+    || curators.length || blockedAll.length || waitingAll.length
+    || searching);
   const sortRow = $("redeSortRow");
   if (sortRow) {
     sortRow.hidden = !(st.works || []).some((w) => firstSeenWhen(w));
@@ -4123,6 +4327,34 @@ function renderNetwork() {
   let anyWork = false;
   const drawn = [];
   groups.forEach(([trust, heading, note]) => {
+    if (trust === "waiting") {
+      if (!waitingAsks.length) return;
+      anyWork = true;
+      const section = document.createElement("section");
+      section.className = "category";
+      section.innerHTML = '<div class="category-head"><h3>' + esc(heading)
+        + '</h3><p class="category-meta">'
+        + esc(d.redeWaitingWord(waitingAsks.length)) + "</p></div>";
+      const list = document.createElement("div");
+      list.className = "shelf";
+      /* Queue order, as the backend sent it, in the same page of 60
+         with the true total as every other group. */
+      const page = waitingAsks.slice(0, netCardCaps.waiting || 60);
+      page.forEach((a) => { drawn.push(a);
+        list.appendChild(waitingAskCard(a, d)); });
+      section.appendChild(list);
+      if (waitingAsks.length > page.length) {
+        const more = document.createElement("button");
+        more.type = "button";
+        more.className = "btn-dl rede-more";
+        more.setAttribute("data-net-more", "waiting");
+        more.textContent = d.redeShowMoreWaiting(page.length,
+                                                 waitingAsks.length);
+        section.appendChild(more);
+      }
+      obras.appendChild(section);
+      return;
+    }
     const matched = (st.works || []).filter(
       (w) => w.trust === trust && matchesNetQuery(w));
     /* Ordered before the page of 60 is cut, or yesterday's arrival
@@ -4181,6 +4413,7 @@ function renderNetwork() {
   if (searchStatus) {
     const parts = [];
     if ((st.works || []).length) parts.push(d.redeWorksWord(shown));
+    if (waitingAll.length) parts.push(d.redeWaitingWord(waitingAsks.length));
     if (curators.length) parts.push(d.redeCuratorsWord(shownCurators.length));
     if (blockedAll.length) parts.push(d.redeBlockedWord(blockedWorks.length));
     setText(searchStatus, searching && parts.length
@@ -4348,6 +4581,87 @@ function intentLineOf(it, partial, d) {
     : reason === "paused" ? d.redeIntentPaused
     : d.redeIntentWanted;
   return line + (partial ? d.redeIntentHeld(partial[0], partial[1]) : "");
+}
+/* A waiting ask with no work to stand on: the name the backend
+   resolved (a saved catalog name says so; a fallback name is shown
+   as it came, never invented here), why it is hidden in closed
+   words, the ask's own state line, and only the doors that can
+   really work -- no Listen, Details, bundle or pin, because there
+   is no work here for them. The doors mirror netWorkCard's intent
+   logic and reuse its data-net-* routes entire. A blocked curator
+   gets no Continue (the download would be refused) and no state
+   line inviting a retry the card cannot offer: the reason already
+   says cancel, or unblock -- with that unblock, the curator row's
+   own door, when the status lists that curator as blocked. */
+function waitingAskCard(a, d) {
+  const card = document.createElement("article");
+  card.className = "card rede-card";
+  const title = String(a.title || "") || a.work_id;
+  const author = String(a.author || "");
+  const blocked = a.why_hidden === "curator_blocked";
+  const dl = (netStatus.downloads || {})[a.work_id];
+  const downloading = !blocked && dl && !dl.finished && !dl.error;
+  const canCancel = downloading && "cancelled" in dl && !dl.cancelling;
+  const raw = (netStatus.download_intents || {})[a.work_id];
+  const intent = raw && (raw.state === "wanted" || raw.state === "paused")
+    ? raw : null;
+  const intentStill = intent && !downloading ? intent : null;
+  const curator = blocked && typeof a.curator === "string" && a.curator
+    ? (netStatus.curators || []).find((c) => c.public_key === a.curator
+                                             && c.trust === "blocked")
+    : null;
+  const cancel = '<button type="button" class="btn-dl" data-net-cancel="'
+    + esc(a.work_id) + '"' + named(d.redeCancelDownload, title) + '>'
+    + esc(d.redeCancelDownload) + "</button>";
+  card.innerHTML =
+    '<div class="card-top"><div class="cover" aria-hidden="true">'
+    + esc(initials(author || title)) + '</div><div class="card-head"><h4 title="'
+    + esc(title) + '">' + esc(title) + "</h4>"
+    + (author ? '<p class="performer" title="' + esc(author) + '">'
+        + esc(author) + "</p>" : "")
+    + "</div></div>"
+    + '<p class="meta" role="status">' + esc(blocked
+        ? d.redeWaitingCuratorBlocked
+        : a.why_hidden === "unknown" ? d.redeWaitingUnknown
+        : d.redeWaitingNotInCatalogs) + "</p>"
+    + (a.name_from === "saved" && a.saved_kind === "catalog"
+        ? '<p class="meta">' + esc(d.redeWaitingSavedName) + "</p>" : "")
+    + (downloading ? '<p class="meta" data-net-progress="'
+        + esc(a.work_id) + '">'
+        + esc(dl.cancelling ? d.redeCancelling
+              : dl.source_waiting ? d.redeSourceWaiting(dl.done, dl.total)
+              : d.redeDownloading(dl.done, dl.total)) + "</p>" : "")
+    + (!blocked && intentStill
+        ? '<p class="meta" role="status">'
+          + esc(intentLineOf(intentStill, null, d)) + "</p>" : "")
+    + '<div class="card-actions">'
+    + (blocked
+        ? cancel
+          + (curator ? '<button type="button" class="btn-dl" data-curator="'
+              + esc(a.curator) + '" data-acao="desbloquear"'
+              + named(d.redeWaitingUnblockCurator,
+                      curatorName(curator.name || a.curator_name)) + '>'
+              + esc(d.redeWaitingUnblockCurator) + "</button>" : "")
+        : downloading && dl.cancelling ? ""
+        : intent
+        ? (intentStill && (intent.state === "paused"
+              || intent.waiting_reason === "no_space"
+              || intent.last_error_code === "invalid"
+              || intent.last_error_code === "blocked")
+            ? '<button type="button" class="btn-dl" data-net-download="'
+              + esc(a.work_id) + '"' + named(d.redeContinueDownload, title)
+              + '>' + esc(d.redeContinueDownload) + "</button>" : "")
+          + (intent.state === "wanted"
+            ? '<button type="button" class="btn-dl" data-net-pause="'
+              + esc(a.work_id) + '"' + named(d.redePauseDownload, title)
+              + '>' + esc(d.redePauseDownload) + "</button>" : "")
+          + (!downloading || canCancel ? cancel : "")
+        /* No sane intent beside the ask: cancelling, the door that
+           forgets it, is the one thing still surely offered. */
+        : cancel)
+    + "</div>"
+    + netCardMsgHtml("obra:" + a.work_id);
+  return card;
 }
 function netWorkCard(w, d) {
   const card = document.createElement("article");
