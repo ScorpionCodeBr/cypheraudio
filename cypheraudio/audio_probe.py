@@ -1944,7 +1944,7 @@ def _split_ogg(read, total, targets):
 
 
 def split_long_plan(read_at, total_size: int, *, min_seconds=1500.0,
-                    min_bytes=16 * 1024 * 1024, part_seconds=600.0,
+                    min_bytes=2 * 1024 * 1024, part_seconds=600.0,
                     part_bytes=12 * 1024 * 1024, tail_seconds=120.0):
     """``(parts, reason)``: how to cut one long file into parts that
     each play on their own, or ``(None, reason)`` to keep it whole.
@@ -1952,8 +1952,10 @@ def split_long_plan(read_at, total_size: int, *, min_seconds=1500.0,
     Reasons are ``"split"``, ``"too_small"``, ``"too_short"``,
     ``"unsupported_format"`` (FLAC/M4A/WebM need a remuxer) and
     ``"unsafe"`` (the stream past the head window did not prove a
-    clean cut).  Only a file both long and heavy splits -- a heavy
-    three-minute WAV is a song, not chapters -- and every part's
+    clean cut).  Duration decides, with only a low byte floor under
+    it -- a heavy three-minute WAV is a song, not chapters, and an
+    hour of speech in Opus is long however light it compressed --
+    and every part's
     seconds come from counted samples, never a bitrate guess.
     ``read_at(offset, count)`` reads the real file by offsets.
     """

@@ -11,6 +11,7 @@ const SITE_URL = "https://scorpioncodebr.github.io/cypheraudio/";
 const STR = {
   pt: {
     skip: "Ir direto à prateleira",
+    heroDownload: "Baixar o VOX · no celular",
     badgeFree: "Domínio público e CC0", badgeNoAccount: "Sem conta",
     badgeHere: "Toca nesta página", badgeOffline: "Baixe e ouça sem internet",
     searchLabel: "Buscar na prateleira",
@@ -161,7 +162,7 @@ const STR = {
     redeAddDoneTranscriptSrt: "Áudio colocado na sua prateleira, com o .srt convertido para WebVTT na criação — é a transcrição convertida que o hash prova. Ao ouvir, você pode abrir a transcrição, buscar uma palavra e pular para a fala.",
     redeAddTranscriptInvalid: "Esse arquivo não é uma transcrição válida: aceito WebVTT (.vtt começando com WEBVTT) ou SRT (.srt), em UTF-8 ou Windows-1252, com os tempos e o texto de cada fala e o fim nunca antes do começo. Um texto comum, sem tempos, não serve aqui. Nada foi enviado: corrija, escolha outra transcrição ou retire-a — o áudio escolhido continua aqui.",
     redeAddTranscriptLarge: "A transcrição é grande demais para um capítulo (o limite é de 4 MB de texto, dias de fala). Nada foi enviado: escolha uma transcrição menor ou retire a transcrição — o áudio escolhido continua aqui.",
-    redeAddSplit: "Dividir em partes para começar a ouvir antes de baixar tudo (recomendado). A obra guarda as partes, não o arquivo único original; desmarque para guardar o arquivo inteiro, byte a byte.",
+    redeAddSplit: "Dividir em partes (áudios com mais de 25 minutos) para começar a ouvir antes de baixar tudo (recomendado). A obra guarda as partes, não o arquivo único original; desmarque para guardar o arquivo inteiro, byte a byte.",
     redeAddSplitTranscript: "Não deu para dividir esta transcrição com segurança; a obra entrou inteira.",
     redeAddSplitTranscriptNote: "A transcrição é cortada junto, cada parte com as palavras dela no relógio da parte; palavras, quem fala e tempos sobrevivem, comentários e formatação não. Desmarque para guardar áudio e transcrição inteiros, byte a byte.",
     redeSplitTranscriptDone: (n) => n === 1 ? "A transcrição foi cortada junto e ficou em 1 parte." : "A transcrição foi cortada junto, em " + n + " partes.",
@@ -251,6 +252,7 @@ const STR = {
   },
   en: {
     skip: "Skip to the shelf",
+    heroDownload: "Download VOX · on your phone",
     badgeFree: "Public domain and CC0", badgeNoAccount: "No account",
     badgeHere: "Plays on this page", badgeOffline: "Download and listen offline",
     searchLabel: "Search the shelf",
@@ -401,7 +403,7 @@ const STR = {
     redeAddDoneTranscriptSrt: "Audio added to your shelf, with the .srt converted to WebVTT at creation — the converted transcript is what the hash proves. While listening, you can open the transcript, search a word and jump to the passage.",
     redeAddTranscriptInvalid: "That file is not a valid transcript: WebVTT (.vtt starting with WEBVTT) or SRT (.srt) will do, in UTF-8 or Windows-1252, with each line's times and words and no end before its start. Plain text, with no times, will not. Nothing was sent: fix it, choose another transcript, or remove it — the audio you chose is still here.",
     redeAddTranscriptLarge: "The transcript is too large for one chapter (the limit is 4 MB of text, days of speech). Nothing was sent: choose a smaller transcript or remove the transcript — the audio you chose is still here.",
-    redeAddSplit: "Split it into parts so listening can start before the whole download lands (recommended). The work keeps the parts, not the single original file; untick to keep the whole file, byte for byte.",
+    redeAddSplit: "Split it into parts (audio over 25 minutes) so listening can start before the whole download lands (recommended). The work keeps the parts, not the single original file; untick to keep the whole file, byte for byte.",
     redeAddSplitTranscript: "This transcript could not be split safely; the work went in whole.",
     redeAddSplitTranscriptNote: "The transcript is cut along, each part with its own words on that part's clock; words, speaker and times survive, comments and formatting do not. Untick to keep audio and transcript whole, byte for byte.",
     redeSplitTranscriptDone: (n) => n === 1 ? "The transcript was cut along and landed in 1 part." : "The transcript was cut along, into " + n + " parts.",
@@ -3825,21 +3827,57 @@ function focusFirstMissingAddField(file, title, author) {
   }
   return id;
 }
-/* A long heavy single file is one chapter, and a chapter only
-   plays whole -- so above the backend's own weight line (16 MiB)
-   the form offers, ticked, to be born in parts that each play
-   alone, price in the same sentence: the work keeps the parts,
-   not the single original. A chosen transcript is cut along, and
-   the note under the box says what survives the cut. Length is
-   the backend's to measure; if splitting turns out not to be
-   worth it or not safe, its reason is said after the add. */
-const SPLIT_MIN_BYTES = 16 * 1024 * 1024;
+/* A long single file is one chapter, and a chapter only plays
+   whole -- so the form offers, ticked, to be born in parts that
+   each play alone, price in the same sentence: the work keeps the
+   parts, not the single original. Duration decides, as in the
+   backend: the old 16 MiB weight line hid the box from exactly an
+   hour of speech in Opus (some 10 MiB), so now bytes are only the
+   backend's low floor and the browser reads the chosen file's own
+   clock to show the box for what is truly long -- a three-minute
+   song never sees it. A clock the browser cannot read (or has not
+   read yet, if the person is faster than the metadata) falls back
+   to asking the backend, which counts samples and says truly what
+   it did. A chosen transcript is cut along, and the note under the
+   box says what survives the cut. */
+const SPLIT_MIN_BYTES = 2 * 1024 * 1024;
+const SPLIT_MIN_SECONDS = 1500;
 function renderAddSplit() {
   const row = $("redeAddSplitRow");
   if (!row) return;
   const file = $("redeAddFile").files[0];
   const transcript = $("redeAddTranscriptFile").files[0];
-  row.hidden = !(file && file.size > SPLIT_MIN_BYTES);
+  if (file && file.size > SPLIT_MIN_BYTES
+      && renderAddSplit._file !== file) {
+    renderAddSplit._file = file;
+    renderAddSplit._seconds = null;   /* null: not known (yet) */
+    renderAddSplit._pending = false;
+    if (typeof document !== "undefined" && document.createElement
+        && typeof URL !== "undefined" && URL.createObjectURL) {
+      renderAddSplit._pending = true;
+      const probe = document.createElement("audio");
+      const url = URL.createObjectURL(file);
+      const done = (seconds) => {
+        URL.revokeObjectURL(url);
+        if (renderAddSplit._file !== file) return;  /* file changed */
+        renderAddSplit._pending = false;
+        renderAddSplit._seconds = seconds;
+        renderAddSplit();
+      };
+      probe.addEventListener("loadedmetadata", () => done(
+        Number.isFinite(probe.duration) && probe.duration > 0
+          ? probe.duration : null));
+      probe.addEventListener("error", () => done(null));
+      probe.preload = "metadata";
+      probe.src = url;
+    }
+  }
+  const known = file && renderAddSplit._file === file
+    ? renderAddSplit._seconds : null;
+  row.hidden = !(file && file.size > SPLIT_MIN_BYTES
+    && !(file && renderAddSplit._file === file
+         && renderAddSplit._pending)
+    && (known === null || known > SPLIT_MIN_SECONDS));
   $("redeAddSplitLabel").hidden = false;
   $("redeAddSplitNote").hidden = !transcript;
   $("redeAddSplit").disabled = false;
@@ -3847,8 +3885,13 @@ function renderAddSplit() {
 function addSplitWanted(file, transcriptFile) {
   const box = $("redeAddSplit");
   /* A transcript no longer vetoes the split: it is cut with the
-     parts, so transcriptFile changes nothing here. */
+     parts, so transcriptFile changes nothing here. A clock already
+     read as short asks nothing; unknown or still reading asks, and
+     the backend's counted samples have the last word. */
+  const known = file && renderAddSplit._file === file
+    ? renderAddSplit._seconds : null;
   return !!(file && file.size > SPLIT_MIN_BYTES
+            && (known === null || known > SPLIT_MIN_SECONDS)
             && box && box.checked && !box.disabled);
 }
 function initNetwork() {

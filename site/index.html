@@ -27,7 +27,14 @@
     <h1 data-i18n="slogan">conhecimento que ninguém pode calar</h1>
     <p class="lede" data-i18n="lede">Escolha um autor, aperte o play e ouça aqui mesmo, nesta página — sem baixar arquivo, sem abrir outro aplicativo, sem conta.</p>
     <p class="hero-note" data-i18n="heroNote">Cada gravação desta prateleira é domínio público pleno ou CC0 — sem direito de intérprete nem de orquestra —, com fonte e licença mostradas na própria faixa.</p>
-    <p class="hero-actions"><button id="playShelfBtn" type="button" class="btn-play" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><span data-i18n="playShelf">Tocar a prateleira</span></button></p>
+    <p class="hero-actions"><button id="playShelfBtn" type="button" class="btn-play" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><span data-i18n="playShelf">Tocar a prateleira</span></button><a id="heroDownload" class="btn-dl hero-download" href="#baixar" data-i18n="heroDownload">Baixar o VOX · no celular</a></p>
+    <!-- The download and phone cards sit some nine phone screens
+         down, past the whole shelf; this is the one visible way to
+         them from the first screen. Public page only, by
+         construction: the payload builder strips this link with the
+         download section it swaps (the installed app has no phone
+         card to promise), and a raw local copy hides it with the
+         rest of the pitch. -->
     <ul class="hero-badges">
       <li data-i18n="badgeFree">Domínio público e CC0</li>
       <li data-i18n="badgeNoAccount">Sem conta</li>
@@ -120,7 +127,7 @@
         <p class="notes" data-i18n="redeAddTranscriptNote">A transcrição só entra junto, na criação: uma obra que já está na prateleira não muda — para dar transcrição a ela, coloque o áudio de novo com a transcrição, e nasce uma obra nova. De um .vtt o VOX guarda os bytes exatos; um .srt ele converte para WebVTT ao criar a obra, e o hash prova a transcrição convertida guardada, verificável por quem baixar — nunca que o texto combina com o áudio. Só você sabe se o texto combina com o áudio.</p>
         <div id="redeAddSplitRow" hidden>
           <label id="redeAddSplitLabel" class="split-check"><input type="checkbox" id="redeAddSplit" checked>
-            <span data-i18n="redeAddSplit">Dividir em partes para começar a ouvir antes de baixar tudo (recomendado). A obra guarda as partes, não o arquivo único original; desmarque para guardar o arquivo inteiro, byte a byte.</span></label>
+            <span data-i18n="redeAddSplit">Dividir em partes (áudios com mais de 25 minutos) para começar a ouvir antes de baixar tudo (recomendado). A obra guarda as partes, não o arquivo único original; desmarque para guardar o arquivo inteiro, byte a byte.</span></label>
           <p id="redeAddSplitNote" class="notes" data-i18n="redeAddSplitTranscriptNote" hidden>A transcrição é cortada junto, cada parte com as palavras dela no relógio da parte; palavras, quem fala e tempos sobrevivem, comentários e formatação não. Desmarque para guardar áudio e transcrição inteiros, byte a byte.</p>
         </div>
         <p><button type="button" id="redeAddBtn" class="btn-play" data-i18n="redeAddBtn">Colocar na minha prateleira</button></p>

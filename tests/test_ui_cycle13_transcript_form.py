@@ -187,7 +187,7 @@ must($("transcriptError").textContent === "alem 2:05:30 de 30:00",
 class AddFormBetweenWorks(unittest.TestCase):
     def test_suggestion_typed_words_and_clear(self):
         code = STUBS + 'let addTitleSuggested = "";\n'
-        code += "const SPLIT_MIN_BYTES = 16 * 1024 * 1024;\n" + "\n".join(
+        code += re.search(r"const SPLIT_MIN_BYTES.*?const SPLIT_MIN_SECONDS = \d+;", APP, re.S).group(0) + "\n" + "\n".join(
             fn(APP, n) for n in ("titleFromFileName", "suggestAddTitle",
                                  "renderAddSplit", "clearAddForm"))
         run_node(code + """

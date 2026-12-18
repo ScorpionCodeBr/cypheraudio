@@ -491,9 +491,12 @@ Se o erro menciona direitos ou proveniência, é um lembrete para
 compartilhar só o que você tem o direito de compartilhar (passo 4).
 
 **Meu áudio longo entrou inteiro, não em partes** — A divisão é
-oferecida, já marcada, só para um arquivo que você mesmo coloca com
-mais de 16 MiB, e só acontece quando o arquivo também tem mais de
-25 minutos e é MP3, AAC-ADTS, WAV ou Ogg Vorbis/Opus, cortado sem
+oferecida, já marcada, para um arquivo que você mesmo coloca com
+mais de 25 minutos — quem decide é a duração, então uma hora de
+fala bem comprimida conta por mais leve que seja, até um piso de
+2 MiB abaixo do qual o arquivo inteiro chega quase tão rápido
+quanto uma primeira parte — e é MP3, AAC-ADTS, WAV ou Ogg
+Vorbis/Opus, cortado sem
 recodificar em partes de uns 10 minutos, cada uma tocável sozinha.
 FLAC (inclusive dentro de Ogg), M4A e WebM ainda não dá para
 dividir aqui; arquivo curto ou leve demais, ou que não dá para

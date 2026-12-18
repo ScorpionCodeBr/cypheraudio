@@ -285,6 +285,12 @@ def read_version(source: Path) -> str:
 _OFFICIAL_SITE = "https://scorpioncodebr.github.io/cypheraudio/"
 _DOWNLOAD_SECTION = re.compile(
     r'<section class="how" id="baixar".*?</section>', re.DOTALL)
+# The hero's one link down to that section ("Baixar o VOX · no
+# celular"): inside the app the section it promises -- installer,
+# phone card -- does not exist, so the link leaves with it, exactly
+# once or the build refuses.
+_HERO_DOWNLOAD_LINK = re.compile(
+    r'<a id="heroDownload"[^>]*>.*?</a>', re.DOTALL)
 
 
 def installed_index(html: str, version: str) -> str:
@@ -314,6 +320,12 @@ def installed_index(html: str, version: str) -> str:
         raise WindowsPackageError(
             f"site download section found {count} times; refusing "
             "to ship an installer page with stale pins")
+    out, count = _HERO_DOWNLOAD_LINK.subn("", out)
+    if count != 1:
+        raise WindowsPackageError(
+            f"hero download link found {count} times; refusing to "
+            "ship an installer page promising a download section "
+            "it does not carry")
     return out
 
 
