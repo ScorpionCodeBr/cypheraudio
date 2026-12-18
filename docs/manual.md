@@ -224,7 +224,9 @@ subtitle tools on Windows often save; it is normalized to UTF-8
 before the hash, so the same words are the same work either way),
 each spoken line timed with
 its end never before its start, at most 4 MB of text for the chapter.
-A UTF-8 .vtt is kept byte for byte. An .srt, the file a person usually
+A UTF-8 .vtt is kept byte for byte, unless a long file splits
+into parts, when its words are cut with them (see below). An .srt,
+the file a person usually
 actually has, is converted to WebVTT as the work is created: wrong or
 missing indexes, formatting tags and positioning are dropped, timings
 are never guessed, and a backwards or malformed timing, plain text, or
@@ -473,9 +475,15 @@ offered, ticked, only for a file you add yourself that is over
 16 MiB, and it happens only when the file is also over 25 minutes
 and is MP3, AAC-ADTS or WAV, cut without re-encoding into parts of
 about 10 minutes that each play alone. Ogg, FLAC, M4A and WebM
-cannot be split here yet; a file with a transcript, one too short
-or light, or one that cannot be cut safely also goes in whole, and
-the form says which. Unticking keeps the single original file,
+cannot be split here yet; one too short or light, or one that
+cannot be cut safely, also goes in whole, and the form says which.
+A transcript added with the file is cut with the parts and rebased
+to each part's real clock: a line crossing a cut is in both parts,
+clipped there, a part with no words declares no transcript, and
+words past the audio's end stay in the last part. Words, speaker
+and times survive the cut; comments, cue settings and formatting
+do not -- untick the split to keep a chosen .vtt byte for byte.
+Unticking keeps the single original file,
 byte for byte; split, the work keeps the parts instead, and an MP3
 seam is not gapless -- a fraction of a second can blur where a part
 begins. Nothing here needs a server, and there is still no live

@@ -119,9 +119,14 @@ designed for that reality first:
   rest travels. The price is in the same sentence: the work keeps
   the parts, not the single original file -- untick to keep the
   whole file, byte for byte. Ogg, FLAC, M4A and WebM cannot be
-  split here yet and go in whole, said plainly; so does a file with
-  a transcript, one too short or light to be worth it, or one that
-  cannot be cut safely. An MP3 seam is not gapless (a fraction of a
+  split here yet and go in whole, said plainly; so does one too
+  short or light to be worth it, or one that cannot be cut safely.
+  A transcript added with the file is cut with the parts and
+  rebased to each part's real clock -- a line crossing a cut is in
+  both parts, clipped there, so no part opens mid-sentence with the
+  words missing; words, speaker and times survive, comments and
+  formatting do not, and unticking keeps the chosen .vtt byte for
+  byte. An MP3 seam is not gapless (a fraction of a
   second can blur where a part begins), and cards say "parts",
   never invented chapters. There is still no live volunteer
   network, and NAT limits stand as declared below.
@@ -204,7 +209,9 @@ designed for that reality first:
   search, tap a passage to hear it. Since 1.6.7 your own audio can be born with
   one too: the add-audio form (and `ingest --transcript`) takes an
   optional WebVTT (.vtt) or, since 1.6.8, SRT (.srt) file, checked before anything
-  is stored. A UTF-8 .vtt is kept byte for byte; an .srt — the file a person
+  is stored. A UTF-8 .vtt is kept byte for byte (unless the work splits
+  into parts, when its words are cut with them, above); an .srt —
+  the file a person
   usually actually has — is converted to WebVTT as the work is created
   (indexes, formatting tags and positioning dropped, timings never
   guessed), and the hash in the manifest proves the converted

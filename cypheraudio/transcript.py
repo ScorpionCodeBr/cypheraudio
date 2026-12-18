@@ -41,6 +41,7 @@ __all__ = [
     "decode_transcript",
     "checked_transcript",
     "srt_to_webvtt",
+    "split_transcript",
     "parse_vtt",
     "parse_srt",
     "search",
@@ -501,8 +502,14 @@ def srt_to_webvtt(text: str) -> str:
     exactly as :func:`parse_srt` does, and whether the words match
     any audio is something no converter can know.
     """
+    return _webvtt_text(parse_srt(text))
+
+
+def _webvtt_text(cues: Iterable[Cue]) -> str:
+    """Cues as deterministic WebVTT: full clocks, a named voice
+    kept, wordless cues dropped, spoken markup escaped."""
     blocks = ["WEBVTT"]
-    for cue in parse_srt(text):
+    for cue in cues:
         if not cue.text:
             continue
         words = _vtt_words(cue.text)
@@ -511,6 +518,85 @@ def srt_to_webvtt(text: str) -> str:
         blocks.append(
             f"{_vtt_clock(cue.start)} --> {_vtt_clock(cue.end)}\n{words}")
     return "\n\n".join(blocks) + "\n"
+
+
+def split_transcript(data: bytes,
+                     part_seconds: Iterable[float]
+                     ) -> list[bytes | None] | None:
+    """One checked transcript cut with a split file's parts.
+
+    ``part_seconds`` are the parts' real durations in order (the
+    counted samples of the audio cut, not the round target it aimed
+    at), accumulated exactly as the manifest accumulates its starts,
+    so a cue rebases to the clock the part really plays on. The
+    answer is one WebVTT per part, ``None`` where a part holds no
+    words -- or ``None`` whole when the words cannot be cut safely
+    (a rendered part past the one-chunk ceiling, or more cue copies
+    than the parser cap, which is crafted input, not speech), so the
+    caller keeps the file whole instead of storing a promise a chunk
+    cannot carry.
+
+    A cue crossing a cut belongs to every part it is spoken in,
+    clipped to that part: no part opens mid-sentence with the words
+    missing, and none names a second it does not hold. Ending exactly
+    at a cut stays before it, starting exactly there goes after it, a
+    zero-length cue goes to the part its instant opens, and words
+    past the audio's end stay in the last part, rebased -- the whole
+    file kept them too, and whether the text matches the audio is
+    the adder's word, never silently trimmed. Parts are rendered
+    from the cues, as an SRT conversion already is: words, speaker
+    and times to the millisecond survive; comments, cue settings,
+    formatting and wordless cues do not. Keeping the file whole is
+    what preserves a chosen .vtt byte for byte.
+    """
+    durations = []
+    for value in part_seconds:
+        seconds = _finite_seconds(value, "part duration")
+        if seconds <= 0:
+            raise ValueError("part durations must be positive")
+        durations.append(seconds)
+    if not durations:
+        raise ValueError("at least one part duration is required")
+    cues = [cue for cue in validated_webvtt_cues(data) if cue.text]
+    starts, at = [], 0.0
+    for seconds in durations:
+        starts.append(at)
+        at += seconds
+    carried: list[list[Cue]] = [[] for _ in durations]
+    copies = 0
+    for cue in cues:
+        first = min(bisect.bisect_right(starts, cue.start) - 1,
+                    len(durations) - 1)
+        for index in range(first, len(durations)):
+            lo = starts[index]
+            if cue.end == cue.start:
+                # One instant, one part: the one it opens (the last,
+                # past the end).
+                begin, finish = cue.start, cue.end
+            else:
+                begin = max(cue.start, lo)
+                finish = cue.end if index == len(durations) - 1 \
+                    else min(cue.end, starts[index + 1])
+                if finish <= begin:
+                    break
+            carried[index].append(Cue(
+                start=begin - lo, end=finish - lo,
+                text=cue.text, speaker=cue.speaker))
+            copies += 1
+            if copies > MAX_CUES:
+                return None
+            if cue.end == cue.start:
+                break
+    parts: list[bytes | None] = []
+    for here in carried:
+        if not here:
+            parts.append(None)
+            continue
+        stored = _webvtt_text(here).encode("utf-8")
+        if len(stored) > MAX_TRANSCRIPT_BYTES:
+            return None
+        parts.append(stored)
+    return parts
 
 
 _HIGH_BYTES_RE = re.compile(rb"[\x80-\xff]+")
