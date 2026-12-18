@@ -479,7 +479,8 @@ def probe_identity(url: str, timeout: float = 1.5) -> str | None:
             if resp.status != 200:
                 return None
             payload = json.loads(resp.read(65536).decode("utf-8"))
-    except (urllib.error.URLError, OSError, ValueError):
+    except (urllib.error.URLError, OSError, ValueError,
+            RecursionError):  # a foreign server nesting forever
         return None
     if not isinstance(payload, dict) \
             or payload.get("app") != _PLAYER_MARKER:
@@ -542,7 +543,7 @@ def find_running_player(data: Path, probe=probe_player,
         if url.startswith("http://127.0.0.1:"):
             state_url = url
             candidates.append(url)
-    except (OSError, ValueError, AttributeError):
+    except (OSError, ValueError, AttributeError, RecursionError):
         pass
     seen_ports: set[str] = set()
     for url in candidates:

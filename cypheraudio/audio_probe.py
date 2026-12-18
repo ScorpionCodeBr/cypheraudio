@@ -181,9 +181,23 @@ def probe_bytes(data: bytes, filename: str = "", *,
         return _unknown(total_size)
 
 
+# The one-chapter cap the CLI already refuses past: a whole-file
+# probe holds the file in memory, so past this it refuses by name
+# instead of freezing a cheap machine. Larger works are probed by
+# window (``probe_bytes`` with ``total_size``), as the app does.
+MAX_PROBE_FILE_BYTES = 512_000_000
+
+
 def probe_file(path: str | Path) -> AudioInfo:
-    """Probe an audio file on disk. Raises ``OSError`` if unreadable."""
-    data = Path(path).read_bytes()
+    """Probe an audio file on disk, whole. Raises ``OSError`` if
+    unreadable, ``ValueError`` past ``MAX_PROBE_FILE_BYTES``."""
+    with Path(path).open("rb") as handle:
+        data = handle.read(MAX_PROBE_FILE_BYTES + 1)
+    if len(data) > MAX_PROBE_FILE_BYTES:
+        raise ValueError(
+            "audio file too large to probe whole (over "
+            f"{MAX_PROBE_FILE_BYTES // 1_000_000} MB); probe a window "
+            "with probe_bytes(total_size=...) or split it into chapters")
     return probe_bytes(data, filename=str(path))
 
 
@@ -218,7 +232,11 @@ def _probe_wav(data: bytes, total_size: int) -> AudioInfo | None:
     data_bytes: int | None = None
 
     offset = 12  # Past "RIFF", the RIFF size (often wrong; ignored), "WAVE".
-    while offset + 8 <= size:
+    # Real files carry a handful of top-level chunks; half a million
+    # empty ones measured 320 ms in 4 MB and scale with the file.
+    for _ in range(4096):
+        if offset + 8 > size:
+            break
         chunk_id = data[offset : offset + 4]
         chunk_size = struct.unpack_from("<I", data, offset + 4)[0]
         body_start = offset + 8
@@ -249,6 +267,9 @@ def _probe_wav(data: bytes, total_size: int) -> AudioInfo | None:
         # Chunks are word-aligned: an odd-sized chunk is followed by one
         # padding byte that is not part of its declared size.
         offset = body_start + chunk_size + (chunk_size & 1)
+    else:
+        if offset + 8 <= size:
+            return None  # Past the chunk cap: unseen is not trusted.
 
     if fmt is None or data_bytes is None:
         return None

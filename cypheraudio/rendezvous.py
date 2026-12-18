@@ -346,7 +346,7 @@ def make_rendezvous_server(host: str = "127.0.0.1", port: int = 8772,
                 return None
             try:
                 return json.loads(self.rfile.read(length).decode())
-            except (ValueError, UnicodeDecodeError):
+            except (ValueError, UnicodeDecodeError, RecursionError):
                 return None
 
         def do_GET(self):

@@ -551,7 +551,8 @@ class ResumableDownloader:
                 object_pairs_hook=_object_without_duplicates,
                 parse_constant=_reject_json_constant,
             )
-        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        except (UnicodeDecodeError, json.JSONDecodeError,
+                    RecursionError) as exc:
             raise ValueError(
                 f"download state at {self._state_path} is unreadable; "
                 "refusing to discard it silently"
