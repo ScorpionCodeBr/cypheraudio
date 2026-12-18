@@ -232,13 +232,89 @@ def _parse_timing_line(line: str, pattern: re.Pattern) -> tuple[float, float]:
 # ---------------------------------------------------------------------------
 
 # <v Speaker>, <v.loud Speaker>, <v> -- classes hang off the tag name,
-# the speaker name follows after whitespace.
-_VOICE_TAG_RE = re.compile(r"<v(?:\.[^\s>]+)?(?:\s+([^>]+))?>")
+# the speaker name follows after whitespace. The voice tag is scanned
+# by hand, not with the regex it spells
+# (``<v(?:\.[^\s>]+)?(?:\s+([^>]+))?>``): a cue inside every size cap
+# can repeat ``<v.a`` tens of thousands of times with no closing
+# ``>`` (or one stranded after a lone space), and the regex then
+# rescans the whole cue from every repetition -- quadratic, measured
+# past 8 s at 20,002 bytes and far worse at the 4 MiB transcript cap.
 _ANY_TAG_RE = re.compile(r"<[^>]+>")
 _BREAK_TAG_RE = re.compile(r"<br\s*/?>", re.IGNORECASE)
 # SRT positioning/override blocks such as {\an8}.
 _OVERRIDE_RE = re.compile(r"\{\\[^}]*\}")
 _WHITESPACE_RE = re.compile(r"\s+")
+_ONE_SPACE_RE = re.compile(r"\s")
+
+
+def _sub_to_last(pattern: re.Pattern, repl: str, text: str,
+                 closer: str) -> str:
+    """``pattern.sub(repl, text)`` for a pattern whose every match ends
+    at ``closer`` and crosses none, in linear time.
+
+    No match can start after the last ``closer``, so the tail past it
+    is kept untouched -- exactly what the regex would leave, without
+    paying for it: ``<[^>]+>`` over a cue of 80,000 ``<`` and no ``>``
+    rescans the cue from every ``<`` (measured past 10 s; a 4 MiB cue
+    would take hours), and ``{\\\\[^}]* }`` does the same without a
+    ``}``. Inside the kept prefix the first opener always consumes
+    through the next closer, so the regex itself stays linear.
+    """
+    cut = text.rfind(closer) + 1
+    if not cut:
+        return text
+    return pattern.sub(repl, text[:cut]) + text[cut:]
+
+
+def _voice_speaker(raw: str) -> str:
+    """The first named voice in ``raw``, exactly as the regex above
+    would find it, in linear time.
+
+    A voice match crosses no ``>`` and ends at one, so each
+    ``>``-separated segment holds at most one match, consuming the
+    segment's end. Within a segment a ``<v`` matches when what
+    follows is nothing, a ``.class`` run of non-whitespace (then
+    either the end, or whitespace plus at least one more character),
+    or whitespace plus at least one more character; the speaker is
+    what the greedy whitespace run leaves, or its last character when
+    it leaves nothing. Whitespace positions are listed once per
+    segment, so a segment full of failing ``<v`` repetitions is
+    judged by bisection, never rescanned from each one.
+    """
+    segments = raw.split(">")
+    for segment in segments[:-1]:  # the last has no closing > at all
+        if "<v" not in segment:
+            continue
+        size = len(segment)
+        spaces = [m.start() for m in _ONE_SPACE_RE.finditer(segment)]
+        at = segment.find("<v")
+        while at >= 0:
+            start = at + 2
+            rest = None  # where the \s+ before the speaker begins
+            matched = False
+            if start == size:
+                matched = True
+            elif segment[start] == ".":
+                index = bisect.bisect_left(spaces, start + 1)
+                first = spaces[index] if index < len(spaces) else None
+                if start + 1 < size and first != start + 1:
+                    if first is None:
+                        matched = True
+                    elif size - first >= 2:
+                        matched, rest = True, first
+            elif _ONE_SPACE_RE.match(segment, start):
+                if size - start >= 2:
+                    matched, rest = True, start
+            if matched:
+                if rest is None:
+                    break  # an unnamed voice; the segment is spent
+                end = _WHITESPACE_RE.match(segment, rest).end()
+                name = segment[end:] if end < size else segment[-1:]
+                if name.strip():
+                    return name.strip()
+                break
+            at = segment.find("<v", at + 1)
+    return ""
 
 
 def _clean_text(lines: list[str]) -> tuple[str, str]:
@@ -251,13 +327,10 @@ def _clean_text(lines: list[str]) -> tuple[str, str]:
     whitespace is collapsed to single spaces.
     """
     raw = " ".join(line.strip() for line in lines)
-    speaker = ""
-    for match in _VOICE_TAG_RE.finditer(raw):
-        if match.group(1) and match.group(1).strip():
-            speaker = match.group(1).strip()
-            break
-    text = _BREAK_TAG_RE.sub(" ", _OVERRIDE_RE.sub("", raw))
-    text = _ANY_TAG_RE.sub("", text)
+    speaker = _voice_speaker(raw)
+    text = _sub_to_last(_BREAK_TAG_RE, " ",
+                        _sub_to_last(_OVERRIDE_RE, "", raw, "}"), ">")
+    text = _sub_to_last(_ANY_TAG_RE, "", text, ">")
     text = html.unescape(text)
     text = _WHITESPACE_RE.sub(" ", text).strip()
     return text, speaker

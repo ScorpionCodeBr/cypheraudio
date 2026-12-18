@@ -94,12 +94,35 @@ _FORBIDDEN_TEXT = re.compile(
 # A verification step that negates the verification itself. The shipped
 # steps say "never infer it from the text license", which is the
 # opposite instruction, so negation must be tied to a verify verb.
-_NEGATED_VERIFICATION = re.compile(
-    r"\b(?:do not|don'?t|never|not|no need to|skip|without|ignore)"
-    r"\b[^.;]*\b(?:verify|verifying|check|checking|confirm|confirming)\b",
+# Judged per sentence in linear time, not with the one regex it spells
+# (negation, ``[^.;]*``, verb): over a step repeating "not" with no
+# verb and no full stop that regex rescans the step from every
+# repetition -- quadratic, measured past 10 s at 20,000 characters,
+# and the length cap is only a reported problem, so an over-long step
+# still reached it. A sentence matches exactly when some negation
+# ends at or before some verb starts.
+_NEGATION = re.compile(
+    r"(?=(\b(?:do not|don'?t|never|not|no need to|skip|without|"
+    r"ignore)\b))",
+    re.IGNORECASE,
+)
+_VERIFYING_VERB = re.compile(
+    r"\b(?:verify|verifying|check|checking|confirm|confirming)\b",
     re.IGNORECASE,
 )
 _VERIFY_VERB = re.compile(r"\b(?:verify|confirm|check)\b", re.IGNORECASE)
+_SENTENCE_END = re.compile(r"[.;]")
+
+
+def _negated_verification(text: str) -> bool:
+    for sentence in _SENTENCE_END.split(text):
+        verbs = [m.start() for m in _VERIFYING_VERB.finditer(sentence)]
+        if not verbs:
+            continue
+        ends = [m.end(1) for m in _NEGATION.finditer(sentence)]
+        if ends and min(ends) <= max(verbs):
+            return True
+    return False
 
 # Provenance must state its basis, not just its conclusion: where the
 # text comes from (publication, edition, source, translation, ancient
@@ -110,11 +133,29 @@ _PROVENANCE_BASIS = re.compile(
     r"attributed|ancient|released|recorded by|narrated by)\b",
     re.IGNORECASE,
 )
-_PROVENANCE_RECORDING = re.compile(
-    r"recording[^.]*\b(?:not bundled|verified per recording|"
-    r"does not make|license)\b|\bnot bundled\b",
+# The recording-rights half, likewise per sentence: the one regex it
+# spells (``recording[^.]*`` plus a rights phrase) rescans a note
+# repeating "recording" with no rights phrase from every repetition
+# -- quadratic inside the 4,000-character cap already (measured
+# ~0.2 s for one note, past 10 s over-long), and a starter file may
+# carry a thousand notes. The first "recording" of a sentence gives
+# the widest window, so it alone decides that sentence.
+_RECORDING_RIGHTS = re.compile(
+    r"\b(?:not bundled|verified per recording|does not make|license)\b",
     re.IGNORECASE,
 )
+_NOT_BUNDLED = re.compile(r"\bnot bundled\b", re.IGNORECASE)
+_RECORDING = re.compile(r"recording", re.IGNORECASE)
+
+
+def _provenance_recording(text: str) -> bool:
+    if _NOT_BUNDLED.search(text):
+        return True
+    for sentence in text.split("."):
+        found = _RECORDING.search(sentence)
+        if found and _RECORDING_RIGHTS.search(sentence, found.end()):
+            return True
+    return False
 
 # A public-domain claim for an author who died after this year is almost
 # certainly wrong in life-plus-70 jurisdictions (the common rule, and the
@@ -208,7 +249,7 @@ def validate_starter_entry(entry) -> list[str]:
                 "provenance_note must state its basis (publication, "
                 "edition, source, or translation), not only its conclusion"
             )
-        if not _PROVENANCE_RECORDING.search(provenance):
+        if not _provenance_recording(provenance):
             problems.append(
                 "provenance_note must state the recording-rights status: "
                 "no recording is bundled until its own license is "
@@ -290,7 +331,7 @@ def validate_starter_entry(entry) -> list[str]:
                     "verification steps must not contain control or "
                     "bidi-override characters"
                 )
-            if _NEGATED_VERIFICATION.search(step):
+            if _negated_verification(step):
                 problems.append(
                     "a verification step negates the verification; "
                     "steps must require checking, never skipping it"
@@ -300,7 +341,7 @@ def validate_starter_entry(entry) -> list[str]:
                 "recording" in lowered
                 and "license" in lowered
                 and _VERIFY_VERB.search(step)
-                and not _NEGATED_VERIFICATION.search(step)
+                and not _negated_verification(step)
             ):
                 affirmative = True
         if not affirmative:
