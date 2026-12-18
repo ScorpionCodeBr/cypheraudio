@@ -474,7 +474,11 @@ M4A e WebM (Opus ou Vorbis, incluindo o arquivo de um gravador de
 navegador, sem duração declarada), julgado pelo conteúdo, nunca pelo
 nome. Um WebM só com vídeo, e Matroska (`.mka`/`.mkv`, que nenhum
 tocador de navegador promete abrir), são recusados em vez de
-guardados como obras que talvez nunca toquem. Se a sua gravação está
+guardados como obras que talvez nunca toquem. Um WebM com áudio
+de verdade junto do vídeo — uma palestra gravada, por exemplo —
+é aceito, como no M4A, e toca; saiba que o arquivo inteiro,
+com o vídeo dentro, é o que ocupa o seu disco e o teto da
+prateleira, então só o áudio viaja mais longe. Se a sua gravação está
 em outro formato, converta para um desses antes.
 Se o erro menciona direitos ou proveniência, é um lembrete para
 compartilhar só o que você tem o direito de compartilhar (passo 4).

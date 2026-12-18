@@ -103,10 +103,12 @@ class AacIsPickable(unittest.TestCase):
             t = (ROOT / f).read_text(encoding="utf-8")
             accepts = re.findall(r'accept="([^"]*audio[^"]*)"', t)
             self.assertTrue(accepts, f)
-            for a in accepts: self.assertIn(".aac", a, f + " " + a)
+            for a in accepts:
+                self.assertIn(".aac", a, f + " " + a)
+                self.assertIn(".webm", a, f + " " + a)
         web = (ROOT / "web/app.js").read_text(encoding="utf-8")
-        self.assertIn("M4A ou AAC", web); self.assertIn("M4A, or AAC", web)
-        self.assertIn("cypheraudio-vox-v7", (ROOT / "web/sw.js").read_text())
+        self.assertIn("M4A, AAC ou WebM", web); self.assertIn("M4A, AAC, or WebM", web)
+        self.assertIn("cypheraudio-vox-v8", (ROOT / "web/sw.js").read_text())
 
 if __name__ == "__main__":
     unittest.main()

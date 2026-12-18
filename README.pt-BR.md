@@ -130,7 +130,12 @@ desenhado para essa realidade primeiro:
   o áudio já aqui, a duração é medida do próprio arquivo — exata
   para WAV, FLAC, Ogg, M4A e um WebM que declara o relógio dele,
   marcada como estimativa onde só dá para medir o bitrate ou o
-  último bloco de um gravador, nunca a palavra do manifesto. Quando um áudio não toca, o conselho segue a
+  último bloco de um gravador, nunca a palavra do manifesto.
+  Áudio WebM (Opus ou Vorbis) é julgado por uma caminhada EBML
+  até blocos de áudio de verdade: arquivo só com vídeo ou mudo
+  é recusado, e um WebM com áudio de verdade junto do vídeo é
+  aceito e toca — o arquivo inteiro, com o vídeo dentro, é o
+  que ocupa o disco e o teto. Quando um áudio não toca, o conselho segue a
   origem dele: a sua própria obra — talvez a única cópia — nunca é
   mandada baixar de novo, uma faixa da prateleira não é tratada como
   obra baixável, e baixar de novo a obra de outra pessoa só é

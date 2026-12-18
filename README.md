@@ -118,7 +118,11 @@ designed for that reality first:
   here its duration is measured from the file itself -- exact for
   WAV, FLAC, Ogg, M4A and a WebM that states its clock, marked as
   an estimate where only a bitrate or a recorder's last block can
-  be measured, never the manifest's word.
+  be measured, never the manifest's word. WebM audio (Opus or
+  Vorbis) is judged by an EBML walk to real audio blocks:
+  video-only or mute files are refused, while a WebM carrying
+  real audio with video is accepted and plays -- the whole
+  file, video included, is what occupies disk and the cap.
   When audio will not play, the advice follows where it came from:
   your own work -- possibly the only copy -- is never told to
   download it again, a shelf track is not treated as a downloadable
