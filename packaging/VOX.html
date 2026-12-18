@@ -356,6 +356,7 @@ var STRINGS = {
     sleepSet: "Temporizador ligado: vou pausar em ",
     sleepCancelled: "Temporizador desligado.",
     sleepLeft: "pausa em ",
+    sleepPaused: function (left) { return "temporizador pausado · faltam " + left + " de escuta"; },
     sleepDone: "Temporizador: pausei para você descansar. Sua posição ficou guardada neste aparelho.",
     shortcuts: "Teclado: espaço toca/pausa · setas ← → voltam/avançam · setas ↑ ↓ mudam a velocidade.",
     openTitle: "Ouvir um arquivo seu",
@@ -403,6 +404,7 @@ var STRINGS = {
     sleepSet: "Sleep timer on: I will pause in ",
     sleepCancelled: "Sleep timer off.",
     sleepLeft: "pauses in ",
+    sleepPaused: function (left) { return "timer paused · " + left + " of listening left"; },
     sleepDone: "Sleep timer: I paused so you can rest. Your position is saved on this device.",
     shortcuts: "Keyboard: space plays/pauses · ← → arrows skip · ↑ ↓ arrows change speed.",
     openTitle: "Listen to your own file",
@@ -757,7 +759,9 @@ function initMediaSession() {
   }
   on("play", function () { play(); });
   on("pause", function () { pause(); });
-  on("stop", function () { pause(); setPosition(0); });
+  /* Stop keeps the place: pause() saves the resume position, and
+     zeroing after it overwrote that save with 0:00. */
+  on("stop", function () { pause(); });
   on("seekbackward", function (details) {
     skip(-((details && details.seekOffset) || 15));
   });
@@ -783,8 +787,11 @@ function initMediaSession() {
    saved by pause(), so tomorrow starts where tonight stopped. The
    timer is session-only and never persisted across a reload. */
 function renderSleep() {
-  els.sleepLeft.textContent = state.sleepRemaining === null
-    ? "" : t("sleepLeft") + fmt(Math.ceil(state.sleepRemaining));
+  /* Frozen is named frozen, as in the shelf player: the countdown
+     only runs while audio plays. */
+  els.sleepLeft.textContent = state.sleepRemaining === null ? ""
+    : !state.playing ? t("sleepPaused")(fmt(Math.ceil(state.sleepRemaining)))
+    : t("sleepLeft") + fmt(Math.ceil(state.sleepRemaining));
 }
 function disarmSleep() {
   state.sleepRemaining = null;

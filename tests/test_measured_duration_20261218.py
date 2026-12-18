@@ -281,6 +281,7 @@ class El { constructor() { this._html = ""; this.className = ""; }
   set innerHTML(v) { this._html = v; } get innerHTML() { return this._html; } }
 const document = { createElement: () => new El() };
 const netCardMsgHtml = () => "";
+const netListenWaiting = new Set();
 """
         code = stubs + strings + "\n".join(
             fn(n) for n in ("esc", "fmt", "initials", "licenseWord", "curatorName",

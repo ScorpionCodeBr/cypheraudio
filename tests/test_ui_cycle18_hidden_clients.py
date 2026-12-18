@@ -34,7 +34,7 @@ def run(script):
     assert p.returncode == 0, p.stdout + p.stderr
 
 STUBS = """
-let lang="pt", netPlay=null, current=-1, tracks=[], pendingStart=null, unplayedLink=false;
+let lang="pt", netPlay=null, current=-1, tracks=[], pendingStart=null, pendingFraction=null, resumeDismissed=null, unplayedLink=false;
 const must=(c,m)=>{if(!c){console.error(m);process.exit(1);}};
 class El{constructor(){this.a={};this.disabled=false;this.textContent="";this.value="";}
  setAttribute(k,v){this.a[k]=v;} getAttribute(k){return this.a[k];}}
@@ -42,7 +42,7 @@ const els={}; const $=(id)=>(els[id] ||= new El());
 let paused=0, saved=0, forgot=0;
 const audio={currentTime:40,duration:125,pause(){paused++;},removeAttribute(){this.src="";}};
 const fmt=(s)=>"0:00", syncTranscript=()=>{}, updateNow=()=>{}, setPlayingUI=()=>{};
-const netResumeKey=(id)=>"net:"+id, saveNetPlace=()=>{saved++;}, forgetResume=()=>{forgot++;};
+const netResumeKey=(id)=>"net:"+id, trackKey=(t)=>t.sha256||t.id, saveNetPlace=()=>{saved++;}, forgetResume=()=>{forgot++;};
 const RESUME_END_SECONDS=5;
 """
 

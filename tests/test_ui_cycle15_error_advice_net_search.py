@@ -55,6 +55,7 @@ STUBS = """
 let lang = "pt";
 let netPlay = null, netStatus = null, netQuery = "", netRenderKey = "";
 let netCardState = {};
+const netListenWaiting = new Set();
 const must = (c, m) => { if (!c) { console.error(m); process.exit(1); } };
 class El {
   constructor() { this.children = []; this.hidden = false;

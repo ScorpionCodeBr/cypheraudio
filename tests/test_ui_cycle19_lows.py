@@ -45,6 +45,7 @@ class El{constructor(){this._h="";this.hidden=false;this.textContent="";this.a={
  setAttribute(k,v){this.a[k]=v;}}
 const els={}; const $=(id)=>(els[id] ||= new El());
 const document={createElement:()=>new El()};
+const netListenWaiting=new Set();
 const netCardMsgHtml=()=>"", renderStepControls=()=>{}, syncTranscript=()=>{},
   updateShareControl=()=>{}, title=(t)=>t.title, performer=()=>"",
   downloadName=()=>"x.ogg";

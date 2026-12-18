@@ -99,7 +99,7 @@ class TestDeepLinkContract(unittest.TestCase):
 
     def test_network_work_gets_no_dead_link(self):
         self.assertIn("btn.hidden = !!netPlay", self.js)
-        self.assertIn("if (netPlay || current < 0", self.js)
+        self.assertIn("if (shareCopying || netPlay || current < 0", self.js)
 
     def test_clipboard_fallback_and_own_hash_guard(self):
         self.assertIn("navigator.clipboard.writeText(url)", self.js)
