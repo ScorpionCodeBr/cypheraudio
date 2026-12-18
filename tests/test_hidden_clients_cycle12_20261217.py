@@ -106,11 +106,17 @@ class PollKeepsFocus(unittest.TestCase):
         # Cards/curators/notices and continue rows are signature
         # guarded; the signature carries downloads and card words, so
         # a chapter that just arrived is a real change and shows.
-        self.assertIn("if (key === netRenderKey) return;", APP)
+        # Cycle 40, measured: the download's moving block count left
+        # the signature (every poll repainted every card) and is
+        # updated in place on a key hit; the download's shape --
+        # running, cancelling, cancelled, failed, total -- stays.
+        self.assertIn("if (key === netRenderKey) {", APP)
+        self.assertIn("[data-net-progress]", APP)
         self.assertIn("if (key === continueRenderKey) return;", APP)
         sig = re.search(r"const key = JSON\.stringify\(\[lang, st\.enabled"
                         r".*?\]\);", APP, re.S).group(0)
-        for field in ("st.works", "st.downloads", "netCardState"):
+        for field in ("st.works", "dl.total", "dl.error",
+                      "!!dl.cancelling", "netCardState"):
             self.assertIn(field, sig)
 
     @unittest.skipUnless(shutil.which("node"), "node not available")

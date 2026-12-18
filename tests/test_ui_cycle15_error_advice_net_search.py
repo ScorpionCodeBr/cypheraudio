@@ -79,6 +79,7 @@ const restoreFocus = () => {};
 const renderNetNotices = () => {};
 const wireNetworkButtons = () => {};
 const renderBundleListen = () => {};  /* cycle 38 */
+let netCardCaps = {};  /* cycle 40: cards drawn per group */
 """
 
 

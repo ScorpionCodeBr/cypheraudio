@@ -165,6 +165,8 @@ const STR = {
     redeSearchPlaceholder: "Título, autor, curador, código da chave…",
     redeSearchResults: (n) => n === 1 ? "1 obra encontrada" : n + " obras encontradas",
     redeSearchNone: "Nenhuma obra da rede com esse nome por aqui. Limpe a busca para ver todas as obras.",
+    redeShowMore: (shown, total) => "Mostrar mais — você está vendo " + shown + " de " + total + " obras",
+    redeChapterTitles: (n, parts) => (parts ? "Partes" : "Capítulos") + " (" + n + ")",
     redeAddTitle: "Colocar um áudio na minha prateleira",
     redeAddText: "Escolha um áudio seu, livre para compartilhar. Ele entra na sua prateleira e, com a rede ligada, aparece no catálogo das outras pessoas.",
     redeAddFile: "Arquivo de áudio", redeAddWorkTitle: "Título", redeAddAuthor: "Autor",
@@ -448,6 +450,8 @@ const STR = {
     redeSearchPlaceholder: "Title, author, curator, key code…",
     redeSearchResults: (n) => n === 1 ? "1 work found" : n + " works found",
     redeSearchNone: "No network work by that name here. Clear the search to see every work.",
+    redeShowMore: (shown, total) => "Show more — you are seeing " + shown + " of " + total + " works",
+    redeChapterTitles: (n, parts) => (parts ? "Parts" : "Chapters") + " (" + n + ")",
     redeAddTitle: "Put audio on my shelf",
     redeAddText: "Pick audio of yours that is free to share. It joins your shelf and, with the network on, appears in other people's catalogs.",
     redeAddFile: "Audio file", redeAddWorkTitle: "Title", redeAddAuthor: "Author",
@@ -1639,7 +1643,7 @@ function seekToFraction(fraction) {
 const FOCUS_ATTRS = ["data-net-listen", "data-net-download",
   "data-net-cancel", "data-net-pin", "data-net-remove", "data-net-block",
   "data-net-unblock", "data-net-bundle", "data-curator",
-  "data-net-dismiss",
+  "data-net-dismiss", "data-net-more",
   "data-continue", "data-continue-remove"];
 function captureFocus(box) {
   const a = document.activeElement;
@@ -1674,6 +1678,16 @@ function focusAfterContinueRemove(list) {
   }
 }
 let netRenderKey = "";
+/* Cards drawn per network group this session (60 until the person
+   asks for more). Measured in real Chromium at 360px, CPU 4x,
+   synthetic works: one full legal catalog (2,000 works) took
+   seconds to draw and seconds per search keystroke, and every
+   5-second poll during a download repainted all of it -- a screen
+   frozen for as long as the download lasted. The search still
+   sees every work and "Show more" reaches the rest in pages of
+   60, so the cap hides nothing without a road to it. A new search
+   starts the pages over. */
+let netCardCaps = {};
 let continueRenderKey = "";
 function renderContinue() {
   const wrap = $("continueWrap");
@@ -2192,11 +2206,24 @@ $("shelfSearch").addEventListener("input", (e) => {
   renderSearchClears();
   renderShelf();
 });
-/* Outside the list the poll rebuilds, so typing and focus survive it. */
+/* Outside the list the poll rebuilds, so typing and focus survive it.
+   Typing waits 150ms for a pause before drawing: every keystroke
+   used to rebuild the whole network list, so fast typing on a
+   cheap phone queued seconds of drawing nobody would read. The
+   last keystroke is never lost -- the timer always draws the
+   field as it stands when it fires -- and clearing the field
+   answers at once. */
+let netSearchTimer = null;
 if ($("redeSearch")) $("redeSearch").addEventListener("input", (e) => {
-  netQuery = e.target.value;
   renderSearchClears();
-  renderNetwork();
+  clearTimeout(netSearchTimer);
+  const apply = () => {
+    if (netQuery !== e.target.value) netCardCaps = {};
+    netQuery = e.target.value;
+    renderNetwork();
+  };
+  if (!e.target.value) apply();
+  else netSearchTimer = setTimeout(apply, 150);
 });
 document.querySelectorAll("#categoryChips .filter-chip").forEach((chip) =>
   chip.addEventListener("click", () => {
@@ -2933,13 +2960,42 @@ function renderNetwork() {
   if (bundleBox) bundleBox.hidden = !st.bundles;
   renderBundleListen(); /* a poll may have taken the work away */
   st.sharedCuratorKeys = sharedCuratorKeys(st.curators);
+  /* What may repaint the list, and what may not. The peer count
+     itself is header words, already written above: 3 peers
+     becoming 4 used to rebuild every card (measured seconds at
+     2,000 synthetic works, CPU 4x), so only the fact that someone
+     is there -- which chooses the empty-state words -- is in the
+     key. A download's moving block count is one line of one card,
+     updated in place below; its shape (running, cancelling,
+     cancelled, failed, total, and whether this app can cancel at
+     all) still repaints, because buttons change with it. */
+  const downloads = st.downloads || {};
   const key = JSON.stringify([lang, st.enabled, st.works, st.curators,
     st.shelf_name,
-    st.blocked_works, st.downloads, netCardState, netQuery,
-    st.bundles, st.work_details, st.peers_online, [...netListenWaiting],
+    st.blocked_works,
+    Object.keys(downloads).sort().map((id) => {
+      const dl = downloads[id] || {};
+      return [id, dl.total, dl.error, !!dl.finished, !!dl.cancelling,
+              !!dl.cancelled, "cancelled" in dl];
+    }),
+    netCardState, netQuery, netCardCaps,
+    st.bundles, st.work_details, Number(st.peers_online) > 0,
+    [...netListenWaiting],
     [...netBundleBusy], [...netDetailsBusy],
     Object.keys(netDetailsCache)]);
-  if (key === netRenderKey) return;
+  if (key === netRenderKey) {
+    if (typeof box.querySelectorAll === "function") {
+      box.querySelectorAll("[data-net-progress]").forEach((el) => {
+        const dl = downloads[el.getAttribute("data-net-progress")];
+        if (!dl) return;
+        el.textContent = dl.cancelled
+          ? d.redeDownloadCancelled(dl.done, dl.total)
+          : dl.cancelling ? d.redeCancelling
+          : d.redeDownloading(dl.done, dl.total);
+      });
+    }
+    return;
+  }
   netRenderKey = key;
   const savedFocus = captureFocus(box);
 
@@ -2956,6 +3012,7 @@ function renderNetwork() {
   if (searchBox) searchBox.hidden = !(st.works || []).length;
   let shown = 0;
   let anyWork = false;
+  const drawn = [];
   groups.forEach(([trust, heading, note]) => {
     const works = (st.works || []).filter(
       (w) => w.trust === trust && matchesNetQuery(w));
@@ -2969,8 +3026,21 @@ function renderNetwork() {
       + "</p></div>" + (note ? '<p class="category-note">' + esc(note) + "</p>" : "");
     const list = document.createElement("div");
     list.className = "shelf";
-    works.forEach((w) => list.appendChild(netWorkCard(w, d)));
+    /* A page of cards, never the whole catalog at once (see
+       netCardCaps). The heading and the search count still say
+       the true total, and the button says how much of it is on
+       screen, so nothing looks smaller than it is. */
+    const page = works.slice(0, netCardCaps[trust] || 60);
+    page.forEach((w) => { drawn.push(w); list.appendChild(netWorkCard(w, d)); });
     section.appendChild(list);
+    if (works.length > page.length) {
+      const more = document.createElement("button");
+      more.type = "button";
+      more.className = "btn-dl rede-more";
+      more.setAttribute("data-net-more", trust);
+      more.textContent = d.redeShowMore(page.length, works.length);
+      section.appendChild(more);
+    }
     obras.appendChild(section);
   });
   if (!anyWork) {
@@ -3035,9 +3105,9 @@ function renderNetwork() {
      action removed it, or a sync did) stays readable as a notice
      instead of vanishing with the card. */
   renderNetNotices(new Set([
-    ...(st.works || [])
-      .filter((w) => groups.some(([trust]) => trust === w.trust))
-      .map((w) => "obra:" + w.work_id),
+    /* Drawn, not merely known: a message on a card past the page
+       or filtered out by the search would otherwise be nowhere. */
+    ...drawn.map((w) => "obra:" + w.work_id),
     ...blockedWorks.map((w) => "obra:" + w.work_id),
     ...curators.map((c) => "curador:" + c.public_key),
   ]));
@@ -3046,7 +3116,7 @@ function renderNetwork() {
 }
 function netWorkCard(w, d) {
   const card = document.createElement("article");
-  card.className = "card";
+  card.className = "card rede-card";
   const dl = (netStatus.downloads || {})[w.work_id];
   const downloading = dl && !dl.finished && !dl.error;
   /* The cancelled field is the backend saying it knows how to
@@ -3109,7 +3179,8 @@ function netWorkCard(w, d) {
         || detailChapters.length)
     ? '<div class="rede-details">'
       + (w.description
-          ? '<p class="notes">' + esc(w.description) + "</p>" : "")
+          ? '<p class="notes" title="' + esc(w.description) + '">'
+            + esc(w.description) + "</p>" : "")
       + (w.declared_duration_mismatch && !(duration > 0)
           ? '<p class="meta">' + esc(d.redeDeclaredMismatch) + "</p>"
           : "")
@@ -3118,7 +3189,21 @@ function netWorkCard(w, d) {
               declaredWords, chapterCount, w.split_parts)) + "</p>"
           : "")
       + (detailChapters.length
-          ? '<ol class="rede-detail-chapters">'
+          ? /* 200 chapter titles stood 23 phone screens tall on
+               one card (measured). A long list folds behind its
+               own count, one tap from whole; a short one stays
+               in the open, exactly as before. */
+            (detailChapters.length > 8
+              ? '<details class="rede-chapters-fold" data-net-chapters="'
+                + esc(w.work_id) + '"'
+                /* Opened by the person, it stays open: a poll that
+                   really repaints (a chapter landed) must not fold
+                   away what they are reading. */
+                + (details.chapters_open ? " open" : "") + "><summary>"
+                + esc(d.redeChapterTitles(detailChapters.length,
+                                          w.split_parts))
+                + "</summary>" : "")
+            + '<ol class="rede-detail-chapters">'
             + detailChapters.map((c) => "<li>" + esc(c.title)
                 + (Number(c.declared_duration_seconds) > 0
                     ? " · ≈ " + fmt(Number(c.declared_duration_seconds))
@@ -3127,6 +3212,7 @@ function netWorkCard(w, d) {
                 + (c.transcript_declared
                     ? " · " + esc(d.redeChapterTranscript) : "")
                 + "</li>").join("") + "</ol>"
+            + (detailChapters.length > 8 ? "</details>" : "")
             + (details.chapters_truncated
                 ? '<p class="meta">' + esc(d.redeDetailsMore(Math.max(
                     1, chapterCount - detailChapters.length)))
@@ -3141,8 +3227,10 @@ function netWorkCard(w, d) {
     ? '<span class="badge">' + esc(d.redeWithTranscript) + "</span>" : "";
   card.innerHTML =
     '<div class="card-top"><div class="cover" aria-hidden="true">'
-    + esc(initials(w.author)) + '</div><div class="card-head"><h4>' + esc(w.title) + "</h4>"
-    + '<p class="performer">' + esc(w.author) + "</p></div></div>"
+    + esc(initials(w.author)) + '</div><div class="card-head"><h4 title="'
+    + esc(w.title) + '">' + esc(w.title) + "</h4>"
+    + '<p class="performer" title="' + esc(w.author) + '">'
+    + esc(w.author) + "</p></div></div>"
     + '<p class="badge-row"><span class="badge rede-badge">'
     + esc(w.local ? d.redeLocal : d.redeAvailable) + "</span>"
     + '<span class="badge">'
@@ -3162,14 +3250,17 @@ function netWorkCard(w, d) {
                 ? " · " + d.redeCuratorKey(String(w.curator).slice(0, 8))
                 : ""))
           + "</p>" : "")
-    + (downloading ? '<p class="meta" role="status">'
+    + (downloading ? '<p class="meta" role="status" data-net-progress="'
+        + esc(w.work_id) + '">'
         + esc(dl.cancelling ? d.redeCancelling
               : d.redeDownloading(dl.done, dl.total)) + "</p>" : "")
     /* Stopped by choice is backend state, re-rendered with every
        poll like the progress line: it neither vanishes before it
        is read nor wears an error's clothes, and the Download
        button below is already back for whenever. */
-    + (dl && dl.cancelled && !w.local ? '<p class="meta" role="status">'
+    + (dl && dl.cancelled && !w.local
+        ? '<p class="meta" role="status" data-net-progress="'
+          + esc(w.work_id) + '">'
         + esc(d.redeDownloadCancelled(dl.done, dl.total)) + "</p>" : "")
     + (dl && dl.error ? '<p class="meta" role="alert">'
         + esc(dl.error) + "</p>" : "")
@@ -3323,7 +3414,11 @@ function playNetChapter(chapter, startAt, onBeyondEnd) {
    follows the audio into transcribed chapters, and a bare chapter
    never throws the reading away. Cue words are untrusted: they reach
    the page through textContent only, never as markup. */
-const TRANSCRIPT_CAP = 1000; /* cues drawn at once; search sees them all */
+/* Cues drawn at once; search sees them all. A thousand buttons
+   took most of a second a keystroke on a cheap phone emulated at
+   CPU 4x, and nobody reads a thousand passages without searching
+   -- the line above the list says the true total either way. */
+const TRANSCRIPT_CAP = 250;
 let transcriptState = null;
 let transcriptHeadKey = "";
 
@@ -3883,11 +3978,21 @@ $("transcriptClose").addEventListener("click", closeTranscript);
 $("transcriptRetry").addEventListener("click", () => {
   if (transcriptState) loadTranscript(transcriptState.chapter);
 });
+let transcriptSearchTimer = null;
 $("transcriptSearch").addEventListener("input", (e) => {
   renderSearchClears();
-  if (!transcriptState) return;
-  transcriptState.query = e.target.value;
-  renderTranscriptList();
+  clearTimeout(transcriptSearchTimer);
+  /* Same 150ms pause as the network search: a common word in a
+     long transcript redrew a thousand passages per keystroke.
+     The field as it stands is what fires, so no keystroke is
+     lost, and clearing answers at once. */
+  const apply = () => {
+    if (!transcriptState) return;
+    transcriptState.query = e.target.value;
+    renderTranscriptList();
+  };
+  if (!e.target.value) apply();
+  else transcriptSearchTimer = setTimeout(apply, 150);
 });
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") closeTranscript();
@@ -4131,6 +4236,17 @@ function importNetBundle(file) {
     });
 }
 function wireNetworkButtons() {
+  document.querySelectorAll("[data-net-chapters]").forEach((el) =>
+    el.addEventListener("toggle", () => {
+      const kept = netDetailsCache[el.getAttribute("data-net-chapters")];
+      if (kept) kept.chapters_open = !!el.open;
+    }));
+  document.querySelectorAll("[data-net-more]").forEach((b) =>
+    b.addEventListener("click", () => {
+      const trust = b.getAttribute("data-net-more");
+      netCardCaps[trust] = (netCardCaps[trust] || 60) + 60;
+      renderNetwork();
+    }));
   document.querySelectorAll("[data-net-listen]").forEach((b) =>
     b.addEventListener("click", () =>
       listenNetWork(b.getAttribute("data-net-listen"))));
