@@ -160,6 +160,10 @@ h2{font-family:var(--sans);font-weight:720;letter-spacing:-.015em;font-size:1.75
 .chip:hover{border-color:var(--gold);color:var(--gold)}
 .card-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:auto;padding-top:8px}
 .rede-bundle-btn{flex:1 1 100%}
+/* The limit said instead of a button that would only refuse: its
+   own row, plain words, never broken mid-word on a cheap phone. */
+.rede-bundle-note{flex:1 1 100%;margin:0;color:var(--muted);
+  font-size:.88rem;line-height:1.5}
 .btn-play{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:9px;
   background:var(--plum);color:var(--on-plum);border:1px solid var(--plum);border-radius:999px;
   padding:13px 18px;min-height:52px;font-weight:700;font-size:1rem}

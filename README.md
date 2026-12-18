@@ -109,7 +109,9 @@ designed for that reality first:
   so, a partial copy is completed, and neither direction switches the
   network on or announces anything; the file carries neither your name
   nor your key. One bundle, one work, up to about 512 MB — the format's
-  own cap, said in the interface. A verified import offers "Listen
+  own cap, said in the interface; a work past it gets no button that
+  would only refuse, its card says both sizes and the real roads left
+  (the VOX network, a smaller copy, or separate smaller works). A verified import offers "Listen
   now" beside the success word -- your tap, nothing starts unasked,
   a duplicate is offered too, and a work taken away takes the button
   with it. The command line does the same.

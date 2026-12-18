@@ -270,8 +270,12 @@ it at once if you tap it -- nothing starts unasked, a duplicate you
 already held is offered the same, and if the work leaves the device
 the button goes with it and the line says so. Neither direction switches the network on or announces
 anything, and the file carries neither your shelf name nor your key.
-One bundle carries one work, up to about 512 MB; a larger work refuses
-in plain words instead of travelling broken. A whole work without its
+One bundle carries one work, up to about 512 MB; a larger work gets no
+bundle button at all -- its card says both sizes before any tap, that it
+stays listenable here, and the real roads left: another device can try
+downloading it over the VOX network with both connected, or you can add
+a smaller copy, or the audio as separate smaller works. VOX does not
+split a bundle for you, and it does not promise to. A whole work without its
 optional transcript bundles too: the audio travels verified and the
 lack is counted on screen, so the work can keep passing hand to hand.
 Once the hash-proven manifest is on the device, it -- not a catalog

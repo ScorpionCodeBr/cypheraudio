@@ -45,6 +45,8 @@ var STRINGS = {
     cuesWord: " trechos.", transcriptTooLarge: "Transcrição grande demais para este aparelho; escolha um arquivo menor.",
     pendingTranscript: " Ela será usada no próximo áudio que você escolher.", noCues: "Nenhum trecho encontrado para essa busca.",
     cuesFound: " trecho(s) encontrado(s). Toque para ir ao minuto.",
+    cuesBounded: function (shown, total) { return "Mostrando os primeiros " + shown + " de " + total + " trechos — busque uma palavra para chegar ao resto."; },
+    cuesBoundedFound: function (shown, total) { return "Mostrando os primeiros " + shown + " de " + total + " trechos encontrados — refine a busca para chegar ao resto."; },
     noTranscript: "Sem transcrição para esta obra. Você pode escolher um arquivo .vtt acima.",
     ended: "Fim da obra. Obrigado por ouvir.",
     deleteBookmark: "Remover ponto marcado em ", goTo: "Ir para ",
@@ -93,6 +95,8 @@ var STRINGS = {
     cuesWord: " passages.", transcriptTooLarge: "That transcript is too large for this device; choose a smaller file.",
     pendingTranscript: " It will be used with the next audio file you choose.", noCues: "No passage matches that search.",
     cuesFound: " passage(s) found. Tap to jump to that minute.",
+    cuesBounded: function (shown, total) { return "Showing the first " + shown + " of " + total + " passages — search a word to reach the rest."; },
+    cuesBoundedFound: function (shown, total) { return "Showing the first " + shown + " of " + total + " passages found — narrow the search to reach the rest."; },
     noTranscript: "No transcript for this work. You can choose a .vtt file above.",
     ended: "End of the work. Thanks for listening.",
     deleteBookmark: "Remove bookmark at ", goTo: "Go to ",
@@ -138,6 +142,13 @@ var DEMO_CUES = [
    must not be asked to hold or render unbounded transcript DOM. */
 var MAX_TRANSCRIPT_BYTES = 5 * 1024 * 1024;
 var MAX_CUES = 5000;
+/* Passages drawn at once; the search still sees them all, and the
+   line above the list says the true total either way. The same
+   ceiling as the shelf player's transcript: 5,000 buttons stood
+   about a thousand phone screens tall, took seconds a keystroke
+   on a cheap phone emulated at CPU 4x, and the playing-second
+   marker walked every one of them several times a second. */
+var TRANSCRIPT_CAP = 250;
 var MAX_CUE_CHARS = 500;
 var MAX_BOOKMARKS = 500;
 var SPEED_OPTIONS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3];
@@ -615,11 +626,14 @@ function renderTranscript() {
     els.transcriptCount.textContent = t("noTranscript");
     return;
   }
-  var shown = 0;
+  var matched = 0;
   state.cues.forEach(function (cue, i) {
     var text = cueText(cue);
     if (query && foldText(text).indexOf(query) === -1) return;
-    shown++;
+    matched++;
+    /* Counted, never lost: past the ceiling a passage is not
+       drawn, but it stays in the true total and in every search. */
+    if (matched > TRANSCRIPT_CAP) return;
     var li = document.createElement("li");
     var btn = document.createElement("button");
     btn.type = "button"; btn.className = "cue"; btn.dataset.cueIndex = String(i);
@@ -656,8 +670,9 @@ function renderTranscript() {
     li.appendChild(btn);
     els.transcriptList.appendChild(li);
   });
-  els.transcriptCount.textContent = query
-    ? (shown ? shown + t("cuesFound") : t("noCues")) : "";
+  els.transcriptCount.textContent = matched > TRANSCRIPT_CAP
+    ? t(query ? "cuesBoundedFound" : "cuesBounded")(TRANSCRIPT_CAP, matched)
+    : query ? (matched ? matched + t("cuesFound") : t("noCues")) : "";
   markCurrentCue(getPosition());
 }
 function markCurrentCue(pos) {
@@ -861,7 +876,16 @@ els.bookmarkBtn.addEventListener("click", function () {
   saveBookmarks(); renderBookmarks();
   setStatus(t("saved") + fmt(pos) + ".");
 });
-els.transcriptSearch.addEventListener("input", renderTranscript);
+var transcriptSearchTimer = null;
+els.transcriptSearch.addEventListener("input", function () {
+  clearTimeout(transcriptSearchTimer);
+  /* The same 150ms pause as the shelf player's searches: a common
+     word in a long transcript redrew its passages per keystroke.
+     The field as it stands is what fires, so no keystroke is lost,
+     and clearing answers at once. */
+  if (!els.transcriptSearch.value) renderTranscript();
+  else transcriptSearchTimer = setTimeout(renderTranscript, 150);
+});
 els.audioFile.addEventListener("change", function () {
   loadAudioFile(els.audioFile.files && els.audioFile.files[0]);
   els.audioFile.value = "";

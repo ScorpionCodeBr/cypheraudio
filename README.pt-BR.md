@@ -120,7 +120,9 @@ desenhado para essa realidade primeiro:
   parcial é completada, e nenhuma direção liga a rede nem anuncia
   nada; o arquivo não leva seu nome nem a sua chave. Um pacote, uma
   obra, até cerca de 512 MB — o teto do próprio formato, dito na
-  interface. Uma importação verificada oferece "Ouvir agora" ao
+  interface; obra acima dele não ganha botão que só recusaria, o card
+  diz os dois tamanhos e os caminhos reais que restam (a rede do VOX,
+  uma cópia menor, ou obras separadas menores). Uma importação verificada oferece "Ouvir agora" ao
   lado da palavra de sucesso — o toque é seu, nada começa sem você
   pedir, duplicada também é oferecida, e obra retirada do aparelho
   leva o botão junto. A linha de comando faz o mesmo.

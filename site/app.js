@@ -212,6 +212,7 @@ const STR = {
     redeErrInvalidRequest: "Pedido inválido. Nada foi mudado.",
     redeBundleGroup: "De pacotes que você importou",
     redeBundleBtn: (n) => "Pacote para outro aparelho · ≈ " + fmtBytes(n),
+    redeBundleTooLargeCard: (n, cap) => "Sem pacote para esta obra: ela tem " + fmtBytes(n) + ", e um pacote leva até " + fmtBytes(cap) + ". Ela continua ouvível aqui. Outro aparelho pode tentar baixá-la pela rede do VOX, com os dois conectados, ou você pode colocar uma cópia menor, ou o áudio em obras separadas menores.",
     redeBundleMaking: "Preparando o pacote verificado… em obra grande, pode levar um pouco.",
     redeBundleDone: (n, m) => "Pacote pronto (" + fmtBytes(n) + ")" + (m ? ", sem a transcrição de " + (m === 1 ? "1 capítulo" : m + " capítulos") + " (ela não está neste aparelho; o áudio vai inteiro e verificado)" : "") + ", baixado neste aparelho. Leve o arquivo como você quiser — pen drive, mensagem, cabo — e, no outro VOX, use “Importar um pacote”. Sem internet, sem conta, e a rede continua como estava; o pacote não leva seu nome nem a sua chave.",
     redeBundleTitle: "Importar um pacote de outro aparelho",
@@ -497,6 +498,7 @@ const STR = {
     redeErrInvalidRequest: "Invalid request. Nothing was changed.",
     redeBundleGroup: "From bundles you imported",
     redeBundleBtn: (n) => "Bundle for another device · ≈ " + fmtBytes(n),
+    redeBundleTooLargeCard: (n, cap) => "No bundle for this work: it is " + fmtBytes(n) + ", and one bundle carries up to " + fmtBytes(cap) + ". It stays listenable here. Another device can try downloading it over the VOX network, with both connected, or you can add a smaller copy, or the audio as separate smaller works.",
     redeBundleMaking: "Preparing the verified bundle… a large work can take a little while.",
     redeBundleDone: (n, m) => "Bundle ready (" + fmtBytes(n) + ")" + (m ? ", without the transcript of " + (m === 1 ? "1 chapter" : m + " chapters") + " (it is not on this device; the audio travels whole and verified)" : "") + ", downloaded on this device. Carry the file however you like — USB stick, message, cable — and, in the other VOX, use “Import a bundle”. No internet, no account, and the network stays as it was; the bundle carries neither your name nor your key.",
     redeBundleTitle: "Import a bundle from another device",
@@ -2979,7 +2981,8 @@ function renderNetwork() {
               !!dl.cancelled, "cancelled" in dl];
     }),
     netCardState, netQuery, netCardCaps,
-    st.bundles, st.work_details, Number(st.peers_online) > 0,
+    st.bundles, st.bundle_max_bytes, st.work_details,
+    Number(st.peers_online) > 0,
     [...netListenWaiting],
     [...netBundleBusy], [...netDetailsBusy],
     Object.keys(netDetailsCache)]);
@@ -3124,6 +3127,23 @@ function netWorkCard(w, d) {
      the old shape instead of a button that would only meet a 404. */
   const canCancel = downloading && "cancelled" in dl && !dl.cancelling;
   const playable = w.local ? [] : (playableOf(w) || []);
+  /* A bundle this app would refuse is said on the card, not sold
+     as a button that only fails after the tap. Both numbers are
+     the local app's own: the ceiling it sent in the status
+     ("bundle_max_bytes") and the size its export checks -- the
+     hash-proven manifest's, the catalog's word only until that
+     exists. No ceiling sent (an older app), or a ceiling that is
+     not a sane number, keeps the old card entire; a work at or
+     under it keeps its button, and the export stays the judge of
+     the last bytes (the bundle's own index and transcripts ride
+     the same ceiling, which no card can know). */
+  const saneBytes = (n) => typeof n === "number" && isFinite(n) && n > 0
+    ? n : 0;
+  const bundleSize = saneBytes(w.manifest_size_bytes)
+    || saneBytes(w.total_size_bytes);
+  const bundleCap = saneBytes(netStatus.bundle_max_bytes);
+  const bundleTooLarge = !!w.local && !!netStatus.bundles
+    && bundleCap > 0 && bundleSize > bundleCap;
   /* Only what the status sends and only when sane. The duration
      is measured by the backend from the audio held here (null
      for a work known only from a catalog, or not here whole),
@@ -3312,7 +3332,10 @@ function netWorkCard(w, d) {
        and only when this local app says it can build one. Its
        own row: squeezed beside Listen it stood 77 px tall on a
        360 px phone (measured in Chromium). */
-    + (w.local && netStatus.bundles
+    + (bundleTooLarge
+        ? '<p class="rede-bundle-note">'
+          + esc(d.redeBundleTooLargeCard(bundleSize, bundleCap)) + "</p>"
+        : w.local && netStatus.bundles
         ? '<button type="button" class="btn-dl rede-bundle-btn"'
           + (netBundleBusy.has(w.work_id) ? " disabled" : "")
           + ' data-net-bundle="' + esc(w.work_id) + '">'

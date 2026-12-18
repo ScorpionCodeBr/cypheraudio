@@ -281,7 +281,12 @@ já tinha é oferecida do mesmo jeito, e se a obra sair do aparelho o
 botão vai junto e a linha diz isso. Nenhuma
 direção liga a rede nem anuncia nada, e o arquivo não leva o nome da
 sua prateleira nem a sua chave. Um pacote leva uma obra, até cerca de
-512 MB; obra maior recusa em palavras claras em vez de viajar quebrada.
+512 MB; obra maior nem ganha botão de pacote — o card diz os dois
+tamanhos antes de qualquer toque, que ela continua ouvível aqui, e os
+caminhos reais que restam: outro aparelho pode tentar baixá-la pela rede
+do VOX, com os dois conectados, ou você pode colocar uma cópia menor, ou
+o áudio em obras separadas menores. O VOX não fatia um pacote por você, e
+não promete fatiar.
 Obra inteira sem a transcrição opcional também faz pacote: o áudio vai
 verificado e a falta é contada na tela, então a obra pode seguir de mão
 em mão. Quando o manifesto provado por hash está no aparelho, é ele —
