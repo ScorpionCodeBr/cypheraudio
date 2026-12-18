@@ -583,6 +583,29 @@ live volunteer network, and NAT limits are declared in the network
 docs. Unsigned installer, SmartScreen explained on the site;
 Windows was not run here.
 
+Version 1.6.22 stops the installed app from ever showing its own
+installer's size or SHA-256. Inside the .exe those numbers can never
+be exact -- they exist only after it is built around the page -- so
+the shipped 1.6.21 page measurably carried the previous release's
+bytes and hash under the new name, shown until the script ran and
+for good if it never did, beside a download link that does not
+travel inside. The payload builder now swaps that section for an
+honest installed one: the version being built, stamped on the page,
+plus the official site, the one place exact pins can live; a page it
+cannot swap exactly once refuses to build. The release archive's
+shelf page gets the same generated section. The public site keeps
+each installer's exact bytes and fingerprint and now tells you how
+to check them with Get-FileHash before opening the file. The package
+cap takes one documented 32 KiB step (788,912 bytes measured, 212
+to spare before this slice; no quality cut to fit). Honest limits:
+checking a hash still takes PowerShell, the .sha256 sidecar is not
+linked from the page, and a raw repository file copy still carries
+the site section until the script runs. No new audio; the opt-in
+network stays off by default, there is still no live volunteer
+network, and NAT limits are declared in the network docs. Unsigned
+installer, SmartScreen explained on the site; Windows was not run
+here.
+
 ## Version 1.1.0: opt-in network
 
 The installer now carries the opt-in mesh (`cypheraudio/network.py`

@@ -632,6 +632,32 @@ rede viva de voluntários, e os limites de NAT estão declarados nos
 documentos da rede. Instalador sem assinatura, SmartScreen
 explicado no site; o Windows não foi executado aqui.
 
+A versão 1.6.22 faz o aplicativo instalado nunca mais mostrar o
+tamanho nem o SHA-256 do próprio instalador. Dentro do .exe esses
+números nunca poderiam estar certos — só existem depois que ele fica
+pronto —, então a página da 1.6.21 publicada carregava, medido, os
+bytes e a impressão digital da versão anterior sob o nome novo,
+mostrados até o script rodar e para sempre se ele nunca rodasse, ao
+lado de um link de download que não viaja dentro do pacote. Agora
+quem monta o pacote troca essa seção por uma honesta de aplicativo
+instalado: a versão que está sendo construída, carimbada na página,
+mais o site oficial, o único lugar onde os números exatos podem
+viver; uma página que não dê para trocar exatamente uma vez recusa a
+build. A página da prateleira dentro do arquivo de lançamento recebe
+a mesma seção gerada. O site público mantém os bytes exatos e a
+impressão digital de cada instalador e agora diz como você confere
+com o Get-FileHash antes de abrir o arquivo. O teto de pacote dá um
+passo documentado de 32 KiB (788.912 bytes medidos, 212 de folga
+antes desta fatia; nenhum corte de qualidade para caber). Limites
+honestos: conferir a impressão digital ainda exige o PowerShell, o
+arquivo .sha256 ao lado não tem link na página, e uma cópia crua dos
+arquivos do repositório ainda carrega a seção do site até o script
+rodar. Sem áudio novo; a rede opcional continua desligada por
+padrão, ainda não existe rede viva de voluntários, e os limites de
+NAT estão declarados nos documentos da rede. Instalador sem
+assinatura, SmartScreen explicado no site; o Windows não foi rodado
+aqui.
+
 ## Versão 1.1.0: rede com opt-in
 
 O instalador agora carrega a malha com opt-in

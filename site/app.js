@@ -659,8 +659,8 @@ function applyLang() {
    .exe those numbers can never be exact (they exist only after it
    is built), so the payload builder swaps the download section
    for an honest one stamped data-vox-version, and the exact pins
-   live only on the site. A local file or archive copy has no
-   stamp; there the version still comes from the installer link
+   live only on the site. Only a raw repository file copy has no
+   stamp (archives get the same generated section); there the version still comes from the installer link
    already on the page, whose pins name that file, not this copy. */
 let pageVersion = null;
 function installedVersion() {
