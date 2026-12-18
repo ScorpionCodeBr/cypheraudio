@@ -77,6 +77,7 @@ import hashlib
 import http.client
 import ipaddress
 import json
+import math
 import os
 import re
 import secrets
@@ -197,6 +198,16 @@ _INTENT_ERROR_CODES = frozenset({
 # the card, until the person taps again (space freed, work
 # unblocked) or cancels it. Never a silent drop, never a loop.
 _INTENT_STOPPED_CODES = frozenset({"no_space", "blocked", "invalid"})
+# The person's listening places, in the app's own data directory
+# (see _clean_listener_places): browser storage is per origin, so
+# the launcher landing on a neighbouring port made the whole
+# memory look lost. A hundred places, like the interface keeps,
+# plus tombstones so a stale browser copy cannot resurrect a
+# place taken out on another port. Local only: never in the
+# status, a catalog, a bundle or any sync.
+MAX_LISTENER_PLACES = 100
+MAX_LISTENER_GONE = 200
+MAX_LISTENER_MEMORY_BYTES = 512 * 1024
 MAX_UPLOAD_BYTES = 1024 * 1024 * 1024        # add-audio cap
 # A bundle file on the wire: the format cap on its contents plus
 # room for zip headers and deflate expansion, so a bundle this
@@ -880,6 +891,84 @@ def _clean_download_intents(value: object,
                 sorted(cleaned.items(), key=_intent_order), 1):
             intent["seq"] = number
     return cleaned
+
+
+def _listener_key(key: object) -> bool:
+    return (isinstance(key, str) and 0 < len(key) <= 200
+            and key not in ("__proto__", "constructor", "prototype")
+            and not any(ord(c) < 0x20 or ord(c) == 0x7F for c in key))
+
+
+def _clean_listener_places(value: object,
+                           now_ms: int | None = None) -> dict[str, dict]:
+    """Listening places, sanitized exactly as the interface does.
+
+    The file and the loopback route are untrusted input: a hand
+    edit, a hostile local page that somehow got the header, or a
+    future version must never plant a ghost row or freeze the
+    start. At most a thousand entries are even looked at, extra
+    fields are dropped, numbers must be real and in the ranges a
+    player writes (a day of clock skew, no more), and the hundred
+    newest stay -- the same cap and rules as ``loadResume``.
+    """
+    if not isinstance(value, dict):
+        return {}
+    moment = int(time.time() * 1000) if now_ms is None else now_ms
+    cleaned: dict[str, dict] = {}
+    for index, (key, item) in enumerate(value.items()):
+        if index >= 1000:
+            break
+        if not _listener_key(key) or not isinstance(item, dict):
+            continue
+        numbers = []
+        for field in ("pos", "dur"):
+            n = item.get(field)
+            if isinstance(n, bool) or not isinstance(n, (int, float)) \
+                    or not math.isfinite(n) or not 0 <= n <= 86400:
+                n = None
+            numbers.append(n)
+        pos, dur = numbers
+        at = _clean_int(item.get("at"), high=moment + 86400000)
+        if pos is None or dur is None or at is None:
+            continue
+        if key.startswith("net:"):
+            chapter = _clean_int(item.get("chapter"), high=9999)
+            chapters = _clean_int(item.get("chapters"), low=1, high=10000)
+            if not _HEX64.match(key[4:]) or chapter is None \
+                    or chapters is None or chapter >= chapters \
+                    or (pos < 5 and chapter == 0):
+                continue
+            cleaned[key] = {
+                "pos": pos, "dur": dur, "at": at, "chapter": chapter,
+                "chapters": chapters,
+                "title": item["title"][:300]
+                if isinstance(item.get("title"), str) else "",
+                "author": item["author"][:300]
+                if isinstance(item.get("author"), str) else ""}
+        elif pos >= 5:
+            cleaned[key] = {"pos": pos, "dur": dur, "at": at}
+    return dict(sorted(cleaned.items(),
+                       key=lambda kv: (-kv[1]["at"], kv[0])
+                       )[:MAX_LISTENER_PLACES])
+
+
+def _clean_listener_gone(value: object,
+                         now_ms: int | None = None) -> dict[str, int]:
+    """Deletion tombstones: key -> when it was taken out (ms)."""
+    if not isinstance(value, dict):
+        return {}
+    moment = int(time.time() * 1000) if now_ms is None else now_ms
+    cleaned: dict[str, int] = {}
+    for index, (key, item) in enumerate(value.items()):
+        if index >= 1000:
+            break
+        # A place a skewed clock dated a day ahead, taken out now,
+        # carries a tombstone just past it: two days, no more.
+        at = _clean_int(item, high=moment + 172800000)
+        if _listener_key(key) and at is not None:
+            cleaned[key] = at
+    return dict(sorted(cleaned.items(), key=lambda kv: (-kv[1], kv[0])
+                       )[:MAX_LISTENER_GONE])
 
 
 def _is_global_ip(text: str) -> bool | None:
@@ -1715,6 +1804,11 @@ class NetworkService:
 
         self._lock = threading.RLock()
         self._sync_lock = threading.Lock()
+        # The person's places have their own lock: a pause saving
+        # a place must never wait behind a sync round.
+        self._memory_lock = threading.Lock()
+        self._listener_places: dict[str, dict] = {}
+        self._listener_gone: dict[str, int] = {}
         # Wrong-clock evidence (see CLOCK_DIAGNOSIS_IDENTITIES):
         # memory only, never persisted -- a restart re-earns it.
         self._clock_lock = threading.Lock()
@@ -2003,6 +2097,32 @@ class NetworkService:
                     and created is not None and created <= horizon:
                 self._announcement_marks[key] = max(
                     created, self._announcement_marks.get(key, 0))
+        # Listening places, their own file in the data directory
+        # (not state.json: a place saved every few seconds must
+        # not rewrite the sync state, and nothing about listening
+        # rides a file other paths read). Over the byte cap is
+        # corruption, quarantined unread like the interface's own
+        # read cap; deep or broken JSON quarantines the same way.
+        memory_path = self.data_dir / "listener-memory.json"
+        try:
+            oversized = memory_path.stat().st_size \
+                > MAX_LISTENER_MEMORY_BYTES
+        except OSError:
+            oversized = False
+        if oversized:
+            _quarantine(memory_path)
+            memory: dict = {}
+        else:
+            memory = _read_json_typed(memory_path, dict, {})
+        self._listener_places = _clean_listener_places(
+            memory.get("places"))
+        self._listener_gone = {
+            k: v for k, v in _clean_listener_gone(
+                memory.get("gone")).items()
+            if k not in self._listener_places
+            or v >= self._listener_places[k]["at"]}
+        for key in list(self._listener_gone):
+            self._listener_places.pop(key, None)
         self.last_error: str | None = None
         # Kept apart from last_error: a successful sync round clears
         # that one, and must not silently erase "your switch choice
@@ -2083,6 +2203,81 @@ class NetworkService:
                                    self.catalogs)
         if "state" in dirty:
             self._save_state(force=True)
+
+    # -- the person's listening memory ----------------------------------
+
+    def listener_memory(self) -> dict:
+        with self._memory_lock:
+            return {"places": {k: dict(v) for k, v in
+                               self._listener_places.items()},
+                    "gone": dict(self._listener_gone)}
+
+    def update_listener_memory(self, payload: object) -> dict:
+        """One write from the interface, answered with the whole memory.
+
+        Two shapes, never mixed. ``merge`` is a browser copy
+        arriving (the migration, or a stale port): per work the
+        newest word wins, a tombstone at or after a place beats
+        it, a tie keeps what the app already holds -- so sending
+        the same copy again changes nothing and writes no disk.
+        ``set``/``delete`` are the person's current listening:
+        they apply as sent, delete last. Everything is cleaned
+        and capped first; the disk is written atomically, and
+        only when something really changed.
+        """
+        if not isinstance(payload, dict):
+            raise NetworkError("Pedido inválido.", code="invalid_request")
+        with self._memory_lock:
+            before = ({k: dict(v) for k, v in
+                       self._listener_places.items()},
+                      dict(self._listener_gone))
+            places = {k: dict(v) for k, v in before[0].items()}
+            gone = dict(before[1])
+            if "merge" in payload:
+                incoming = payload.get("merge")
+                if not isinstance(incoming, dict):
+                    raise NetworkError("Pedido inválido.",
+                                       code="invalid_request")
+                new_places = _clean_listener_places(incoming.get("places"))
+                new_gone = _clean_listener_gone(incoming.get("gone"))
+                for key in set(new_places) | set(new_gone):
+                    place = places.get(key)
+                    if key in new_places and (place is None or
+                            new_places[key]["at"] > place["at"]):
+                        place = new_places[key]
+                    stamp = max(gone.get(key, -1), new_gone.get(key, -1))
+                    if stamp >= 0 and (place is None
+                                       or stamp >= place["at"]):
+                        places.pop(key, None)
+                        gone[key] = stamp
+                    elif place is not None:
+                        places[key] = place
+                        gone.pop(key, None)
+            elif "set" in payload or "delete" in payload:
+                for key, entry in _clean_listener_places(
+                        payload.get("set")).items():
+                    places[key] = entry
+                    gone.pop(key, None)
+                for key, stamp in _clean_listener_gone(
+                        payload.get("delete")).items():
+                    places.pop(key, None)
+                    gone[key] = stamp
+            else:
+                raise NetworkError("Pedido inválido.",
+                                   code="invalid_request")
+            places = dict(sorted(
+                places.items(), key=lambda kv: (-kv[1]["at"], kv[0])
+                )[:MAX_LISTENER_PLACES])
+            gone = dict(sorted(
+                gone.items(), key=lambda kv: (-kv[1], kv[0])
+                )[:MAX_LISTENER_GONE])
+            if (places, gone) != before:
+                _atomic_write_json(
+                    self.data_dir / "listener-memory.json",
+                    {"places": places, "gone": gone})
+                self._listener_places, self._listener_gone = places, gone
+            return {"places": {k: dict(v) for k, v in places.items()},
+                    "gone": dict(gone)}
 
     # -- snapshots --------------------------------------------------------
     # Sync mutates peers/catalogs/own under the lock on its own
@@ -7879,6 +8074,18 @@ def handle_local_api(service: NetworkService, handler) -> bool:
         if handler.command == "GET" and path == "/api/rede/status":
             _api_send(handler, 200, service.status())
             return True
+        if handler.command == "GET" and path == "/api/rede/memoria":
+            # The person's places are private: the read carries
+            # the same gate as every mutation (loopback Host
+            # above, X-VOX here), so a random website can neither
+            # read nor write them -- a cross-site fetch cannot set
+            # the header without a preflight this server never
+            # answers, and no CORS word is ever sent.
+            if handler.headers.get("X-VOX") != "1":
+                _api_send(handler, 403, {"erro": "Acesso recusado."})
+                return True
+            _api_send(handler, 200, service.listener_memory())
+            return True
         if handler.command == "GET" and \
                 path == "/api/rede/exportar-diretorio":
             body = json.dumps(service.export_directory(),
@@ -7949,6 +8156,13 @@ def handle_local_api(service: NetworkService, handler) -> bool:
             return True
         if handler.headers.get("X-VOX") != "1":
             _api_send(handler, 403, {"erro": "Acesso recusado."})
+            return True
+        if path == "/api/rede/memoria":
+            # Same gate as every mutation, its own small byte cap:
+            # a hundred places are far under it, and a giant or
+            # deep body is a plain refusal, never a freeze.
+            _api_send(handler, 200, service.update_listener_memory(
+                _api_read_json(handler, cap=MAX_LISTENER_MEMORY_BYTES)))
             return True
         if path == "/api/rede/adicionar-audio":
             query = urllib.parse.parse_qs(parsed.query)

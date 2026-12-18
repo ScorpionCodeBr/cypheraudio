@@ -89,6 +89,7 @@ const STR = {
     continueRemove: "Tirar da lista",
     continueShowAll: (n) => "Mostrar todos os " + n + " lugares",
     continueShowLess: "Mostrar menos",
+    continueMissing: "ainda não está neste aparelho — o seu lugar fica guardado",
     whenToday: "hoje", whenYesterday: "ontem",
     whenDaysAgo: (n) => n === 1 ? "há 1 dia" : "há " + n + " dias",
     copyLink: "Copiar link",
@@ -477,6 +478,7 @@ const STR = {
     continueRemove: "Remove from list",
     continueShowAll: (n) => "Show all " + n + " places",
     continueShowLess: "Show less",
+    continueMissing: "not on this device yet — your place stays saved",
     whenToday: "today", whenYesterday: "yesterday",
     whenDaysAgo: (n) => n === 1 ? "1 day ago" : n + " days ago",
     copyLink: "Copy link",
@@ -1067,6 +1069,9 @@ function renderInstalled() {
   if (exitBtn) exitBtn.addEventListener("click", async () => {
     exitBtn.disabled = true;
     try {
+      /* The place reaches the app before the app is asked to go. */
+      recordPosition();
+      await flushResumeMemory(true);
       const res = await fetch("/api/vox/sair",
         { method: "POST", headers: { "X-VOX": "1" } });
       if (!res.ok) throw new Error("sair " + res.status);
@@ -1675,10 +1680,15 @@ function setPlayingUI(playing) {
 /* Resume position + "Continue listening": closing the site or the
    installed app must not lose the listener's place -- listening
    happens around chores, on cheap phones, in short stretches.
-   Positions live in localStorage on this device only, keyed by the
-   track's verification hash (stable across shelf reordering, never
-   an array index), and are never sent anywhere. Every storage
-   access is guarded: unavailable, full or corrupt storage simply
+   Positions are keyed by the track's verification hash (stable
+   across shelf reordering, never an array index) and never leave
+   this device. In the installed app they live in the app's own
+   data directory (see initResumeMemory: browser storage is per
+   origin, so a neighbouring launcher port made the whole memory
+   look lost -- reproduced in a real browser, same profile); on
+   the public site, a file copy, or an app too old to answer,
+   localStorage on this device is the whole story, as before.
+   Every storage access is guarded: unavailable, full or corrupt storage simply
    means no resume, never a broken player. */
 const RESUME_KEY = "vox:shelf-resume:v1";
 const RESUME_MIN_SECONDS = 5;   /* trivial starts are not saved */
@@ -1694,6 +1704,16 @@ let lastResumeSave = 0;
 let pendingFraction = null;     /* a seek dragged before metadata, when
                                    no duration is known yet to turn the
                                    bar's fraction into seconds */
+let resumeCache = null;         /* the app's places, once it answered;
+                                   null = browser storage is in charge */
+let resumeGone = {};            /* tombstones: key -> taken out at (ms),
+                                   so a stale browser copy on another
+                                   port cannot resurrect a place */
+let resumeKnown = null;         /* key -> JSON last stored, for the diff
+                                   that sends one changed place, not all */
+let resumeDirty = { set: {}, delete: {} };
+let resumeTimer = null;
+let resumeFlight = null;
 let resumeDismissed = null;     /* key just taken out of "Continue
                                    listening" while it sits paused in
                                    the player; closing the app must not
@@ -1706,28 +1726,37 @@ function trackKey(t) {
   const key = t && (t.sha256 || t.id || t.file);
   return key ? String(key) : "";
 }
-function loadResume() {
-  const store = resumeStorage();
-  if (!store) return {};
-  let raw;
-  try { raw = store.getItem(RESUME_KEY); } catch (e) { return {}; }
-  if (!raw) return {};
-  /* A read cap, not only a write cap (hidden clients, cycle 44:
-     5.14 MB / 60,000 hostile keys on a shared origin cost 1.4-2.4 s
-     on every 5 s poll, and nothing self-healed while idle). A
-     hundred legitimate places are well under 256 KiB, so more is
-     corruption: drop it once instead of parsing it forever. */
-  if (raw.length > 262144) {
-    try { store.setItem(RESUME_KEY, "{}"); } catch (e) { /* blocked */ }
-    return {};
+function loadResume(given) {
+  /* No argument: the app's memory once it answered, else this
+     browser's copy. An argument is a map to clean by these same
+     rules -- what the app sent is not trusted more than storage. */
+  if (given === undefined && typeof resumeCache !== "undefined"
+      && resumeCache) return resumeCache;
+  let data = given;
+  if (data === undefined) {
+    const store = resumeStorage();
+    if (!store) return {};
+    let raw;
+    try { raw = store.getItem(RESUME_KEY); } catch (e) { return {}; }
+    if (!raw) return {};
+    /* A read cap, not only a write cap (hidden clients, cycle 44:
+       5.14 MB / 60,000 hostile keys on a shared origin cost 1.4-2.4 s
+       on every 5 s poll, and nothing self-healed while idle). A
+       hundred legitimate places are well under 256 KiB, so more is
+       corruption: drop it once instead of parsing it forever. */
+    if (raw.length > 262144) {
+      try { store.setItem(RESUME_KEY, "{}"); } catch (e) { /* blocked */ }
+      return {};
+    }
+    try { data = JSON.parse(raw); } catch (e) { return {}; }
   }
-  let data;
-  try { data = JSON.parse(raw); } catch (e) { return {}; }
   if (!data || typeof data !== "object" || Array.isArray(data)) return {};
   const clean = {};
   Object.keys(data).forEach((key) => {
     const e = data[key];
-    if (!key || key.length > 200 || !e || typeof e !== "object") return;
+    if (!key || key.length > 200 || !e || typeof e !== "object"
+        || key === "__proto__" || key === "constructor"
+        || key === "prototype") return;
     const pos = Number(e.pos), dur = Number(e.dur) || 0, at = Number(e.at);
     if (!isFinite(pos) || pos < 0 || pos > 86400) return;
     if (!isFinite(dur) || dur < 0 || dur > 86400) return;
@@ -1759,15 +1788,196 @@ function loadResume() {
   return clean;
 }
 function storeResume(map) {
-  const store = resumeStorage();
-  if (!store) return;
   const keys = Object.keys(map)
     .sort((a, b) => map[b].at - map[a].at)
     .slice(0, RESUME_MAX_ENTRIES);
   const pruned = {};
   keys.forEach((k) => { pruned[k] = map[k]; });
-  try { store.setItem(RESUME_KEY, JSON.stringify(pruned)); }
-  catch (e) { /* full or blocked: resume is a convenience, not a gate */ }
+  /* The diff first (it reads what was stored before), then the
+     app's cache, then this browser's copy either way: on the
+     public site it is the memory, in the app it is the mirror a
+     crash or a silent backend falls back to, merged next open. */
+  if (typeof resumeKnown !== "undefined" && resumeKnown
+      && typeof noteResumeDiff === "function") noteResumeDiff(pruned);
+  if (typeof resumeCache !== "undefined" && resumeCache) {
+    resumeCache = pruned;
+  }
+  const store = resumeStorage();
+  if (store) {
+    try { store.setItem(RESUME_KEY, JSON.stringify(pruned)); }
+    catch (e) { /* full or blocked: resume is a convenience, not a gate */ }
+  }
+}
+/* ---- The memory is the app's, not the browser origin's --------------
+   Installed, the places live in the app's data directory behind
+   the same loopback gate as every mutation (Host, X-VOX -- the
+   read too, so a random website can neither read nor write them),
+   and never travel: not in the status, a catalog or any sync.
+   Opening merges this browser's copy in -- the migration, and
+   every later open the same way: per work the newest word wins, a
+   tombstone at or after a place beats it, a tie keeps the app's,
+   so the same copy sent again changes nothing. Listening sends
+   only the place that changed, at most one write per ten seconds
+   while it plays; pause, switching, hiding and closing flush at
+   once. No answer (the public site never asks, an older app, a
+   backend down) leaves browser storage in charge for the session
+   -- the player never breaks and no place is erased for it. */
+const RESUME_GONE_KEY = "vox:shelf-resume-gone:v1";
+function resumeSnapshot(map) {
+  const out = {};
+  Object.keys(map).forEach((k) => { out[k] = JSON.stringify(map[k]); });
+  return out;
+}
+function cleanResumeGone(data) {
+  const clean = {};
+  if (!data || typeof data !== "object" || Array.isArray(data)) return clean;
+  Object.keys(data).slice(0, 1000).forEach((key) => {
+    const at = Number(data[key]);
+    if (key && key.length <= 200 && key !== "__proto__"
+        && isFinite(at) && at >= 0 && at <= Date.now() + 172800000) {
+      clean[key] = at;
+    }
+  });
+  const keys = Object.keys(clean).sort((a, b) => clean[b] - clean[a]);
+  keys.slice(200).forEach((k) => { delete clean[k]; });
+  return clean;
+}
+function noteResumeDiff(pruned) {
+  Object.keys(pruned).forEach((k) => {
+    if (resumeKnown[k] !== JSON.stringify(pruned[k])) {
+      resumeDirty.set[k] = pruned[k];
+      delete resumeDirty.delete[k];
+      delete resumeGone[k];
+    }
+  });
+  Object.keys(resumeKnown).forEach((k) => {
+    if (k in pruned) return;
+    /* Taken out, finished or pushed past the cap: a tombstone
+       just past the place itself, so a skewed clock's future
+       stamp cannot outvote the person's own tap. */
+    let was = 0;
+    try { was = Number(JSON.parse(resumeKnown[k]).at) || 0; } catch (e) {}
+    const stamp = Math.max(Date.now(), was + 1);
+    resumeGone[k] = stamp;
+    resumeDirty.delete[k] = stamp;
+    delete resumeDirty.set[k];
+  });
+  resumeKnown = resumeSnapshot(pruned);
+  resumeGone = cleanResumeGone(resumeGone);
+  const store = resumeStorage();
+  if (store) {
+    try { store.setItem(RESUME_GONE_KEY, JSON.stringify(resumeGone)); }
+    catch (e) { /* the app's copy still carries it */ }
+  }
+  if (resumeCache) scheduleResumeFlush();
+}
+function scheduleResumeFlush() {
+  if (resumeTimer !== null) return; /* ten seconds from the first
+                                       change, never pushed back */
+  resumeTimer = setTimeout(() => {
+    resumeTimer = null;
+    flushResumeMemory();
+  }, 10000);
+}
+function adoptResumeMemory(data) {
+  resumeCache = loadResume(data.places);
+  resumeGone = cleanResumeGone(data.gone);
+  Object.keys(resumeGone).forEach((k) => { delete resumeCache[k]; });
+  resumeKnown = resumeSnapshot(resumeCache);
+  const store = resumeStorage();
+  if (store) {
+    try {
+      store.setItem(RESUME_KEY, JSON.stringify(resumeCache));
+      store.setItem(RESUME_GONE_KEY, JSON.stringify(resumeGone));
+    } catch (e) { /* blocked storage: the app's memory still works */ }
+  }
+  if (typeof renderContinue === "function") renderContinue();
+}
+function resumeAsk(init) {
+  return Promise.resolve()
+    .then(() => fetch("/api/rede/memoria", init))
+    .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); });
+}
+function flushResumeMemory(closing) {
+  if (!resumeCache || resumeFlight
+      || (!Object.keys(resumeDirty.set).length
+          && !Object.keys(resumeDirty.delete).length)) {
+    return resumeFlight || Promise.resolve();
+  }
+  if (resumeTimer !== null) { clearTimeout(resumeTimer); resumeTimer = null; }
+  const sending = resumeDirty;
+  resumeDirty = { set: {}, delete: {} };
+  const body = JSON.stringify(sending);
+  resumeFlight = resumeAsk({
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-VOX": "1" },
+    body,
+    /* Closing the app must not drop the last place; browsers cap
+       a keepalive body, and one changed place is far under it. */
+    keepalive: !!closing && body.length < 60000,
+  }).then((data) => {
+    resumeFlight = null;
+    if (Object.keys(resumeDirty.set).length
+        || Object.keys(resumeDirty.delete).length) {
+      flushResumeMemory(); /* listened on during the flight: newer */
+      return;
+    }
+    if (data && data.places) adoptResumeMemory(data);
+  }).catch(() => {
+    resumeFlight = null;
+    /* Nothing is lost for a silent backend: the changes wait in
+       hand and in this browser's mirror, tried again in ten
+       seconds and merged on the next open either way. */
+    ["set", "delete"].forEach((kind) => {
+      Object.keys(sending[kind]).forEach((k) => {
+        if (!(k in resumeDirty.set) && !(k in resumeDirty.delete)) {
+          resumeDirty[kind][k] = sending[kind][k];
+        }
+      });
+    });
+    scheduleResumeFlush();
+  });
+  return resumeFlight;
+}
+function initResumeMemory() {
+  if (!IS_LOOPBACK_PAGE) return; /* site and file copy: as before */
+  const store = resumeStorage();
+  let gone = null;
+  try { gone = store && JSON.parse(store.getItem(RESUME_GONE_KEY)); }
+  catch (e) { gone = null; }
+  resumeGone = cleanResumeGone(gone);
+  resumeKnown = resumeSnapshot(loadResume());
+  resumeAsk({ headers: { "X-VOX": "1" } })
+    .then((data) => {
+      if (!data || !data.places || typeof data.places !== "object") {
+        throw new Error("no memory here");
+      }
+      const local = loadResume(); /* fresh: a save during the ask rides */
+      if (!Object.keys(local).length && !Object.keys(resumeGone).length) {
+        return data;
+      }
+      return resumeAsk({
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-VOX": "1" },
+        body: JSON.stringify({ merge: { places: local, gone: resumeGone } }),
+      });
+    })
+    .then((data) => {
+      const pending = resumeDirty; /* listened during the merge */
+      resumeDirty = { set: {}, delete: {} };
+      adoptResumeMemory(data);
+      Object.keys(pending.set).forEach((k) => {
+        resumeCache[k] = pending.set[k]; delete resumeGone[k];
+      });
+      Object.keys(pending.delete).forEach((k) => {
+        delete resumeCache[k]; resumeGone[k] = pending.delete[k];
+      });
+      resumeKnown = resumeSnapshot(resumeCache);
+      resumeDirty = pending;
+      flushResumeMemory();
+      renderContinue();
+    })
+    .catch(() => { resumeDirty = { set: {}, delete: {} }; });
 }
 function forgetResume(key) {
   if (!key) return;
@@ -1776,7 +1986,7 @@ function forgetResume(key) {
 }
 function netResumeKey(workId) { return "net:" + workId; }
 function saveNetPlace(chapter, pos, dur) {
-  if (!netPlay) return;
+  if (!netPlay || netPlay.placeHeld) return; /* see listenNetWork */
   const key = netResumeKey(netPlay.work_id);
   if (chapter === 0 && pos < RESUME_MIN_SECONDS) { forgetResume(key); return; }
   const map = loadResume();
@@ -1813,7 +2023,8 @@ function recordPosition() {
      sounded before it, and a ghost place would erase the real one. */
   if (audioFormatRefused) return;
   if (netPlay) {
-    if (netPlay.finished) return; /* finished stays finished */
+    if (netPlay.finished || netPlay.placeHeld) return;
+    /* finished stays finished; a held place stays held */
     const pos = audio.currentTime;
     if (!isFinite(pos)) return;
     const dur = isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 0;
@@ -2113,6 +2324,12 @@ function renderContinue() {
       const work = netStatus ? netWorkById(workId) : null;
       if (netStatus && !work) return;
       const chapters = chaptersOf(work) || entry.chapters;
+      /* The row promises a place; when the saved chapter is not
+         on this device it must say so, and the tap must not
+         destroy the place it named (hidden clients, cycle 51). */
+      const here = work ? playableOf(work) : null;
+      const missing = !!here && !here.includes(
+        Math.min(entry.chapter, chapters - 1));
       rows.push({
         entry, key,
         name: (work && work.title) || entry.title || d.redeTitle,
@@ -2121,7 +2338,8 @@ function renderContinue() {
         durations: (work && work.chapter_durations) || null,
         extra: chapters > 1
           ? " · " + ((work && work.split_parts) ? d.redeResumePart : d.redeResumeChapter)(Math.min(entry.chapter, chapters - 1) + 1, chapters)
-          : "",
+            + (missing ? " · " + d.continueMissing : "")
+          : (missing ? " · " + d.continueMissing : ""),
         open: () => (work ? listenNetWork(workId)
                            : resumeNetEntry(workId, entry)),
       });
@@ -2477,7 +2695,10 @@ function playTrack(i, startAt) {
   if (!t) return;
   playbackGeneration++;
   const refused = shelfFormatRefused(t);
-  if (netPlay || i !== current) recordPosition(); /* keep the outgoing place */
+  if (netPlay || i !== current) {
+    recordPosition(); /* keep the outgoing place */
+    flushResumeMemory();
+  }
   netPlay = null;
   if (view.type === "author" && t.composer === view.composer) {
     queue = tracks.map((x, j) => (x.composer === view.composer ? j : -1)).filter((j) => j >= 0);
@@ -2533,12 +2754,16 @@ function stepQueue(delta) {
        chapter being heard, as every player people know does. */
     if (delta < 0 && audio.currentTime > 3) {
       audio.currentTime = 0;
+      netPlay.placeHeld = false; /* chosen by hand */
       saveNetPlace(netPlay.chapter, 0, 0);
       return;
     }
     const target = netPlay.chapter + delta;
     if (target < 0 || target >= netPlay.chapters) return;
-    if (playNetChapter(target, 0)) saveNetPlace(target, 0, 0);
+    if (playNetChapter(target, 0)) {
+      netPlay.placeHeld = false; /* chosen by hand */
+      saveNetPlace(target, 0, 0);
+    }
     return;
   }
   if (!tracks.length) return;
@@ -2748,6 +2973,7 @@ audio.addEventListener("pause", () => {
   playbackGeneration++;
   /* Covers hand pause, lock-screen pause and the sleep timer alike. */
   recordPosition();
+  flushResumeMemory();
   setAudioLoading(false);
   renderSleep();             /* frozen, and it says so at once */
   setPlayingUI(false);
@@ -3007,7 +3233,9 @@ audio.addEventListener("ended", () => {
       if (!playNetChapter(next, 0)) setPlayingUI(false);
       return;
     }
-    forgetResume(netResumeKey(netPlay.work_id)); /* work finished */
+    if (!netPlay.placeHeld) {
+      forgetResume(netResumeKey(netPlay.work_id)); /* work finished */
+    }
     /* The work stays in the player it is still shown in. Clearing
        it here left the title up with nothing behind it, so the
        next tap on Play -- replay, to any person -- silently
@@ -3055,14 +3283,17 @@ audio.addEventListener("timeupdate", () => {
 });
 /* Leaving the page or switching apps keeps the place too. */
 if (typeof window !== "undefined" && window.addEventListener) {
-  window.addEventListener("pagehide", recordPosition);
+  window.addEventListener("pagehide", () => {
+    recordPosition();
+    flushResumeMemory(true);
+  });
   window.addEventListener("hashchange", applyDeepLink);
   window.addEventListener("popstate", onVoxPopState);
   window.addEventListener("offline", renderOfflineNote);
   window.addEventListener("online", renderOfflineNote);
 }
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) recordPosition();
+  if (document.hidden) { recordPosition(); flushResumeMemory(); }
 });
 document.addEventListener("keydown", (e) => {
   /* A keyboard is a way to use every control, not only the player.
@@ -3088,6 +3319,7 @@ $("langPt").addEventListener("click", () => setLang("pt"));
 $("langEn").addEventListener("click", () => setLang("en"));
 
 initMediaSession();
+initResumeMemory();
 
 fetch("shelf.json")
   .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
@@ -4571,7 +4803,7 @@ function renderChapterList(force) {
       if (!netPlay || netPlay.work_id !== st.work_id) return;
       /* No place written here (see above); a chapter that left the
          device since the poll answers in the player, as a step does. */
-      playNetChapter(row.chapter, 0);
+      if (playNetChapter(row.chapter, 0)) netPlay.placeHeld = false;
       renderChapterList(true);
     });
     list.appendChild(el);
@@ -4866,10 +5098,13 @@ function seekToCue(cue) {
     tellCueBeyondEnd(st, cue, dur);
   };
   if (switching) {
-    playNetChapter(st.chapter, cue.start, beyond);
+    if (playNetChapter(st.chapter, cue.start, beyond)) {
+      netPlay.placeHeld = false; /* a passage chosen by hand */
+    }
     return;
   }
   if (seekWhenReady(cue.start, beyond)) {
+    netPlay.placeHeld = false;
     audio.play().catch(showAudioError);
   }
 }
@@ -5257,6 +5492,7 @@ function listenNetWork(workId) {
     delete netCardState["obra:" + workId]; /* no stale card word */
     renderNetwork();
     recordPosition(); /* keep the shelf place before leaving it */
+    flushResumeMemory();
     /* Fresh, not the card's copy: a download that just landed may
        have brought the transcript with it. */
     const fresh = netWorkById(workId) || work;
@@ -5267,13 +5503,21 @@ function listenNetWork(workId) {
        first chapter that is -- never a chapter still travelling. */
     const chapter = !playable || playable.includes(place.chapter)
       ? place.chapter : playable[0];
+    /* A substitute chapter is listening, not a new place: the
+       saved chapter 12 used to be overwritten by the first pause
+       in chapter 1. The place is held until the person chooses a
+       chapter themselves (a step, the list, a passage) or the
+       saved one is here -- auto-advance and finishing the
+       substitute never move or erase it. */
+    const held = !!loadResume()[netResumeKey(workId)] && !!playable
+      && !playable.includes(place.chapter);
     netPlay = { work_id: workId, title: fresh.title, author: fresh.author,
                 chapters, chapter,
                 trust: fresh.trust,
                 transcript_chapters: fresh.transcript_chapters,
                 playable_chapters: fresh.playable_chapters,
                 chapter_formats: fresh.chapter_formats,
-                split_parts: !!fresh.split_parts };
+                split_parts: !!fresh.split_parts, placeHeld: held };
     playNetChapter(chapter, chapter === place.chapter ? place.pos : 0);
   };
   /* A verified chapter already here plays now, download running or

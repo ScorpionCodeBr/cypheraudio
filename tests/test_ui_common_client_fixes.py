@@ -116,6 +116,10 @@ async function load({ local, net, confirmAnswer }) {
     fetch: (url, opts) => {
       if (opts && opts.method === "POST") { posts.push(String(url));
         return Promise.resolve({ ok: true, json: () => Promise.resolve({}) }); }
+      if (local && String(url) === "/api/rede/memoria")
+        /* Cycle 52: a silent/older app; browser storage stays. */
+        return Promise.resolve({ ok: false, status: 405,
+          json: () => Promise.resolve({}) });
       if (String(url) === "/api/rede/status")
         return Promise.resolve({ ok: true, json: () => Promise.resolve(JSON.parse(JSON.stringify(net))) });
       assert(String(url) === "shelf.json", "fetch beyond shelf.json: " + url);

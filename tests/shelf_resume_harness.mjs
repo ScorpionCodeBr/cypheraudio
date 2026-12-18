@@ -164,6 +164,14 @@ async function loadPage(storage, clock, shelfData, netStatus, options) {
         return Promise.resolve({ ok: true,
           json: () => Promise.resolve(JSON.parse(JSON.stringify(netStatus))) });
       }
+      if (netStatus && String(url) === "/api/rede/memoria") {
+        /* Cycle 52: the installed app asks for its memory; this
+           harness is the older/silent app (405), so browser storage
+           stays in charge exactly as these scenarios pin. On the
+           public page the assert below still forbids the ask. */
+        return Promise.resolve({ ok: false, status: 405,
+          json: () => Promise.resolve({}) });
+      }
       assert(String(url) === "shelf.json", "no fetch beyond shelf.json, got " + url);
       return Promise.resolve({ ok: true, json: () => Promise.resolve(shelfData || shelf) });
     },

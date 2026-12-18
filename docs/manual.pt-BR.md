@@ -165,6 +165,19 @@ aparelho; o que ainda está a caminho diz isso, em vez de fingir. O
 botão de tocar sempre retoma o que você estava ouvindo. Bloquear um curador ou uma obra também pode ser desfeito
 na mesma seção da rede.
 
+No aplicativo instalado, esses lugares moram no próprio VOX, não
+no navegador: se ele abrir em outra porta, ou você trocar de
+navegador ou de perfil neste aparelho, o "Continuar ouvindo" é o
+mesmo, e os lugares guardados pelas versões anteriores são
+trazidos sozinhos na primeira abertura. Nada disso sai do aparelho
+— não entra na rede, em catálogo nem em pacote. No site público e
+numa cópia em arquivo não há aplicativo para guardar, então os
+lugares ficam naquele navegador, como antes: outro navegador ou
+aparelho não os conhece. Se o capítulo em que você parou ainda não
+está neste aparelho, a linha diz isso e o seu lugar fica guardado:
+ouvir outro capítulo enquanto espera não apaga o capítulo 12, a
+não ser que você mesmo escolha um capítulo.
+
 Voltando depois de dias: cada lugar do "Continuar ouvindo" diz
 quando você parou ("hoje", "há 7 dias", a data), seis aparecem
 primeiro e o botão com o total ("Mostrar todos os 10

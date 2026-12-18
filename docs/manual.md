@@ -161,6 +161,19 @@ says so instead of pretending. The play button always resumes what
 you were hearing. Blocking a
 curator or a work can also be undone in the same network section.
 
+In the installed app, those places live in VOX itself, not in the
+browser: if it opens on a different port, or you change browser or
+profile on this device, "Continue listening" is the same, and
+places kept by earlier versions are brought in by themselves on
+the first open. None of it leaves the device -- not into the
+network, a catalog or a bundle. On the public site and in a file
+copy there is no app to keep them, so places stay in that browser,
+as before: another browser or device does not know them. If the
+chapter you stopped in is not on this device yet, the row says so
+and your place stays saved: hearing another chapter while you
+wait does not erase chapter 12, unless you choose a chapter
+yourself.
+
 Coming back after days: each "Continue listening" place says when
 you stopped ("today", "7 days ago", the date), six come first and
 the button with the true total ("Show all 10 places",

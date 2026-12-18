@@ -163,6 +163,11 @@ async function loadSite(options) {
         return Promise.resolve({ ok: true,
           json: () => Promise.resolve(shelf) });
       }
+      if (u === "/api/rede/memoria") {
+        /* Cycle 52: a silent/older app; not a transcript fetch. */
+        return Promise.resolve({ ok: false, status: 405,
+          json: () => Promise.resolve({}) });
+      }
       if (options.api) return options.api(u, init);
       throw new Error("unexpected fetch " + u);
     },

@@ -71,6 +71,7 @@ const netCardMsg=(id,key)=>{netCardState[id]={key};};
 const netCardError=(id,e)=>{netCardState[id]={text:String(e.message||e)};};
 let renders=0; const renderNetwork=()=>{renders++;};
 const recordPosition=()=>{};
+const flushResumeMemory=()=>{}; const loadResume=()=>({}); /* cycle 52 */
 const netSavedPlace=()=>({chapter:0,pos:0});
 let plays=0; const playNetChapter=()=>{plays++; return true;};
 let api=0, release=null, failNext=false;

@@ -74,8 +74,10 @@ class TestShelfResumeContract(unittest.TestCase):
         self.assertIn("RESUME_MIN_SECONDS = 5", self.js)
         self.assertIn("RESUME_END_SECONDS = 10", self.js)
         self.assertIn("RESUME_MAX_ENTRIES = 100", self.js)
-        self.assertIn('window.addEventListener("pagehide", recordPosition)',
-                      self.js)
+        # Cycle 52: closing records and flushes to the app at once.
+        pagehide = self.js.split('"pagehide"', 1)[1][:200]
+        self.assertIn('recordPosition()', pagehide)
+        self.assertIn('flushResumeMemory(true)', pagehide)
         self.assertIn('"visibilitychange"', self.js)
         self.assertIn("Date.now() - lastResumeSave >= 5000", self.js)
         # An explicit chapter tap and the person's own seek win.
