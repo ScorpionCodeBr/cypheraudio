@@ -155,6 +155,7 @@ class OneStatusAtATime(unittest.TestCase):
         run(BASE + """
 const NET_LOCAL=true; let netStatus=null,netPlay=null;
 let netRefreshFlight=null,netRefreshAgain=false;
+let netStaleMsg=false; const NET_STATUS_DEADLINE_MS=15000; const netMsg=()=>{};
 const STR={pt:{redeUnavailable:"sem rede"}};
 const syncTranscript=()=>{},renderNetwork=()=>{},renderContinue=()=>{},scrollToNetworkAnchor=()=>{};
 let calls=0,release=[];
