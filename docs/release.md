@@ -1153,6 +1153,47 @@ limits are declared. Unsigned installer, SmartScreen explained on
 the site; Windows was not run here, and the author's Windows 11
 retest is the final proof.
 
+Version 1.6.42 names a wrong clock and keeps a bad connection's work
+visible. A clock more than about an hour off used to empty the
+network in silence: every honest announcement refused, no word
+anywhere. The acceptance window does not move -- refusals stay
+refusals -- but an announcement valid in everything except time,
+checked by the real validator at its own moment, becomes evidence,
+and at least three distinct signed identities through at least two
+distinct channels agreeing on roughly one moment earn a plain
+sentence on the network card, behind or ahead, with what to check.
+One device minting identities never accuses alone, a directory file
+is never evidence, evidence decays on a monotonic clock and is
+re-judged at every status so a corrected clock stops being accused,
+conflicting directions say nothing, and signature checks for
+refusals are budgeted per channel and in total. Closing the app in
+the middle of a download no longer erases it: the card says how many
+blocks of how many are already here, with a percent, the button
+reads "Continue the download", and those blocks can be removed from
+the same card, with a confirmation naming them -- blocks another
+work uses stay. Abandoned partials could lock the whole shelf with
+no door at all; now there is one. Playable chapters read as ranges
+("1 to 179") instead of a wall of numbers, and every block count
+carries a floor percent, never 100 before whole, never an invented
+estimate.
+Honest limits: there is still no live volunteer network, so peers
+are synthetic or loopback, labelled; download intent itself still
+does not persist -- nothing resumes by itself after closing, a
+transient drop still ends a manual download, simultaneous downloads
+have no queue, and a connection too slow to finish one block (about
+35 kbit/s for our blocks, far more for a third party's largest)
+still makes no progress and still blames absence; that slice is
+designed, not shipped. With only one channel reachable the clock
+note may never appear. The transcript still shows its first 250
+lines without a search; a book past about 512 MB still has no bundle
+road; the phone still opens no bundle or local file; the public site
+still serves 1.6.34 while its mirror waits on a decision -- this
+version is on the main branch, and its installer is not the site's
+download yet. No new audio; the opt-in network stays off by default,
+and NAT limits are declared. Unsigned installer, SmartScreen
+explained on the site; Windows was not run here, and the author's
+Windows 11 retest is the final proof.
+
 ## Version 1.1.0: opt-in network
 
 The installer now carries the opt-in mesh (`cypheraudio/network.py`

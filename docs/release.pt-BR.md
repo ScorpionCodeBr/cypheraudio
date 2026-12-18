@@ -1240,6 +1240,48 @@ limites de NAT estão declarados. Instalador sem assinatura,
 SmartScreen explicado no site; o Windows não foi rodado aqui, e o
 reteste do autor no Windows 11 é a prova final.
 
+A versão 1.6.42 nomeia o relógio errado e mantém visível o trabalho
+de uma conexão ruim. Um relógio errado por mais de uma hora, mais ou
+menos, esvaziava a rede em silêncio: todo anúncio honesto recusado,
+nenhuma palavra em lugar nenhum. A janela de aceitação não se move —
+recusa continua recusa —, mas um anúncio válido em tudo menos na
+hora, conferido pelo validador real no momento dele, vira evidência,
+e pelo menos três identidades assinadas distintas, por pelo menos
+dois canais distintos, concordando mais ou menos num momento só,
+ganham uma frase simples no card da rede, atrasado ou adiantado, com
+o que conferir. Um aparelho sozinho fabricando identidades nunca
+acusa, arquivo de diretório nunca é evidência, a evidência decai num
+relógio monotônico e é rejulgada a cada status, então relógio
+corrigido para de ser acusado, direções em conflito não dizem nada,
+e as conferências de assinatura das recusas têm orçamento por canal
+e no total. Fechar o aplicativo no meio de um download não apaga
+mais o download: o card diz quantos blocos de quantos já estão aqui,
+com a porcentagem, o botão vira "Continuar o download", e esses
+blocos podem ser removidos no mesmo card, com confirmação nomeando
+os blocos — blocos que outra obra usa ficam. Parciais abandonados
+podiam travar a prateleira inteira sem porta nenhuma; agora há uma.
+Os capítulos tocáveis leem-se em faixas ("1 a 179") em vez de uma
+parede de números, e toda contagem de blocos leva porcentagem com
+piso, nunca 100 antes de inteiro, nunca estimativa inventada.
+Limites honestos: ainda não existe rede viva de voluntários, então
+os pares são sintéticos ou de loopback, rotulados; a intenção do
+download em si ainda não persiste — nada retoma sozinho depois de
+fechar, uma queda passageira ainda encerra o download manual,
+downloads simultâneos não têm fila, e uma conexão lenta demais para
+fechar um bloco (uns 35 kbit/s para os nossos blocos, bem mais para
+os maiores de terceiro) continua sem progresso e culpando a
+ausência; essa fatia está desenhada, não entregue. Com um canal só
+alcançável, o aviso de relógio pode nunca aparecer. A transcrição
+ainda mostra as primeiras 250 falas sem busca; livro acima de uns
+512 MB continua sem estrada de pacote; o celular ainda não abre
+pacote nem arquivo local; o site público continua servindo a 1.6.34
+enquanto o espelho espera uma decisão — esta versão está no branch
+main, e o instalador dela ainda não é o download do site. Sem áudio
+novo; a rede opt-in continua desligada por padrão, e os limites de
+NAT estão declarados. Instalador sem assinatura, com o SmartScreen
+explicado em português simples no site; o Windows não foi rodado
+aqui, e o reteste do autor no Windows 11 é a prova final.
+
 ## Versão 1.1.0: rede com opt-in
 
 O instalador agora carrega a malha com opt-in
