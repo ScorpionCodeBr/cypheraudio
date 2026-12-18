@@ -185,12 +185,14 @@ designed for that reality first:
   search, tap a passage to hear it. Since 1.6.7 your own audio can be born with
   one too: the add-audio form (and `ingest --transcript`) takes an
   optional WebVTT (.vtt) or, since 1.6.8, SRT (.srt) file, checked before anything
-  is stored. A .vtt is kept byte for byte; an .srt — the file a person
+  is stored. A UTF-8 .vtt is kept byte for byte; an .srt — the file a person
   usually actually has — is converted to WebVTT as the work is created
   (indexes, formatting tags and positioning dropped, timings never
   guessed), and the hash in the manifest proves the converted
-  transcript stored, replicating with the audio. UTF-8 only: another
-  encoding is refused plainly, never guessed at. A transcript only
+  transcript stored, replicating with the audio. UTF-8, or the
+  Windows-1252 subtitle tools on Windows often save, normalized to
+  UTF-8 before the hash so the same words are the same work either
+  way; binary or damaged text is refused plainly, never mojibaked. A transcript only
   joins at creation — an existing work never changes identity, so
   adding the audio again with the text is a new work — and no hash
   proves the text matches the audio. The starter shelf tracks have no transcript, so they

@@ -147,7 +147,7 @@ class AddAudioTranscriptTest(unittest.TestCase):
             (b"WEBVTT\n\nquando --> depois\nFala.\n", "WebVTT"),
             (b"WEBVTT\n\n00:05.000 --> 00:01.000\nFala ao contrario.\n",
              "WebVTT"),
-            (b"WEBVTT\n\n00:00.000 --> 00:01.000\nFala \xff quebrada.\n",
+            (b"WEBVTT\n\n00:00.000 --> 00:01.000\nFala \x00\xff quebrada.\n",
              "UTF-8"),
             (b"WEBVTT\n" + b"x" * (4 * 1024 * 1024), "4 MB"),
         ]

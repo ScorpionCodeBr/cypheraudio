@@ -227,13 +227,16 @@ ingeriu.
 **Com transcrição, se você tiver uma.** Acrescente `--transcript
 minha-aula.vtt` (ou `minha-aula.srt`) ao mesmo comando (no aplicativo
 instalado, o formulário de colocar áudio tem um campo de transcrição
-opcional). WebVTT e SRT são bem-vindos — UTF-8, cada fala com os seus
+opcional). WebVTT e SRT são bem-vindos — UTF-8 ou Windows-1252 (o que
+os programas de legenda no Windows costumam salvar; ele é
+normalizado para UTF-8 antes do hash, então as mesmas palavras são
+a mesma obra dos dois jeitos), cada fala com os seus
 tempos e o fim nunca antes do começo, no máximo 4 MB de texto para o
-capítulo. De um .vtt ficam os bytes exatos. Um .srt, o arquivo que
+capítulo. De um .vtt em UTF-8 ficam os bytes exatos. Um .srt, o arquivo que
 você geralmente tem de verdade, é convertido para WebVTT ao criar a
 obra: índices errados ou ausentes, tags de formatação e posicionamento
 são descartados, tempos nunca são adivinhados, e um tempo ao contrário
-ou malformado, um texto comum ou uma codificação que não é UTF-8 (salve
+ou malformado, um texto comum ou texto danificado ou binário (salve
 em UTF-8 antes) é recusado com palavras claras, antes de qualquer
 coisa ser guardada, então um arquivo ruim nunca deixa uma obra pela
 metade. Um bom nasce com a obra: o hash do WebVTT guardado entra no

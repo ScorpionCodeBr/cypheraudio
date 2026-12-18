@@ -38,6 +38,7 @@ __all__ = [
     "WebVTTError",
     "MAX_TRANSCRIPT_BYTES",
     "validated_webvtt_cues",
+    "decode_transcript",
     "checked_transcript",
     "srt_to_webvtt",
     "parse_vtt",
@@ -69,8 +70,10 @@ MAX_TRANSCRIPT_BYTES = 4 * 1024 * 1024
 class WebVTTError(ValueError):
     """A transcript a work cannot be born with, and why.
 
-    ``reason`` is one of ``empty``, ``too_large``, ``not_utf8``,
-    ``malformed`` or ``no_cues``, so each surface (the app in
+    ``reason`` is one of ``empty``, ``too_large``, ``not_utf8``
+    (bytes no honest transcript encoding reads: neither UTF-8 nor
+    plausible Windows-1252 text), ``malformed`` or ``no_cues``, so
+    each surface (the app in
     Portuguese, the command line in English) can say the same truth
     in its own words instead of parsing this message.
     """
@@ -352,7 +355,9 @@ def validated_webvtt_cues(data: bytes) -> list[Cue]:
 
     One gate for every local way in (the app's add-audio form, the
     command line), checked before anything is stored: present, at
-    most :data:`MAX_TRANSCRIPT_BYTES`, real UTF-8, real WebVTT by
+    most :data:`MAX_TRANSCRIPT_BYTES`, real UTF-8 (stored bytes are
+    always UTF-8; :func:`checked_transcript` normalizes a
+    Windows-1252 file before it reaches here), real WebVTT by
     the same strict parser that searches it later, and at least one
     cue with words in it -- a header alone, or timings with no
     speech, would promise a transcript the player cannot show.
@@ -508,24 +513,127 @@ def srt_to_webvtt(text: str) -> str:
     return "\n\n".join(blocks) + "\n"
 
 
+_HIGH_BYTES_RE = re.compile(rb"[\x80-\xff]+")
+# Bytes no subtitle file carries: NUL and the other C0 controls
+# except tab/CR/LF, plus DEL. Their presence says binary, whatever
+# the rest of the file pretends to be.
+_BINARY_BYTES_RE = re.compile(rb"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+
+
+def _utf8_evidence(data: bytes) -> tuple[int, int]:
+    """(valid multibyte sequences, stray high bytes) in *data*.
+
+    Real Windows-1252 Portuguese is mostly stray high bytes (the
+    ``ç`` and ``ã`` of ``coração`` form no UTF-8 sequence); a UTF-8
+    file with one truncated or damaged character is mostly valid
+    sequences. Counting both is what tells the two apart instead
+    of turning the damaged file into ``coraÃ§Ã£o`` mojibake.
+    """
+    valid = stray = 0
+    for run in _HIGH_BYTES_RE.findall(data):
+        at = 0
+        while at < len(run):
+            lead = run[at]
+            size = (2 if 0xC2 <= lead <= 0xDF else
+                    3 if 0xE0 <= lead <= 0xEF else
+                    4 if 0xF0 <= lead <= 0xF4 else 0)
+            if size and at + size <= len(run):
+                try:
+                    run[at:at + size].decode("utf-8")
+                except UnicodeDecodeError:
+                    pass
+                else:
+                    valid += 1
+                    at += size
+                    continue
+            stray += 1
+            at += 1
+    return valid, stray
+
+
+def decode_transcript(data: bytes) -> tuple[str, str]:
+    """Transcript bytes as text, and the encoding they were in.
+
+    Returns ``(text, "utf-8" | "cp1252")``. Valid UTF-8 always
+    wins and reads exactly as before, BOM included -- no existing
+    file changes meaning. Only when UTF-8 fails does the file a
+    Brazilian listener very often actually has get its reading:
+    Windows-1252 (the superset of Latin-1 subtitle tools on
+    Windows write, curly quotes and em dash included), and only
+    when the bytes are plausible text in it:
+
+    - a UTF-8 BOM declared UTF-8, and a UTF-16/32 BOM another
+      encoding entirely, so damaged bytes behind either are
+      refused, never reinterpreted;
+    - no NUL or other control byte a subtitle never carries, and
+      none of the five bytes Windows-1252 leaves undefined, so
+      binary and random bytes are refused as what they are;
+    - stray high bytes must outnumber valid UTF-8 sequences, so a
+      UTF-8 transcript with a truncated character is refused
+      plainly instead of being silently mojibaked word by word.
+      The one case no decoder can tell apart -- a file whose only
+      accented character is the damaged one -- reads as the
+      Windows-1252 text those bytes also honestly are.
+
+    Structure is not this function's claim: printable nonsense
+    still has to pass the strict SRT/WebVTT parsers after it, and
+    size caps belong to the callers. Unreadable bytes raise
+    :class:`WebVTTError` with reason ``not_utf8``.
+    """
+    raw = bytes(data)
+    try:
+        return raw.decode("utf-8"), "utf-8"
+    except UnicodeDecodeError:
+        pass
+    unreadable = WebVTTError(
+        "not_utf8",
+        "the transcript is not UTF-8 or Windows-1252 text")
+    if raw.startswith((b"\xef\xbb\xbf", b"\xff\xfe", b"\xfe\xff")) \
+            or _BINARY_BYTES_RE.search(raw):
+        raise unreadable
+    valid, stray = _utf8_evidence(raw)
+    if stray <= valid:
+        raise unreadable
+    try:
+        return raw.decode("cp1252"), "cp1252"
+    except UnicodeDecodeError:
+        raise unreadable from None
+
+
 def checked_transcript(data: bytes) -> tuple[bytes, str]:
     """The WebVTT bytes a work may be born with, and what arrived.
 
-    Returns ``(bytes_to_store, "webvtt" | "srt")``. WebVTT is kept
-    byte for byte, exactly as before SRT was welcome, so no work
-    that exists -- and no identity a .vtt would have produced --
-    changes. SRT, the file a person usually actually has, is
+    Returns ``(bytes_to_store, "webvtt" | "srt")``. UTF-8 WebVTT is
+    kept byte for byte, exactly as before SRT was welcome, so no
+    work that exists -- and no identity a .vtt would have produced
+    -- changes. SRT, the file a person usually actually has, is
     converted to WebVTT here, before any hash or manifest exists:
     the manifest then proves the converted transcript that is
     stored and replicated, verifiable by everyone, and never
     claims the words match the audio. The format is read from the
-    content, not a file name nobody sends. Both ways in share one
-    gate: present, at most :data:`MAX_TRANSCRIPT_BYTES` as chosen
-    *and* as stored (escaping must not smuggle a transcript past
-    the chunk ceiling), real UTF-8 -- another encoding is refused
-    plainly, never guessed at -- real timings with every end at or
-    after its start, the cue caps of the strict parsers, and at
-    least one spoken line.
+    content, not a file name nobody sends.
+
+    Encoding is normalized at this same gate, before any hash:
+    what is stored and replicated is always UTF-8, because every
+    reader after this point (bundle, node, player) rightly demands
+    it of hash-bound bytes. A Windows-1252 file -- what subtitle
+    tools on Windows very often write in Brazil -- is decoded by
+    :func:`decode_transcript` and stored as the UTF-8 of the same
+    text, everything else (line endings, cue settings, comments)
+    untouched. Identity follows the words, not the accident of
+    encoding: the same transcript chosen in UTF-8 or Windows-1252
+    stores the same bytes and hashes to the same work, so no
+    duplicate work is born from a re-save -- the one exception
+    kept on purpose is a UTF-8 BOM, preserved byte for byte as it
+    always was. Both ways in share one gate: present, at most
+    :data:`MAX_TRANSCRIPT_BYTES` as chosen *and* as stored
+    (escaping or re-encoding must not smuggle a transcript past
+    the chunk ceiling), readable text -- binary, damaged UTF-8
+    and other encodings are refused plainly, never mojibaked --
+    real timings with every end at or after its start, the cue
+    caps of the strict parsers, and at least one spoken line.
+    Plain text with no timings is still not a transcript here,
+    in any encoding.
     """
     if not isinstance(data, (bytes, bytearray)) or not data:
         raise WebVTTError("empty", "the transcript is empty")
@@ -534,19 +642,26 @@ def checked_transcript(data: bytes) -> tuple[bytes, str]:
             "too_large",
             f"the transcript is {len(data)} bytes, over the "
             f"{MAX_TRANSCRIPT_BYTES}-byte limit for one chapter")
-    try:
-        text = bytes(data).decode("utf-8")
-    except UnicodeDecodeError:
-        raise WebVTTError(
-            "not_utf8", "the transcript is not UTF-8 text") from None
+    text, encoding = decode_transcript(data)
     first = next((line.strip() for line in
                   text.lstrip("\ufeff").replace("\r\n", "\n")
                   .replace("\r", "\n").split("\n")
                   if line.strip()), "")
     if first == "WEBVTT" or (first.startswith("WEBVTT")
                              and len(first) > 6 and first[6] in " \t-"):
-        validated_webvtt_cues(data)
-        return bytes(data), "webvtt"
+        # UTF-8 stays byte for byte; Windows-1252 is stored as the
+        # UTF-8 of the same text, under the same stored ceiling
+        # (every accent grows a byte) and the same strict gate.
+        stored = bytes(data) if encoding == "utf-8" \
+            else text.encode("utf-8")
+        if len(stored) > MAX_TRANSCRIPT_BYTES:
+            raise WebVTTError(
+                "too_large",
+                f"the transcript is {len(stored)} bytes as stored, "
+                f"over the {MAX_TRANSCRIPT_BYTES}-byte limit for "
+                "one chapter")
+        validated_webvtt_cues(stored)
+        return stored, "webvtt"
     try:
         converted = srt_to_webvtt(text)
     except ValueError as exc:

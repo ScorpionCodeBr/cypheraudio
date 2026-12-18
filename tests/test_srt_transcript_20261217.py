@@ -18,7 +18,7 @@ The contract pinned down here:
   several lines, formatting tags, positioning, empty cues, a
   missing blank line); what would have to be guessed is refused
   plainly and stores nothing (backwards or malformed timings,
-  plain text, a non-UTF-8 encoding, no spoken line, over the
+  plain text, binary bytes, no spoken line, over the
   caps as chosen or as stored).
 * Spoken markup stays words: ``<script>`` said aloud can never
   become markup or a forged timing line in the stored WebVTT.
@@ -156,8 +156,10 @@ class ConverterTest(unittest.TestCase):
             (b"1\n00:00:01.000 --> 00:00:02,000\nPonto.\n", "malformed"),
             (b"1\nquando --> depois\nFala.\n", "malformed"),
             (b"WEBVTT\n\n00:05.000 --> 00:01.000\nFala.\n", "malformed"),
-            ("1\n00:00:01,000 --> 00:00:02,000\nCoração latin-1.\n"
-             .encode("latin-1"), "not_utf8"),
+            # Latin-1/Windows-1252 is welcome now (see
+            # test_transcript_encoding_20261218.py); binary is not.
+            (b"1\n00:00:01,000 --> 00:00:02,000\nFala \x00\xff.\n",
+             "not_utf8"),
             (b"1\n00:00:01,000 --> 00:00:02,000\n\n", "no_cues"),
             (b"1\n00:00:01,000 --> 00:00:02,000\n<i></i>\n", "no_cues"),
             (b"x" * (MAX_TRANSCRIPT_BYTES + 1), "too_large"),
@@ -241,8 +243,8 @@ class AddAudioSrtTest(unittest.TestCase):
         for raw, word in [
                 ("1\n00:00:05,000 --> 00:00:01,000\nAo contrário.\n"
                  .encode(), "fim nunca antes do começo"),
-                ("1\n00:00:01,000 --> 00:00:02,000\nCoração.\n"
-                 .encode("latin-1"), "UTF-8"),
+                (b"1\n00:00:01,000 --> 00:00:02,000\nFala \x00\xff.\n",
+                 "UTF-8"),
                 (b"texto sem tempos\n", "SRT")]:
             with self.subTest(word=word):
                 with self.assertRaises(NetworkError) as caught:

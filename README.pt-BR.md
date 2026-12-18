@@ -203,13 +203,15 @@ desenhado para essa realidade primeiro:
   para ouvi-lo. Desde a 1.6.7 um áudio seu também pode nascer com uma: o formulário
   de colocar áudio (e o `ingest --transcript`) aceita um arquivo
   WebVTT (.vtt) ou, desde a 1.6.8, SRT (.srt) opcional, conferido antes de qualquer
-  coisa ser guardada. De um .vtt ficam os bytes exatos; um .srt — o
+  coisa ser guardada. De um .vtt em UTF-8 ficam os bytes exatos; um .srt — o
   arquivo que você geralmente tem de verdade — é convertido para
   WebVTT ao criar a obra (índices, tags de formatação e posicionamento
   descartados, tempos nunca adivinhados), e o hash no manifesto prova
-  a transcrição convertida guardada, replicando junto com o áudio. Só
-  UTF-8: outra codificação é recusada com palavras claras, nunca
-  adivinhada. A transcrição só entra na criação — uma obra existente
+  a transcrição convertida guardada, replicando junto com o áudio.
+  UTF-8, ou o Windows-1252 que os programas de legenda no Windows
+  costumam salvar, normalizado para UTF-8 antes do hash, então as
+  mesmas palavras são a mesma obra dos dois jeitos; texto danificado
+  ou binário é recusado com palavras claras, nunca vira mojibake. A transcrição só entra na criação — uma obra existente
   nunca muda de identidade, então colocar o áudio de novo com o texto
   é uma obra nova — e nenhum hash prova que o texto combina com o
   áudio. As faixas da prateleira inicial não têm
