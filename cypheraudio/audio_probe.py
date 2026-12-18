@@ -8,8 +8,9 @@ and headers, never the file name, because a renamed file must not lie about
 what it is.
 
 Supported: WAV (RIFF), MP3 (MPEG audio frames, optional ID3v2 tag), Ogg
-(Vorbis and Opus), and FLAC. Anything else, and anything too truncated to
-read its essential header fields, reports format ``"unknown"`` with the
+(Vorbis and Opus), FLAC, AAC (an ADTS frame chain), and M4A (an ISO-BMFF
+box walk -- sane boxes, never a bare ``ftyp``). Anything else, and
+anything too truncated to read its essential header fields, reports format ``"unknown"`` with the
 other fields ``None``. Probing never raises on garbage input: a corrupt or
 foreign file is a fact to report, not an exception. (``probe_file`` still
 raises ``OSError`` if the path itself cannot be read.)
@@ -67,8 +68,8 @@ RECOMMENDED_BITRATES: dict[str, int] = {
 class AudioInfo:
     """What probing learned about one audio file.
 
-    ``format`` is one of ``"wav"``, ``"mp3"``, ``"ogg"``, ``"flac"``, or
-    ``"unknown"``. Fields that could not be determined are ``None``.
+    ``format`` is one of ``"wav"``, ``"mp3"``, ``"ogg"``, ``"flac"``,
+    ``"aac"``, ``"m4a"``, or ``"unknown"``. Undetermined fields are ``None``.
     ``size_bytes`` is always the true size of the probed data.
     """
 
@@ -146,6 +147,12 @@ def probe_bytes(data: bytes, filename: str = "", *,
             return _probe_flac(data, total_size) or _unknown(total_size)
         if data[:4] == b"OggS":
             return _probe_ogg(data, total_size) or _unknown(total_size)
+        if data[4:8] == b"ftyp":
+            return _probe_m4a(data, total_size) or _unknown(total_size)
+        if size >= 2 and data[0] == 0xFF and (data[1] & 0xF6) == 0xF0:
+            # ADTS (zero layer bits), never MP3. No ID3v2: the app
+            # serves a tagged file as MP3, so AAC behind one stays out.
+            return _probe_adts(data, total_size) or _unknown(total_size)
         # MP3 has no single magic: an optional ID3v2 tag, then MPEG audio
         # frame sync. Anything else falls through to unknown.
         return _probe_mp3(data, total_size) or _unknown(total_size)
@@ -660,6 +667,195 @@ def _probe_flac(data: bytes, total_size: int) -> AudioInfo | None:
         size_bytes=total_size,
         estimated=False,
     )
+
+
+# ---------------------------------------------------------------------------
+# AAC (ADTS) and M4A (ISO-BMFF)
+# ---------------------------------------------------------------------------
+
+# ADTS sample rates by index 0..12; 13/14 reserved, 15 forbidden.
+_ADTS_RATES = (96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050,
+               16000, 12000, 11025, 8000, 7350)
+
+
+def _adts_prefix_ok(rest: bytes, first: bytes, room: int) -> bool:
+    """True when 1-6 trailing bytes could start the same stream's
+    next ADTS header, length fitting the file once enough bits show."""
+    if not rest or rest[0] != 0xFF:
+        return False
+    if len(rest) >= 2 and ((rest[1] & 0xF6) != 0xF0
+                           or (rest[1] & 9) != (first[1] & 9)):
+        return False
+    if len(rest) >= 3 and (rest[2] & 0xFD) != (first[2] & 0xFD):
+        return False
+    if len(rest) >= 4 and (rest[3] & 0xC0) != (first[3] & 0xC0):
+        return False
+    if len(rest) >= 6:
+        length = ((rest[3] & 3) << 11) | (rest[4] << 3) | (rest[5] >> 5)
+        return 7 < length <= room
+    return True
+
+
+def _probe_adts(data: bytes, total_size: int) -> AudioInfo | None:
+    """Accept AAC only as a chain of ADTS frames, like MP3: two sync
+    bytes prove nothing, and zeros behind them used to be born a work
+    that never plays. Each frame starts where the previous length
+    says, same profile/rate/channels, ending at the file's end (or an
+    ID3v1 tag); a window is consumed whole, cut only inside a validated
+    frame or its possible header, and reports bitrate, not time.
+    Duration is 1,024 samples per raw block, encoder delay included."""
+    size = len(data)
+    prefix = total_size > size
+    end = size
+    if not prefix and end > 128 and data[end - 128:end - 125] == b"TAG":
+        end -= 128
+    offset = frames = blocks = frame_bytes = 0
+    first = None  # (stream key, header bytes, rate, channels)
+    while offset < end:
+        if end - offset < 7:
+            if prefix and first and _adts_prefix_ok(
+                    data[offset:end], first[1], total_size - offset):
+                break
+            return None
+        h = data[offset:offset + 7]
+        rate_index = (h[2] >> 2) & 0x0F
+        if h[0] != 0xFF or (h[1] & 0xF6) != 0xF0 \
+                or rate_index >= len(_ADTS_RATES):
+            return None
+        header = 7 if h[1] & 1 else 9  # CRC present or not.
+        length = ((h[3] & 3) << 11) | (h[4] << 3) | (h[5] >> 5)
+        key = (h[1] & 9, h[2] & 0xFD, h[3] & 0xC0)
+        if length <= header:
+            return None
+        if first is None:
+            chan = ((h[2] & 1) << 2) | (h[3] >> 6)
+            first = (key, h, _ADTS_RATES[rate_index],
+                     None if chan == 0 else 8 if chan == 7 else chan)
+        elif key != first[0]:
+            return None  # Profile/rate/channels changed mid-stream.
+        if offset + length > end:
+            if prefix and offset + length <= total_size:
+                break  # Window cut a validated frame, not truncation.
+            return None
+        frames += 1
+        blocks += (h[6] & 3) + 1
+        frame_bytes += length
+        offset += length
+    if first is None or frames < (2 if prefix else 1) \
+            or (not prefix and offset != end) \
+            or (prefix and offset == end and total_size - offset < 7):
+        return None  # The last: what follows cannot hold a frame.
+    seconds = blocks * 1024 / first[2]
+    return AudioInfo(
+        format="aac",
+        duration_seconds=None if prefix else seconds,
+        sample_rate=first[2], channels=first[3],
+        bitrate_kbps=frame_bytes * 8 / seconds / 1000,
+        size_bytes=total_size, estimated=True)
+
+
+# Plainly non-audio major brands (images, DRM): a deny list, so exotic
+# legitimate brands keep working. Video "isom" still passes at head
+# level -- telling it apart needs the moov, usually at the end.
+_NON_AUDIO_BRANDS = frozenset((
+    b"heic", b"heix", b"heim", b"heis", b"hevc", b"hevx", b"mif1",
+    b"mif2", b"avif", b"avis", b"avci", b"crx ", b"jp2 ", b"jpx ",
+    b"M4P "))
+# What a real recorder or encoder puts right after ftyp.
+_SECOND_BOXES = frozenset((b"free", b"skip", b"mdat", b"moov", b"wide",
+                           b"styp", b"pnot", b"uuid", b"meta", b"sidx",
+                           b"moof", b"junk"))
+
+
+def _mvhd_duration(data: bytes, start: int, end: int) -> float | None:
+    """Seconds from moov/mvhd by walking child boxes, never a string
+    search cover text could forge; None when not stated."""
+    offset = start
+    while offset + 8 <= end:
+        raw = struct.unpack_from(">I", data, offset)[0]
+        header = 16 if raw == 1 else 8
+        box = (int.from_bytes(data[offset + 8:offset + 16], "big")
+               if raw == 1 else raw or end - offset)
+        if box < header or offset + box > end:
+            return None
+        if data[offset + 4:offset + 8] == b"mvhd":
+            body, room = offset + header, box - header
+            if room < 4:
+                return None
+            if data[body] == 1 and room >= 32:
+                scale = struct.unpack_from(">I", data, body + 20)[0]
+                ticks = struct.unpack_from(">Q", data, body + 24)[0]
+            elif data[body] == 0 and room >= 20:
+                scale, ticks = struct.unpack_from(">II", data, body + 12)
+            else:
+                return None
+            if scale and ticks and ticks != 0xFFFFFFFF:
+                return ticks / scale
+            return None
+        offset += box
+    return None
+
+
+def _probe_m4a(data: bytes, total_size: int) -> AudioInfo | None:
+    """Accept ISO-BMFF only as a sane walk of boxes: a bare ``ftyp``
+    used to catalogue zeros, HEIC photos and DRM as audio. The ftyp
+    must be whole and coherent, brand not known non-audio, next box a
+    kind real encoders write, every visible box fitting the real file
+    (0 = to the end, 1 = 64-bit). The head is not the file: a recorder's
+    moov sits at the end, so a window needs mdat or moov in sight and
+    may end inside a box; a whole file walks exactly to its end holding
+    both. Duration from mvhd when in hand, else None. Container sanity
+    only -- not proof the codec inside decodes here."""
+    size = len(data)
+    prefix = total_size > size
+    offset = boxes = 0
+    seen = set()
+    moov = None
+    while offset < size:
+        if size - offset < 8:
+            if not prefix:
+                return None
+            break
+        raw = struct.unpack_from(">I", data, offset)[0]
+        kind = data[offset + 4:offset + 8]
+        header = 16 if raw == 1 else 8
+        if raw == 1 and size - offset < 16:
+            if not prefix:
+                return None
+            break
+        box = (int.from_bytes(data[offset + 8:offset + 16], "big")
+               if raw == 1 else raw or total_size - offset)
+        if box < header or offset + box > total_size \
+                or any(b < 0x20 or b == 0x7F for b in kind):
+            return None
+        if boxes == 0:
+            major = data[header:header + 4]
+            if raw == 0 or box > size or box < header + 8 \
+                    or (box - header - 8) % 4 \
+                    or any(not 0x20 <= b <= 0x7E for b in major) \
+                    or major in _NON_AUDIO_BRANDS:
+                return None
+        elif boxes == 1 and kind not in _SECOND_BOXES:
+            return None
+        if kind == b"moov" and offset + box <= size:
+            moov = (offset + header, offset + box)
+        seen.add(kind)
+        boxes += 1
+        if offset + box > size:
+            break  # Window ends inside this box; it fits the file.
+        offset += box
+    if b"mdat" not in seen and not (prefix and b"moov" in seen):
+        return None
+    if not prefix and b"moov" not in seen:
+        return None
+    duration = _mvhd_duration(data, *moov) if moov else None
+    if duration and not _plausible_duration(duration, total_size):
+        duration = None
+    return AudioInfo(
+        format="m4a", duration_seconds=duration, sample_rate=None,
+        channels=None,
+        bitrate_kbps=total_size * 8 / duration / 1000 if duration else None,
+        size_bytes=total_size, estimated=False)
 
 
 # ---------------------------------------------------------------------------
