@@ -48,8 +48,9 @@
 <main>
   <section id="continueWrap" class="continue-wrap" aria-labelledby="continueTitle" hidden>
     <h2 id="continueTitle" data-i18n="continueTitle">Continuar ouvindo</h2>
-    <p class="muted continue-note" data-i18n="continueNote">Onde você parou, para retomar com um toque. Essa posição fica só neste aparelho — nada é enviado para lugar nenhum.</p>
+    <p class="muted continue-note" data-i18n="continueNote">Onde você parou, para retomar com um toque. Essa posição fica só neste aparelho — nada é enviado para lugar nenhum, mas quem usa este aparelho também vê esta lista.</p>
     <div id="continueList" class="continue-list"></div>
+    <button type="button" id="continueClear" class="btn-dl continue-more" hidden>Apagar todo o histórico</button>
   </section>
 
   <section aria-labelledby="shelfTitle" class="shelf-wrap">
@@ -57,6 +58,7 @@
       <h2 id="shelfTitle" data-i18n="shelf">Na prateleira</h2>
       <p id="shelfCount" class="muted" role="status"></p>
     </div>
+    <p id="offlineNote" class="muted" role="status" hidden></p>
     <p id="shelfError" class="error" role="alert" hidden></p>
     <div class="shelf-tools">
       <div class="search-box">
@@ -92,11 +94,17 @@
         <button type="button" id="redeSync" class="btn-dl" hidden data-i18n="redeSyncNow">Sincronizar agora</button>
       </p>
       <p id="redeStatus" class="rede-status" role="status"></p>
+      <p id="redeAddresses" class="notes"></p>
+      <p id="redeDisk" class="notes"></p>
       <p id="redeMsg" class="rede-msg" role="status" aria-live="polite"></p>
       <div class="search-box rede-search" id="redeSearchBox" hidden>
-        <label for="redeSearch" data-i18n="redeSearchLabel">Buscar nas obras da rede</label>
+        <label for="redeSearch" data-i18n="redeSearchLabel">Buscar na rede</label>
         <span class="search-field"><input id="redeSearch" type="search" autocomplete="off"
                placeholder="Título, autor, curador, código da chave…"><button id="redeSearchClear" type="button" class="search-clear" aria-label="Limpar a busca" hidden><span aria-hidden="true">×</span></button></span>
+        <div class="chip-row rede-sort" id="redeSortRow" role="group" aria-label="Ordem das obras" hidden>
+          <button type="button" class="filter-chip is-active" id="redeSortAuthor" aria-pressed="true" data-i18n="redeSortAuthor">Por autor</button>
+          <button type="button" class="filter-chip" id="redeSortRecent" aria-pressed="false" data-i18n="redeSortRecent">Chegaram por último</button>
+        </div>
         <p id="redeSearchStatus" class="muted search-status" role="status" aria-live="polite"></p>
       </div>
     </div>
@@ -131,6 +139,7 @@
             <span data-i18n="redeAddSplit">Dividir em partes (áudios com mais de 25 minutos) para começar a ouvir antes de baixar tudo (recomendado). A obra guarda as partes, não o arquivo único original; desmarque para guardar o arquivo inteiro, byte a byte.</span></label>
           <p id="redeAddSplitNote" class="notes" data-i18n="redeAddSplitTranscriptNote" hidden>A transcrição é cortada junto, cada parte com as palavras dela no relógio da parte; palavras, quem fala e tempos sobrevivem, comentários e formatação não. Desmarque para guardar áudio e transcrição inteiros, byte a byte.</p>
         </div>
+        <p class="notes" data-i18n="redeAddCheckNote">Confira título e autor antes de colocar: eles ficam como estão na obra — corrigir depois é remover e colocar de novo, e nasce uma obra nova. Depois de um envio certo, autor e licença ficam preenchidos para o próximo arquivo; confira se servem para ele.</p>
         <p><button type="button" id="redeAddBtn" class="btn-play" data-i18n="redeAddBtn">Colocar na minha prateleira</button></p>
         <p id="redeAddProgress" class="rede-progress" hidden>
           <progress id="redeAddBar" max="100"></progress>
@@ -141,7 +150,7 @@
       </article>
       <article id="redeBundleBox" hidden>
         <h3 data-i18n="redeBundleTitle">Importar um pacote de outro aparelho</h3>
-        <p data-i18n="redeBundleText">Alguém passou um pacote do VOX (.zip) para você? Escolha o arquivo: o VOX confere cada bloco do áudio, a transcrição e o manifesto antes de guardar qualquer coisa — pacote danificado ou adulterado não entra. Funciona sem internet, não liga a rede e não anuncia nada. Um pacote leva uma obra, até cerca de 512 MB. Para fazer um, use “Pacote para outro aparelho” no card de uma obra que já está aqui.</p>
+        <p data-i18n="redeBundleText">Alguém passou um pacote do VOX (.zip) para você? Escolha o arquivo: primeiro você vê uma prévia — obra, tamanho real e o que sairia para caber — e decide; ao importar, o VOX confere cada bloco do áudio, a transcrição e o manifesto antes de guardar qualquer coisa — pacote danificado ou adulterado não entra. Funciona sem internet, não liga a rede e não anuncia nada. Um pacote leva uma obra, até cerca de 512 MB. Para fazer um, use “Pacote para outro aparelho” no card de uma obra que já está aqui.</p>
         <label><span data-i18n="redeBundleFile">Arquivo do pacote (.zip)</span>
           <input type="file" id="redeBundleFile" accept=".zip,application/zip"></label>
         <p id="redeBundleProgress" class="rede-progress" hidden>
@@ -149,6 +158,13 @@
           <span id="redeBundleProgressText" role="status" aria-live="polite"></span>
           <button type="button" id="redeBundleCancel" class="btn-dl" data-i18n="redeBundleCancel">Cancelar importação</button>
         </p>
+        <div id="redeBundlePreview" class="rede-preview" hidden>
+          <p id="redeBundlePreviewText" role="status" aria-live="polite"></p>
+          <p class="rede-preview-actions">
+            <button type="button" id="redeBundleImport" class="btn-dl">Importar</button>
+            <button type="button" id="redeBundlePreviewCancel" class="btn-dl">Cancelar</button>
+          </p>
+        </div>
         <p id="redeBundleMsg" class="rede-msg rede-form-msg" role="status" aria-live="polite"></p>
         <p><button type="button" id="redeBundleListen" class="btn-dl" data-i18n="redeBundleListen" hidden>Ouvir agora</button></p>
       </article>
@@ -207,9 +223,9 @@
       <article>
         <h3 data-i18n="downloadWinT">Para Windows</h3>
         <p data-i18n="downloadWin">Instalador passo a passo em português, sem precisar ser administrador e sem instalar nenhum outro programa. Ele deixa o ícone “VOX — Áudio” na sua área de trabalho e já vem com uma prateleira inicial de 8 faixas livres para ouvir sem internet. Um clique no ícone e o VOX abre na janela própria dele — sem virar aba do navegador —, já com a prateleira inicial pronta para ouvir.</p>
-        <p class="download-action"><a id="downloadExe" class="btn-play" href="download/CypherAudio-Setup-1.6.34.exe" download data-i18n="downloadWinBtn">Baixar o VOX para Windows · 28 MB</a></p>
-        <p class="meta">CypherAudio-Setup-1.6.34.exe · 27.805.131 bytes<br>
-        sha256 <span class="hash">3fc7ad66439784b6bf5f2215847e0ce5abe7ec37fceb0e293f26d8f259a15834</span></p>
+        <p class="download-action"><a id="downloadExe" class="btn-play" href="download/CypherAudio-Setup-1.6.44.exe" download data-i18n="downloadWinBtn">Baixar o VOX para Windows · 28 MB</a></p>
+        <p class="meta">CypherAudio-Setup-1.6.44.exe · 27.846.773 bytes<br>
+        sha256 <span class="hash">cb301e3d2082a7e6eb90a87e4df64a09453cf92abc9e6e91432a5b67a02daccd</span></p>
         <p data-i18n="downloadSmart">O instalador ainda não tem assinatura digital paga, então o Windows SmartScreen pode mostrar um aviso azul na primeira vez: clique em “Mais informações” e depois em “Executar assim mesmo”. A impressão digital acima confere o arquivo byte a byte. Se você quiser verificar, abra o PowerShell, cole o comando abaixo e aperte Enter — ele supõe que o arquivo ficou na sua pasta Downloads; se você salvou em outro lugar, troque o caminho. O resultado tem que ser igual à impressão digital; se não for, não abra, baixe de novo.</p>
         <!-- Static, like the pins above, and gated by test against the
              real installer link, bytes, hash and sidecar file: a release
@@ -217,13 +233,13 @@
              lives inside this section, which the payload builder swaps
              whole and the installed app rewrites, so no dead link or
              phone promise ever rides inside the app. -->
-        <p class="meta card-note hash-cmd"><code>Get-FileHash "$env:USERPROFILE\Downloads\CypherAudio-Setup-1.6.34.exe"</code></p>
-        <p class="card-note"><span data-i18n="downloadSidecarBefore">Quem confere por automação pode usar o </span><a id="downloadSidecar" href="download/CypherAudio-Setup-1.6.34.exe.sha256" download data-i18n="downloadSidecarLink">arquivo de conferência (.sha256)</a><span data-i18n="downloadSidecarAfter">. Ele mora no mesmo site do instalador: pega arquivo corrompido ou trocado no caminho, mas não prova quem fez o VOX — se o site fosse invadido, os dois poderiam ser trocados juntos.</span></p>
+        <p class="meta card-note hash-cmd"><code>Get-FileHash "$env:USERPROFILE\Downloads\CypherAudio-Setup-1.6.44.exe"</code></p>
+        <p class="card-note"><span data-i18n="downloadSidecarBefore">Quem confere por automação pode usar o </span><a id="downloadSidecar" href="download/CypherAudio-Setup-1.6.44.exe.sha256" download data-i18n="downloadSidecarLink">arquivo de conferência (.sha256)</a><span data-i18n="downloadSidecarAfter">. Ele mora no mesmo site do instalador: pega arquivo corrompido ou trocado no caminho, mas não prova quem fez o VOX — se o site fosse invadido, os dois poderiam ser trocados juntos.</span></p>
       </article>
       <article>
         <h3 data-i18n="downloadPhoneT">No celular</h3>
         <p data-i18n="downloadPhone">Você ouve aqui mesmo, nesta página, sem conta e sem instalar nada. Se quiser o VOX junto dos seus aplicativos, abra o menu do navegador e escolha adicionar à tela inicial — as palavras mudam de navegador para navegador (pode ser “Adicionar à tela inicial” ou “Instalar aplicativo”), e nem todo navegador oferece isso.</p>
-        <p class="card-note" data-i18n="downloadPhoneOffline">Depois da primeira visita com internet, a página e o catálogo abrem sem internet neste navegador. A música em si não vem junto: ouvir uma faixa que você ainda não baixou precisa de internet. Já a faixa que você baixar é um arquivo seu, seu também sem internet. A rede VOX, com as prateleiras de outras pessoas, só existe no aplicativo instalado.</p>
+        <p class="card-note" data-i18n="downloadPhoneOffline">Depois da primeira visita com internet, a página e o catálogo abrem sem internet neste navegador. A música em si não vem junto: ouvir uma faixa que você ainda não baixou precisa de internet. Já a faixa que você baixar é um arquivo seu, seu também sem internet. A rede VOX, com as prateleiras de outras pessoas, só existe no aplicativo instalado. Pacote também: se você receber um arquivo .zip do VOX por mensagem, o celular ainda não abre — guarde o arquivo e abra no VOX do computador, em “Importar um pacote”, sem descompactar.</p>
       </article>
       <article>
         <h3 data-i18n="downloadHowT">Como funciona no seu computador</h3>
@@ -233,7 +249,7 @@
   </section>
 </main>
 
-<div class="player is-empty" id="player" aria-label="Tocador">
+<div class="player is-empty" id="player" role="region" aria-label="Tocador">
   <div class="player-info">
     <div class="player-cover" id="playerCover" aria-hidden="true"><span id="playerInitials">♪</span></div>
     <div class="player-meta">
@@ -261,7 +277,8 @@
       <input id="seek" type="range" min="0" max="1000" value="0" step="1" aria-label="Posição no áudio">
       <span id="totTime" class="time">0:00</span>
     </div>
-    <button id="transcriptBtn" type="button" class="btn-ghost transcript-btn" aria-expanded="false" aria-controls="transcriptPanel" hidden>Transcrição</button>
+    <span class="player-sheets"><button id="chapterBtn" type="button" class="btn-ghost transcript-btn" aria-expanded="false" aria-controls="chapterPanel" hidden>Capítulos</button>
+    <button id="transcriptBtn" type="button" class="btn-ghost transcript-btn" aria-expanded="false" aria-controls="transcriptPanel" hidden>Transcrição</button></span>
   </div>
   <div class="player-side" id="playerSide">
     <label class="speed"><span data-i18n="speed">Velocidade</span>
@@ -291,6 +308,17 @@
   </div>
   <audio id="audio" preload="metadata"></audio>
 </div>
+
+<section id="chapterPanel" class="transcript" aria-labelledby="chapterTitle" hidden>
+  <div class="transcript-head">
+    <div class="transcript-heading">
+      <h2 id="chapterTitle">Capítulos</h2>
+      <p id="chapterSub" class="transcript-sub"></p>
+    </div>
+    <button id="chapterClose" type="button" class="btn-dl">Fechar</button>
+  </div>
+  <div id="chapterList" class="transcript-list"></div>
+</section>
 
 <section id="transcriptPanel" class="transcript" aria-labelledby="transcriptTitle" hidden>
   <div class="transcript-head">

@@ -14,10 +14,22 @@
 
    Rules that keep this from ever hurting anyone:
 
-   * Network first, always. When the network answers at all -- even
-     with an error status -- that answer is what the page gets, so
-     a cached copy can never silently stand in for a newer site.
-     The cache is read only when the fetch itself fails. (Plain
+   * Network first, with a deadline once a copy is kept. A first
+     visit waits for the network however slow it is -- aborting
+     there would break whoever needs the page most. With a kept
+     copy, the network gets three seconds to answer; a hung
+     connection then opens the copy from the last visit instead of
+     a blank page, and the fetch is NOT aborted: if it lands, it
+     still replaces the kept copy for the next visit. So with the
+     network hung you may see the last visit's shelf, and it
+     updates itself as soon as the network answers. A transient
+     gateway error (502/503/504) also serves the kept copy; a 404
+     or any other status is still the network's answer, so a
+     cached copy can never silently stand in for a removed file.
+     Writing the cache never holds the answer: the page is handed
+     over first, the copy is kept in the background. The deadline
+     is on the headers, where fetch resolves; a body that drips
+     after that is the browser's to finish, a named limit. (Plain
      HTTP caching is the browser's, exactly as without a worker;
      this file adds no staleness of its own.) That is also why no
      skipWaiting and no clients.claim: a waiting new worker cannot
@@ -48,6 +60,7 @@
    network-first replaces its cache entry on the next online load. */
 var CACHE_PREFIX = "vox-shelf-";
 var CACHE_NAME = "vox-shelf-v1";
+var NETWORK_DEADLINE_MS = 3000;
 var SHELL = [
   "index.html",
   "app.js",
@@ -99,30 +112,61 @@ self.addEventListener("activate", function (event) {
   );
 });
 
-function networkFirst(request, cacheKey) {
-  return fetch(request).then(function (response) {
-    /* The network answered. A redirected answer is served too,
-       but never kept: a browser refuses a redirected cache entry
-       for a navigation, and the file it landed on is not the file
-       this key names. */
-    if (!response.ok || response.redirected) return response;
-    var copy = response.clone();
-    return caches.open(CACHE_NAME)
-      .then(function (cache) { return cache.put(cacheKey, copy); })
-      .catch(function () { return null; })  /* a full disk is no outage */
-      .then(function () { return response; });
-  }).catch(function (error) {
-    /* This worker's cache by name, never caches.match(): that
-       searches every cache on the shared origin, and another
-       project's entry -- or an old version's -- is not ours to
-       serve. */
-    return caches.open(CACHE_NAME)
-      .then(function (cache) { return cache.match(cacheKey); })
-      .then(function (cached) {
+function networkFirst(event, request, cacheKey) {
+  /* The background half -- a fetch that outlives the deadline and
+     the cache write behind it -- is claimed synchronously, while
+     the event is unquestionably alive, and released when both are
+     done, so the browser never kills the worker mid-update. */
+  var release;
+  event.waitUntil(new Promise(function (done) { release = done; }));
+  /* This worker's cache by name, never caches.match(): that
+     searches every cache on the shared origin, and another
+     project's entry -- or an old version's -- is not ours to
+     serve. A cache that will not open is no outage either: the
+     network alone is exactly the page without a worker. */
+  var cache = null;
+  return caches.open(CACHE_NAME)
+    .catch(function () { return null; })
+    .then(function (opened) {
+      cache = opened;
+      return cache ? cache.match(cacheKey)
+                       .catch(function () { return null; })
+                   : null;
+    })
+    .then(function (cached) {
+      var kept = Promise.resolve();
+      var answered = fetch(request).then(function (response) {
+        if (cached && [502, 503, 504].indexOf(response.status) !== -1) {
+          return cached;  /* a gateway hiccup is not the shelf */
+        }
+        /* A redirected answer is served, but never kept: a browser
+           refuses a redirected cache entry for a navigation, and
+           the file it landed on is not the file this key names. */
+        if (response.ok && !response.redirected && cache) {
+          var copy = response.clone();
+          kept = cache.put(cacheKey, copy)
+            .catch(function () { return null; });  /* a full disk */
+        }
+        return response;
+      }).catch(function (error) {
         if (cached) return cached;
         throw error;  /* nothing kept: an honest network error */
       });
-  });
+      answered.then(function () { return kept; },
+                    function () { return null; })
+        .then(release, release);
+      if (!cached) return answered;  /* first visit: wait, as before */
+      var timer;
+      var deadline = new Promise(function (done) {
+        timer = setTimeout(function () { done(cached); },
+                           NETWORK_DEADLINE_MS);
+      });
+      return Promise.race([answered, deadline]).then(function (won) {
+        clearTimeout(timer);
+        return won;
+      });
+    })
+    .catch(function (error) { release(); throw error; });
 }
 
 self.addEventListener("fetch", function (event) {
@@ -142,9 +186,9 @@ self.addEventListener("fetch", function (event) {
        query or fragment (a shared link) can neither poison nor
        miss that entry. */
     if (name !== "" && name !== "index.html") return;
-    event.respondWith(networkFirst(request, shellUrl("index.html")));
+    event.respondWith(networkFirst(event, request, shellUrl("index.html")));
     return;
   }
   if (SHELL.indexOf(name) === -1) return;
-  event.respondWith(networkFirst(request, shellUrl(name)));
+  event.respondWith(networkFirst(event, request, shellUrl(name)));
 });
