@@ -95,9 +95,12 @@ PACKAGE_MODULE_CAP = 32
 # when real AAC/M4A probing (ADTS frame chain, ISO-BMFF box walk,
 # +8,666 bytes) and measured local durations in the status (+3,630
 # bytes) landed together on 712,121 measured bytes -- 724,560 with
-# the gate wiring, past 720,896 with no quality cut to fit. The cap
-# still bites on accidental bloat; it is a guardrail, not a target.
-PACKAGE_SOURCE_CAP_BYTES = 736 * 1024
+# the gate wiring, past 720,896 with no quality cut to fit, and from
+# 736 KiB in one 32 KiB step when real WebM probing landed (the EBML
+# walk, codec headers, recorder clocks and gate wiring, +15,912
+# bytes on 739,628 -- 755,540 measured, past 753,664). The cap still
+# bites on accidental bloat; it is a guardrail, not a target.
+PACKAGE_SOURCE_CAP_BYTES = 768 * 1024
 PACKAGE_IMPORT_CAP_SECONDS = 5.0
 
 

@@ -454,9 +454,13 @@ file was damaged or changed in transit. Get a fresh copy of the bundle
 and import again. Do not try to force it; the refusal is the protection
 working.
 
-**Ingest rejects my file** — VOX reads WAV, MP3, Ogg, FLAC, AAC, and M4A
-audio, judged by its contents, never its name. If your
-recording is in another format, convert it to one of these first. If
+**Ingest rejects my file** — VOX reads WAV, MP3, Ogg, FLAC, AAC, M4A,
+and WebM audio (Opus or Vorbis, including a browser recorder's file
+with no stated length), judged by its contents, never its name. A
+WebM holding only video, and Matroska (`.mka`/`.mkv`, which no
+browser player promises), are refused rather than stored as works
+that may never play. If your recording is in another format, convert
+it to one of these first. If
 the error mentions rights or provenance, it is reminding you to share
 only what you have the right to share (step 4).
 

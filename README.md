@@ -116,8 +116,9 @@ designed for that reality first:
   the shelf search, and each card says how many chapters the work
   has and whether a proven transcript is here; once the audio is
   here its duration is measured from the file itself -- exact for
-  WAV, FLAC, Ogg and M4A, marked as an estimate where only a
-  bitrate can be measured, never the manifest's word.
+  WAV, FLAC, Ogg, M4A and a WebM that states its clock, marked as
+  an estimate where only a bitrate or a recorder's last block can
+  be measured, never the manifest's word.
   When audio will not play, the advice follows where it came from:
   your own work -- possibly the only copy -- is never told to
   download it again, a shelf track is not treated as a downloadable
