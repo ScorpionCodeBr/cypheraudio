@@ -51,7 +51,10 @@ const STR = {
     play: "Tocar",
     count: (n, mins) => (n === 1 ? "1 música livre" : n + " músicas livres") + " · " + mins + " min no total",
     loadError: "Não consegui carregar a prateleira agora. Confira a conexão e recarregue a página.",
-    audioError: "Não consegui tocar este áudio: o arquivo pode estar inválido ou incompleto. Tente baixar a obra de novo ou escolha outra faixa.",
+    audioError: "Não consegui tocar este áudio: o arquivo pode estar inválido ou incompleto. Se outra pessoa da rede ainda tiver esta obra, remover deste aparelho e baixar de novo pode ajudar; ou escolha outra obra.",
+    audioErrorShelf: "Não consegui tocar esta faixa: o arquivo pode estar inválido ou incompleto. Recarregue a página ou escolha outra faixa da prateleira.",
+    audioErrorOwn: "Não consegui tocar esta obra sua: o arquivo original pode estar inválido ou num formato que este tocador não abre (por exemplo, vídeo ou ALAC). Ela continua guardada neste aparelho — não remova esperando baixar de novo, porque pode ser a sua única cópia. Confira o original e, se for o caso, coloque uma versão em MP3, OGG ou M4A comum.",
+    audioErrorUnknown: "Não consegui tocar este áudio: o arquivo pode estar inválido ou incompleto. A obra continua neste aparelho; escolha outra ou tente de novo depois.",
     license: "Licença da gravação",
     source: "fonte",
     hash: "verificação",
@@ -117,6 +120,12 @@ const STR = {
     redeResumeChapter: (i, n) => "capítulo " + i + " de " + n,
     redeUnblock: "Desbloquear", redeTrustOwn: "você", redeTrustFollowed: "seguido",
     redeTrustNew: "novo", redeWorksWord: (n) => n + (n === 1 ? " obra" : " obras"),
+    redeChaptersWord: (n) => n + (n === 1 ? " capítulo" : " capítulos"),
+    redeWithTranscript: "com transcrição",
+    redeSearchLabel: "Buscar nas obras da rede",
+    redeSearchPlaceholder: "Título, autor, curador…",
+    redeSearchResults: (n) => n === 1 ? "1 obra encontrada" : n + " obras encontradas",
+    redeSearchNone: "Nenhuma obra da rede com esse nome por aqui. Limpe a busca para ver todas as obras.",
     redeAddTitle: "Colocar um áudio na minha prateleira",
     redeAddText: "Escolha um áudio seu, livre para compartilhar. Ele entra na sua prateleira e, com a rede ligada, aparece no catálogo das outras pessoas.",
     redeAddFile: "Arquivo de áudio", redeAddWorkTitle: "Título", redeAddAuthor: "Autor",
@@ -194,6 +203,7 @@ const STR = {
     transcriptFound: (n) => (n === 1 ? "1 trecho encontrado" : n + " trechos encontrados") + " · toque num trecho para ouvir dali",
     transcriptBounded: (shown, total) => "Mostrando os primeiros " + shown + " de " + total + " trechos — busque uma palavra para chegar ao resto.",
     transcriptPlayingOther: (i) => "você está ouvindo o capítulo " + i + "; tocar num trecho muda para este capítulo",
+    transcriptBeyondEnd: (at, dur) => "Esse trecho está em " + at + ", depois do fim deste áudio (" + dur + "): não há áudio ali para tocar. A transcrição pode não combinar com este áudio — o VOX não inventa o pedaço que falta.",
   },
   en: {
     skip: "Skip to the shelf",
@@ -237,7 +247,10 @@ const STR = {
     play: "Play",
     count: (n, mins) => (n === 1 ? "1 free track" : n + " free tracks") + " · " + mins + " min in total",
     loadError: "I could not load the shelf right now. Check your connection and reload the page.",
-    audioError: "I could not play this audio: the file may be invalid or incomplete. Try downloading the work again or choose another track.",
+    audioError: "I could not play this audio: the file may be invalid or incomplete. If someone on the network still holds this work, removing it from this device and downloading it again may help; or choose another work.",
+    audioErrorShelf: "I could not play this track: the file may be invalid or incomplete. Reload the page or choose another track from the shelf.",
+    audioErrorOwn: "I could not play this work of yours: the original file may be invalid or in a format this player cannot open (video or ALAC, for example). It stays stored on this device — do not remove it expecting to download it again, because it may be your only copy. Check the original and, if needed, add a version in MP3, OGG, or ordinary M4A.",
+    audioErrorUnknown: "I could not play this audio: the file may be invalid or incomplete. The work stays on this device; choose another or try again later.",
     license: "Recording license",
     source: "source",
     hash: "verification",
@@ -303,6 +316,12 @@ const STR = {
     redeResumeChapter: (i, n) => "chapter " + i + " of " + n,
     redeUnblock: "Unblock", redeTrustOwn: "you", redeTrustFollowed: "followed",
     redeTrustNew: "new", redeWorksWord: (n) => n + (n === 1 ? " work" : " works"),
+    redeChaptersWord: (n) => n + (n === 1 ? " chapter" : " chapters"),
+    redeWithTranscript: "with transcript",
+    redeSearchLabel: "Search the network works",
+    redeSearchPlaceholder: "Title, author, curator…",
+    redeSearchResults: (n) => n === 1 ? "1 work found" : n + " works found",
+    redeSearchNone: "No network work by that name here. Clear the search to see every work.",
     redeAddTitle: "Put audio on my shelf",
     redeAddText: "Pick audio of yours that is free to share. It joins your shelf and, with the network on, appears in other people's catalogs.",
     redeAddFile: "Audio file", redeAddWorkTitle: "Title", redeAddAuthor: "Author",
@@ -380,6 +399,7 @@ const STR = {
     transcriptFound: (n) => (n === 1 ? "1 passage found" : n + " passages found") + " · tap a passage to hear it from there",
     transcriptBounded: (shown, total) => "Showing the first " + shown + " of " + total + " passages — search a word to reach the rest.",
     transcriptPlayingOther: (i) => "you are hearing chapter " + i + "; tapping a passage switches to this chapter",
+    transcriptBeyondEnd: (at, dur) => "That passage is at " + at + ", past the end of this audio (" + dur + "): there is no audio there to play. The transcript may not match this audio — VOX does not invent the missing piece.",
   },
 };
 
@@ -426,6 +446,7 @@ let current = -1;
 let queue = []; /* global track indexes, in the order next/prev walks */
 let view = { type: "home" }; /* or { type: "author", composer } */
 let query = ""; /* shelf search text (in memory only, never stored) */
+let netQuery = ""; /* network search, same terms */
 let catFilter = "all"; /* "all" or a CATEGORIES id */
 let audioErrorShown = false; /* the player's own error line is up */
 let chapterWaiting = null; /* chapter asked for before it arrived */
@@ -433,10 +454,15 @@ const audio = document.getElementById("audio");
 const $ = (id) => document.getElementById(id);
 
 function fmt(s) {
+  /* Hours once there are hours: a two-hour audiobook read "125:30"
+     here while the offline player already said "2:05:30". Under an
+     hour nothing changes, so shelf badges keep their short shape. */
   if (!isFinite(s) || s < 0) s = 0;
-  const m = Math.floor(s / 60);
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
   const r = Math.floor(s % 60);
-  return m + ":" + String(r).padStart(2, "0");
+  return (h ? h + ":" + String(m).padStart(2, "0") : m)
+    + ":" + String(r).padStart(2, "0");
 }
 function fmtLong(s) {
   const mins = Math.round((s || 0) / 60);
@@ -530,6 +556,7 @@ function applyLang() {
   $("backBtn").setAttribute("aria-label", d.back15);
   $("forwardBtn").setAttribute("aria-label", d.forward30);
   $("shelfSearch").setAttribute("placeholder", d.searchPlaceholder);
+  if ($("redeSearch")) $("redeSearch").setAttribute("placeholder", d.redeSearchPlaceholder);
   $("categoryChips").setAttribute("aria-label", d.categoriesLabel);
   $("seek").setAttribute("aria-label", d.seek);
   $("sleep").setAttribute("aria-label", d.sleepLabel);
@@ -1018,6 +1045,8 @@ const RESUME_END_SECONDS = 10;  /* this close to the end counts as finished */
 const RESUME_MAX_ENTRIES = 100;
 const RESUME_SHOWN = 6;
 let pendingStart = null;        /* seek waiting for loadedmetadata */
+let pendingBeyondEnd = null;    /* told, not clamped, when that seek
+                                   lands past the real duration */
 let lastResumeSave = 0;
 
 function resumeStorage() {
@@ -1145,21 +1174,34 @@ function savedPosition(t) {
 }
 /* Apply a starting seek once metadata exists. The latest intent
    wins: a chapter tap or a new track replaces any pending resume. */
-function seekWhenReady(seconds) {
+function seekWhenReady(seconds, onBeyondEnd) {
+  /* Most seeks clamp quietly -- a resume a second past a re-encoded
+     end should just land near the end. A transcript passage is a
+     promise about a place, so its caller passes onBeyondEnd: past
+     the real duration nothing moves and the person is told, instead
+     of the last second playing as if it were the passage. Returns
+     false only when that refusal is already known. */
   pendingStart = seconds;
+  pendingBeyondEnd = onBeyondEnd || null;
+  let refused = false;
   const apply = () => {
     audio.removeEventListener("loadedmetadata", apply);
     if (pendingStart === null) return;
     const target = pendingStart;
+    const beyond = pendingBeyondEnd;
     pendingStart = null;
+    pendingBeyondEnd = null;
+    const dur = isFinite(audio.duration) && audio.duration > 0
+      ? audio.duration : 0;
+    if (beyond && dur && target >= dur) { refused = true; beyond(dur); return; }
     try {
-      audio.currentTime = isFinite(audio.duration) && audio.duration > 0
-        ? Math.min(target, Math.max(0, audio.duration - 1))
-        : target;
+      audio.currentTime = dur
+        ? Math.min(target, Math.max(0, dur - 1)) : target;
     } catch (e) {}
   };
   if (audio.readyState >= 1) apply();
   else audio.addEventListener("loadedmetadata", apply);
+  return !refused;
 }
 /* The 5-second poll used to rebuild every card and continue row
    even when nothing had changed, so keyboard and screen-reader
@@ -1603,6 +1645,11 @@ $("shelfSearch").addEventListener("input", (e) => {
   query = e.target.value;
   renderShelf();
 });
+/* Outside the list the poll rebuilds, so typing and focus survive it. */
+if ($("redeSearch")) $("redeSearch").addEventListener("input", (e) => {
+  netQuery = e.target.value;
+  renderNetwork();
+});
 document.querySelectorAll("#categoryChips .filter-chip").forEach((chip) =>
   chip.addEventListener("click", () => {
     catFilter = chip.getAttribute("data-cat");
@@ -1640,11 +1687,26 @@ audio.addEventListener("pause", () => {
    the bottom, so scrolled down -- the normal case -- a broken file
    failed in silence, and the line never cleared or followed the
    language. State, not a one-off write: applyLang re-renders it. */
+/* The advice follows where the audio came from. One text for all
+   told the owner of a work that may be the only copy in existence
+   to download it again -- removing it to try would destroy it --
+   and told a shelf track, not a downloadable work at all, the
+   same. Unknown trust (resumed before the status answered) never
+   guesses a redownload. */
+function audioErrorText() {
+  const d = STR[lang];
+  if (!netPlay) return d.audioErrorShelf;
+  if (netPlay.trust === "own") return d.audioErrorOwn;
+  if (netPlay.trust === "followed" || netPlay.trust === "new") {
+    return d.audioError;
+  }
+  return d.audioErrorUnknown;
+}
 function renderPlayerError() {
   const el = $("playerError");
   if (!el) return;
   const d = STR[lang];
-  el.textContent = audioErrorShown ? d.audioError
+  el.textContent = audioErrorShown ? audioErrorText()
     : chapterWaiting !== null && netPlay
       ? (netChapterPlayable(chapterWaiting)
           ? d.redeChapterArrived(chapterWaiting + 1, netPlay.chapters)
@@ -1684,7 +1746,7 @@ function showAudioError(failure) {
   setPlayingUI(false);
   audioErrorShown = true;
   renderPlayerError();
-  if (netPlay && typeof netMsg === "function") netMsg(STR[lang].audioError);
+  if (netPlay && typeof netMsg === "function") netMsg(audioErrorText());
 }
 audio.addEventListener("error", showAudioError);
 audio.addEventListener("ended", () => {
@@ -1873,6 +1935,7 @@ function netRefresh() {
         const fresh = (data.works || [])
           .find((w) => w.work_id === netPlay.work_id);
         if (fresh) {
+          netPlay.trust = fresh.trust;
           netPlay.transcript_chapters = fresh.transcript_chapters;
           netPlay.playable_chapters = fresh.playable_chapters;
           /* A chapter waited on may just have landed: the player
@@ -1905,6 +1968,15 @@ function fmtBytes(n) {
   while (n >= 1024 && i < units.length - 1) { n /= 1024; i += 1; }
   return (i ? n.toFixed(1) : n) + " " + units[i];
 }
+/* Same accent-free, every-word search as the shelf, over what the
+   status actually sends: title, author, curator, language, license. */
+function matchesNetQuery(w) {
+  const q = fold(netQuery.trim());
+  if (!q) return true;
+  const hay = fold([w.title, w.author, w.curator_name, w.language,
+                    w.license].join(" "));
+  return q.split(/\s+/).every((word) => hay.includes(word));
+}
 function renderNetwork() {
   const box = $("rede");
   if (!box || !netStatus) return;
@@ -1932,7 +2004,7 @@ function renderNetwork() {
           ? " · " + st.my_addresses.join(" · ") : "");
   if (st.last_error) netMsg(st.last_error);
   const key = JSON.stringify([lang, st.enabled, st.works, st.curators,
-    st.blocked_works, st.downloads, netCardState]);
+    st.blocked_works, st.downloads, netCardState, netQuery]);
   if (key === netRenderKey) return;
   netRenderKey = key;
   const savedFocus = captureFocus(box);
@@ -1944,11 +2016,17 @@ function renderNetwork() {
   ];
   const obras = $("redeObras");
   obras.innerHTML = "";
+  const searching = !!netQuery.trim();
+  const searchBox = $("redeSearchBox");
+  if (searchBox) searchBox.hidden = !(st.works || []).length;
+  let shown = 0;
   let anyWork = false;
   groups.forEach(([trust, heading, note]) => {
-    const works = (st.works || []).filter((w) => w.trust === trust);
+    const works = (st.works || []).filter(
+      (w) => w.trust === trust && matchesNetQuery(w));
     if (!works.length) return;
     anyWork = true;
+    shown += works.length;
     const section = document.createElement("section");
     section.className = "category";
     section.innerHTML = '<div class="category-head"><h3>' + esc(heading)
@@ -1962,7 +2040,13 @@ function renderNetwork() {
   });
   if (!anyWork) {
     obras.innerHTML = '<div class="empty-state"><p class="empty-mark" aria-hidden="true">♪</p><p>'
-      + esc(d.redeEmpty) + "</p></div>";
+      + esc(searching && (st.works || []).length ? d.redeSearchNone
+            : d.redeEmpty) + "</p></div>";
+  }
+  const searchStatus = $("redeSearchStatus");
+  if (searchStatus) {
+    searchStatus.textContent = searching && shown
+      ? d.redeSearchResults(shown) : "";
   }
 
   const cur = $("redeCuradores");
@@ -2032,6 +2116,16 @@ function netWorkCard(w, d) {
      the old shape instead of a button that would only meet a 404. */
   const canCancel = downloading && "cancelled" in dl && !dl.cancelling;
   const playable = w.local ? [] : (playableOf(w) || []);
+  /* Only what the status sends and only when sane: it carries the
+     chapter count and which transcripts are proven here, but no
+     duration for a network work, so no duration is invented. */
+  const chapterCount = Math.floor(Number(w.chapter_count));
+  const chaptersBadge = chapterCount >= 1 && chapterCount <= 10000
+    ? '<span class="badge">' + esc(d.redeChaptersWord(chapterCount))
+      + "</span>" : "";
+  const transcriptBadge = Array.isArray(w.transcript_chapters)
+      && w.transcript_chapters.length
+    ? '<span class="badge">' + esc(d.redeWithTranscript) + "</span>" : "";
   card.innerHTML =
     '<div class="card-top"><div class="cover" aria-hidden="true">'
     + esc(initials(w.author)) + '</div><div class="card-head"><h4>' + esc(w.title) + "</h4>"
@@ -2039,7 +2133,8 @@ function netWorkCard(w, d) {
     + '<p class="badge-row"><span class="badge rede-badge">'
     + esc(w.local ? d.redeLocal : d.redeAvailable) + "</span>"
     + '<span class="badge">' + fmtBytes(w.total_size_bytes) + "</span>"
-    + '<span class="badge">' + esc(licenseWord(w.license)) + "</span></p>"
+    + '<span class="badge">' + esc(licenseWord(w.license)) + "</span>"
+    + chaptersBadge + transcriptBadge + "</p>"
     + (w.curator_name
         ? '<p class="meta">' + esc(w.curator_name) + "</p>" : "")
     + (downloading ? '<p class="meta" role="status">'
@@ -2091,7 +2186,7 @@ function netWorkCard(w, d) {
 function netWorkById(id) {
   return (netStatus.works || []).find((w) => w.work_id === id);
 }
-function playNetChapter(chapter, startAt) {
+function playNetChapter(chapter, startAt, onBeyondEnd) {
   if (!netPlay) return false;
   if (!netChapterPlayable(chapter)) {
     /* Never a partial chapter, never a silent 404: the player
@@ -2119,7 +2214,7 @@ function playNetChapter(chapter, startAt) {
   audio.playbackRate = Number($("speed").value);
   updateMediaMetadata();
   if (typeof startAt === "number" && isFinite(startAt) && startAt > 0) {
-    seekWhenReady(startAt);
+    seekWhenReady(startAt, onBeyondEnd);
   }
   syncTranscript(true);
   audio.play().catch(showAudioError);
@@ -2205,7 +2300,7 @@ function loadTranscript(chapter) {
   const st = transcriptState;
   if (!st) return;
   st.chapter = chapter;
-  st.cues = null; st.error = ""; st.loading = true;
+  st.cues = null; st.error = ""; st.notice = null; st.loading = true;
   st.query = ""; st.active = -1;
   $("transcriptSearch").value = "";
   const request = ++st.request;
@@ -2284,9 +2379,11 @@ function renderTranscriptList() {
   const error = $("transcriptError");
   st.els = new Map();
   st.active = -1;
-  error.hidden = !st.error;
+  error.hidden = !st.error && !st.notice;
   error.textContent = st.error === "format" ? d.transcriptBadFormat
-    : st.error ? d.transcriptError : "";
+    : st.error ? d.transcriptError
+    : st.notice ? d.transcriptBeyondEnd(fmt(st.notice[0]), fmt(st.notice[1]))
+    : "";
   $("transcriptRetry").hidden = !st.error;
   if (st.loading || st.error || !st.cues) {
     $("transcriptStatus").textContent = st.loading ? d.transcriptLoading : "";
@@ -2332,15 +2429,36 @@ function renderTranscriptList() {
   }));
   updateTranscriptActive(true);
 }
+function tellCueBeyondEnd(st, cue, dur) {
+  st.notice = [cue.start, dur];
+  const error = $("transcriptError");
+  error.hidden = false;
+  error.textContent = STR[lang].transcriptBeyondEnd(fmt(cue.start), fmt(dur));
+}
 function seekToCue(cue) {
   const st = transcriptState;
   if (!st || !netPlay) return;
-  if (st.chapter !== netPlay.chapter) {
-    playNetChapter(st.chapter, cue.start);
+  st.notice = null;
+  $("transcriptError").hidden = !st.error;
+  /* A transcript is never proof the text matches the audio, so a
+     passage can sit past the end (a longer edition, a wrong file).
+     Tapping it used to clamp to the last second in silence. Now
+     nothing pretends: the panel says where the passage claims to
+     be and where the audio really ends. Sound this tap started is
+     stopped again; listening already under way is left alone. */
+  const wasPlaying = !audio.paused;
+  const switching = st.chapter !== netPlay.chapter;
+  const beyond = (dur) => {
+    if (!wasPlaying || switching) audio.pause();
+    tellCueBeyondEnd(st, cue, dur);
+  };
+  if (switching) {
+    playNetChapter(st.chapter, cue.start, beyond);
     return;
   }
-  seekWhenReady(cue.start);
-  audio.play().catch(showAudioError);
+  if (seekWhenReady(cue.start, beyond)) {
+    audio.play().catch(showAudioError);
+  }
 }
 /* The passage being heard, marked without jank: a binary search on
    the cue starts, and the page is touched only when the passage
@@ -2382,10 +2500,17 @@ function scrollTranscriptToActive() {
    literal words the speaker's file carried. A block that does not
    parse is skipped, never guessed into a jump target. */
 function vttSeconds(token) {
-  const m = /^(?:(\d+):)?(\d{2,}):([0-5]\d)\.(\d{3})$/.exec(token);
+  /* The app's own gate, mirrored exactly: hours take two digits or
+     more ("1:02:03.000" passed here and was refused only after the
+     whole upload), crafted fields and a jump past thirty days are
+     refused on both sides. Nothing is loosened -- the browser only
+     stops promising what the app will not keep. */
+  const m = /^(?:(\d{2,}):)?(\d{2,}):([0-5]\d)\.(\d{3})$/.exec(token);
   if (!m || (m[1] && Number(m[2]) > 59)) return null;
-  return Number(m[1] || 0) * 3600 + Number(m[2]) * 60
+  if ((m[1] || "").length > 6 || m[2].length > 6) return null;
+  const total = Number(m[1] || 0) * 3600 + Number(m[2]) * 60
     + Number(m[3]) + Number(m[4]) / 1000;
+  return total <= 30 * 24 * 60 * 60 ? total : null;
 }
 function vttWords(lines) {
   const raw = lines.map((l) => l.trim()).join(" ");
@@ -2592,6 +2717,7 @@ function resumeNetEntry(workId, entry) {
   const known = netStatus ? netWorkById(workId) : null;
   netPlay = { work_id: workId, title: entry.title, author: entry.author,
               chapters: entry.chapters, chapter: entry.chapter,
+              trust: known && known.trust,
               transcript_chapters: known && known.transcript_chapters,
               playable_chapters: known && known.playable_chapters };
   playNetChapter(entry.chapter, entry.pos);
@@ -2613,6 +2739,7 @@ function listenNetWork(workId) {
       ? place.chapter : playable[0];
     netPlay = { work_id: workId, title: fresh.title, author: fresh.author,
                 chapters, chapter,
+                trust: fresh.trust,
                 transcript_chapters: fresh.transcript_chapters,
                 playable_chapters: fresh.playable_chapters };
     playNetChapter(chapter, chapter === place.chapter ? place.pos : 0);
@@ -2875,6 +3002,33 @@ function sendAudioFile(file, query) {
     xhr.send(file);
   });
 }
+/* The add-audio form, between one work and the next. It used to keep
+   everything after a success -- the old file, the old transcript,
+   the old title -- so adding a second work meant retyping over the
+   first, and one careless tap could marry the previous transcript
+   to new audio or send the same work again. Success now empties the
+   form and puts the license back on the safe own-work default (the
+   next file never inherits a public-domain claim); a refusal or a
+   cancel keeps every choice, exactly as before. Choosing a file
+   suggests its name as the title, but only into an empty box or
+   over a suggestion of ours -- words the person typed always win. */
+let addTitleSuggested = "";
+function titleFromFileName(name) {
+  return String(name || "").replace(/\.[^.]+$/, "")
+    .replace(/_+/g, " ").replace(/\s+/g, " ").trim().slice(0, 500);
+}
+function suggestAddTitle(file) {
+  const box = $("redeAddTitleInput");
+  if (!file || (box.value.trim() && box.value !== addTitleSuggested)) return;
+  addTitleSuggested = titleFromFileName(file.name);
+  box.value = addTitleSuggested;
+}
+function clearAddForm() {
+  ["redeAddFile", "redeAddTranscriptFile", "redeAddTitleInput",
+   "redeAddAuthorInput"].forEach((id) => { $(id).value = ""; });
+  $("redeAddLicenseInput").selectedIndex = 0; /* the safe default */
+  addTitleSuggested = "";
+}
 function initNetwork() {
   if (!NET_LOCAL) return;
   $("redeToggle").addEventListener("click", () => {
@@ -2921,6 +3075,8 @@ function initNetwork() {
       .catch((err) => netFormError("dir", err));
   });
   $("redeAddCancel").addEventListener("click", cancelAudioUpload);
+  $("redeAddFile").addEventListener("change", (e) =>
+    suggestAddTitle(e.target.files[0]));
   $("redeAddBtn").addEventListener("click", () => {
     const file = $("redeAddFile").files[0];
     const title = $("redeAddTitleInput").value.trim();
@@ -2937,6 +3093,7 @@ function initNetwork() {
       $("redeAddBtn").disabled = true;
       sendAudioFile(body, fullQuery)
         .then(() => {
+          clearAddForm(); /* only success empties it; see above */
           netFormMsg("add", done);
           return netRefresh();
         })
