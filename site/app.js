@@ -60,7 +60,9 @@ const STR = {
     hash: "verificação",
     prev: "Faixa anterior",
     next: "Próxima faixa",
-    seek: "Posição na música",
+    prevChapter: "Capítulo anterior (ou recomeçar este)",
+    nextChapter: "Próximo capítulo",
+    seek: "Posição no áudio",
     sleep: "Temporizador", sleepOff: "Desligado",
     sleepLabel: "Temporizador para dormir: pausa sozinho depois do tempo escolhido",
     sleepSet: "Temporizador ligado: vou pausar em ",
@@ -258,7 +260,9 @@ const STR = {
     hash: "verification",
     prev: "Previous track",
     next: "Next track",
-    seek: "Position in the track",
+    prevChapter: "Previous chapter (or restart this one)",
+    nextChapter: "Next chapter",
+    seek: "Position in the audio",
     sleep: "Sleep timer", sleepOff: "Off",
     sleepLabel: "Sleep timer: pauses by itself after the time you choose",
     sleepSet: "Sleep timer on: I will pause in ",
@@ -555,8 +559,7 @@ function applyLang() {
   $("langEn").classList.toggle("is-active", lang === "en");
   $("langPt").setAttribute("aria-pressed", String(lang === "pt"));
   $("langEn").setAttribute("aria-pressed", String(lang === "en"));
-  $("prevBtn").setAttribute("aria-label", d.prev);
-  $("nextBtn").setAttribute("aria-label", d.next);
+  renderStepControls();
   $("backBtn").setAttribute("aria-label", d.back15);
   $("forwardBtn").setAttribute("aria-label", d.forward30);
   $("shelfSearch").setAttribute("placeholder", d.searchPlaceholder);
@@ -914,8 +917,31 @@ function goHome() {
   scrollToShelf();
 }
 
+/* The step buttons must say -- and only offer -- what they will do.
+   On a network work they walk chapters, yet they still announced
+   "next track" and, on the last (or only) chapter, the next button
+   stayed lit and silently did nothing when tapped. Previous stays
+   available there because it really does something: it restarts
+   the chapter being heard. */
+function renderStepControls() {
+  const d = STR[lang];
+  const prev = $("prevBtn"), next = $("nextBtn");
+  if (!prev || !next) return;
+  if (netPlay) {
+    prev.setAttribute("aria-label", d.prevChapter);
+    next.setAttribute("aria-label", d.nextChapter);
+    prev.disabled = false;
+    next.disabled = netPlay.chapter + 1 >= netPlay.chapters;
+  } else {
+    prev.setAttribute("aria-label", d.prev);
+    next.setAttribute("aria-label", d.next);
+    prev.disabled = false;
+    next.disabled = false;
+  }
+}
 function updateNow() {
   const d = STR[lang];
+  renderStepControls();
   syncTranscript(false);
   if (netPlay) {
     $("nowTitle").textContent = netPlay.title;
@@ -1138,6 +1164,7 @@ function recordPosition() {
      pagehide, tab switches and stray pause events all land here. */
   if (unplayedLink && !netPlay) return;
   if (netPlay) {
+    if (netPlay.finished) return; /* finished stays finished */
     const pos = audio.currentTime;
     if (!isFinite(pos)) return;
     const dur = isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 0;
@@ -1610,6 +1637,7 @@ function stepQueue(delta) {
 }
 
 $("playBtn").addEventListener("click", () => {
+  if (netPlay && netPlay.finished) { playNetChapter(0, 0); return; }
   if (!netPlay && current < 0) { if (tracks.length) playTrack(queue[0] != null ? queue[0] : 0); return; }
   if (audio.paused) audio.play().catch(showAudioError);
   else audio.pause();
@@ -1618,6 +1646,7 @@ $("prevBtn").addEventListener("click", () => stepQueue(-1));
 $("nextBtn").addEventListener("click", () => stepQueue(1));
 $("backBtn").addEventListener("click", () => {
   clearLinkHold();
+  if (netPlay) netPlay.finished = false;
   audio.currentTime = Math.max(0, audio.currentTime - 15);
 });
 $("forwardBtn").addEventListener("click", () => {
@@ -1670,6 +1699,7 @@ $("sleep").addEventListener("change", (e) => armSleep(Number(e.target.value) || 
 $("seek").addEventListener("input", (e) => {
   pendingStart = null; /* the person's own seek wins over any resume */
   clearLinkHold();
+  if (netPlay) netPlay.finished = false;
   if (isFinite(audio.duration) && audio.duration > 0) {
     audio.currentTime = (Number(e.target.value) / 1000) * audio.duration;
   }
@@ -1769,8 +1799,14 @@ audio.addEventListener("ended", () => {
       return;
     }
     forgetResume(netResumeKey(netPlay.work_id)); /* work finished */
-    netPlay = null;
-    syncTranscript(false);
+    /* The work stays in the player it is still shown in. Clearing
+       it here left the title up with nothing behind it, so the
+       next tap on Play -- replay, to any person -- silently
+       started the first music of the shelf instead. Finished is
+       a state: Play starts this work over, stepping back or
+       seeking steps back into it, and no resume is resurrected. */
+    netPlay.finished = true;
+    renderStepControls();
     renderContinue();
     setPlayingUI(false);
     return;
@@ -1790,6 +1826,7 @@ audio.addEventListener("loadedmetadata", () => {
 audio.addEventListener("seeked", () => updateMediaPosition(true));
 audio.addEventListener("ratechange", () => updateMediaPosition(true));
 audio.addEventListener("timeupdate", () => {
+  if (!netPlay && current < 0) return; /* no ghost clock */
   $("curTime").textContent = fmt(audio.currentTime);
   if (isFinite(audio.duration) && audio.duration > 0) {
     $("seek").value = String(Math.round((audio.currentTime / audio.duration) * 1000));
@@ -2211,6 +2248,8 @@ function playNetChapter(chapter, startAt, onBeyondEnd) {
     return false;
   }
   netPlay.chapter = chapter;
+  netPlay.finished = false;
+  renderStepControls();
   const d = STR[lang];
   $("nowTitle").textContent = netPlay.title;
   $("nowSub").textContent = netPlay.author
@@ -2803,6 +2842,24 @@ function netCardAction(id, request, done) {
     .then((r) => { if (done) done(r); return netRefresh(); })
     .catch((e) => { netCardError(id, e); renderNetwork(); });
 }
+/* A work removed or blocked while it plays must stop being the
+   player. It used to keep sounding from the browser's buffer, and
+   pausing it afterwards resurrected a resume place for a work no
+   longer on the device. netPlay goes first, so the pause handler
+   has nothing to save; the player returns to its empty state. */
+function stopNetPlayback(workId) {
+  if (!netPlay || netPlay.work_id !== workId) return;
+  netPlay = null;
+  current = -1;
+  audio.pause();
+  if (audio.removeAttribute) audio.removeAttribute("src");
+  $("curTime").textContent = fmt(0);
+  $("totTime").textContent = fmt(0);
+  $("seek").value = "0";
+  syncTranscript(false);
+  updateNow();
+  setPlayingUI(false);
+}
 function wireNetworkButtons() {
   document.querySelectorAll("[data-net-listen]").forEach((b) =>
     b.addEventListener("click", () =>
@@ -2865,6 +2922,7 @@ function wireNetworkButtons() {
       const id = "obra:" + workId;
       netCardAction(id, netApi("/api/rede/remover", { work_id: workId }),
         () => {
+          stopNetPlayback(workId);
           forgetResume(netResumeKey(workId));
           netCardMsg(id,
             work && work.trust === "own" ? "redeRemovedOwn" : "redeRemoved",
@@ -2879,6 +2937,7 @@ function wireNetworkButtons() {
       netCardAction(id,
         netApi("/api/rede/bloquear-obra", { work_id: workId }),
         () => {
+          stopNetPlayback(workId);
           forgetResume(netResumeKey(workId));
           netCardMsg(id, "redeBlockedDone", [(work && work.title) || ""]);
         });
