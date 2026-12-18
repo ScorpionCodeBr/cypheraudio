@@ -1113,6 +1113,48 @@ Instalador sem assinatura, com o SmartScreen explicado em português
 simples no site; o Windows não foi rodado aqui, e o reteste do autor
 no Windows 11 é a prova final.
 
+A versão 1.6.39 nunca deixa um download falhar depois de baixar
+tudo, e uma rede ruim diz a verdade a tempo. Uma reserva só, antes
+do primeiro bloco, guarda agora os blocos que faltam e a cópia que
+toca juntos: obra que não cabe inteira — mesmo depois das obras não
+fixadas que podem sair — é recusada com zero bytes baixados, sem
+despejar ninguém, com os dois tamanhos nomeados em português e
+inglês; o capítulo que chega cedo toca dentro do espaço que o
+próprio download guarda; as transcrições continuam pedindo o
+espaço delas, então palavra nunca é o motivo de o áudio falhar; e
+manifesto cujo tamanho mente é nomeado tamanho mentiroso, não mais
+vestido de prateleira cheia. Nomes duplicados de pacote hostil são
+contados numa passagem linear só, com recusa limitada e as mesmas
+rejeições. No site público e no tocador offline, a rede continua
+sendo perguntada primeiro, mas tem três segundos quando já existe
+cópia guardada: conexão pendurada abre a cópia da última visita em
+vez de página em branco, a busca nunca é abortada, então resposta
+atrasada ainda atualiza a cópia, erro transitório de gateway serve
+a cópia enquanto arquivo tirado continua tirado, a primeira visita
+espera inteira, e gravar o cache não segura mais a página. Sem
+internet é dito uma vez na prateleira pública, só quando o
+navegador prova, sem nada desabilitado. Doze segundos de espera sem
+interrupção trocam "alguns segundos" pela verdade — a conexão está
+muito lenta ou caiu, seu lugar está guardado, o remédio nomeado — o
+áudio nunca se recarrega sozinho, e o temporizador para dormir
+congela no silêncio do carregamento. Limites honestos: ainda não
+existe rede viva de voluntários, então os pares são sintéticos,
+rotulados; o teto da prateleira conta blocos mais a cópia que toca,
+então obra acima de cerca de 1 GB agora é recusada na porta, em vez
+de depois do download; obra grande de um par só ainda pode bater no
+teto de pedidos daquele par e parar com uma frase que culpa a
+ausência — achado neste ciclo, nomeado, e a próxima fatia, não
+escondido aqui; conexão lenta demais para fechar um bloco continua
+sem progresso; sincronizar ainda pode demorar sem uma palavra na
+tela; o prazo é de cabeçalhos, corpo gotejante depois disso é do
+navegador; o site público continua servindo a 1.6.34 enquanto o
+espelho espera uma decisão — esta versão está no branch main, e o
+instalador dela ainda não é o download do site. Sem áudio novo; a
+rede opt-in continua desligada por padrão, e os limites de NAT
+estão declarados. Instalador sem assinatura, com o SmartScreen
+explicado em português simples no site; o Windows não foi rodado
+aqui, e o reteste do autor no Windows 11 é a prova final.
+
 ## Versão 1.1.0: rede com opt-in
 
 O instalador agora carrega a malha com opt-in

@@ -1036,6 +1036,46 @@ network stays off by default, and NAT limits are declared. Unsigned
 installer, SmartScreen explained on the site; Windows was not run
 here, and the author's Windows 11 retest is the final proof.
 
+Version 1.6.39 never lets a download fail after downloading
+everything, and a bad network tells the truth in time. One
+reservation before the first block now holds the missing blocks and
+the playable copy together: a work that cannot fit whole -- even
+after the unpinned works that may leave -- is refused at zero
+bytes, evicting nobody, with both sizes named in Portuguese and
+English; the early chapter plays inside the room its own download
+holds; transcripts still claim their own room, so words can never
+be why the audio fails; and a manifest whose size lies is named a
+lying size, no longer dressed as a full shelf. A hostile bundle's
+duplicate names are counted in one linear pass with a bounded
+refusal, same rejections. On the public shelf and in the offline
+player, the network is asked first but gets three seconds once a
+copy is kept: a hung connection opens the last visit's copy
+instead of a blank page, the fetch is never aborted so a late
+answer still updates it, a transient gateway error serves the copy
+while a removed file stays removed, a first visit waits whole, and
+writing the cache no longer holds the page. Offline is named once
+on the public shelf, only when the browser proves it, with nothing
+disabled. Twelve seconds of unbroken waiting changes "a few
+seconds" to the truth -- the connection is very slow or dropped,
+your place is kept, the remedy named -- the audio is never reloaded
+by itself, and the sleep timer freezes through buffering silence.
+Honest limits: there is still no live volunteer network, so peers
+are synthetic, labelled; the shelf cap counts blocks plus the
+playable copy, so a work past about 1 GB is now refused at the
+door instead of after the download; a large work from a single
+peer can still meet that peer's request ceiling and stop with a
+sentence that blames absence -- found this cycle, named, and the
+next slice, not hidden here; a connection too slow to finish one
+block still makes no progress; sync can still run long without a
+word on screen; the deadline is on headers, a body dripping after
+that is the browser's; the public site still serves 1.6.34 while
+its mirror waits on a decision -- this version is on the main
+branch, and its installer is not the site's download yet. No new
+audio; the opt-in network stays off by default, and NAT limits are
+declared. Unsigned installer, SmartScreen explained on the site;
+Windows was not run here, and the author's Windows 11 retest is the
+final proof.
+
 ## Version 1.1.0: opt-in network
 
 The installer now carries the opt-in mesh (`cypheraudio/network.py`
