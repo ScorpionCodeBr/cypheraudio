@@ -111,8 +111,9 @@ async function installAndOffline() {
          [...w.kept().keys()].join(","));
   assert(w.state.calls.every((c) => !/\/audio\/|\/download\/|\.exe/.test(c.url)),
          "install never fetches audio or the installer");
-  assert(w.state.calls.every((c) => c.init && c.init.cache === "reload"),
-         "the copy kept is the site's, not an HTTP-cached older one");
+  assert(w.state.calls.every((c) => !c.init || !c.init.cache),
+         "install reuses the HTTP cache the visit just paid for, " +
+         "never a forced reload of the whole shell");
 
   w.state.online = false;
   for (const spelling of [SCOPE, SCOPE + "index.html",

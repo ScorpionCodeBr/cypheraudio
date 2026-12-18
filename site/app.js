@@ -60,7 +60,8 @@ const STR = {
     loadingAudio: "Carregando o áudio… numa conexão lenta, pode levar alguns segundos.",
     audioStalled: "A conexão está muito lenta ou caiu no meio, e o áudio não veio. Seu lugar está guardado: quando ela voltar, toque em pausar e depois em tocar, ou recarregue a página.",
     offlineNote: "Você está sem internet agora: a prateleira abre, mas a música em si não vem. Uma faixa que você já baixou e o VOX instalado tocam sem internet.",
-    loadError: "Não consegui carregar a prateleira agora. Confira a conexão e recarregue a página.",
+    loadError: "Não consegui carregar a prateleira agora. Confira a conexão e tente de novo — só a lista de músicas é buscada outra vez, a página não recarrega.",
+    shelfRetry: "Tentar de novo",
     audioError: "Não consegui tocar este áudio: o arquivo pode estar inválido ou incompleto. Se outra pessoa da rede ainda tiver esta obra, remover deste aparelho e baixar de novo pode ajudar; ou escolha outra obra.",
     audioErrorShelf: "Não consegui tocar esta faixa: o arquivo pode estar inválido ou incompleto. Recarregue a página ou escolha outra faixa da prateleira.",
     audioErrorOffline: "Você está sem conexão (ou ela caiu no meio): a prateleira abre offline, mas a música em si precisa de conexão, de um arquivo que você tenha baixado ou do VOX instalado. O arquivo não está inválido — tente de novo quando a conexão voltar.",
@@ -461,7 +462,8 @@ const STR = {
     loadingAudio: "Loading the audio… on a slow connection this can take a few seconds.",
     audioStalled: "The connection is very slow or dropped midway, and the audio has not arrived. Your place is kept: when it comes back, tap pause and then play, or reload the page.",
     offlineNote: "You are offline right now: the shelf opens, but the music itself does not arrive. A track you already downloaded and VOX installed play with no internet.",
-    loadError: "I could not load the shelf right now. Check your connection and reload the page.",
+    loadError: "I could not load the shelf right now. Check your connection and try again -- only the track list is fetched again, the page does not reload.",
+    shelfRetry: "Try again",
     audioError: "I could not play this audio: the file may be invalid or incomplete. If someone on the network still holds this work, removing it from this device and downloading it again may help; or choose another work.",
     audioErrorShelf: "I could not play this track: the file may be invalid or incomplete. Reload the page or choose another track from the shelf.",
     audioErrorOffline: "You are offline (or the connection dropped): the shelf opens offline, but the music itself needs a connection, a file you downloaded, or VOX installed. The file is not invalid — try again when the connection is back.",
@@ -853,6 +855,8 @@ function setLang(next) {
 }
 let tracks = [];
 let shelfSettled = false; /* shelf answered, or failed: heights are real */
+let shelfFailed = false; /* the list did not arrive; a retry door is up */
+let shelfLoading = false; /* one list fetch at a time, taps included */
 let current = -1;
 let queue = []; /* global track indexes, in the order next/prev walks */
 let view = { type: "home" }; /* or { type: "author", composer } */
@@ -1032,6 +1036,7 @@ function applyLang() {
   renderPlayerError();
   renderPlayerLoading();
   renderOfflineNote();
+  renderShelfError();
   renderNetFormMsgs();
   renderNetUpload();
   renderBundlePreview();
@@ -3508,23 +3513,93 @@ $("langEn").addEventListener("click", () => setLang("en"));
 initMediaSession();
 initResumeMemory();
 
-fetch("shelf.json")
-  .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
-  .then((data) => {
-    tracks = Array.isArray(data) ? data : (data.tracks || []);
-    shelfSettled = true;
-    applyLang();
-    applyDeepLink();
-    scrollToNetworkAnchor();
-  })
-  .catch(() => {
-    const err = $("shelfError");
-    err.textContent = STR[lang].loadError;
-    err.hidden = false;
-    shelfSettled = true;
-    applyLang();
-    scrollToNetworkAnchor();
-  });
+/* The shelf list, bounded before it is believed. It comes from
+   this site's own origin, so this is not a trust boundary -- it
+   is a cheap phone's boundary: a giant or corrupted shelf.json
+   used to render without any declared limit, and unbounded is
+   not fast. At most 2,000 tracks (the shelf holds dozens),
+   string fields cut at 2,000 characters, chapters at 500,
+   numbers kept only when finite, and a track whose file is not
+   a plain relative path of this site is dropped whole, never
+   handed to the player as a scheme, a host or a step outside. */
+function cleanShelfTracks(data) {
+  const list = Array.isArray(data) ? data
+    : (data && Array.isArray(data.tracks) ? data.tracks : []);
+  const out = [];
+  for (const raw of list.slice(0, 2000)) {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) continue;
+    const file = typeof raw.file === "string" ? raw.file : "";
+    if (!/^[A-Za-z0-9][A-Za-z0-9._\/-]*$/.test(file)
+        || file.split("/").includes("..")) continue;
+    const track = {};
+    for (const [key, value] of Object.entries(raw)) {
+      if (typeof value === "string") track[key] = value.slice(0, 2000);
+      else if (typeof value === "number" && Number.isFinite(value)) {
+        track[key] = value;
+      } else if (typeof value === "boolean") track[key] = value;
+    }
+    track.file = file;
+    track.chapters = (Array.isArray(raw.chapters) ? raw.chapters : [])
+      .slice(0, 500)
+      .filter((c) => c && typeof c === "object" && !Array.isArray(c))
+      .map((c) => {
+        const chapter = {};
+        for (const [key, value] of Object.entries(c)) {
+          if (typeof value === "string") chapter[key] = value.slice(0, 2000);
+          else if (typeof value === "number" && Number.isFinite(value)) {
+            chapter[key] = value;
+          }
+        }
+        return chapter;
+      });
+    out.push(track);
+  }
+  return out;
+}
+function renderShelfError() {
+  const err = $("shelfError");
+  const retry = $("shelfRetry");
+  if (err) {
+    err.textContent = shelfFailed ? STR[lang].loadError : "";
+    err.hidden = !shelfFailed;
+  }
+  if (retry) {
+    retry.textContent = STR[lang].shelfRetry;
+    retry.hidden = !shelfFailed;
+    retry.disabled = shelfLoading;
+  }
+}
+/* Only the list is fetched again. Reloading the whole page to
+   retry one small JSON repays the HTML, the style and the script
+   on the connection that just failed, and loses the person's
+   place and session language for nothing. */
+function loadShelf() {
+  if (shelfLoading) return;
+  shelfLoading = true;
+  renderShelfError();
+  fetch("shelf.json")
+    .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then((data) => {
+      tracks = cleanShelfTracks(data);
+      shelfFailed = false;
+      shelfSettled = true;
+      shelfLoading = false;
+      applyLang();
+      applyDeepLink();
+      scrollToNetworkAnchor();
+    })
+    .catch(() => {
+      shelfFailed = true;
+      shelfSettled = true;
+      shelfLoading = false;
+      applyLang();
+      scrollToNetworkAnchor();
+    });
+}
+if ($("shelfRetry")) {
+  $("shelfRetry").addEventListener("click", loadShelf);
+}
+loadShelf();
 
 /* ---- Rede VOX (opt-in mesh) -------------------------------------------
    Only in the installed app: the section stays hidden unless the local
