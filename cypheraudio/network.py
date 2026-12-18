@@ -834,6 +834,63 @@ def _trim_download_intents(intents: dict) -> dict:
     return intents
 
 
+def _clean_intent_source(value: object, moment: int) -> dict | None:
+    """The portrait of an ask's source, or None; never the ask.
+
+    Captured by this backend at the tap (see
+    ``_capture_intent_source``) so an ask whose catalog entry
+    later vanishes still has a name, and read back here as
+    untrusted local state like everything else in the file. A
+    portrait that is not a dict, names a kind outside the enum,
+    carries a wrong-typed field, a curator that is not a key, an
+    empty title or a string the display rules refuse (controls,
+    bidi, surrogates) is dropped whole -- losing the portrait is
+    a shame, losing the person's ask over a display field would
+    be a defect, and a half-kept portrait could name one work
+    with another's curator. What is merely too big is cut or
+    clamped, not refused: strings to the caps the catalog and
+    the curator name already use, sizes and chapters to their
+    declared ranges, and ``captured_at`` to now, the same clamp
+    ``asked_at`` gets, so a wrong clock never shows a future
+    date. Extra fields are dropped. At most about a kilobyte per
+    ask, about 200 KB at the intent cap; local only, never in a
+    catalog, an announcement, a bundle or any sync.
+    """
+    if not isinstance(value, dict) \
+            or value.get("kind") not in ("manifest", "catalog"):
+        return None
+    curator = value.get("curator")
+    if not isinstance(curator, str) \
+            or (curator and not _HEX64.match(curator)):
+        return None
+    cleaned = {"kind": value["kind"]}
+    for field, cap in (("title", 300), ("author", 300),
+                       ("language", 64), ("license", 120),
+                       ("curator_name", 200)):
+        text = value.get(field)
+        if not isinstance(text, str):
+            return None
+        try:
+            cleaned[field] = _require_display_string(
+                text[:cap], field, cap,
+                allow_empty=field != "title")
+        except ValueError:
+            return None
+    for field, high in (("total_size_bytes", MAX_WORK_BYTES),
+                        ("chapter_count", 10000),
+                        ("captured_at", moment)):
+        number = value.get(field)
+        if isinstance(number, bool) or not isinstance(number, int):
+            return None
+        cleaned[field] = min(max(number, 0), high)
+    cleaned["curator"] = curator
+    # One field order on disk, whatever order a hand edit used.
+    return {field: cleaned[field] for field in (
+        "kind", "title", "author", "language", "license",
+        "total_size_bytes", "chapter_count", "curator",
+        "curator_name", "captured_at")}
+
+
 def _clean_download_intents(value: object,
                             now: int | None = None) -> dict[str, dict]:
     """Persisted download asks, sanitized like untrusted input.
@@ -885,6 +942,9 @@ def _clean_download_intents(value: object,
             "last_error_code": code
             if code in _INTENT_ERROR_CODES else None,
             "evict_ok": item.get("evict_ok") is True}
+        source = _clean_intent_source(item.get("source"), moment)
+        if source is not None:
+            cleaned[key]["source"] = source
     cleaned = _trim_download_intents(cleaned)
     if any(i["seq"] > 10 ** 9 for i in cleaned.values()):
         # A sequence near 2**53 was never counted out by taps:
@@ -5217,6 +5277,45 @@ class NetworkService:
 
     # -- download: verified, resumable, multi-peer, relay fallback ---------
 
+    def _catalog_entries_for(self, wanted: set[str], *,
+                             skip_blocked: bool = False) -> dict:
+        """Current catalog entries for just these ids, one pass.
+
+        ``work_id -> (curator key, catalog, entry)``, the first
+        entry each id has in the catalogs this device holds now,
+        parsed through the same cache the poll uses. One pass
+        over every catalog indexing only the ids asked for, never
+        a search per id: two hundred waiting asks against two
+        hundred catalogs is the classic quadratic a poll must not
+        grow. A blocked curator's entry is skipped when the
+        caller says so (a tap captures no portrait from a catalog
+        the person refused); kept otherwise, because an entry
+        that still exists but is excluded from the list by a
+        block is evidence the card should name, not an absence
+        to pretend -- though a non-blocked curator offering the
+        same work later in the pass wins over the blocked hit.
+        """
+        found: dict[str, tuple] = {}
+        if not wanted:
+            return found
+        for public_key, raw in self._catalogs_snapshot():
+            blocked = self.curator_trust(public_key) == "blocked"
+            if blocked and skip_blocked:
+                continue
+            catalog = self._catalog_parsed(public_key, raw)
+            if catalog is None:
+                continue
+            for entry in catalog.entries:
+                if entry.work_id not in wanted:
+                    continue
+                held = found.get(entry.work_id)
+                if held is None or (not blocked and self.curator_trust(
+                        held[0]) == "blocked"):
+                    found[entry.work_id] = (public_key, catalog, entry)
+            if skip_blocked and len(found) == len(wanted):
+                break
+        return found
+
     def _peer_addresses_for(self, work_id: str) -> list[dict]:
         """Peer records to try for a work: curator first, then mesh."""
         curator = ""
@@ -5226,6 +5325,18 @@ class NetworkService:
                    for e in entries):
                 curator = public_key
                 break
+        if not curator:
+            # The catalogs no longer say; the portrait saved at
+            # the tap still names whose shelf it was. An ordering
+            # hint only, and only while that curator is not
+            # blocked: no new trust, bytes verified by hash as
+            # always, every non-blocked peer still a candidate.
+            with self._lock:
+                source = (self._download_intents.get(work_id)
+                          or {}).get("source") or {}
+            hint = source.get("curator") or ""
+            if hint and self.curator_trust(hint) != "blocked":
+                curator = hint
         records = [r for r in self._peers_snapshot()
                    if r.get("address")
                    and self.curator_trust(
@@ -6427,6 +6538,65 @@ class NetworkService:
     # path keeps its own regime and writes no intent; the person's
     # ask outranks it.
 
+    def _capture_intent_source(self, work_id: str) -> dict | None:
+        """The source portrait for a tap, from this device's truth.
+
+        The client sends only a work id, as it always did; a
+        portrait accepted from the client would let any local
+        page name an ask whatever it liked. The hash-proven local
+        manifest speaks first, then the first current catalog
+        entry, a blocked curator's catalog skipped; neither, no
+        portrait, and the ask stands all the same -- a title is
+        never invented. A manifest names no curator, so when a
+        current entry also offers the work its curator rides
+        along as the ordering hint it is, and an own work names
+        this shelf; the words stay the manifest's either way. The
+        curator name is the display form, so a signed name
+        spoofing another shelf's generated shape is not what the
+        waiting card later shows. One human tap, off the poll:
+        a manifest look and one catalog pass that stops at the
+        first entry. Run through the same cleaning the file gets,
+        so what is written is exactly what a restart reads back.
+        """
+        manifest = self._manifest_of(work_id)
+        hit = self._catalog_entries_for(
+            {work_id}, skip_blocked=True).get(work_id)
+        curator, curator_name = "", ""
+        if hit is not None:
+            curator = hit[0]
+            curator_name = _display_curator_name(
+                hit[1].curator_name, curator)
+        if manifest is not None:
+            with self._lock:
+                own = work_id in self.own_work_ids
+            if not curator and own:
+                curator = self.public_key or ""
+                curator_name = self.curator_name() if curator else ""
+            portrait = {
+                "kind": "manifest", "title": manifest.title,
+                "author": manifest.author,
+                "language": manifest.language,
+                "license": manifest.license,
+                "total_size_bytes": manifest.total_size_bytes,
+                "chapter_count": len(manifest.chapters)}
+        elif hit is not None:
+            entry = hit[2]
+            portrait = {
+                "kind": "catalog", "title": entry.title,
+                "author": entry.author, "language": entry.language,
+                "license": entry.license,
+                "total_size_bytes": entry.total_size_bytes,
+                "chapter_count": entry.chapter_count}
+        else:
+            return None
+        if not _HEX64.match(curator or ""):
+            curator, curator_name = "", ""  # no key, no hint
+        moment = _now()
+        return _clean_intent_source(
+            {**portrait, "curator": curator,
+             "curator_name": curator_name, "captured_at": moment},
+            moment)
+
     def download_async(self, work_id: str,
                        origin: str = "person") -> None:
         """Remember the ask first, then let the queue carry it.
@@ -6454,6 +6624,11 @@ class NetworkService:
             threading.Thread(target=run_local, daemon=True,
                              name="vox-download").start()
             return
+        # The portrait, while the source is still here to take it
+        # from: outside the lock, because it reads a manifest and
+        # the catalog snapshot. A tap that finds nothing now keeps
+        # whatever portrait an earlier tap saved, below.
+        portrait = self._capture_intent_source(work_id)
         with self._lock:
             intent = self._download_intents.get(work_id)
             if intent is not None and intent["state"] == "wanted" \
@@ -6490,6 +6665,12 @@ class NetworkService:
                                "next_try_at": None, "stalls": 0,
                                "last_error_code": None,
                                "evict_ok": True})
+            if portrait is not None:
+                # A new ask, or a tap again that found the source:
+                # the fresh portrait wins. Finding nothing never
+                # erases the saved one -- that absence is exactly
+                # what the portrait exists for.
+                intent["source"] = portrait
             # Asking by name outranks an earlier removal or cancel.
             self.removed_works.discard(work_id)
             self._auto_download_declined.discard(work_id)
@@ -6743,6 +6924,133 @@ class NetworkService:
                 "last_error_code": intent["last_error_code"],
                 "queue_position": places.get(work_id),
                 "active": active, "waiting_reason": reason}
+        return view
+
+    def _waiting_asks_view(self, works: list[dict]) -> list[dict]:
+        """Asks with no card in ``works``, named as well as possible.
+
+        An ask normally rides its work's card; it loses the card
+        when a newer catalog edition drops the entry, a deferred
+        catalog is evicted at the known-catalog cap, the curator
+        is blocked after the tap (the block drops the catalog and
+        deliberately not the ask), or the state file carries a
+        legacy ask with no work at all. The ask stayed alive
+        through all of that -- counting at the cap, retrying on
+        its clock -- with no door to pause or cancel it. This is
+        identity and reason only, in queue order; state, place and
+        next try stay in ``download_intents``, never duplicated.
+
+        The name resolves by evidence, strongest first: the
+        hash-proven local manifest (a partial whose catalog went,
+        a download whose curator was then blocked), a current
+        catalog entry still standing even where a block excludes
+        it from the list, the portrait saved at the tap, and last
+        the same reserve the blocked list shows, ``Obra <12
+        hex>…``, with ``name_from`` saying ``"fallback"`` so the
+        interface can word it in its own language instead of
+        trusting that string. ``saved_kind`` names the portrait
+        held, if any, whatever spoke for the name, so the card can
+        say a catalog portrait is the name as it stood when asked.
+        ``why_hidden`` is a closed enum, never free text:
+        ``curator_blocked`` when a currently blocked curator's
+        remembered works, the standing entry or the portrait say
+        so; ``unknown`` only for a legacy ask with no portrait and
+        no trace; ``not_in_catalogs`` for the rest. A work blocked
+        by name is not a fourth case here: blocking it ends the
+        ask and a tap on it is refused, so only a hand-edited file
+        can pair the two, and it lands in ``not_in_catalogs`` with
+        the download door still refusing it by code.
+
+        Cost per poll: the id set of the works already built and a
+        scan of at most two hundred asks when nothing is missing,
+        which is the common case. Something missing adds one
+        catalog pass indexing only the missing ids (see
+        ``_catalog_entries_for``) and a manifest look per missing
+        ask, cached like every other. No block count in this first
+        version, declared: ``network_works`` counts blocks over
+        its own one disk snapshot, and re-enumerating chunks per
+        poll for this card is exactly the freeze that snapshot
+        exists to prevent.
+        """
+        shown = {work["work_id"] for work in works}
+        with self._lock:
+            missing = sorted(
+                ((work_id, dict(intent)) for work_id, intent
+                 in self._download_intents.items()
+                 if work_id not in shown), key=_intent_order)
+            own_ids = set(self.own_work_ids)
+        if not missing:
+            return []
+        entries = self._catalog_entries_for(
+            {work_id for work_id, _intent in missing})
+        blocked_by: dict[str, str] = {}
+        remembered = self.config.get("blocked_curator_works") or {}
+        for key in self.config.get("blocked_curators") or []:
+            for work_id in remembered.get(key) or []:
+                if isinstance(work_id, str):
+                    blocked_by.setdefault(work_id, key)
+        view = []
+        for work_id, intent in missing:
+            manifest = self._manifest_of(work_id)
+            hit = entries.get(work_id)
+            source = intent.get("source") or None
+            pairs = []
+            if hit is not None:
+                pairs.append((hit[0], _display_curator_name(
+                    hit[1].curator_name, hit[0])))
+            if source is not None:
+                pairs.append((source["curator"],
+                              source["curator_name"]))
+            if work_id in blocked_by:
+                key = blocked_by[work_id]
+                pairs.append((key, _display_curator_name(
+                    self.config["blocked_curator_names"].get(key)
+                    or f"Curador {key[:12]}…", key)))
+            if manifest is not None and work_id in own_ids \
+                    and self.public_key:
+                pairs.append((self.public_key, self.curator_name()))
+            curator, curator_name = next(
+                (pair for pair in pairs if pair[0]), ("", ""))
+            if manifest is not None:
+                name_from = "manifest"
+                fields = (manifest.title, manifest.author,
+                          manifest.language, manifest.license,
+                          manifest.total_size_bytes,
+                          len(manifest.chapters))
+            elif hit is not None:
+                name_from = "catalog"
+                entry = hit[2]
+                fields = (entry.title, entry.author, entry.language,
+                          entry.license, entry.total_size_bytes,
+                          entry.chapter_count)
+            elif source is not None:
+                name_from = "saved"
+                fields = (source["title"], source["author"],
+                          source["language"], source["license"],
+                          source["total_size_bytes"],
+                          source["chapter_count"])
+            else:
+                name_from = "fallback"
+                fields = (f"Obra {work_id[:12]}…", "", "", "", 0, 0)
+            if work_id in blocked_by or (
+                    hit is not None
+                    and self.curator_trust(hit[0]) == "blocked") or (
+                    source is not None and source["curator"]
+                    and self.curator_trust(source["curator"])
+                    == "blocked"):
+                why = "curator_blocked"
+            elif manifest is None and hit is None and source is None:
+                why = "unknown"
+            else:
+                why = "not_in_catalogs"
+            title, author, language, license_, total, chapters = fields
+            view.append({
+                "work_id": work_id, "title": title, "author": author,
+                "language": language, "license": license_,
+                "total_size_bytes": total, "chapter_count": chapters,
+                "curator": curator, "curator_name": curator_name,
+                "why_hidden": why, "name_from": name_from,
+                "saved_kind": source["kind"] if source else ""})
         return view
 
     def _plan_unpinned(self, needed: int, keep: str = "",
@@ -8065,6 +8373,10 @@ class NetworkService:
             "blocked_works": self._blocked_works_view(),
             "downloads": downloads,
             "download_intents": self._download_intents_view(),
+            # Asks whose work left the list above: identity and
+            # reason for their own card, empty in the common case.
+            # An older interface simply never reads the field.
+            "waiting_asks": self._waiting_asks_view(works),
             "last_import": self.last_import,
             "last_error": self.last_error or self._choice_warning,
             # The interface offers bundles only when the local app
