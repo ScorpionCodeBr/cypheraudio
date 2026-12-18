@@ -353,6 +353,31 @@ work yet, so none is invented. No new audio; the opt-in network
 stays off by default, there is still no live volunteer network, and
 NAT limits are declared in the network docs.
 
+Version 1.6.12 lets real MP3 chapters through the audio gates: the
+head is not the file. The probe demanded an MP3 frame chain end
+exactly where the bytes it was handed ended, and every gate hands
+it only a head -- so a chapter over 1 MiB was refused when you
+added it, a network MP3 over 64 KiB proved its hash and was still
+refused or never promised as playable, and an ID3v2 cover-art tag
+larger than the head refused it a second way. A window is now
+judged as a window, strictly inside it: the chain must consume it
+whole, at least two complete frames, ending only on a frame
+boundary, inside a validated frame that fits the real file, or
+inside a possible header of the same stream; an unseen remainder
+too small for the next header is proven truncation and is refused.
+The gates skip the ID3v2 tag by offset instead of growing the
+window, and behind a tag only MP3 passes, because the file is
+served as MP3. A duration the window cannot know is not invented:
+it keeps the bitrate it measured, so 32 kbit/s speech is no longer
+born four times shorter, and WAV and FLAC measure against the
+real total. The strict whole-file probe is unchanged. Honest
+limits: a sanity window never proves the tail (the hash proves
+the bytes), M4A/AAC recognition stays shallow, and a WAV data
+chunk behind huge metadata past the window is refused. No new
+audio; the opt-in network stays off by default, there is still no
+live volunteer network, and NAT limits are declared in the network
+docs.
+
 ## Version 1.1.0: opt-in network
 
 The installer now carries the opt-in mesh (`cypheraudio/network.py`

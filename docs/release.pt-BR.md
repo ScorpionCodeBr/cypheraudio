@@ -376,6 +376,34 @@ Sem áudio novo; a rede opcional continua desligada por padrão, ainda
 não existe rede voluntária viva, e os limites de NAT estão declarados
 nos documentos da rede.
 
+A versão 1.6.12 deixa capítulos MP3 de verdade passarem pelos
+portões de áudio: a cabeça não é o arquivo. A sonda exigia que a
+cadeia de quadros do MP3 terminasse exatamente onde terminavam os
+bytes que ela recebia, e todo portão entrega só uma cabeça — então
+um capítulo acima de 1 MB era recusado quando você o colocava, um
+MP3 da rede acima de 64 KB provava a impressão digital e mesmo
+assim era recusado ou nunca prometido como tocável, e uma etiqueta
+ID3v2 com capa maior que a cabeça recusava de um segundo jeito.
+Agora uma janela é julgada como janela, com rigor dentro dela: a
+cadeia precisa consumi-la inteira, pelo menos dois quadros
+completos, terminando só numa fronteira de quadro, dentro de um
+quadro validado que cabe no arquivo de verdade, ou dentro de um
+cabeçalho possível da mesma transmissão; um resto não visto
+pequeno demais para o próximo cabeçalho é truncamento provado e é
+recusado. Os portões pulam a etiqueta ID3v2 pelo deslocamento, em
+vez de aumentar a janela, e atrás de uma etiqueta só MP3 passa,
+porque o arquivo é servido como MP3. Uma duração que a janela não
+pode saber não é inventada: ela guarda a taxa de bits que mediu,
+então uma fala de 32 kbit/s não nasce mais quatro vezes mais
+curta, e WAV e FLAC medem contra o total de verdade. A sonda
+rigorosa do arquivo inteiro não mudou. Limites honestos: uma
+janela de sanidade nunca prova a cauda (quem prova os bytes é a
+impressão digital), o reconhecimento de M4A/AAC continua raso, e
+um bloco de dados WAV atrás de metadados enormes, depois da
+janela, é recusado. Sem áudio novo; a rede opcional continua
+desligada por padrão, ainda não existe rede voluntária viva, e os
+limites de NAT estão declarados nos documentos da rede.
+
 ## Versão 1.1.0: rede com opt-in
 
 O instalador agora carrega a malha com opt-in
