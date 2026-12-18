@@ -483,6 +483,32 @@ opcional continua desligada por padrão, ainda não existe rede
 voluntária viva, e os limites de NAT estão declarados nos
 documentos da rede.
 
+A versão 1.6.16 lê áudio WebM e para de perder o seu lugar para
+uma conexão lenta. WebM (Opus ou Vorbis, incluindo o arquivo de um
+gravador de navegador, sem duração declarada) é julgado por uma
+caminhada EBML limitada até blocos de áudio de verdade, nunca pelo
+nome: arquivo só com vídeo, mudo, forjado ou cortado é recusado com
+palavras claras, um relógio declarado precisa responder aos
+blocos, e Matroska continua fora, documentado. Um WebM com áudio
+de verdade junto do vídeo — uma palestra gravada — é aceito, como
+no M4A, e toca; o arquivo inteiro, com o vídeo dentro, é o que
+ocupa o seu disco e o teto da prateleira, então só o áudio viaja
+mais longe. Os dois seletores oferecem .webm e o conselho de
+formatos diz o nome dele. No tocador, um avanço feito em conexão
+lenta não é mais jogado fora, tirar da lista de "continuar
+ouvindo" fica tirado, foco do teclado e Escape se comportam, a
+velocidade que você escolheu é lembrada, toques repetidos numa
+obra remota fazem uma espera só, o parar da tela de bloqueio
+pausa no lugar em vez de apagar a sua retomada, o temporizador
+pausado diz a verdade, uma área de transferência lenta escreve uma
+vez e nunca fala de uma faixa que você deixou, e o campo que falta
+recebe o foco. Limites honestos: sanidade de contêiner e de blocos
+nunca é promessa de decodificação, os quadros não são decodificados
+aqui, e uma obra longa de capítulo único ainda espera inteira. Sem
+áudio novo; a rede opcional continua desligada por padrão, ainda
+não existe rede voluntária viva, e os limites de NAT estão
+declarados nos documentos da rede.
+
 ## Versão 1.1.0: rede com opt-in
 
 O instalador agora carrega a malha com opt-in

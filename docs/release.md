@@ -447,6 +447,30 @@ the Windows-1252 text those bytes also honestly are. No new audio;
 the opt-in network stays off by default, there is still no live
 volunteer network, and NAT limits are declared in the network docs.
 
+Version 1.6.16 reads WebM audio and stops losing your place to a
+slow connection. WebM (Opus or Vorbis, including a browser
+recorder's file with no stated length) is judged by a bounded EBML
+walk to real audio blocks, never by its name: video-only, mute,
+forged or truncated files are refused plainly, a stated clock must
+answer to the blocks, and Matroska stays out, documented. A WebM
+carrying real audio together with video -- a recorded talk -- is
+accepted, as with M4A, and plays; the whole file, video included,
+is what occupies your disk and the shelf cap, so audio alone
+travels farther. Both pickers offer .webm and the format advice
+names it. In the player, a seek made on a slow connection is no
+longer thrown away, a dismissed "continue listening" stays
+dismissed, keyboard focus and Escape behave, the speed you chose
+is remembered, repeated taps on a remote work make one wait, the
+lock-screen stop pauses in place instead of erasing your resume,
+a paused sleep timer says so, a slow clipboard writes once and
+never speaks about a track you left, and a missing form field
+receives the focus. Honest limits: container and block sanity is
+never a decoding promise, frames are not decoded here, and a
+single-chapter long work still waits whole. No new audio; the
+opt-in network stays off by default, there is still no live
+volunteer network, and NAT limits are declared in the network
+docs.
+
 ## Version 1.1.0: opt-in network
 
 The installer now carries the opt-in mesh (`cypheraudio/network.py`
