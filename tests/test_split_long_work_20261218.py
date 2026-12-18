@@ -9,9 +9,10 @@ of download was already right; the work had nowhere to cut.
 Splitting is opt-in at creation, without re-encoding, and only where
 the format allows a clean cut: MP3 and ADTS on frame boundaries, WAV
 on sample frames.  Ogg/FLAC/M4A/WebM need a remuxer and stay whole,
-said plainly; a broken chain past the head window, a transcript
-riding along (its cues are not cut yet), or any other doubt also
-stays whole, byte for byte.  Parts are ordinary chapters in the
+said plainly; a broken chain past the head window or any other
+doubt also stays whole, byte for byte.  A transcript riding along
+is cut with the parts (its own tests beside these).  Parts are
+ordinary chapters in the
 current schema, so the unchanged download gate plays part one while
 the rest arrives -- proven below by holding only part one.
 
@@ -270,15 +271,24 @@ class IngestTests(unittest.TestCase):
                          if w["work_id"] == work_id)
             self.assertFalse(entry["split_parts"])
 
+            # A transcript no longer keeps the file whole: its one
+            # cue is born in part one, the rest declare no words.
             vtt = (b"WEBVTT\n\n00:00.000 --> 00:02.000\n"
                    b"Era uma vez.\n")
             work_id, outcome = self.add(service, data_dir, data,
                                         split_long=True, transcript=vtt)
-            self.assertEqual(outcome["reason"], "transcript_attached")
+            self.assertEqual((outcome["reason"],
+                              outcome["transcript_parts"]),
+                             ("split", 1))
             manifest = service._manifest_of(work_id)
-            self.assertEqual(len(manifest.chapters), 1)
-            self.assertEqual(manifest.chapters[0].transcript_hash,
-                             hashlib.sha256(vtt).hexdigest())
+            self.assertGreater(len(manifest.chapters), 1)
+            self.assertEqual(
+                manifest.chapters[0].transcript_hash,
+                hashlib.sha256(
+                    b"WEBVTT\n\n00:00:00.000 --> 00:00:02.000\n"
+                    b"Era uma vez.\n").hexdigest())
+            self.assertTrue(all(c.transcript_hash is None
+                                for c in manifest.chapters[1:]))
 
             # Broken past the head window the gate can see: accepted
             # today, so it stays whole instead of being refused.

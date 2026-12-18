@@ -232,7 +232,9 @@ os programas de legenda no Windows costumam salvar; ele é
 normalizado para UTF-8 antes do hash, então as mesmas palavras são
 a mesma obra dos dois jeitos), cada fala com os seus
 tempos e o fim nunca antes do começo, no máximo 4 MB de texto para o
-capítulo. De um .vtt em UTF-8 ficam os bytes exatos. Um .srt, o arquivo que
+capítulo. De um .vtt em UTF-8 ficam os bytes exatos, a menos que um arquivo
+longo se divida em partes, quando as palavras são cortadas com
+elas (veja abaixo). Um .srt, o arquivo que
 você geralmente tem de verdade, é convertido para WebVTT ao criar a
 obra: índices errados ou ausentes, tags de formatação e posicionamento
 são descartados, tempos nunca são adivinhados, e um tempo ao contrário
@@ -488,9 +490,16 @@ oferecida, já marcada, só para um arquivo que você mesmo coloca com
 mais de 16 MiB, e só acontece quando o arquivo também tem mais de
 25 minutos e é MP3, AAC-ADTS ou WAV, cortado sem recodificar em
 partes de uns 10 minutos, cada uma tocável sozinha. Ogg, FLAC, M4A
-e WebM ainda não dá para dividir aqui; arquivo com transcrição,
-curto ou leve demais, ou que não dá para cortar com segurança
-também entra inteiro, e o formulário diz qual foi o caso.
+e WebM ainda não dá para dividir aqui; arquivo curto ou leve
+demais, ou que não dá para cortar com segurança, também entra
+inteiro, e o formulário diz qual foi o caso. A transcrição colocada
+junto é cortada com as partes e reajustada ao relógio real de cada
+uma: uma fala que cruza o corte fica nas duas partes, cortada ali,
+parte sem palavras não declara transcrição, e palavras além do fim
+do áudio ficam na última parte. Palavras, quem fala e tempos
+sobrevivem ao corte; comentários, ajustes de legenda e formatação
+não — desmarque a divisão para guardar o .vtt escolhido byte a
+byte.
 Desmarcar guarda o arquivo único original, byte a byte; dividido,
 a obra guarda as partes, e a emenda de MP3 não é gapless — uma
 fração de segundo pode borrar onde a parte começa. Nada aqui precisa

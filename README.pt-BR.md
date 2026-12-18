@@ -132,8 +132,13 @@ desenhado para essa realidade primeiro:
   partes, não o arquivo único original — desmarque para guardar o
   arquivo inteiro, byte a byte. Ogg, FLAC, M4A e WebM ainda não dá
   para dividir aqui e entram inteiros, dito com clareza; o mesmo
-  para arquivo com transcrição, curto ou leve demais para valer, ou
-  que não dá para cortar com segurança. A emenda de MP3 não é
+  para arquivo curto ou leve demais para valer, ou que não dá para
+  cortar com segurança. A transcrição colocada junto é cortada com
+  as partes e reajustada ao relógio real de cada uma — uma fala que
+  cruza o corte fica nas duas partes, cortada ali, para nenhuma
+  parte começar no meio da frase sem as palavras; palavras, quem
+  fala e tempos sobrevivem, comentários e formatação não, e
+  desmarcar guarda o .vtt escolhido byte a byte. A emenda de MP3 não é
   gapless (uma fração de segundo pode borrar onde a parte começa),
   e os cards dizem "partes", nunca capítulos inventados. Ainda não
   existe rede viva de voluntários, e os limites de NAT seguem os
@@ -224,7 +229,9 @@ desenhado para essa realidade primeiro:
   para ouvi-lo. Desde a 1.6.7 um áudio seu também pode nascer com uma: o formulário
   de colocar áudio (e o `ingest --transcript`) aceita um arquivo
   WebVTT (.vtt) ou, desde a 1.6.8, SRT (.srt) opcional, conferido antes de qualquer
-  coisa ser guardada. De um .vtt em UTF-8 ficam os bytes exatos; um .srt — o
+  coisa ser guardada. De um .vtt em UTF-8 ficam os bytes exatos (a menos que a obra
+  se divida em partes, quando as palavras são cortadas com elas,
+  acima); um .srt — o
   arquivo que você geralmente tem de verdade — é convertido para
   WebVTT ao criar a obra (índices, tags de formatação e posicionamento
   descartados, tempos nunca adivinhados), e o hash no manifesto prova

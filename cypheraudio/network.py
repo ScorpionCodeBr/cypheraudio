@@ -1776,10 +1776,11 @@ class NetworkService:
         download would; automatic starter seeding never prunes
         anything and simply skips a track that does not fit.
 
-        ``transcript`` is already-checked WebVTT for the one chapter
-        this creates, and only ever arrives at creation: its hash
-        goes into the manifest and its exact bytes into the chunk
-        store, billed to the same disk cap, so the work is born
+        ``transcript`` is already-checked WebVTT, and only ever
+        arrives at creation: whole, its hash and exact bytes; split
+        into parts, each part's own cut and rebased words -- into the
+        manifest and the chunk store, billed to the same disk cap,
+        so the work is born
         provable and replicable exactly like one downloaded with a
         transcript. There is deliberately no way to attach one to
         an existing work -- that would change the work's identity
@@ -1837,33 +1838,50 @@ class NetworkService:
             duration = max(1.0, size * 8 / 128000)
         # One long file may be born as parts instead (opt-in, only
         # what the person adds by hand -- never the starter shelf,
-        # whose deterministic ids every install must keep, and not
-        # yet with a transcript, whose cues would have to be cut and
-        # rebased too).  Any doubt keeps the file whole, below.
-        plan, reason = None, "whole_by_choice"
+        # whose deterministic ids every install must keep).  A
+        # transcript is cut with the parts and rebased to each
+        # part's real clock (see split_transcript); only words that
+        # cannot be cut safely keep the file whole, under the old
+        # ``transcript_attached`` reason.  Any other doubt keeps the
+        # file whole under its real reason, below.
+        plan, reason, split_words = None, "whole_by_choice", None
         if split_long and user_added:
-            if transcript is not None:
-                reason = "transcript_attached"
-            else:
-                from .audio_probe import split_long_plan
+            from .audio_probe import split_long_plan
+            try:
+                with path.open("rb") as handle:
+                    def read_at(offset, count):
+                        handle.seek(offset)
+                        return handle.read(count)
+                    plan, reason = split_long_plan(
+                        read_at, size,
+                        min_seconds=SPLIT_MIN_SECONDS,
+                        min_bytes=SPLIT_MIN_BYTES,
+                        part_seconds=SPLIT_PART_SECONDS,
+                        part_bytes=SPLIT_PART_BYTES,
+                        tail_seconds=SPLIT_TAIL_SECONDS)
+            except OSError:
+                plan, reason = None, "unsafe"
+            if plan and transcript is not None:
+                from .transcript import split_transcript
                 try:
-                    with path.open("rb") as handle:
-                        def read_at(offset, count):
-                            handle.seek(offset)
-                            return handle.read(count)
-                        plan, reason = split_long_plan(
-                            read_at, size,
-                            min_seconds=SPLIT_MIN_SECONDS,
-                            min_bytes=SPLIT_MIN_BYTES,
-                            part_seconds=SPLIT_PART_SECONDS,
-                            part_bytes=SPLIT_PART_BYTES,
-                            tail_seconds=SPLIT_TAIL_SECONDS)
-                except OSError:
-                    plan, reason = None, "unsafe"
+                    split_words = split_transcript(
+                        transcript,
+                        [seconds for _seg, seconds in plan])
+                except ValueError:
+                    split_words = None
+                if split_words is None:
+                    plan, reason = None, "transcript_attached"
+        word_parts = (split_words or [None] * len(plan)) if plan \
+            else [transcript]
         if split_outcome is not None:
-            split_outcome.update(requested=bool(split_long),
-                                 parts=len(plan) if plan else 1,
-                                 reason=reason)
+            # transcript_parts: chapters born carrying words (0
+            # without a transcript, 1 whole with one), so the form
+            # can say the words were cut too, never guess.
+            split_outcome.update(
+                requested=bool(split_long),
+                parts=len(plan) if plan else 1, reason=reason,
+                transcript_parts=sum(w is not None
+                                     for w in word_parts))
         pieces = plan or [(((0, size),), float(duration))]
         # First pass hashes without writing: chunk identities,
         # their real sizes, and the manifest are all known before
@@ -1894,8 +1912,8 @@ class NetworkService:
             # current schema, so an old node downloads them in
             # order and plays part one while the rest arrives.
             chapters, start_at = [], 0.0
-            for index, ((_seg, seconds), (hashes, nbytes)) in \
-                    enumerate(zip(pieces, hashed), 1):
+            for index, ((_seg, seconds), (hashes, nbytes), words) \
+                    in enumerate(zip(pieces, hashed, word_parts), 1):
                 suffix = f" — {index}/{len(pieces)}"
                 chapters.append(Chapter(
                     id=f"parte-{index}",
@@ -1903,7 +1921,9 @@ class NetworkService:
                     start_seconds=start_at,
                     duration_seconds=float(seconds),
                     chunk_hashes=hashes, size_bytes=nbytes,
-                    language=lang))
+                    language=lang,
+                    transcript_hash=hashlib.sha256(words).hexdigest()
+                    if words is not None else None))
                 start_at += float(seconds)
         else:
             chapters = [Chapter(
@@ -1929,17 +1949,23 @@ class NetworkService:
         # added again, a shared chapter) cost nothing.
         needed = sum(length for digest, length in chunk_sizes.items()
                      if not self.store.has_chunk(digest))
-        transcript_hash = manifest.chapters[0].transcript_hash
-        transcript_existed = transcript is not None and \
-            self.store.has_chunk(transcript_hash)
-        if transcript is not None and \
-                transcript_hash not in chunk_sizes:
+        # Every part's words billed to the same cap, once per hash:
+        # two parts whose words render alike are one chunk, and a
+        # transcript that is also an audio chunk was counted above.
+        transcript_chunks = {
+            hashlib.sha256(words).hexdigest(): words
+            for words in word_parts if words is not None}
+        transcript_existed = {digest for digest in transcript_chunks
+                              if self.store.has_chunk(digest)}
+        for digest, words in transcript_chunks.items():
+            if digest in chunk_sizes:
+                continue
             try:
                 held = (self.root / "node" / "chunks"
-                        / transcript_hash).stat().st_size
+                        / digest).stat().st_size
             except OSError:
                 held = 0
-            needed += max(0, len(transcript) - held)
+            needed += max(0, len(words) - held)
         manifest_bytes = len(canonical_json(manifest.to_dict()))
         try:
             manifest_held = (self.root / "node" / "manifests"
@@ -2003,20 +2029,20 @@ class NetworkService:
                         with reservation.landing(len(chunk)):
                             self.store.put_chunk(digest, chunk)
                         written.append(digest)
-            if transcript is not None:
+            for digest, words in transcript_chunks.items():
                 # Always the exact bytes in hand, never trust in a
                 # file that merely sits under the hash: a corrupted
                 # held copy is healed, a good one rewritten alike.
                 try:
                     held = (self.root / "node" / "chunks"
-                            / transcript_hash).stat().st_size
+                            / digest).stat().st_size
                 except OSError:
                     held = 0
-                with reservation.landing(len(transcript) - held):
-                    self.store.put_chunk(transcript_hash, transcript)
-                if not transcript_existed and \
-                        transcript_hash not in written:
-                    written.append(transcript_hash)
+                with reservation.landing(len(words) - held):
+                    self.store.put_chunk(digest, words)
+                if digest not in transcript_existed and \
+                        digest not in written:
+                    written.append(digest)
             with reservation.landing(manifest_bytes - manifest_held):
                 self.store.put_manifest(work_id, manifest.to_dict())
         except BaseException:
@@ -2040,8 +2066,9 @@ class NetworkService:
         """Add the user's own audio to their shelf (announced when
         the network is on; stored locally either way).
 
-        ``transcript`` is optional WebVTT or SRT bytes for the one
-        chapter created here, checked before the audio is even
+        ``transcript`` is optional WebVTT or SRT bytes for the work
+        created here (cut with its parts when it splits), checked
+        before the audio is even
         hashed: a bad transcript refuses plainly and stores
         nothing, and an SRT is converted to WebVTT before the hash
         exists. The hash then proves the stored WebVTT bytes
