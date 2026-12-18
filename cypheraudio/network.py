@@ -144,6 +144,9 @@ SERVE_MAX_CONNECTIONS = 32           # simultaneous sockets, hard cap
 SERVE_RATE_PER_MINUTE = 240          # requests per source address
 SERVE_BYTES_PER_SECOND = 4 * 1024 * 1024     # aggregate upload pacing
 FETCH_TIMEOUT = 15.0
+# A failure at least this slow cools a source for one download attempt;
+# a fast 404 never does (_fetch_chunk_anywhere).
+SLOW_SOURCE_SECONDS = 2.0
 # A meeting point whose /health names no run is running old
 # code; remember that per point for an hour, then probe again
 # in case it upgraded.
@@ -1248,6 +1251,8 @@ class NetworkService:
         # download registers and dropped when it ends, so a stale
         # signal can never cancel a later attempt at the same work.
         self._download_cancel: dict[str, threading.Event] = {}
+        # Source memory per attempt, the cancel signal's lifetime.
+        self._attempt_sources: dict[str, dict] = {}
         # Works the user cancelled by hand this session. A followed
         # curator's automatic download must not undo that choice at
         # the next sync; asking for the work by name clears it, and
@@ -3636,41 +3641,74 @@ class NetworkService:
 
     def _fetch_chunk_anywhere(self, chunk_hash: str, work_id: str,
                               records: list[dict]) -> bytes:
-        for record in list(records):
-            # Between peers too, not only between chunks: a chunk
-            # nobody serves well can pay several peer timeouts, and
-            # a cancel tapped meanwhile should not wait for all of
-            # them. The one request already in flight still ends on
-            # its own timeout -- that is the honest limit.
-            self._raise_if_cancelled(work_id)
+        # One attempt remembers its sources, relays included:
+        # hash-verified servers first (most recent first), fresh
+        # in plain order, slow failures last. Optional words skip
+        # the slow; required audio never does, one may be the only
+        # holder. Fast failure cools nobody. No attempt, no memory:
+        # directs, then relays, caller's list untouched.
+        self._raise_if_cancelled(work_id)
+        attempt = self._attempt_sources.get(work_id)
+        sources: dict[tuple, list] = {}
+        for record in records:
             address = record["address"]
-            if not address_allowed(
-                    address,
-                    allow_private=bool(record.get("allow_private")),
-                    resolve=True):
-                continue
-            try:
-                return fetch_chunk(address, chunk_hash,
-                                   timeout=FETCH_TIMEOUT)
-            except Exception:
-                # A peer that just failed goes to the back of the
-                # queue, so the next chunk does not pay its timeout
-                # first again.
-                if record in records:
-                    records.remove(record)
-                    records.append(record)
-                continue
-        for relay, public_key in self._relay_targets_for(work_id):
+            known = sources.setdefault(("peer", address),
+                                       [address, "", False])
+            known[2] |= bool(record.get("allow_private"))
+        # Fresh every call, so a relay appearing mid-download
+        # counts; duplicates are asked once, and a broken relay
+        # list never blocks a direct peer that would have served.
+        try:
+            relays = self._relay_targets_for(work_id)
+        except Exception:
+            relays = []
+        for relay, public_key in relays:
+            sources.setdefault(("relay", relay, public_key),
+                               [relay, public_key, False])
+        proven = attempt["proven"] if attempt else []
+        slow = attempt["slow"] if attempt else set()
+        order = ([key for key in proven
+                  if key in sources and key not in slow]
+                 + [key for key in sources
+                    if key not in proven and key not in slow]
+                 + ([] if attempt and attempt["optional"] else
+                    [key for key in sources if key in slow]))
+        for key in order:
+            # Between sources too: a cancel should not wait for
+            # every timeout. The request in flight still ends on
+            # its own timeout -- the honest limit.
             self._raise_if_cancelled(work_id)
+            address, public_key, private = sources[key]
+            started = time.monotonic()
             try:
-                body = _http_get(
-                    relay, f"/relay/fetch/{public_key}"
-                           f"/chunks/{chunk_hash}",
-                    cap=4 * 1024 * 1024, timeout=35, stop=self._stop)
-                if hashlib.sha256(body).hexdigest() == chunk_hash:
-                    return body
+                if key[0] == "relay":
+                    body = _http_get(
+                        address, f"/relay/fetch/{public_key}"
+                                 f"/chunks/{chunk_hash}",
+                        cap=4 * 1024 * 1024, timeout=35,
+                        stop=self._stop)
+                    if hashlib.sha256(body).hexdigest() != chunk_hash:
+                        raise ValueError("relay bytes fail their hash")
+                else:
+                    # Checked only when dialed (it may resolve a
+                    # name), never for every peer on every chunk.
+                    if not address_allowed(address,
+                                           allow_private=private,
+                                           resolve=True):
+                        raise ValueError("address not allowed")
+                    body = fetch_chunk(address, chunk_hash,
+                                       timeout=FETCH_TIMEOUT)
             except Exception:
+                if attempt is not None and time.monotonic() - started \
+                        >= SLOW_SOURCE_SECONDS:
+                    slow.add(key)
                 continue
+            if attempt is not None:
+                slow.discard(key)
+                if key in proven:
+                    proven.remove(key)
+                proven.insert(0, key)
+            return body
         raise NetworkError(
             "Nenhum aparelho ligado está servindo esta obra agora. "
             "O que já baixou ficou guardado e a próxima tentativa "
@@ -3835,10 +3873,10 @@ class NetworkService:
         """Download (or resume) a work, verifying every chunk.
 
         Chunks already held are skipped, so an interrupted download
-        resumes; each missing chunk is tried against several peers
-        in turn and then through a meeting-point relay, so the
-        origin switching off mid-download is survivable whenever
-        another holder is online.
+        resumes; each missing chunk is tried against the sources
+        this attempt proved first, then fresh peers and relays,
+        slow ones last, so the origin switching off mid-download
+        is survivable whenever another holder is online.
 
         The disk cap is enforced on real bytes as they are written,
         never on the manifest's declared size alone: a manifest
@@ -3867,6 +3905,8 @@ class NetworkService:
                     "Esta obra já está baixando; aguarde terminar.")
             self._downloading.add(work_id)
             self._download_cancel[work_id] = threading.Event()
+            self._attempt_sources[work_id] = {
+                "proven": [], "slow": set(), "optional": False}
             # A download that really starts outranks an earlier
             # cancel. The automatic path skips declined works before
             # calling, so this only ever clears a person's own
@@ -3962,11 +4002,18 @@ class NetworkService:
                     return
                 words_tried.add(text)
                 self._raise_if_cancelled(work_id)
+                # Optional: absent words never repay hung timeouts.
+                attempt = self._attempt_sources.get(work_id)
+                if attempt is not None:
+                    attempt["optional"] = True
                 try:
                     data = self._fetch_chunk_anywhere(
                         text, work_id, records)
                 except NetworkError:
                     return
+                finally:
+                    if attempt is not None:
+                        attempt["optional"] = False
                 self._raise_if_cancelled(work_id)
                 path = self.root / "node" / "chunks" / text
                 try:
@@ -4047,7 +4094,13 @@ class NetworkService:
             # did not fit beside the audio reservation or that
             # nobody served when their chapter closed -- a peer
             # that came online during a long download still counts.
+            # Slowness forgotten once here (proven stay): failing
+            # slowly again re-cools, so each hung source is repaid
+            # at most once in this sweep.
             words_tried.clear()
+            attempt = self._attempt_sources.get(work_id)
+            if attempt is not None:
+                attempt["slow"].clear()
             for chapter in manifest.chapters:
                 self._raise_if_cancelled(work_id)
                 fetch_words(chapter)
@@ -4108,6 +4161,7 @@ class NetworkService:
             with self._lock:
                 self._downloading.discard(work_id)
                 self._download_cancel.pop(work_id, None)
+                self._attempt_sources.pop(work_id, None)
                 if cancelled:
                     # The final word the poll keeps showing: stopped
                     # by choice, verified chunks kept, no error, and
