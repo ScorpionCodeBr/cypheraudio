@@ -99,7 +99,7 @@ class TestTranscriptContracts(unittest.TestCase):
                       self.html)
 
     def test_search_and_list_stay_cheap(self):
-        self.assertIn("const TRANSCRIPT_CAP = 1000;", self.section)
+        self.assertIn("const TRANSCRIPT_CAP = 250;", self.section)  # cycle 40
         self.assertIn("hay: fold(speaker", self.section)
         # The heard passage: binary search, page touched on change only.
         self.assertIn("while (lo <= hi)", self.section)

@@ -142,6 +142,10 @@ async function loadSite(options) {
   };
   const ctx = {
     document, window, navigator: {}, console,
+    /* Cycle 40: searches wait 150ms for a typing pause. The harness
+       clock runs the timer at once, and typeSearch settles, so the
+       scenarios assert the same drawn result a person sees. */
+    setTimeout: (fn) => setTimeout(fn, 0), clearTimeout,
     localStorage: makeStorage(),
     fetch: (url, init) => {
       const u = String(url);
@@ -186,10 +190,11 @@ const listen = (page, id) => {
   assert(b, "listen button exists for " + id);
   b.click();
 };
-const typeSearch = (page, text) => {
+const typeSearch = async (page, text) => {
   const input = page.$("transcriptSearch");
   input.value = text;
   input.fire("input", { target: input });
+  await settle(); /* the typing pause the search waits for */
 };
 const scenario = process.argv[2];
 
@@ -273,19 +278,19 @@ if (scenario === "transcript_flow") {
   assert($("transcriptChapters").children.length === 2,
          "both transcribed chapters are offered, the bare one is not");
 
-  typeSearch(page, "coracao");
+  await typeSearch(page, "coracao");
   cues = $("transcriptList").children;
   assert(cues.length === 1 && cues[0].textContent.includes("coração"),
          "searching coracao finds coração");
-  typeSearch(page, "NAO historia");
+  await typeSearch(page, "NAO historia");
   cues = $("transcriptList").children;
   assert(cues.length === 1 && cues[0].textContent.includes("história viva"),
          "accent-folded words combine");
-  typeSearch(page, "zzz-inexistente");
+  await typeSearch(page, "zzz-inexistente");
   assert($("transcriptList").children.length === 0
          && $("transcriptStatus").textContent.includes("Nenhum trecho"),
          "an empty search says so in place");
-  typeSearch(page, "");
+  await typeSearch(page, "");
   cues = $("transcriptList").children;
   assert(cues.length === 4, "clearing the search brings the chapter back");
 
@@ -343,14 +348,14 @@ if (scenario === "transcript_flow") {
          "a transcribed chapter brings the panel along");
 
   // The 5-second poll must not rebuild the list under a search.
-  typeSearch(page, "rio");
+  await typeSearch(page, "rio");
   const kept = $("transcriptList").children[0];
   page.intervals[0]();
   await settle();
   assert($("transcriptList").children[0] === kept
          && $("transcriptSearch").value === "rio",
          "the poll keeps the search and its nodes standing");
-  typeSearch(page, "");
+  await typeSearch(page, "");
 
   $("langEn").click();
   assert($("transcriptBtn").textContent.includes("Transcript")
@@ -463,12 +468,12 @@ if (scenario === "transcript_flow") {
   listen(page, "longa");
   $("transcriptBtn").click();
   await settle();
-  assert($("transcriptList").children.length === 1000,
+  assert($("transcriptList").children.length === 250,  /* cycle 40: measured, was 1,000 */
          "the list is bounded: " + $("transcriptList").children.length);
   assert($("transcriptStatus").textContent.includes("1100")
          && $("transcriptStatus").textContent.includes("busque"),
          "and says how to reach the rest: " + $("transcriptStatus").textContent);
-  typeSearch(page, "agulha");
+  await typeSearch(page, "agulha");
   const cues = $("transcriptList").children;
   assert(cues.length === 1 && cues[0].textContent.includes("agulha"),
          "the search covers cues beyond the bounded list");

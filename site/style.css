@@ -569,3 +569,31 @@ body.installed .category{margin-top:24px}
 .rede-detail-chapters{margin:2px 0 0;padding-left:22px;color:var(--muted);
   font-size:.9rem;display:grid;gap:3px;min-width:0}
 .rede-detail-chapters li{overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+
+/* The network grows without freezing. A stranger's fields arrive
+   at backend caps (a 1,024-character title, 512 of author, 1,200
+   of description): whole in the card they measured one card over
+   3,000px tall on a 360px phone and 500 such works half a minute
+   to draw. The card shows the first lines; the whole text stays
+   in the page for a screen reader, in the title the pointer can
+   ask for, and in the search, which sees every word. Only network
+   cards: the shelf's own curated cards are untouched. */
+.rede-card h4,.rede-card .performer,.rede-card .notes{
+  display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden}
+.rede-card h4{-webkit-line-clamp:3;line-clamp:3}
+.rede-card .performer{-webkit-line-clamp:2;line-clamp:2}
+.rede-card .notes{-webkit-line-clamp:4;line-clamp:4}
+.rede-more{margin-top:16px;min-height:52px;width:100%}
+/* A long chapter list folds behind its own count: a real 44px
+   target, the count said before the tap, nothing wider than the
+   phone when it opens. */
+.rede-chapters-fold{min-width:0}
+.rede-chapters-fold summary{display:flex;align-items:center;min-height:44px;
+  cursor:pointer;font-weight:700;color:var(--plum-deep);overflow-wrap:anywhere}
+.rede-chapters-fold summary:hover{color:var(--gold)}
+/* Clamping alone still laid out every stranger's thousand
+   characters (measured: 120 maximum-field cards, seconds at CPU
+   4x). Off-screen network cards skip layout until they near the
+   screen; they stay in the page, findable and readable, with an
+   honest estimated height so the scroll does not jump far. */
+.rede-card{content-visibility:auto;contain-intrinsic-size:auto 320px}

@@ -108,12 +108,15 @@ class FirstFiveMinutes(unittest.TestCase):
         self.assertIn("a rede pode estar vazia neste momento", APP)
         self.assertIn("não é defeito do seu VOX", APP)
         self.assertIn("pacotes viajam sem rede", APP)
-        # Chosen by state, and peers_online in the render key so the
-        # word changes when a peer arrives, not only on reload.
+        # Chosen by state, and the fact of a peer in the render key
+        # so the word changes when a peer arrives, not only on
+        # reload. Cycle 40: the count itself left the key -- 3 peers
+        # becoming 4 repainted every card for one header number --
+        # so the boolean is what stands guard now.
         self.assertIn("!st.enabled ? d.redeEmpty", APP)
         self.assertIn("!(Number(st.peers_online) > 0) "
                       "? d.redeEmptyNoPeers", APP)
-        self.assertIn("st.work_details, st.peers_online,", APP)
+        self.assertIn("Number(st.peers_online) > 0,", APP)
 
     def test_consent_line_above_the_button_manual_true(self):
         self.assertLess(HTML.index('data-i18n="redeConsent"'),
