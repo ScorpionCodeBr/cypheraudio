@@ -200,3 +200,21 @@ console.log(JSON.stringify({ bad, times,
                          {"text": "ola mundo", "speaker": "Ana"})
         for name, millis in result["times"].items():
             self.assertLess(millis, 3000, name)
+
+
+class OfflinePlayerCacheTests(unittest.TestCase):
+    """The offline player is cache-first, so the linear transcript
+    scan in ``web/app.js`` only reaches an installed copy when the
+    worker's cache version moves with it (the rule in ``web/sw.js``
+    itself). It shipped unmoved in the speed front; the shelf worker
+    needs no bump, being network-first by design."""
+
+    def test_cache_version_moved_with_the_player_fix(self):
+        from pathlib import Path
+        root = Path(__file__).resolve().parent.parent
+        worker = (root / "web" / "sw.js").read_text(encoding="utf-8")
+        version = int(re.search(
+            r'CACHE_NAME\s*=\s*"cypheraudio-vox-v(\d+)"', worker).group(1))
+        self.assertGreaterEqual(version, 10)
+        self.assertIn('lastIndexOf(">")',
+                      (root / "web" / "app.js").read_text(encoding="utf-8"))

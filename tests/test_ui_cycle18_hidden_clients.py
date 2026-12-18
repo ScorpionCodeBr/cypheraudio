@@ -114,7 +114,7 @@ class AacIsPickable(unittest.TestCase):
                 self.assertIn(".webm", a, f + " " + a)
         web = (ROOT / "web/app.js").read_text(encoding="utf-8")
         self.assertIn("M4A, AAC ou WebM", web); self.assertIn("M4A, AAC, or WebM", web)
-        self.assertIn("cypheraudio-vox-v9", (ROOT / "web/sw.js").read_text())
+        self.assertIn("cypheraudio-vox-v10", (ROOT / "web/sw.js").read_text())
 
 if __name__ == "__main__":
     unittest.main()
