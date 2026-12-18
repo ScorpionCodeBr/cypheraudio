@@ -283,7 +283,7 @@ const document = { createElement: () => new El() };
 const netCardMsgHtml = () => "";
 """
         code = stubs + strings + "\n".join(
-            fn(n) for n in ("esc", "fmt", "initials", "licenseWord",
+            fn(n) for n in ("esc", "fmt", "initials", "licenseWord", "curatorName",
                             "fmtBytes", "playableOf", "netWorkCard"))
         proc = subprocess.run(["node", "-e", code + """
 const base = { work_id: "a".repeat(64), title: "Aulas", author: "Maria",
