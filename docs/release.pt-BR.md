@@ -1199,6 +1199,47 @@ assinatura, com o SmartScreen explicado em português simples no
 site; o Windows não foi rodado aqui, e o reteste do autor no
 Windows 11 é a prova final.
 
+A versão 1.6.41 termina a sincronização pelo relógio e para de
+punir o livro grande. Uma rodada de conversa entre aparelhos tem
+orçamento de parede de três minutos (a descoberta com teto
+primeiro, um aparelho no máximo metade da rodada, prazos encolhidos
+para caber); quem o relógio cortou mantém a vez gasta, mas não
+ganha falha, e quem nunca foi alcançado é o primeiro da próxima.
+O áudio de quem você segue viaja depois do carimbo, fora da trava
+da sincronização e com a trava própria, e o relógio periódico abre
+rodadas em vez de esperar dentro de uma: uma sessão não começa obra
+nova depois da parede dela, obra sem progresso verificado por três
+minutos é adiada e o cartão diz isso nas duas línguas (blocos
+verificados e a pausa de quem está ocupado renovam a parede), e
+obra que falhou espera, dobrando, antes de o caminho automático
+pedir de novo. Download que você pediu não tem nenhuma dessas
+paredes. As contas de espaço antes de um download ou da prévia de
+um pacote liam a identidade da obra por capítulo e extensão,
+refazendo a impressão digital do manifesto inteiro a cada vez: um
+livro sintético de 180 partes pagava minutos antes de uma palavra,
+agora cerca de dois décimos de segundo sob carga, os mesmos
+números com a identidade lida exatamente uma vez. Os botões de
+capítulo da transcrição rolam na caixa própria com teto e o botão
+ativo à vista, e o "Continuar ouvindo" mede o livro, não o
+capítulo: durações medidas completas dão o todo exato; sem elas, a
+barra conta capítulos e não inventa horas.
+Limites honestos: ainda não existe rede viva de voluntários, então
+os pares são sintéticos ou locais, rotulados; relógio errado do
+aparelho ainda esvazia a rede sem uma palavra; a intenção de um
+download ainda não sobrevive a fechar o aplicativo; conexão lenta
+demais para fechar um bloco ainda não avança; a transcrição ainda
+mostra as primeiras 250 falas sem busca, então acompanhar um
+capítulo longo além delas é a próxima fatia; livro acima de uns
+512 MB ainda não tem estrada de pacote para outro aparelho; as
+durações ainda são remedidas a cada abertura; o celular ainda não
+abre pacote nem arquivo local; o site público ainda serve a 1.6.34
+enquanto o espelho dele espera uma decisão — esta versão está no
+ramo principal, e o instalador dela ainda não é o download do site.
+Sem áudio novo; a rede opcional continua desligada por padrão, e os
+limites de NAT estão declarados. Instalador sem assinatura,
+SmartScreen explicado no site; o Windows não foi rodado aqui, e o
+reteste do autor no Windows 11 é a prova final.
+
 ## Versão 1.1.0: rede com opt-in
 
 O instalador agora carrega a malha com opt-in

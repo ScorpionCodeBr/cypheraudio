@@ -1116,6 +1116,43 @@ limits are declared. Unsigned installer, SmartScreen explained on
 the site; Windows was not run here, and the author's Windows 11
 retest is the final proof.
 
+Version 1.6.41 ends a sync by the clock and stops punishing a big
+book. One gossip round has a three-minute wall budget (discovery
+capped first, one peer at most half the round, timeouts shrunken to
+fit); a peer the clock cut keeps its turn spent but earns no
+failure, and peers never reached are first next round. Followed
+audio travels after the stamp, outside the gossip lock under its
+own, and the periodic clock spawns rounds instead of waiting inside
+one: a session starts no new work past its wall, a work with no
+verified progress for three minutes is deferred and said so on its
+card in both languages (verified blocks and a busy source's pause
+renew that wall), and a failed work waits, doubling, before the
+automatic path asks again. A download the person asked for has none
+of these walls. The room measures before a download or a bundle
+preview read the work's identity per chapter and extension,
+rehashing the whole manifest each time: a synthetic 180-part book
+paid minutes before a word, now about two tenths of a second under
+load, the same numbers with the identity read exactly once.
+Transcript chapter chips scroll in their own capped box with the
+active chip in sight, and Continue measures the book, not the
+chapter: complete measured durations give the exact whole, without
+them the bar counts chapters and invents no hours.
+Honest limits: there is still no live volunteer network, so peers
+are synthetic or loopback, labelled; a wrong device clock still
+empties the network without a word; a download's intent still does
+not survive closing the app; a connection too slow to finish one
+block still makes no progress; the transcript still shows its first
+250 lines without a search, so following a long chapter past them
+is the next slice; a book past about 512 MB still has no bundle road
+to another device; durations are still re-measured after each open;
+the phone still opens no bundle or local file; the public site still
+serves 1.6.34 while its mirror waits on a decision -- this version
+is on the main branch, and its installer is not the site's download
+yet. No new audio; the opt-in network stays off by default, and NAT
+limits are declared. Unsigned installer, SmartScreen explained on
+the site; Windows was not run here, and the author's Windows 11
+retest is the final proof.
+
 ## Version 1.1.0: opt-in network
 
 The installer now carries the opt-in mesh (`cypheraudio/network.py`
