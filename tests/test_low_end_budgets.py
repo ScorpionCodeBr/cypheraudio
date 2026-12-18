@@ -88,9 +88,12 @@ PACKAGE_MODULE_CAP = 32
 # 640 KiB when cooperative download cancellation landed on top of
 # the mesh hardening that followed it (measured 661,163 bytes, of
 # which the cancel signal, its checks and its endpoint are ~7 KB,
-# comments included). The cap still bites on accidental bloat; it
-# is a guardrail, not a target.
-PACKAGE_SOURCE_CAP_BYTES = 672 * 1024
+# comments included), and from 672 KiB when the shared shelf disk
+# account landed on top of transcripts in and out (measured 699,438
+# bytes, of which the reservation ledger and its six writers are
+# ~13 KB, comments included). The cap still bites on accidental
+# bloat; it is a guardrail, not a target.
+PACKAGE_SOURCE_CAP_BYTES = 704 * 1024
 PACKAGE_IMPORT_CAP_SECONDS = 5.0
 
 

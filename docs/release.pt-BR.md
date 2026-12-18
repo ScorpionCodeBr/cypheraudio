@@ -309,6 +309,29 @@ do áudio. Sem áudio novo; a rede opcional continua desligada por
 padrão, ainda não existe rede voluntária viva, e os limites de NAT
 estão declarados nos documentos da rede.
 
+A versão 1.6.10 guarda o teto de disco de 2 GB da prateleira da
+rede numa conta única compartilhada. Antes, quem escrevia media o
+disco sozinho e depois escrevia, então um download, um áudio
+colocado por você e um capítulo refeito que caberiam sozinhos
+podiam estourar o teto juntos; manifesto baixado nunca era cobrado,
+e o temporário do envio (até um gigabyte) ficava fora do teto.
+Agora quem escreve — blocos de áudio e de transcrição de um
+download, manifesto baixado, o áudio que você coloca e a
+prateleira inicial, a cópia que toca de um capítulo refeito e o
+temporário do envio enquanto ele existe — reserva o espaço de
+forma atômica antes de escrever, contra os bytes no disco mais
+todas as reservas em voo. Cancelamento, recusa ou falha devolve o
+espaço, os bytes do temporário viram o espaço da cópia que toca
+(para a prateleira nunca segurar o áudio três vezes ao mesmo
+tempo), downloads não fixados continuam abrindo espaço primeiro, e
+uma recusa diz isso com palavras claras em português. Catálogos,
+estado e provas ao lado dos capítulos continuam metadados com
+tetos próprios, fora deste, e a conta vale dentro do programa
+aberto: um segundo processo na mesma pasta de dados fica fora
+dela. Sem áudio novo; a rede opcional continua desligada por
+padrão, ainda não existe rede voluntária viva, e os limites de NAT
+estão declarados nos documentos da rede.
+
 ## Versão 1.1.0: rede com opt-in
 
 O instalador agora carrega a malha com opt-in

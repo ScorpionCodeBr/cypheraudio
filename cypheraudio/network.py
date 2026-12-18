@@ -72,6 +72,7 @@ or catalog carries a local path or personal data.
 from __future__ import annotations
 
 import base64
+import contextlib
 import hashlib
 import http.client
 import ipaddress
@@ -175,6 +176,79 @@ class _DownloadCancelled(Exception):
     choice, not a failure, so it must never land in ``last_error``
     or wear an error line on the card.
     """
+
+
+class _DiskReservation:
+    """Shelf room claimed before writing, in one shared account.
+
+    Every writer that consumes the shelf disk cap -- a download's
+    audio and transcript chunks, a fetched manifest, local ingest
+    (add-audio and starter seeding), chapter materialization and
+    the upload temporary -- reserves its room here first, atomically
+    against the bytes on disk plus every other reservation still in
+    flight. Measuring the disk alone was the old hole: two writers
+    that each fitted on their own measurement overflowed the cap
+    together, because neither could see the other coming.
+
+    ``landing(delta)`` wraps one real write: on success the reserved
+    bytes become disk bytes in the account, on failure they stay
+    reserved for the caller to release. Releasing (leaving the
+    ``with``) returns whatever never landed, so a cancel, a refusal
+    or a dead disk never haunts the shelf with room nobody holds.
+    The lock is only ever held for the accounting, never for the
+    writing, so a slow download holds room without holding anyone
+    else up; a disk scan that ran during a write simply drops the
+    cached total instead of double-counting what it may have seen.
+    In-process, like the per-work locks: a second process on the
+    same data folder is outside this account.
+    """
+
+    def __init__(self, service, amount: int):
+        self._service = service
+        self.remaining = max(0, int(amount))
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.release()
+        return False
+
+    @contextlib.contextmanager
+    def landing(self, delta: int):
+        """Account one write of ``delta`` net shelf bytes.
+
+        A write can still be larger than the room claimed for it --
+        a chunk counted as already held was removed between the
+        measurement and the write, say. The difference is claimed
+        from the same account before the write runs, or the write
+        refuses: no path lands unreserved bytes.
+        """
+        service = self._service
+        if int(delta) > self.remaining and \
+                not service._extend_disk(self, int(delta)):
+            raise NetworkError(
+                "Não há espaço reservado para esta obra na "
+                "prateleira da rede (o limite é de 2 GB). Remova "
+                "obras baixadas que você não quer guardar e tente "
+                "de novo.")
+        with service._disk_lock:
+            generation = service._disk_scan_generation
+        yield
+        with service._disk_lock:
+            taken = min(self.remaining, max(int(delta), 0))
+            self.remaining -= taken
+            service._disk_reserved -= taken
+            if service._disk_used_cache is not None:
+                if generation != service._disk_scan_generation:
+                    service._disk_used_cache = None
+                else:
+                    service._disk_used_cache += int(delta)
+
+    def release(self) -> None:
+        with self._service._disk_lock:
+            self._service._disk_reserved -= self.remaining
+            self.remaining = 0
 
 
 # ---------------------------------------------------------------------------
@@ -1103,6 +1177,18 @@ class NetworkService:
         # against the manifest (see _materialize_chapters).
         self._materialize_locks: dict[str, threading.Lock] = {}
         self._materialize_locks_guard = threading.Lock()
+        # The one shelf disk account (see _DiskReservation): bytes
+        # reserved by writers in flight, the last scanned disk total
+        # kept current by every accounted write (a shelf scan per
+        # chunk or chapter would freeze a cheap machine), and a
+        # generation so a scan during a write is never trusted to
+        # have seen exactly that write. Deletions drop the cache;
+        # a refusal re-scans before it refuses, so room freed
+        # outside the account is never denied.
+        self._disk_lock = threading.RLock()
+        self._disk_reserved = 0
+        self._disk_used_cache: int | None = None
+        self._disk_scan_generation = 0
         self._verified_audio: dict[tuple[str, int], tuple] = {}
         # Transcript hash -> stat signature of the chunk file whose
         # bytes this process has already proven against that hash,
@@ -1586,7 +1672,8 @@ class NetworkService:
                            created_at: str,
                            validate_audio: bool = False,
                            user_added: bool = False,
-                           transcript: bytes | None = None) -> str:
+                           transcript: bytes | None = None,
+                           _reservation: _DiskReservation | None = None):
         """Chunk an audio file into the store as an own work.
 
         Nothing is written until the manifest is known to be valid
@@ -1683,22 +1770,45 @@ class NetworkService:
             except OSError:
                 held = 0
             needed += max(0, len(transcript) - held)
+        manifest_bytes = len(canonical_json(manifest.to_dict()))
+        try:
+            manifest_held = (self.root / "node" / "manifests"
+                             / f"{work_id}.json").stat().st_size
+        except OSError:
+            manifest_held = 0
         if self._manifest_of(work_id) is None:
-            needed += len(json.dumps(manifest.to_dict()).encode())
+            needed += max(0, manifest_bytes - manifest_held)
         if user_added:
-            # Reserve the playable copy too, minus what this work
-            # already occupies there (a re-add, or a stale file the
-            # rebuild replaces).
+            # Reserve the playable copy too, minus the chapter
+            # files the rebuild replaces (a re-add, or a stale
+            # copy): exactly the net room materialization can
+            # still need, so the reservation handed to it holds.
             held = 0
-            try:
-                for child in (self.audio_dir / work_id).iterdir():
-                    if child.is_file():
-                        held += child.stat().st_size
-            except OSError:
-                held = 0
+            for ext in self._AUDIO_EXTENSIONS:
+                try:
+                    held += (self.audio_dir / work_id
+                             / f"0{ext}").stat().st_size
+                except OSError:
+                    pass
             needed += max(0, size - held)
-            self._prune_unpinned(needed=needed)
-        if self._disk_used_bytes() + needed > MAX_STORE_BYTES:
+            self._prune_unpinned(needed=needed - (
+                _reservation.remaining if _reservation else 0))
+        # One shared account, claimed before a byte is written: a
+        # download or another add in flight already holds its room
+        # here, so this add can never pass a measurement that only
+        # holds one of them. The caller releases what is left --
+        # for an add by hand that includes the playable copy's room,
+        # held across materialization instead of re-measured.
+        # A room already held counts toward the total: the upload
+        # temporary's bytes are the playable copy's room once the
+        # temporary is gone, so the shelf never has to hold the
+        # audio three times at once to accept it.
+        reservation = _reservation
+        if reservation is None:
+            reservation = self._reserve_disk(needed)
+        elif not self._extend_disk(reservation, needed):
+            reservation = None
+        if reservation is None:
             raise NetworkError(
                 "Não há espaço reservado para este áudio na "
                 "prateleira da rede (o limite é de 2 GB, contando "
@@ -1716,28 +1826,37 @@ class NetworkService:
                             "nada foi guardado. Tente de novo.")
                     if digest not in written and \
                             not self.store.has_chunk(digest):
-                        self.store.put_chunk(digest, chunk)
+                        with reservation.landing(len(chunk)):
+                            self.store.put_chunk(digest, chunk)
                         written.append(digest)
             if transcript is not None:
                 # Always the exact bytes in hand, never trust in a
                 # file that merely sits under the hash: a corrupted
                 # held copy is healed, a good one rewritten alike.
-                self.store.put_chunk(transcript_hash, transcript)
+                try:
+                    held = (self.root / "node" / "chunks"
+                            / transcript_hash).stat().st_size
+                except OSError:
+                    held = 0
+                with reservation.landing(len(transcript) - held):
+                    self.store.put_chunk(transcript_hash, transcript)
                 if not transcript_existed and \
                         transcript_hash not in written:
                     written.append(transcript_hash)
-            self.store.put_manifest(work_id, manifest.to_dict())
+            with reservation.landing(manifest_bytes - manifest_held):
+                self.store.put_manifest(work_id, manifest.to_dict())
         except BaseException:
             # A failed add leaves no partial material behind;
             # chunks another work references are spared.
             self._cleanup_fetched(work_id, written)
+            reservation.release()
             raise
         with self._lock:
             self.own_work_ids.add(work_id)
             self.first_seen.setdefault(work_id, _now())
             self._save_own()
             self._save_state()
-        return work_id
+        return work_id, reservation
 
     def add_audio(self, path, *, title: str, author: str,
                   license_text: str, language: str = "pt-BR",
@@ -1753,22 +1872,42 @@ class NetworkService:
         forever -- never that the text matches the audio, which
         only the person adding both knows.
         """
+        work_id, reservation = self._add_audio_ingest(
+            path, title=title, author=author,
+            license_text=license_text, language=language,
+            transcript=transcript)
+        with reservation:
+            self.materialize(work_id, _reservation=reservation)
+        return work_id
+
+    def _add_audio_ingest(self, path, *, title: str, author: str,
+                          license_text: str, language: str = "pt-BR",
+                          transcript: bytes | None = None,
+                          _reservation: _DiskReservation | None = None):
+        """Store an added work, holding its playable copy's room.
+
+        Split from materialization so the upload route can delete
+        its temporary -- itself counted against the cap -- before
+        the playable copy is written, instead of the shelf having
+        to hold the audio three times at once. The reservation
+        returned still holds that copy's room; the caller releases
+        it after materializing, whatever happens.
+        """
         if not title.strip() or not author.strip() or \
                 not license_text.strip():
             raise NetworkError(
                 "Preencha título, autor e licença do áudio.")
         if transcript is not None:
             transcript = self._checked_transcript(transcript)
-        work_id = self._ingest_audio_file(
+        work_id, reservation = self._ingest_audio_file(
             Path(path), title=title, author=author,
             license_text=license_text, language=language,
             duration=None, created_at=_iso_now(),
             validate_audio=True, user_added=True,
-            transcript=transcript)
+            transcript=transcript, _reservation=_reservation)
         # The user adding it by hand outranks an earlier removal.
         self._clear_removed(work_id)
-        self.materialize(work_id)
-        return work_id
+        return work_id, reservation
 
     def _clear_removed(self, work_id: str) -> None:
         with self._lock:
@@ -1858,10 +1997,11 @@ class NetworkService:
                         continue
                 with self._lock:
                     before = len(self.own_work_ids)
-                work_id = self._ingest_audio_file(
+                work_id, reservation = self._ingest_audio_file(
                     audio, title=title, author=author,
                     license_text=license_text, language="pt-BR",
                     duration=duration, created_at="")
+                reservation.release()
                 with self._lock:
                     self.seeded_starter[key] = work_id
                     learned = True
@@ -2090,6 +2230,7 @@ class NetworkService:
                     except OSError:
                         pass
             self._blocked_chunk_cache = None
+            self._disk_forget_cache()
 
     # -- ingest: announcements and catalogs (the gossip) ------------------
 
@@ -3166,6 +3307,33 @@ class NetworkService:
                 targets.append((relay, public_key))
         return targets
 
+    def _store_fetched_manifest(self, work_id: str,
+                                manifest: WorkManifest) -> None:
+        """Store a fetched manifest, billed to the shelf cap.
+
+        Manifests were the one writer never billed at all: small
+        each, but a shelf at the cap kept growing one work at a
+        time. A refusal is the person's to see, in Portuguese,
+        never a peer failure to retry against the next address.
+        """
+        size = len(canonical_json(manifest.to_dict()))
+        try:
+            held = (self.root / "node" / "manifests"
+                    / f"{work_id}.json").stat().st_size
+        except OSError:
+            held = 0
+        self._prune_unpinned(needed=max(0, size - held))
+        reservation = self._reserve_disk(max(0, size - held))
+        if reservation is None:
+            raise NetworkError(
+                "Não há espaço reservado para esta obra na "
+                "prateleira da rede (o limite é de 2 GB). Remova "
+                "obras baixadas que você não quer guardar e tente "
+                "de novo.")
+        with reservation:
+            with reservation.landing(size - held):
+                self.store.put_manifest(work_id, manifest.to_dict())
+
     def _fetch_manifest_anywhere(self, work_id: str) -> WorkManifest:
         local = self._manifest_of(work_id)
         if local is not None:
@@ -3182,8 +3350,10 @@ class NetworkService:
                                      timeout=FETCH_TIMEOUT)
                 manifest = WorkManifest.from_dict(raw)
                 if manifest.work_id == work_id:
-                    self.store.put_manifest(work_id, manifest.to_dict())
+                    self._store_fetched_manifest(work_id, manifest)
                     return manifest
+            except NetworkError:
+                raise
             except Exception:
                 continue
         for relay, public_key in self._relay_targets_for(work_id):
@@ -3195,8 +3365,10 @@ class NetworkService:
                 raw = json.loads(body.decode("utf-8"))
                 manifest = WorkManifest.from_dict(raw)
                 if manifest.work_id == work_id:
-                    self.store.put_manifest(work_id, manifest.to_dict())
+                    self._store_fetched_manifest(work_id, manifest)
                     return manifest
+            except NetworkError:
+                raise
             except Exception:
                 continue
         raise NetworkError(
@@ -3249,18 +3421,93 @@ class NetworkService:
 
     def _disk_used_bytes(self) -> int:
         """Real bytes this shelf occupies: chunks/manifests plus the
-        materialized chapter files the player reads."""
-        total = self.store.stored_bytes()
-        try:
-            for path in self.audio_dir.rglob("*"):
-                if path.is_file():
-                    try:
-                        total += path.stat().st_size
-                    except OSError:
-                        pass
-        except OSError:
-            pass
-        return total
+        materialized chapter files the player reads.
+
+        Dot-files beside the chapters are not shelf bytes: a
+        materialization temporary is the chapter in progress,
+        already counted as its writer's reservation, and a proof
+        sidecar is bounded metadata like the catalogs and state
+        outside this cap. A scan also refreshes the shared account,
+        and holds the account lock while it walks: a scan that
+        started before a write landed and finished after it would
+        otherwise cache a total missing that write, and the next
+        reservation would approve room that is not there. Writers
+        already writing finish their file; their landing sees the
+        new generation and drops the cache instead of trusting it.
+        """
+        with self._disk_lock:
+            total = self.store.stored_bytes()
+            try:
+                for path in self.audio_dir.rglob("*"):
+                    if path.is_file() \
+                            and not path.name.startswith("."):
+                        try:
+                            total += path.stat().st_size
+                        except OSError:
+                            pass
+            except OSError:
+                pass
+            self._disk_used_cache = total
+            self._disk_scan_generation += 1
+            return total
+
+    def _reserve_disk(self, needed: int) -> _DiskReservation | None:
+        """Claim ``needed`` shelf bytes, or None if they do not fit.
+
+        Atomic against the disk plus every reservation in flight,
+        so concurrent writers can never each pass a measurement
+        that only holds one of them. The cached disk total is kept
+        current by accounted writes; before refusing, the disk is
+        scanned again, so room freed outside the account (a removal
+        by hand, another tool) is given back instead of denied.
+        """
+        needed = max(0, int(needed))
+        with self._disk_lock:
+            if needed:
+                scanned = self._disk_used_cache is None
+                used = self._disk_used_bytes() if scanned \
+                    else self._disk_used_cache
+                if used + self._disk_reserved + needed \
+                        > MAX_STORE_BYTES and not scanned:
+                    used = self._disk_used_bytes()
+                if used + self._disk_reserved + needed \
+                        > MAX_STORE_BYTES:
+                    return None
+                self._disk_reserved += needed
+            return _DiskReservation(self, needed)
+
+    def _extend_disk(self, reservation: _DiskReservation,
+                     needed: int) -> bool:
+        """Top a held reservation up to ``needed``, if the room fits.
+
+        An add by hand hands materialization the room it reserved
+        for the playable copy; only a chapter that needs more than
+        that (a stray file beside it, say) asks the account again,
+        for the difference alone.
+        """
+        extra = max(0, int(needed)) - reservation.remaining
+        if extra <= 0:
+            return True
+        more = self._reserve_disk(extra)
+        if more is None:
+            return False
+        with self._disk_lock:
+            reservation.remaining += more.remaining
+            more.remaining = 0
+        return True
+
+    def _disk_effective_bytes(self) -> int:
+        """Disk bytes plus room writers in flight already hold."""
+        with self._disk_lock:
+            used = self._disk_used_cache
+            if used is None:
+                used = self._disk_used_bytes()
+            return used + self._disk_reserved
+
+    def _disk_forget_cache(self) -> None:
+        """Drop the cached disk total after bytes were deleted."""
+        with self._disk_lock:
+            self._disk_used_cache = None
 
     def _cleanup_fetched(self, work_id: str,
                          fetched: list[str]) -> None:
@@ -3287,6 +3534,7 @@ class NetworkService:
                 (self.root / "node" / "chunks"
                  / chunk_hash).unlink(missing_ok=True)
         self._blocked_chunk_cache = None
+        self._disk_forget_cache()
 
     def _raise_if_cancelled(self, work_id: str) -> None:
         signal = self._download_cancel.get(work_id)
@@ -3374,6 +3622,7 @@ class NetworkService:
                 "cancelled": False}
         fetched: list[str] = []
         cancelled = False
+        reservation = None
         try:
             if not self.config["enabled"] and \
                     not self.work_complete(work_id):
@@ -3403,7 +3652,6 @@ class NetworkService:
             with self._lock:
                 self._downloads[work_id].update(
                     {"done": done, "total": len(wanted)})
-            disk_used = self._disk_used_bytes()
             # Real audio bytes already held for this work count
             # against its declared size from the start.
             audio_seen = 0
@@ -3427,6 +3675,17 @@ class NetworkService:
                     work_id, [c for c in wanted
                               if c in existing_sizes])
                 raise space_error
+            # The missing chunks' room, claimed in the shared
+            # account before the first one is asked for: the real
+            # bytes below can never pass the declared size, so this
+            # bound holds, and an add or another download in flight
+            # can no longer take the room this one is filling (or
+            # be overflowed by it). Released in the finally,
+            # whatever ends the download -- cancel included.
+            reservation = self._reserve_disk(
+                manifest.total_size_bytes - audio_seen)
+            if reservation is None:
+                raise space_error
             for chunk_hash in wanted:
                 self._raise_if_cancelled(work_id)
                 if self.store.has_chunk(chunk_hash):
@@ -3448,28 +3707,33 @@ class NetworkService:
                 # allowed to arrive, but nothing is written after
                 # the person's choice -- resume asks for it again.
                 self._raise_if_cancelled(work_id)
-                # Cap on real bytes, before writing: declared size
-                # and the 2 GiB shelf limit both bind here.
+                # Cap on real bytes, before writing: the declared
+                # size binds here, and the reservation above already
+                # bound the 2 GiB shelf limit for exactly these bytes.
                 replacing = chunk_hash in existing_sizes
                 replaced_bytes = existing_sizes.get(chunk_hash, 0)
                 if audio_seen - replaced_bytes + len(data) > \
-                        manifest.total_size_bytes or \
-                        disk_used - replaced_bytes + len(data) > \
-                        MAX_STORE_BYTES:
+                        manifest.total_size_bytes:
                     self._cleanup_fetched(work_id, fetched)
                     fetched = []
                     raise space_error
-                self.store.put_chunk(chunk_hash, data)
+                with reservation.landing(len(data) - replaced_bytes):
+                    self.store.put_chunk(chunk_hash, data)
                 if not replacing:
                     fetched.append(chunk_hash)
-                disk_used += len(data) - replaced_bytes
                 audio_seen += len(data) - replaced_bytes
                 existing_sizes[chunk_hash] = len(data)
                 done += 1
                 with self._lock:
                     self._downloads[work_id]["done"] = done
-            # Transcripts ride as chunks too, when declared; they
-            # count against the same disk cap.
+            # The audio is in; room it did not need (chunks shared
+            # between chapters) goes back before anything else asks.
+            reservation.release()
+            # Transcripts ride as chunks too, when declared; each
+            # one claims its real room in the same account when it
+            # arrives, never on a measurement from before the audio
+            # (or another work) landed. One that no longer fits is
+            # left for a later attempt, as before.
             for chapter in manifest.chapters:
                 self._raise_if_cancelled(work_id)
                 if chapter.transcript_hash and \
@@ -3481,12 +3745,14 @@ class NetworkService:
                     except NetworkError:
                         continue
                     self._raise_if_cancelled(work_id)
-                    if disk_used + len(data) > MAX_STORE_BYTES:
+                    room = self._reserve_disk(len(data))
+                    if room is None:
                         continue
-                    self.store.put_chunk(chapter.transcript_hash,
-                                         data)
+                    with room:
+                        with room.landing(len(data)):
+                            self.store.put_chunk(
+                                chapter.transcript_hash, data)
                     fetched.append(chapter.transcript_hash)
-                    disk_used += len(data)
             # Last gate: a cancel that landed with the final chunk
             # still wins over materializing and pinning the work.
             self._raise_if_cancelled(work_id)
@@ -3499,6 +3765,7 @@ class NetworkService:
                 if not self._audio_head_ok(head):
                     for materialized in paths:
                         materialized.unlink(missing_ok=True)
+                    self._disk_forget_cache()
                     raise NetworkError(
                         "O áudio baixado não parece um áudio válido "
                         "e foi recusado. A obra continua no "
@@ -3537,6 +3804,8 @@ class NetworkService:
                     {"error": message, "finished": True})
             raise NetworkError(message)
         finally:
+            if reservation is not None:
+                reservation.release()
             with self._lock:
                 self._downloading.discard(work_id)
                 self._download_cancel.pop(work_id, None)
@@ -3582,20 +3851,25 @@ class NetworkService:
                          name="vox-download").start()
 
     def _prune_unpinned(self, needed: int) -> None:
-        # Real shelf bytes (chunks plus the playable copies), the
-        # same measure the cap is enforced with; counting chunks
-        # alone used to declare room that was not there.
-        if self._disk_used_bytes() + needed <= MAX_STORE_BYTES:
+        # Real shelf bytes (chunks plus the playable copies) plus
+        # the room writers in flight already hold, the same measure
+        # the cap is enforced with; counting chunks alone used to
+        # declare room that was not there, and ignoring reservations
+        # would prune for room another writer is already filling.
+        if self._disk_effective_bytes() + needed <= MAX_STORE_BYTES:
             return
         pinned = set(self.config["pinned"])
         with self._lock:
             downloaded = dict(self.downloaded_at)
             own = set(self.own_work_ids)
+            busy = set(self._downloading)
         candidates = sorted(
             ((ts, work_id) for work_id, ts in downloaded.items()
-             if work_id not in pinned and work_id not in own))
+             if work_id not in pinned and work_id not in own
+             and work_id not in busy))
         for _ts, work_id in candidates:
-            if self._disk_used_bytes() + needed <= MAX_STORE_BYTES:
+            if self._disk_effective_bytes() + needed \
+                    <= MAX_STORE_BYTES:
                 break
             self.remove_work(work_id, _tombstone=False)
 
@@ -3742,12 +4016,16 @@ class NetworkService:
         self._verified_audio[(work_id, index)] = (
             fingerprint, path.name, signature)
 
-    def materialize(self, work_id: str) -> list[Path]:
+    def materialize(self, work_id: str, *,
+                    _reservation: _DiskReservation | None = None
+                    ) -> list[Path]:
         """Write every chapter audio file from verified chunks."""
-        return self._materialize_chapters(work_id, None)
+        return self._materialize_chapters(work_id, None,
+                                          _reservation=_reservation)
 
     def _materialize_chapters(self, work_id: str,
-                              indexes: tuple[int, ...] | None
+                              indexes: tuple[int, ...] | None, *,
+                              _reservation: _DiskReservation | None = None
                               ) -> list[Path]:
         """Materialize (or re-prove) chapter audio for the player.
 
@@ -3765,9 +4043,13 @@ class NetworkService:
         in-process; a second process on the same data folder still
         gets atomic renames, never a half-written chapter.
 
-        Cost: the shelf-wide disk scan runs only when bytes are
-        actually about to be written, not on every seek, and
-        playing one chapter touches only that chapter.
+        Cost: a proven chapter never scans the shelf or asks the
+        disk account anything, a rebuild claims its net room from
+        the shared account (cached total, no scan per chapter), and
+        playing one chapter touches only that chapter. The per-work
+        lock never met another work's rebuild, which is how two
+        rebuilds that each fitted overflowed the cap together; the
+        reservation is what they share now.
         """
         manifest = self._manifest_of(work_id)
         if manifest is None:
@@ -3778,7 +4060,6 @@ class NetworkService:
                         if 0 <= i < len(manifest.chapters))
         out_dir = self.audio_dir / work_id
         paths: list[Path] = []
-        disk_used: int | None = None
         with self._materialize_lock(work_id):
             # Removal takes this same lock, so a work deleted while
             # this request waited is gone for good here: never
@@ -3844,16 +4125,28 @@ class NetworkService:
                                 (out_dir / name).unlink(missing_ok=True)
                             except OSError:
                                 pass
-                    if disk_used is not None:
-                        disk_used -= stale_bytes
+                    if stale_bytes:
+                        self._disk_forget_cache()
                     paths.append(proven)
                     continue
-                if disk_used is None:
-                    disk_used = self._disk_used_bytes()
                 # Files this rebuild replaces must not count against
                 # the cap twice, or a nearly full shelf could never
-                # repair a chapter it already holds.
-                disk_used -= stale_bytes
+                # repair a chapter it already holds: the room claimed
+                # is the net growth, before a byte is written.
+                net_bytes = chapter.size_bytes - stale_bytes
+                room = _reservation
+                own_room = room is None
+                if own_room:
+                    room = self._reserve_disk(net_bytes)
+                elif not self._extend_disk(room, net_bytes):
+                    room = None
+                if room is None:
+                    raise NetworkError(
+                        "Não há espaço reservado para esta obra na "
+                        "prateleira da rede, ou o tamanho anunciado "
+                        "não confere com os blocos recebidos. Remova "
+                        "obras baixadas que você não quer guardar e "
+                        "tente de novo.")
                 tmp = out_dir / f".{index}.{secrets.token_hex(6)}.tmp"
                 written = 0
                 head = b""
@@ -3871,9 +4164,7 @@ class NetworkService:
                             if not head:
                                 head = data[:16]
                             if written + len(data) > \
-                                    chapter.size_bytes \
-                                    or disk_used + len(data) > \
-                                    MAX_STORE_BYTES:
+                                    chapter.size_bytes:
                                 raise NetworkError(
                                     "Não há espaço reservado para esta "
                                     "obra na prateleira da rede, ou o "
@@ -3884,7 +4175,6 @@ class NetworkService:
                             handle.write(data)
                             whole.update(data)
                             written += len(data)
-                            disk_used += len(data)
                         handle.flush()
                         os.fsync(handle.fileno())
                     if written != chapter.size_bytes:
@@ -3893,16 +4183,31 @@ class NetworkService:
                             "anunciado; ele foi recusado.")
                 except BaseException:
                     tmp.unlink(missing_ok=True)
+                    if own_room:
+                        room.release()
                     raise
                 path = out_dir / \
                     f"{index}{self._sniff_extension(head)}"
-                os.replace(tmp, path)
-                for name in names:
-                    if name != path.name:
-                        try:
-                            (out_dir / name).unlink(missing_ok=True)
-                        except OSError:
-                            pass
+                try:
+                    with room.landing(net_bytes):
+                        os.replace(tmp, path)
+                        for name in names:
+                            if name != path.name:
+                                try:
+                                    (out_dir / name).unlink(
+                                        missing_ok=True)
+                                except OSError:
+                                    pass
+                except BaseException:
+                    # A failed rename must not leak the room or the
+                    # temporary: the shelf would refuse writers
+                    # for bytes nobody holds until a restart.
+                    tmp.unlink(missing_ok=True)
+                    if own_room:
+                        room.release()
+                    raise
+                if own_room:
+                    room.release()
                 self._remember_verified(work_id, index, fingerprint,
                                         path, whole.hexdigest())
                 paths.append(path)
@@ -4746,6 +5051,21 @@ def handle_local_api(service: NetworkService, handler) -> bool:
             tmp = service.root / f".upload-{os.getpid()}-" \
                 f"{threading.get_ident()}.tmp"
             remaining = length - transcript_length
+            # The temporary counts against the shelf cap while it
+            # exists -- up to a gigabyte sat outside it before, so
+            # an upload in progress could lose its place to a later
+            # writer, and two uploads could overflow the disk the
+            # cap promises to bound. Unpinned downloads make room
+            # first, exactly as the add itself would ask; the room
+            # held here then becomes the playable copy's room.
+            service._prune_unpinned(needed=remaining)
+            room = service._reserve_disk(remaining)
+            if room is None:
+                raise NetworkError(
+                    "Não há espaço reservado para receber este áudio "
+                    "na prateleira da rede (o limite é de 2 GB). "
+                    "Nada foi guardado. Remova obras baixadas que "
+                    "você não quer guardar e tente de novo.")
             try:
                 # The cleanup covers the read loop too: a person
                 # cancelling mid-upload can reset the connection
@@ -4762,12 +5082,17 @@ def handle_local_api(service: NetworkService, handler) -> bool:
                     raise NetworkError(
                         "O envio do áudio foi interrompido; tente "
                         "de novo.")
-                work_id = service.add_audio(
+                work_id, room = service._add_audio_ingest(
                     tmp, title=title, author=author,
                     license_text=license_text, language=language,
-                    transcript=transcript)
+                    transcript=transcript, _reservation=room)
+                # Stored and verified: the temporary goes before
+                # the playable copy is written into its room.
+                tmp.unlink(missing_ok=True)
+                service.materialize(work_id, _reservation=room)
             finally:
                 tmp.unlink(missing_ok=True)
+                room.release()
             _api_send(handler, 200, {"ok": True, "work_id": work_id,
                                      "status": service.status()})
             return True

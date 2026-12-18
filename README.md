@@ -157,6 +157,11 @@ designed for that reality first:
   network card answers beside its own buttons, and adding audio
   shows the real sent percentage, then an honest indeterminate
   phase while the app checks the file.
+  Since 1.6.10 the shelf's 2 GiB disk cap is one shared account:
+  downloads, transcripts, manifests, audio you add, chapter
+  rebuilds and the upload temporary all reserve their room before
+  writing, so things happening at once can never overflow the disk
+  the cap promises to bound, and a cancel gives its room back.
 - **Searchable transcripts.** Where a transcript exists (WebVTT or SRT),
   you can search the text and jump straight to that minute of audio.
   Since 1.6.5 the installed app does this too, for a network work born

@@ -290,6 +290,28 @@ sent. No new audio; the opt-in network stays off by default, there
 is still no live volunteer network, and NAT limits are declared in
 the network docs.
 
+Version 1.6.10 keeps the network shelf's 2 GiB disk cap in one
+shared account. Before, each writer measured the disk on its own
+and then wrote, so a download, an add-audio and a chapter rebuild
+that each fitted alone could overflow the cap together; a fetched
+manifest was never billed at all, and the upload temporary (up to
+a gigabyte) sat outside the cap. Now every writer -- a download's
+audio and transcript chunks, a fetched manifest, local ingest for
+audio you add and the starter shelf, the playable copy a chapter
+rebuild writes, and the upload temporary while it exists --
+reserves its room atomically before writing, against the bytes on
+disk plus every reservation in flight. A cancel, a refusal or a
+failure gives its room back, the temporary's bytes become the
+playable copy's room so the shelf never holds the audio three
+times at once, unpinned downloads still make room first, and a
+refusal says so plainly in Portuguese and stores nothing it
+promised not to. Catalogs, state and proof sidecars stay bounded
+metadata outside this cap, and the account is in-process: a second
+process on the same data folder is outside it. No new audio; the
+opt-in network stays off by default, there is still no live
+volunteer network, and NAT limits are declared in the network
+docs.
+
 ## Version 1.1.0: opt-in network
 
 The installer now carries the opt-in mesh (`cypheraudio/network.py`

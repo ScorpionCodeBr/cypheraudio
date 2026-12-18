@@ -173,6 +173,12 @@ desenhado para essa realidade primeiro:
   cada card de rede responde ao lado dos botões dele, e adicionar
   áudio mostra a porcentagem real enviada, depois uma fase
   indeterminada honesta enquanto o aplicativo confere o arquivo.
+  Desde a 1.6.10, o teto de disco de 2 GB da prateleira é uma conta
+  única compartilhada: downloads, transcrições, manifestos, o áudio
+  que você coloca, capítulos refeitos e o temporário do envio
+  reservam o espaço antes de escrever, então coisas ao mesmo tempo
+  nunca estouram o disco que o teto promete limitar, e um
+  cancelamento devolve o espaço.
 - **Transcrição pesquisável.** Onde existe transcrição (WebVTT ou SRT),
   você pode pesquisar o texto e pular direto para aquele minuto do
   áudio. Desde a 1.6.5 o aplicativo instalado também faz isso, para uma

@@ -38,6 +38,9 @@ from contextlib import contextmanager, redirect_stderr, redirect_stdout
 from io import StringIO
 from pathlib import Path
 
+from unittest import mock
+
+from cypheraudio import network as net
 from cypheraudio.network import NetworkError, NetworkService
 from cypheraudio.transcript import (
     MAX_TRANSCRIPT_BYTES, WebVTTError, checked_transcript, parse_srt,
@@ -197,6 +200,14 @@ class AddAudioSrtTest(unittest.TestCase):
         self._data = tempfile.TemporaryDirectory()
         self.service = make_service(self._data.name)
         self.audio = write_tone(Path(self._data.name) / "aula.wav")
+        # Identity carries created_at to the second: without a
+        # frozen clock, two adds straddling a second boundary on a
+        # loaded machine are different works and the determinism
+        # check below fails on the clock, not on the conversion.
+        clock = mock.patch.object(
+            net, "_iso_now", lambda: "2026-12-17T00:00:00Z")
+        clock.start()
+        self.addCleanup(clock.stop)
 
     def tearDown(self):
         self._data.cleanup()

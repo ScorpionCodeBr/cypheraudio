@@ -91,7 +91,17 @@ prometer hoje: a malha vive dos nós que as pessoas ligarem.
   também oferece continua disponível.
 - Servir tem tetos: concorrência, taxa de pedidos por endereço e
   ritmo agregado de envio; a prateleira da rede tem teto de disco
-  e downloads não fixados são removidos antes de ele apertar.
+  de 2 GB numa conta única compartilhada — quem escreve (blocos
+  de áudio e de transcrição de um download, manifesto baixado,
+  áudio que você coloca, prateleira inicial, a cópia que toca de
+  um capítulo refeito e o temporário do envio enquanto ele
+  existe) reserva o espaço antes de escrever, então escritas ao
+  mesmo tempo que caberiam sozinhas nunca estouram o teto juntas,
+  e um cancelamento ou uma falha devolve o espaço. Downloads não
+  fixados são removidos antes de ele apertar; catálogos, estado e
+  provas ao lado dos capítulos são metadados com tetos próprios,
+  fora deste, e a conta vale dentro do programa aberto — um
+  segundo processo na mesma pasta de dados fica fora dela.
   Pares não conseguem enviar nada para o seu nó — a prateleira é
   só leitura para eles. Todo servidor também derruba um pedido
   cujos cabeçalhos não chegam completos em 10 segundos, inclusive

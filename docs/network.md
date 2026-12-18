@@ -84,8 +84,17 @@ promise today: the mesh is as alive as the nodes people switch on.
   offers it. Blocking a curator is weaker on purpose: a work
   another, non-blocked curator also offers stays available.
 - Serving is capped: concurrency, per-address request rate, and
-  aggregate upload pacing; the network shelf has a disk cap and
-  unpinned downloads are evicted before it bites. Peers cannot
+  aggregate upload pacing; the network shelf has a 2 GiB disk cap
+  kept in one shared account — every writer (a download's audio
+  and transcript chunks, a fetched manifest, audio you add, the
+  starter shelf, the playable copy a chapter rebuild writes, and
+  the upload temporary while it exists) reserves its room before
+  writing, so concurrent writers that each fit alone can never
+  overflow it together, and a cancel or a failure gives its room
+  back. Unpinned downloads are evicted before it bites; catalogs,
+  state and proof sidecars are bounded metadata outside this cap,
+  and the account is in-process, so a second process on the same
+  data folder is outside it. Peers cannot
   upload anything to your node — the shelf is read-only for them.
   Every server also drops a request whose headers do not arrive
   complete within 10 seconds, dripping included, so a flood of
