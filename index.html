@@ -109,9 +109,9 @@
             <option>CC0</option>
             <option data-i18n="redeAddLicenseOwn">Minha obra, compartilho livremente</option>
           </select></label>
-        <label><span data-i18n="redeAddTranscript">Transcrição em WebVTT (.vtt, opcional)</span>
-          <input type="file" id="redeAddTranscriptFile" accept=".vtt,text/vtt"></label>
-        <p class="notes" data-i18n="redeAddTranscriptNote">A transcrição só entra junto, na criação: uma obra que já está na prateleira não muda — para dar transcrição a ela, coloque o áudio de novo com o .vtt, e nasce uma obra nova. O VOX confere o arquivo e guarda os bytes exatos, verificáveis por quem baixar; só você sabe se o texto combina com o áudio.</p>
+        <label><span data-i18n="redeAddTranscript">Transcrição (.vtt ou .srt, opcional)</span>
+          <input type="file" id="redeAddTranscriptFile" accept=".vtt,.srt,text/vtt,application/x-subrip"></label>
+        <p class="notes" data-i18n="redeAddTranscriptNote">A transcrição só entra junto, na criação: uma obra que já está na prateleira não muda — para dar transcrição a ela, coloque o áudio de novo com a transcrição, e nasce uma obra nova. De um .vtt o VOX guarda os bytes exatos; um .srt ele converte para WebVTT ao criar a obra, e o hash prova a transcrição convertida guardada, verificável por quem baixar — nunca que o texto combina com o áudio. Só você sabe se o texto combina com o áudio.</p>
         <p><button type="button" id="redeAddBtn" class="btn-play" data-i18n="redeAddBtn">Colocar na minha prateleira</button></p>
         <p id="redeAddProgress" class="rede-progress" hidden>
           <progress id="redeAddBar" max="100"></progress>
@@ -163,9 +163,9 @@
       <article>
         <h3 data-i18n="downloadWinT">Para Windows</h3>
         <p data-i18n="downloadWin">Instalador passo a passo em português, sem precisar ser administrador e sem instalar nenhum outro programa. Ele deixa o ícone “VOX — Áudio” na sua área de trabalho e já vem com uma prateleira inicial de 8 faixas livres para ouvir sem internet. Um clique no ícone e o VOX abre na janela própria dele — sem virar aba do navegador —, já com a prateleira inicial pronta para ouvir.</p>
-        <p class="download-action"><a id="downloadExe" class="btn-play" href="download/CypherAudio-Setup-1.6.7.exe" download data-i18n="downloadWinBtn">Baixar o VOX para Windows · 28 MB</a></p>
-        <p class="meta">CypherAudio-Setup-1.6.7.exe · 27.730.236 bytes<br>
-        sha256 <span class="hash">5e2dace97f6f1611e362481e2bc0d04d44ac4018f567c1077b3fe7a0e1f412c1</span></p>
+        <p class="download-action"><a id="downloadExe" class="btn-play" href="download/CypherAudio-Setup-1.6.8.exe" download data-i18n="downloadWinBtn">Baixar o VOX para Windows · 28 MB</a></p>
+        <p class="meta">CypherAudio-Setup-1.6.8.exe · 27.732.160 bytes<br>
+        sha256 <span class="hash">0d452745f968df5606fa8dad35e18029c2254be9cad0b124061086f64b013397</span></p>
         <p data-i18n="downloadSmart">O instalador ainda não tem assinatura digital paga, então o Windows SmartScreen pode mostrar um aviso azul na primeira vez: clique em “Mais informações” e depois em “Executar assim mesmo”. A impressão digital acima confere o arquivo byte a byte.</p>
       </article>
       <article>
