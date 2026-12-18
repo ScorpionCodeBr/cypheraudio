@@ -683,6 +683,31 @@ off by default, there is still no live volunteer network, and NAT
 limits are declared. Unsigned installer, SmartScreen explained on
 the site; Windows was not run here.
 
+Version 1.6.26 gives the phone card a door and speech its parts.
+The download and phone cards sat some nine phone screens down with
+no link at all, so the first screen now carries one visible link to
+them -- on the public page only, by construction: the installed app,
+which has no phone card to promise, never shows it. Splitting a long
+file into parts is now decided by duration (over 25 counted
+minutes) with only a low 2 MiB floor: the old 16 MiB weight line has
+changed, because it punished exactly the central case -- an hour of
+speech well compressed in Opus is some 10 MiB and went in whole, so
+a weak link waited for all of it before the first second, while a
+fat MP3 of the same hour split. The form reads the chosen file's own
+clock, so a three-minute song never sees the box; a clock the
+browser cannot read, or never answers, shows the choice and lets the
+backend's counted samples decide. Works already on a shelf are not
+re-cut: this applies when audio is added. A shelf-name refusal now
+speaks your language (stable codes beside the Portuguese words, so
+an older interface keeps exactly what it showed), and another key's
+generated shelf name dressed with double spaces, joiners, selectors
+or fullwidth letters is caught by folded detection only -- the
+signed catalog is never rewritten and chosen names stay chosen. No
+new audio; the opt-in network stays off by default, there is still
+no live volunteer network, and NAT limits are declared. Unsigned
+installer, SmartScreen explained on the site; Windows was not run
+here.
+
 ## Version 1.1.0: opt-in network
 
 The installer now carries the opt-in mesh (`cypheraudio/network.py`

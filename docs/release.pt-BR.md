@@ -740,6 +740,33 @@ não existe rede voluntária viva, e os limites de NAT estão declarados.
 Instalador sem assinatura, SmartScreen explicado no site; o Windows
 não foi executado aqui.
 
+A versão 1.6.26 dá uma porta ao card do celular e as partes à fala.
+Os cards de download e do celular ficavam a umas nove telas de
+celular de distância, sem nenhum link, então a primeira tela agora
+traz um link visível até eles — só na página pública, por construção:
+o aplicativo instalado, que não tem card do celular para prometer,
+nunca o mostra. Dividir um arquivo longo em partes agora é decidido
+pela duração (mais de 25 minutos contados), com só um piso baixo de
+2 MiB: a linha antiga de peso, de 16 MiB, mudou, porque ela punia
+justamente o caso central — uma hora de fala bem comprimida em Opus
+tem uns 10 MiB e entrava inteira, então uma conexão fraca esperava
+tudo antes do primeiro segundo, enquanto um MP3 gordo da mesma hora
+fatiava. O formulário lê o relógio do próprio arquivo escolhido,
+então uma música de três minutos nunca vê a caixa; um relógio que o
+navegador não lê, ou que nunca responde, mostra a escolha e deixa as
+amostras contadas do backend decidirem. Obras que já estão numa
+prateleira não são recortadas: isto vale quando o áudio é colocado.
+Uma recusa de nome de prateleira agora fala a sua língua (códigos
+estáveis ao lado das palavras em português, então uma interface
+antiga mantém exatamente o que mostrava), e o nome automático de
+outra chave disfarçado com espaços duplos, juntadores, seletores ou
+letras de largura inteira é pego só por detecção dobrada — o catálogo
+assinado nunca é reescrito e nome escolhido continua escolhido. Sem
+áudio novo; a rede opcional continua desligada por padrão, ainda não
+existe rede viva de voluntários, e os limites de NAT estão
+declarados. Instalador sem assinatura, SmartScreen explicado no
+site; o Windows não foi rodado aqui.
+
 ## Versão 1.1.0: rede com opt-in
 
 O instalador agora carrega a malha com opt-in
