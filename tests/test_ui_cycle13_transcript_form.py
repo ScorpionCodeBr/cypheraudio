@@ -208,13 +208,16 @@ must(titleFromFileName("x".repeat(600) + ".mp3").length === 500, "cap");
 $("redeAddLicenseInput").selectedIndex = 1;  // public domain
 clearAddForm();
 for (const id of ["redeAddFile","redeAddTranscriptFile",
-                  "redeAddTitleInput","redeAddAuthorInput"]) {
+                  "redeAddTitleInput"]) {
   must($(id).value === "", id + " kept the old work");
 }
+// Cycle 45, hidden clients: author and license stay for the next
+// file of the same shelf, and the form now says to check they fit.
+must($("redeAddAuthorInput").value === "velho", "author forgotten");
 must($("redeAddSplit").checked === true && $("redeAddSplitRow").hidden,
      "next file starts ticked, no box without a file");
-must($("redeAddLicenseInput").selectedIndex === 0,
-     "next file inherited a public-domain claim");
+must($("redeAddLicenseInput").selectedIndex === 1,
+     "license forgotten (cycle 45: kept, with a check note)");
 suggestAddTitle({ name: "Novo_audio.wav" });
 must($("redeAddTitleInput").value === "Novo audio", "form not reusable");
 """)

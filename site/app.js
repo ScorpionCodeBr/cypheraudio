@@ -306,6 +306,9 @@ const STR = {
     redeListenGaveUp: "Você parou de esperar: ela não vai tocar sozinha quando chegar, e o download não foi cancelado — ele continua por conta própria.",
     redeRemoved: (t) => "“" + t + "” saiu deste aparelho. Ela continua no catálogo, para baixar de novo se você quiser.",
     redeRemovedOwn: (t) => "“" + t + "” saiu da sua prateleira e você deixou de servi-la na rede.",
+    redeRemoveLocalConfirm: (t) => "Remover “" + t + "” deste aparelho? Ela não está em catálogo nenhum aqui — pode ser a única cópia neste aparelho. Para ela voltar, você precisaria do pacote original ou de quem ainda a tenha.",
+    redeRemovedLocal: (t) => "“" + t + "” saiu deste aparelho. Ela não estava em catálogo nenhum aqui: o pacote original, ou quem ainda a tenha, é o caminho de volta.",
+    redeAddCheckNote: "Confira título e autor antes de colocar: eles ficam como estão na obra — corrigir depois é remover e colocar de novo, e nasce uma obra nova. Depois de um envio certo, autor e licença ficam preenchidos para o próximo arquivo; confira se servem para ele.",
     redeBlockedDone: (t) => "“" + t + "” foi bloqueada e saiu do catálogo. Para desfazer, use Desbloquear aqui.",
     redeUnblockedDone: (t) => "“" + t + "” foi desbloqueada e volta ao catálogo.",
     redeFollowedDone: (n) => "Você agora segue “" + n + "”: as próximas obras chegam direto.",
@@ -646,6 +649,9 @@ const STR = {
     redeListenGaveUp: "You stopped waiting: it will not start by itself when it arrives, and the download was not canceled — it keeps going on its own.",
     redeRemoved: (t) => "“" + t + "” left this device. It stays in the catalog, to download again if you like.",
     redeRemovedOwn: (t) => "“" + t + "” left your shelf and you stopped serving it on the network.",
+    redeRemoveLocalConfirm: (t) => "Remove “" + t + "” from this device? It is in no catalog here — it may be the only copy on this device. To bring it back you would need the original bundle, or someone who still has it.",
+    redeRemovedLocal: (t) => "“" + t + "” left this device. It was in no catalog here: the original bundle, or someone who still has it, is the way back.",
+    redeAddCheckNote: "Check the title and author before adding: they stay exactly as they are in the work — fixing them later means removing it and adding it again, and a new work is born. After a successful upload the author and license stay filled in for the next file; check they fit it.",
     redeBlockedDone: (t) => "“" + t + "” was blocked and left the catalog. To undo it, use Unblock here.",
     redeUnblockedDone: (t) => "“" + t + "” was unblocked and returns to the catalog.",
     redeFollowedDone: (n) => "You now follow “" + n + "”: the next works arrive directly.",
@@ -2703,7 +2709,7 @@ document.addEventListener("keydown", (e) => {
              && (netPlay || current >= 0)) {
     /* Nothing chosen, the arrows stay the page's: they were
        swallowed for a seek that did nothing (reproduced). */
-    e.preventDefault(); skipBy(e.key === "ArrowRight" ? 15 : -15);
+    e.preventDefault(); skipBy(e.key === "ArrowRight" ? 30 : -15) /* the same jumps as the buttons */;
   }
 });
 $("langPt").addEventListener("click", () => setLang("pt"));
@@ -3648,6 +3654,16 @@ function netWorkCard(w, d) {
     + netCardMsgHtml("obra:" + w.work_id);
   return card;
 }
+/* Where a removed work could come back from, honestly: your own,
+   a catalog still naming it (a curator key on the card), or only
+   here -- a bundle work, or one whose catalog aged out. The old
+   words promised the catalog to all three (hidden clients, 45). */
+function removalKind(work) {
+  if (!work) return "catalog";
+  if (work.trust === "own") return "own";
+  if (work.trust === "bundle" || !work.curator) return "local";
+  return "catalog";
+}
 function netWorkById(id) {
   return (netStatus.works || []).find((w) => w.work_id === id);
 }
@@ -3851,21 +3867,27 @@ function renderChapterList(force) {
         ? " · " + d.chapterTitlesBounded((details.chapters || []).length) : "");
   $("chapterClose").textContent = d.transcriptClose;
   const list = $("chapterList");
+  /* A chapter landing mid-download rebuilds this list on the poll;
+     keyboard focus must not fall to the body each time (the cards
+     learned this cycles ago). */
+  const hadFocus = [...list.children].includes(document.activeElement)
+    ? document.activeElement._chapterKey : null;
   list.innerHTML = "";
-  const widen = (label, act) => {
+  const widen = (label, act, keyName) => {
     const b = document.createElement("button");
     b.type = "button"; b.className = "btn-dl chapter-more";
+    b._chapterKey = keyName;
     b.textContent = label;
     b.addEventListener("click", () => { act(); renderChapterList(true); });
     return b;
   };
   if (st.from > 0) list.appendChild(widen(
     d.chapterShowEarlier(st.from + 1, st.to, netPlay.chapters, parts),
-    () => { st.from = Math.max(0, st.from - CHAPTER_PAGE); }));
+    () => { st.from = Math.max(0, st.from - CHAPTER_PAGE); }, "earlier"));
   chapterRows(netPlay, details, st.from, st.to, playable).forEach((row) => {
     const tappable = row.here && !row.current;
     const el = document.createElement(tappable ? "button" : "div");
-    if (tappable) el.type = "button";
+    if (tappable) { el.type = "button"; el._chapterKey = "c" + row.chapter; }
     el.className = "chapter-row" + (row.current ? " is-active" : "")
       + (row.here ? "" : " is-missing");
     if (row.current) el.setAttribute("aria-current", "true");
@@ -3897,7 +3919,14 @@ function renderChapterList(force) {
   });
   if (st.to < netPlay.chapters) list.appendChild(widen(
     d.chapterShowMore(st.from + 1, st.to, netPlay.chapters, parts),
-    () => { st.to = Math.min(netPlay.chapters, st.to + CHAPTER_PAGE); }));
+    () => { st.to = Math.min(netPlay.chapters, st.to + CHAPTER_PAGE); }, "more"));
+  if (hadFocus) {
+    const back = [...list.children].find((e) => e._chapterKey === hadFocus)
+      || $("chapterClose");
+    if (back && typeof back.focus === "function") {
+      back.focus({ preventScroll: true });
+    }
+  }
   syncPlayerSpace();
 }
 function closeChapterList() {
@@ -5070,14 +5099,16 @@ function wireNetworkButtons() {
     }));
   document.querySelectorAll("[data-net-remove]").forEach((b) =>
     b.addEventListener("click", () => {
-      /* Removing someone else's copy is one tap (it can come back);
-         removing your OWN work leaves your shelf and the network,
-         so that one asks first. */
+      /* One tap only when a catalog still names it and it can come
+         back. Your own work, and a work only here (a bundle may be
+         the sole copy on this device), ask first, with the truth. */
       const workId = b.getAttribute("data-net-remove");
       const work = netWorkById(workId);
-      if (work && work.trust === "own" && typeof window !== "undefined"
+      const kind = removalKind(work);
+      if (work && kind !== "catalog" && typeof window !== "undefined"
           && typeof window.confirm === "function"
-          && !window.confirm(STR[lang].redeRemoveOwnConfirm(work.title))) {
+          && !window.confirm(STR[lang][kind === "own"
+              ? "redeRemoveOwnConfirm" : "redeRemoveLocalConfirm"](work.title))) {
         return;
       }
       const id = "obra:" + workId;
@@ -5086,7 +5117,8 @@ function wireNetworkButtons() {
           stopNetPlayback(workId);
           forgetResume(netResumeKey(workId));
           netCardMsg(id,
-            work && work.trust === "own" ? "redeRemovedOwn" : "redeRemoved",
+            kind === "own" ? "redeRemovedOwn"
+              : kind === "local" ? "redeRemovedLocal" : "redeRemoved",
             [(work && work.title) || ""]);
         });
     }));
@@ -5099,7 +5131,8 @@ function wireNetworkButtons() {
         netApi("/api/rede/bloquear-obra", { work_id: workId }),
         () => {
           stopNetPlayback(workId);
-          forgetResume(netResumeKey(workId));
+          /* Blocking hides, it does not forget: unblocking must
+             find the saved place still standing (hidden clients, 45). */
           netCardMsg(id, "redeBlockedDone", [(work && work.title) || ""]);
         });
     }));
@@ -5288,9 +5321,11 @@ function suggestAddTitle(file) {
   box.value = addTitleSuggested;
 }
 function clearAddForm() {
+  /* Author and license stay for the next file of the same shelf --
+     retyping them per chapter was amnesia (hidden clients, 45);
+     the form says to check they fit the next one. */
   ["redeAddFile", "redeAddTranscriptFile", "redeAddTitleInput",
-   "redeAddAuthorInput"].forEach((id) => { $(id).value = ""; });
-  $("redeAddLicenseInput").selectedIndex = 0; /* the safe default */
+  ].forEach((id) => { $(id).value = ""; });
   addTitleSuggested = "";
   $("redeAddSplit").checked = true; /* the next large file starts ticked */
   renderAddSplit();

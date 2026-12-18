@@ -139,7 +139,7 @@ const key=(k,extra={})=>{let prevented=false;
   return prevented;};
 must(!key("ArrowRight") && !skips.length, "nothing chosen: page keeps it");
 current=2;
-must(key("ArrowRight") && skips[0]===15, "chosen: seek");
+must(key("ArrowRight") && skips[0]===30, "chosen: seek");
 must(!key("ArrowRight",{ctrlKey:true}), "ctrl is the browser's");
 """)
 
