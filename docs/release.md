@@ -427,6 +427,26 @@ new audio; the opt-in network stays off by default, there is still
 no live volunteer network, and NAT limits are declared in the
 network docs.
 
+Version 1.6.15 reads a Windows-1252 transcript as its words and
+empties the empty player. Subtitle tools on Windows very often save
+Portuguese in Windows-1252/Latin-1: valid UTF-8 still always wins
+(a UTF-8 .vtt byte for byte), only plausible Windows-1252 text falls
+back, normalized to UTF-8 before any hash, so the same words in
+either encoding are the same work; binary, UTF-16, damaged or
+truncated UTF-8 are refused plainly, never mojibaked, in the form
+pre-check, the app backend and the command line alike -- the form
+sends the original bytes and the app stays the gate. The hash proves
+the stored transcript, never that the text matches the audio. In the
+player, removing the work being heard now also clears the cover
+initials, the download link and the lock screen, the seek bar fits a
+finger (48px), one chapter wears no chapters badge, and a generated
+shelf name is said as curation in your language, a chosen name never
+touched. Honest limits: UTF-16 is still refused with instructions,
+and a file whose only accented character is the damaged one reads as
+the Windows-1252 text those bytes also honestly are. No new audio;
+the opt-in network stays off by default, there is still no live
+volunteer network, and NAT limits are declared in the network docs.
+
 ## Version 1.1.0: opt-in network
 
 The installer now carries the opt-in mesh (`cypheraudio/network.py`

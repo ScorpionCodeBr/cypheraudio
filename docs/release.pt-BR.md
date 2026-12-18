@@ -459,6 +459,30 @@ Sem áudio novo; a rede opcional continua desligada por padrão,
 ainda não existe rede voluntária viva, e os limites de NAT estão
 declarados nos documentos da rede.
 
+A versão 1.6.15 lê uma transcrição em Windows-1252 pelas palavras
+dela e esvazia o tocador vazio. Os programas de legenda no Windows
+costumam salvar português em Windows-1252/Latin-1: UTF-8 válido
+continua vencendo sempre (um .vtt em UTF-8 byte a byte), só texto
+Windows-1252 plausível entra como alternativa, normalizado para
+UTF-8 antes de qualquer impressão digital, então as mesmas palavras
+nas duas codificações são a mesma obra; binário, UTF-16, UTF-8
+danificado ou cortado são recusados com palavras claras, nunca
+viram mojibake, na pré-checagem do formulário, no aplicativo e na
+linha de comando — o formulário envia os bytes originais e o
+aplicativo continua sendo o portão. A impressão digital prova a
+transcrição guardada, nunca que o texto combina com o áudio. No
+tocador, remover a obra que você está ouvindo agora também limpa as
+iniciais da capa, o link de download e a tela de bloqueio, a barra
+de busca cabe num dedo (48px), um capítulo só não usa selo de
+capítulos, e um nome de prateleira gerado é dito como curadoria no
+seu idioma, um nome escolhido nunca é tocado. Limites honestos:
+UTF-16 continua recusado com instrução, e um arquivo cujo único
+caractere acentuado é o danificado é lido como o texto Windows-1252
+que aqueles bytes também honestamente são. Sem áudio novo; a rede
+opcional continua desligada por padrão, ainda não existe rede
+voluntária viva, e os limites de NAT estão declarados nos
+documentos da rede.
+
 ## Versão 1.1.0: rede com opt-in
 
 O instalador agora carrega a malha com opt-in
