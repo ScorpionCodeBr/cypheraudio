@@ -78,6 +78,7 @@ const captureFocus = () => null;
 const restoreFocus = () => {};
 const renderNetNotices = () => {};
 const wireNetworkButtons = () => {};
+const renderBundleListen = () => {};  /* cycle 38 */
 """
 
 
@@ -134,7 +135,7 @@ class NetworkCardAndSearch(unittest.TestCase):
     def code(self):
         return STUBS + strings() + "\n".join(
             fn(APP, n) for n in ("esc", "initials", "licenseWord", "curatorName",
-                                 "fmtBytes", "playableOf", "fold",
+                                 "fmtBytes", "chaptersOf", "playableOf", "fold",
                                  "matchesNetQuery", "netWorkCard",
                                  "sharedCuratorKeys",
                                  "renderShelfNameForm",

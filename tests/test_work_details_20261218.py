@@ -336,7 +336,7 @@ const netListenWaiting = new Set(); const netBundleBusy = new Set();
 """
         code = stubs + strings + "\n".join(
             fn(n) for n in ("esc", "fmt", "initials", "licenseWord",
-                            "curatorName", "fmtBytes", "playableOf",
+                            "curatorName", "fmtBytes", "chaptersOf", "playableOf",
                             "netWorkCard"))
         proc = subprocess.run(["node", "-e", code + """
 const base = { work_id: "a".repeat(64), title: "Aulas", author: "Maria",

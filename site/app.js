@@ -211,7 +211,7 @@ const STR = {
     redeBundleGroup: "De pacotes que você importou",
     redeBundleBtn: (n) => "Pacote para outro aparelho · ≈ " + fmtBytes(n),
     redeBundleMaking: "Preparando o pacote verificado… em obra grande, pode levar um pouco.",
-    redeBundleDone: (n) => "Pacote pronto (" + fmtBytes(n) + "), baixado neste aparelho. Leve o arquivo como você quiser — pen drive, mensagem, cabo — e, no outro VOX, use “Importar um pacote”. Sem internet, sem conta, e a rede continua como estava; o pacote não leva seu nome nem a sua chave.",
+    redeBundleDone: (n, m) => "Pacote pronto (" + fmtBytes(n) + ")" + (m ? ", sem a transcrição de " + (m === 1 ? "1 capítulo" : m + " capítulos") + " (ela não está neste aparelho; o áudio vai inteiro e verificado)" : "") + ", baixado neste aparelho. Leve o arquivo como você quiser — pen drive, mensagem, cabo — e, no outro VOX, use “Importar um pacote”. Sem internet, sem conta, e a rede continua como estava; o pacote não leva seu nome nem a sua chave.",
     redeBundleTitle: "Importar um pacote de outro aparelho",
     redeBundleText: "Alguém passou um pacote do VOX (.zip) para você? Escolha o arquivo: o VOX confere cada bloco do áudio, a transcrição e o manifesto antes de guardar qualquer coisa — pacote danificado ou adulterado não entra. Funciona sem internet, não liga a rede e não anuncia nada. Um pacote leva uma obra, até cerca de 512 MB. Para fazer um, use “Pacote para outro aparelho” no card de uma obra que já está aqui.",
     redeBundleFile: "Arquivo do pacote (.zip)",
@@ -227,7 +227,7 @@ const STR = {
     redeBundleErrBlocked: "Esta obra está bloqueada por você neste aparelho. Desbloqueie primeiro, se quiser mesmo ficar com ela.",
     redeBundleErrNoSpace: "Não há espaço reservado para esta obra na prateleira da rede (o limite é de 2 GB, contando os blocos e a cópia que toca). Nada foi guardado. Remova obras baixadas que você não quer guardar e tente de novo.",
     redeBundleErrNotAudio: "O áudio dentro do pacote não parece um áudio válido, então nada foi guardado.",
-    redeBundleErrIncomplete: "Não deu para fazer o pacote desta obra: ela não está completa e verificada neste aparelho (falta áudio ou transcrição, ou algo não conferiu), ou não cabe no formato de pacote. Nenhum arquivo foi criado.",
+    redeBundleErrIncomplete: "Não deu para fazer o pacote desta obra: ela não está completa e verificada neste aparelho (falta áudio, ou algo não conferiu), ou não cabe no formato de pacote. Nenhum arquivo foi criado.",
     redeBundleErrUnknown: "Obra desconhecida neste aparelho.",
     redeBundleErrBusy: "Esta obra está baixando agora. Aguarde terminar e tente de novo.",
     redeBundleErrDisk: "Não consegui guardar isso neste aparelho. Confira se há espaço livre no disco e tente de novo.",
@@ -494,7 +494,7 @@ const STR = {
     redeBundleGroup: "From bundles you imported",
     redeBundleBtn: (n) => "Bundle for another device · ≈ " + fmtBytes(n),
     redeBundleMaking: "Preparing the verified bundle… a large work can take a little while.",
-    redeBundleDone: (n) => "Bundle ready (" + fmtBytes(n) + "), downloaded on this device. Carry the file however you like — USB stick, message, cable — and, in the other VOX, use “Import a bundle”. No internet, no account, and the network stays as it was; the bundle carries neither your name nor your key.",
+    redeBundleDone: (n, m) => "Bundle ready (" + fmtBytes(n) + ")" + (m ? ", without the transcript of " + (m === 1 ? "1 chapter" : m + " chapters") + " (it is not on this device; the audio travels whole and verified)" : "") + ", downloaded on this device. Carry the file however you like — USB stick, message, cable — and, in the other VOX, use “Import a bundle”. No internet, no account, and the network stays as it was; the bundle carries neither your name nor your key.",
     redeBundleTitle: "Import a bundle from another device",
     redeBundleText: "Did someone hand you a VOX bundle (.zip)? Choose the file: VOX checks every audio block, the transcript, and the manifest before storing anything — a damaged or tampered bundle does not get in. It works offline, does not switch the network on, and announces nothing. One bundle carries one work, up to about 512 MB. To make one, use “Bundle for another device” on the card of a work already here.",
     redeBundleFile: "Bundle file (.zip)",
@@ -510,7 +510,7 @@ const STR = {
     redeBundleErrBlocked: "This work is blocked by you on this device. Unblock it first if you really want to keep it.",
     redeBundleErrNoSpace: "There is no room reserved for this work on the network shelf (the limit is 2 GB, counting the blocks and the playable copy). Nothing was stored. Remove downloaded works you do not want to keep and try again.",
     redeBundleErrNotAudio: "The audio inside the bundle does not look like valid audio, so nothing was stored.",
-    redeBundleErrIncomplete: "I could not make this work's bundle: it is not complete and verified on this device (audio or a transcript is missing, or something did not check out), or it does not fit the bundle format. No file was created.",
+    redeBundleErrIncomplete: "I could not make this work's bundle: it is not complete and verified on this device (audio is missing, or something did not check out), or it does not fit the bundle format. No file was created.",
     redeBundleErrUnknown: "Work unknown on this device.",
     redeBundleErrBusy: "This work is downloading right now. Wait for it to finish and try again.",
     redeBundleErrDisk: "I could not store that on this device. Check there is free disk space and try again.",
@@ -1701,7 +1701,7 @@ function renderContinue() {
       if (netPlay && netPlay.work_id === workId && !audio.paused) return;
       const work = netStatus ? netWorkById(workId) : null;
       if (netStatus && !work) return;
-      const chapters = (work && work.chapter_count) || entry.chapters;
+      const chapters = chaptersOf(work) || entry.chapters;
       rows.push({
         entry, key,
         name: (work && work.title) || entry.title || d.redeTitle,
@@ -2400,9 +2400,15 @@ function clearAudioError() {
    nothing here promises or blocks anything new -- the old behaviour
    stands. A partial chapter is never played: verified blocks alone
    do not make an honest duration, seek or ending. */
+/* The hash-proven manifest outranks a catalog entry that can lie:
+   a lying count once hid 19 verified chapters from the player. */
+function chaptersOf(work) {
+  return (work && (work.manifest_chapter_count || work.chapter_count
+    || work.chapters)) || 0;
+}
 function playableOf(work) {
   if (!work || !Array.isArray(work.playable_chapters)) return null;
-  const n = work.chapter_count || work.chapters || 0;
+  const n = chaptersOf(work);
   return [...new Set(work.playable_chapters.filter(
     (i) => Number.isInteger(i) && i >= 0 && (!n || i < n)))]
     .sort((a, b) => a - b);
@@ -3169,7 +3175,7 @@ function netWorkCard(w, d) {
         + esc(dl.error) + "</p>" : "")
     + (playable.length ? '<p class="meta" role="status">'
         + esc((w.split_parts ? d.redePlayableNowParts : d.redePlayableNow)(playable.map((i) => i + 1),
-                                w.chapter_count || playable.length,
+                                chaptersOf(w) || playable.length,
                                 !!downloading && !dl.cancelling))
         + "</p>" : "")
     + detailsHtml
@@ -3219,7 +3225,7 @@ function netWorkCard(w, d) {
         ? '<button type="button" class="btn-dl rede-bundle-btn"'
           + (netBundleBusy.has(w.work_id) ? " disabled" : "")
           + ' data-net-bundle="' + esc(w.work_id) + '">'
-          + esc(d.redeBundleBtn(w.total_size_bytes)) + "</button>"
+          + esc(d.redeBundleBtn(w.manifest_size_bytes || w.total_size_bytes)) + "</button>"
         : "")
     + "</div>"
     + netCardMsgHtml("obra:" + w.work_id);
@@ -3866,7 +3872,7 @@ function listenNetWork(workId) {
     /* Fresh, not the card's copy: a download that just landed may
        have brought the transcript with it. */
     const fresh = netWorkById(workId) || work;
-    const chapters = fresh.chapter_count || 1;
+    const chapters = chaptersOf(fresh) || 1;
     const place = netSavedPlace(workId, chapters);
     const playable = playableOf(fresh);
     /* The saved place when that chapter is really here, else the
@@ -4011,15 +4017,17 @@ function exportNetBundle(workId) {
     });
     const named = /filename="([^"]+)"/.exec(
       r.headers.get("Content-Disposition") || "");
-    return r.blob().then((blob) => ({ blob,
+    const missing = Math.max(0, Math.floor(Number(
+      r.headers.get("X-VOX-Missing-Transcripts"))) || 0);
+    return r.blob().then((blob) => ({ blob, missing,
       name: named ? named[1] : "vox-pacote.zip" }));
-  }).then(({ blob, name }) => {
+  }).then(({ blob, name, missing }) => {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url; a.download = name;
     document.body.appendChild(a); a.click(); a.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 60000);
-    netCardMsg(id, "redeBundleDone", [blob.size]);
+    netCardMsg(id, "redeBundleDone", [blob.size, missing]);
   }).catch((e) => netCardError(id,
     e && (e.codigo || e.message) && e.message !== "Failed to fetch"
       ? e : new Error(STR[lang].redeBundleSendFail)))

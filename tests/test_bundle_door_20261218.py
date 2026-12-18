@@ -324,7 +324,10 @@ class Door(unittest.TestCase):
         words = manifest.chapters[0].transcript_hash
         kept = self.a.store.get_chunk(words)
         (self.a.root / "node" / "chunks" / words).unlink()
-        self.assertEqual(code_of(self.a, self.work), "bundle_incomplete")
+        # Cycle 38: a missing optional transcript no longer refuses
+        # (it is counted aloud); missing audio below still does.
+        tmp, _name, missing = self.a.export_bundle(self.work)
+        self.assertEqual(missing, 1); tmp.unlink()
         self.a.store.put_chunk(words, kept)
         victim = manifest.chapters[0].chunk_hashes[0]
         (self.a.root / "node" / "chunks" / victim).write_bytes(b"podre")
@@ -447,7 +450,7 @@ const splitReasonText = () => "";
 """
         code = stubs + strings + "\n" + keys + "\n".join(
             fn(n) for n in ("esc", "fmt", "initials", "licenseWord",
-                            "curatorName", "fmtBytes", "playableOf",
+                            "curatorName", "fmtBytes", "chaptersOf", "playableOf",
                             "netMsgText", "netErrorState", "netCardMsgHtml",
                             "netWorkCard"))
         proc = subprocess.run(["node", "-e", code + """

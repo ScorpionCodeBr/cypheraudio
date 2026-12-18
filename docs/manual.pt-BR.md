@@ -273,7 +273,8 @@ manifesto são conferidos antes de guardar qualquer coisa, então pacote
 danificado ou adulterado não entra, obra que você já tem completa é
 dita como já sua em vez de duplicada, cópia parcial é completada, e
 transcrição que o pacote não trouxe é contada em voz alta. A obra
-aparece pronta para ouvir, em “De pacotes que você importou”, e um
+aparece pronta para ouvir, em “De pacotes que você importou” (ou no
+grupo onde um catálogo já a tinha), e um
 botão “Ouvir agora” ao lado da palavra de sucesso toca a obra na hora
 se você tocar nele — nada começa sem você pedir, duplicada que você
 já tinha é oferecida do mesmo jeito, e se a obra sair do aparelho o
@@ -281,6 +282,12 @@ botão vai junto e a linha diz isso. Nenhuma
 direção liga a rede nem anuncia nada, e o arquivo não leva o nome da
 sua prateleira nem a sua chave. Um pacote leva uma obra, até cerca de
 512 MB; obra maior recusa em palavras claras em vez de viajar quebrada.
+Obra inteira sem a transcrição opcional também faz pacote: o áudio vai
+verificado e a falta é contada na tela, então a obra pode seguir de mão
+em mão. Quando o manifesto provado por hash está no aparelho, é ele —
+não a entrada de catálogo, que pode errar ou mentir — que diz título,
+autor, licença, capítulos e tamanho no card, no tocador e no orçamento
+do download automático.
 O site público não tem backend, então essa porta só existe no
 aplicativo instalado.
 

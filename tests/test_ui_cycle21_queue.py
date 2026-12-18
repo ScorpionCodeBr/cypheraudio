@@ -75,7 +75,7 @@ const netApi=()=>{api++; return failNext
   ? Promise.reject(new Error("no")) : new Promise((r)=>{release=r;});};
 const netRefresh=()=>Promise.resolve();
 const window={setTimeout:()=>0};
-""" + fn("listenNetWork") + """
+""" + fn("chaptersOf") + fn("listenNetWork") + """
 (async()=>{
 listenNetWork("w"); listenNetWork("w"); listenNetWork("w");
 must(api===1, "one request for three taps: "+api);

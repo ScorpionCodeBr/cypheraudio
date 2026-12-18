@@ -269,7 +269,9 @@ def _declared_fields(manifest) -> dict:
                                 manifest.total_size_bytes)
     return {
         "manifest_known": True,
-        "description": manifest.description[:DETAILS_DESCRIPTION_CHARS],
+        "description": manifest.description[:DETAILS_DESCRIPTION_CHARS]
+        + ("…" if len(manifest.description)
+           > DETAILS_DESCRIPTION_CHARS else ""),
         "declared_duration_seconds": seconds,
         "declared_duration_mismatch": seconds is None,
         "declared_transcript_chapters": sum(
@@ -2750,7 +2752,7 @@ class NetworkService:
             "bundle_incomplete":
                 "Não deu para fazer o pacote desta obra: ela não "
                 "está completa e verificada neste aparelho (falta "
-                "áudio ou transcrição, ou algo não conferiu), ou não "
+                "áudio, ou algo não conferiu), ou não "
                 "cabe no formato de pacote. Nenhum arquivo foi "
                 "criado.",
             "bundle_unknown": "Obra desconhecida neste aparelho.",
@@ -2766,10 +2768,12 @@ class NetworkService:
     def export_bundle(self, work_id: str):
         """One complete local work as a verified bundle file.
 
-        Returns ``(temporary path, download name)``; the caller
-        sends it and deletes it. Every chunk and declared transcript
-        is re-hashed on read, so an incomplete or corrupted work
-        refuses here instead of travelling broken.
+        Returns ``(temporary path, download name, missing
+        transcripts)``; the caller sends it and deletes it. Every
+        chunk is re-hashed on read, so incomplete or corrupted audio
+        refuses here. A declared transcript not held is counted, not
+        a refusal: the importer already says the lack aloud, and
+        refusing broke the hand-to-hand chain at the second hop.
         """
         from .bundle import export_bundle as write_bundle
         if not _HEX64.match(work_id or ""):
@@ -2785,6 +2789,7 @@ class NetworkService:
             raise self._bundle_error("bundle_too_large")
         chunks: dict[str, bytes] = {}
         transcripts: dict[str, str] = {}
+        missing = 0
         try:
             for chapter in manifest.chapters:
                 for chunk_hash in chapter.chunk_hashes:
@@ -2796,8 +2801,9 @@ class NetworkService:
                 if chapter.transcript_hash:
                     words = self.store.get_chunk(chapter.transcript_hash)
                     if words is None:
-                        raise self._bundle_error("bundle_incomplete")
-                    transcripts[chapter.id] = words.decode("utf-8")
+                        missing += 1  # optional; counted aloud
+                    else:
+                        transcripts[chapter.id] = words.decode("utf-8")
         except (ValueError, OSError, UnicodeDecodeError):
             raise self._bundle_error("bundle_incomplete") from None
         tmp = self.root / f".bundle-{secrets.token_hex(6)}.zip"
@@ -2818,7 +2824,7 @@ class NetworkService:
         slug = re.sub(r"[^A-Za-z0-9]+", "-", unicodedata.normalize(
             "NFKD", manifest.title).encode("ascii", "ignore")
             .decode()).strip("-")[:60].strip("-") or "obra"
-        return tmp, f"vox-{slug}-{work_id[:8]}.zip"
+        return tmp, f"vox-{slug}-{work_id[:8]}.zip", missing
 
     def _register_imported(self, work_id: str) -> None:
         self._clear_removed(work_id)  # asking by hand outranks removal
@@ -3784,7 +3790,11 @@ class NetworkService:
                 # Removed on purpose stays removed, however often
                 # a followed curator keeps announcing it.
                 continue
-            if work["total_size_bytes"] > budget:
+            # The hash-proven manifest, when here, outranks a
+            # catalog word that may lie or err by megabytes.
+            size = work.get("manifest_size_bytes") \
+                or work["total_size_bytes"]
+            if size > budget:
                 continue
             with self._lock:
                 # Checked live, not from the round's snapshot: a
@@ -3797,7 +3807,9 @@ class NetworkService:
                 continue
             try:
                 result = self.download_work(work["work_id"])
-                budget -= work["total_size_bytes"]
+                arrived = self._manifest_of(work["work_id"]) or \
+                    self._details_manifests.get(work["work_id"])
+                budget -= arrived.total_size_bytes if arrived else size
                 if not (isinstance(result, dict)
                         and result.get("cancelled")):
                     downloaded += 1
@@ -4012,10 +4024,16 @@ class NetworkService:
                     continue
                 if entry.work_id in works:
                     continue
+                proven = local_manifest(entry.work_id)
+                # A signed entry can lie; the hash-proven manifest,
+                # once here, is the work's own word for what it is.
                 works[entry.work_id] = {
-                    "work_id": entry.work_id, "title": entry.title,
-                    "author": entry.author, "language": entry.language,
-                    "license": entry.license,
+                    "work_id": entry.work_id,
+                    "title": proven.title if proven else entry.title,
+                    "author": proven.author if proven else entry.author,
+                    "language": proven.language if proven
+                    else entry.language,
+                    "license": proven.license if proven else entry.license,
                     "total_size_bytes": entry.total_size_bytes,
                     "chapter_count": entry.chapter_count,
                     "curator": public_key,
@@ -6478,7 +6496,7 @@ def handle_local_api(service: NetworkService, handler) -> bool:
             # a bundle is real work a random site must not trigger, and
             # a refusal must reach the card as words, never download
             # as a broken file. The interface saves the answer itself.
-            tmp, name = service.export_bundle(
+            tmp, name, missing = service.export_bundle(
                 str(data.get("work_id") or ""))
             try:
                 size = tmp.stat().st_size
@@ -6489,6 +6507,8 @@ def handle_local_api(service: NetworkService, handler) -> bool:
                     f'attachment; filename="{name}"')
                 handler.send_header("Content-Length", str(size))
                 handler.send_header("Cache-Control", "no-store")
+                handler.send_header("X-VOX-Missing-Transcripts",
+                                    str(missing))
                 handler.send_header("X-Content-Type-Options", "nosniff")
                 handler.end_headers()
                 with tmp.open("rb") as handle:

@@ -264,13 +264,20 @@ so a damaged or tampered bundle does not get in, a work you already
 hold complete is said so instead of duplicated, a partial copy is
 completed, and a transcript the bundle does not carry is counted
 aloud. The work then appears ready to hear, under "From bundles you
-imported", and a "Listen now" button beside the success word plays
+imported" (or in the group a catalog already
+had it in), and a "Listen now" button beside the success word plays
 it at once if you tap it -- nothing starts unasked, a duplicate you
 already held is offered the same, and if the work leaves the device
 the button goes with it and the line says so. Neither direction switches the network on or announces
 anything, and the file carries neither your shelf name nor your key.
 One bundle carries one work, up to about 512 MB; a larger work refuses
-in plain words instead of travelling broken. The public site has no
+in plain words instead of travelling broken. A whole work without its
+optional transcript bundles too: the audio travels verified and the
+lack is counted on screen, so the work can keep passing hand to hand.
+Once the hash-proven manifest is on the device, it -- not a catalog
+entry that may err or lie -- names title, author, license, chapters
+and size on the card, in the player and in the auto-download budget.
+The public site has no
 backend, so this door exists only in the installed app.
 
 The same journey by command line, for a node folder:
