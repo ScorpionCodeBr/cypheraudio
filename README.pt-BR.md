@@ -132,21 +132,26 @@ desenhado para essa realidade primeiro:
   único longo e pesado que você mesmo coloca (mais de 25 minutos e
   mais de 16 MiB) pode nascer em partes, oferecido já marcado no
   formulário: MP3, AAC-ADTS e WAV são cortados na fronteira de
-  quadro ou de amostra, sem recodificar, em partes de uns 10
+  quadro ou de amostra, e Ogg Vorbis/Opus na fronteira de página,
+  com o CRC de cada página conferido antes, tudo sem recodificar,
+  em partes de uns 10
   minutos, cada uma tocável sozinha, para a primeira tocar enquanto
   o resto viaja. O preço vem na mesma frase: a obra guarda as
   partes, não o arquivo único original — desmarque para guardar o
-  arquivo inteiro, byte a byte. Ogg, FLAC, M4A e WebM ainda não dá
-  para dividir aqui e entram inteiros, dito com clareza; o mesmo
-  para arquivo curto ou leve demais para valer, ou que não dá para
-  cortar com segurança. Desde a 1.6.18, a transcrição colocada
+  arquivo inteiro, byte a byte; as partes de Ogg não levam tags
+  nem capa embutidas. FLAC, M4A e WebM ainda não dá para dividir
+  aqui e entram inteiros, dito com clareza; o mesmo para arquivo
+  curto ou leve demais para valer, ou que não dá para cortar com
+  segurança (um Ogg encadeado, misturado ou truncado, por exemplo). Desde a 1.6.18, a transcrição colocada
   junto é cortada com
   as partes e reajustada ao relógio real de cada uma — uma fala que
   cruza o corte fica nas duas partes, cortada ali, para nenhuma
   parte começar no meio da frase sem as palavras; palavras, quem
   fala e tempos sobrevivem, comentários e formatação não, e
-  desmarcar guarda o .vtt escolhido byte a byte. A emenda de MP3 não é
-  gapless (uma fração de segundo pode borrar onde a parte começa),
+  desmarcar guarda o .vtt escolhido byte a byte. Nenhuma emenda é
+  gapless (uma fração de segundo pode borrar onde a parte começa; o
+  Opus fica exato na duração, o Vorbis perde uns vinte
+  milissegundos por emenda),
   e os cards dizem "partes", nunca capítulos inventados. Ainda não
   existe rede viva de voluntários, e os limites de NAT seguem os
   declarados abaixo.

@@ -119,21 +119,26 @@ designed for that reality first:
   Since 1.6.17 a long, heavy single file you add yourself (over
   25 minutes and over 16 MiB) can be born in parts instead, offered
   ticked in the form: MP3, AAC-ADTS and WAV are cut on frame or
-  sample boundaries without re-encoding, into parts of about
+  sample boundaries, and Ogg Vorbis/Opus on page boundaries with
+  every page CRC-checked first, all without re-encoding, into
+  parts of about
   10 minutes, each playable alone, so the first plays while the
   rest travels. The price is in the same sentence: the work keeps
   the parts, not the single original file -- untick to keep the
-  whole file, byte for byte. Ogg, FLAC, M4A and WebM cannot be
-  split here yet and go in whole, said plainly; so does one too
-  short or light to be worth it, or one that cannot be cut safely.
+  whole file, byte for byte; Ogg parts carry no embedded tags or
+  cover. FLAC, M4A and WebM cannot be split here yet and go in
+  whole, said plainly; so does one too short or light to be worth
+  it, or one that cannot be cut safely (a chained, mixed or
+  truncated Ogg, say).
   Since 1.6.18 a transcript added with the file is cut with the
   parts and
   rebased to each part's real clock -- a line crossing a cut is in
   both parts, clipped there, so no part opens mid-sentence with the
   words missing; words, speaker and times survive, comments and
   formatting do not, and unticking keeps the chosen .vtt byte for
-  byte. An MP3 seam is not gapless (a fraction of a
-  second can blur where a part begins), and cards say "parts",
+  byte. No seam is gapless (a fraction of a second can blur where
+  a part begins; Opus stays exact in length, Vorbis loses about
+  twenty milliseconds per seam), and cards say "parts",
   never invented chapters. There is still no live volunteer
   network, and NAT limits stand as declared below.
 - **A findable network shelf, and honest errors.** Network works

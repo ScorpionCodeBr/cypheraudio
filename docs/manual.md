@@ -478,10 +478,15 @@ only what you have the right to share (step 4).
 **My long audio went in whole, not in parts** — Splitting is
 offered, ticked, only for a file you add yourself that is over
 16 MiB, and it happens only when the file is also over 25 minutes
-and is MP3, AAC-ADTS or WAV, cut without re-encoding into parts of
-about 10 minutes that each play alone. Ogg, FLAC, M4A and WebM
-cannot be split here yet; one too short or light, or one that
-cannot be cut safely, also goes in whole, and the form says which.
+and is MP3, AAC-ADTS, WAV or Ogg Vorbis/Opus, cut without
+re-encoding into parts of about 10 minutes that each play alone.
+FLAC (including in an Ogg coat), M4A and WebM cannot be split here
+yet; one too short or light, or one that cannot be cut safely -- an
+Ogg made of chained or mixed streams, truncated, or with a clock
+that lies -- also goes in whole, and the form says which. Ogg parts
+carry no embedded tags or cover (the work itself already names the
+title and author, and a cover-sized comment in every part would
+tax a weak link).
 A transcript added with the file is cut with the parts and rebased
 to each part's real clock: a line crossing a cut is in both parts,
 clipped there, a part with no words declares no transcript, and
@@ -489,9 +494,10 @@ words past the audio's end stay in the last part. Words, speaker
 and times survive the cut; comments, cue settings and formatting
 do not -- untick the split to keep a chosen .vtt byte for byte.
 Unticking keeps the single original file,
-byte for byte; split, the work keeps the parts instead, and an MP3
-seam is not gapless -- a fraction of a second can blur where a part
-begins. Nothing here needs a server, and there is still no live
+byte for byte; split, the work keeps the parts instead, and no
+seam is gapless -- a fraction of a second can blur where a part
+begins (Opus is exact in length; Vorbis loses about twenty
+milliseconds per seam). Nothing here needs a server, and there is still no live
 volunteer network: parts help whoever downloads from a holder who
 is actually reachable, NAT limits included.
 
