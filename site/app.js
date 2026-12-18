@@ -194,6 +194,7 @@ const STR = {
     transcriptFound: (n) => (n === 1 ? "1 trecho encontrado" : n + " trechos encontrados") + " · toque num trecho para ouvir dali",
     transcriptBounded: (shown, total) => "Mostrando os primeiros " + shown + " de " + total + " trechos — busque uma palavra para chegar ao resto.",
     transcriptPlayingOther: (i) => "você está ouvindo o capítulo " + i + "; tocar num trecho muda para este capítulo",
+    transcriptBeyondEnd: (at, dur) => "Esse trecho está em " + at + ", depois do fim deste áudio (" + dur + "): não há áudio ali para tocar. A transcrição pode não combinar com este áudio — o VOX não inventa o pedaço que falta.",
   },
   en: {
     skip: "Skip to the shelf",
@@ -380,6 +381,7 @@ const STR = {
     transcriptFound: (n) => (n === 1 ? "1 passage found" : n + " passages found") + " · tap a passage to hear it from there",
     transcriptBounded: (shown, total) => "Showing the first " + shown + " of " + total + " passages — search a word to reach the rest.",
     transcriptPlayingOther: (i) => "you are hearing chapter " + i + "; tapping a passage switches to this chapter",
+    transcriptBeyondEnd: (at, dur) => "That passage is at " + at + ", past the end of this audio (" + dur + "): there is no audio there to play. The transcript may not match this audio — VOX does not invent the missing piece.",
   },
 };
 
@@ -433,10 +435,15 @@ const audio = document.getElementById("audio");
 const $ = (id) => document.getElementById(id);
 
 function fmt(s) {
+  /* Hours once there are hours: a two-hour audiobook read "125:30"
+     here while the offline player already said "2:05:30". Under an
+     hour nothing changes, so shelf badges keep their short shape. */
   if (!isFinite(s) || s < 0) s = 0;
-  const m = Math.floor(s / 60);
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
   const r = Math.floor(s % 60);
-  return m + ":" + String(r).padStart(2, "0");
+  return (h ? h + ":" + String(m).padStart(2, "0") : m)
+    + ":" + String(r).padStart(2, "0");
 }
 function fmtLong(s) {
   const mins = Math.round((s || 0) / 60);
@@ -1018,6 +1025,8 @@ const RESUME_END_SECONDS = 10;  /* this close to the end counts as finished */
 const RESUME_MAX_ENTRIES = 100;
 const RESUME_SHOWN = 6;
 let pendingStart = null;        /* seek waiting for loadedmetadata */
+let pendingBeyondEnd = null;    /* told, not clamped, when that seek
+                                   lands past the real duration */
 let lastResumeSave = 0;
 
 function resumeStorage() {
@@ -1145,21 +1154,34 @@ function savedPosition(t) {
 }
 /* Apply a starting seek once metadata exists. The latest intent
    wins: a chapter tap or a new track replaces any pending resume. */
-function seekWhenReady(seconds) {
+function seekWhenReady(seconds, onBeyondEnd) {
+  /* Most seeks clamp quietly -- a resume a second past a re-encoded
+     end should just land near the end. A transcript passage is a
+     promise about a place, so its caller passes onBeyondEnd: past
+     the real duration nothing moves and the person is told, instead
+     of the last second playing as if it were the passage. Returns
+     false only when that refusal is already known. */
   pendingStart = seconds;
+  pendingBeyondEnd = onBeyondEnd || null;
+  let refused = false;
   const apply = () => {
     audio.removeEventListener("loadedmetadata", apply);
     if (pendingStart === null) return;
     const target = pendingStart;
+    const beyond = pendingBeyondEnd;
     pendingStart = null;
+    pendingBeyondEnd = null;
+    const dur = isFinite(audio.duration) && audio.duration > 0
+      ? audio.duration : 0;
+    if (beyond && dur && target >= dur) { refused = true; beyond(dur); return; }
     try {
-      audio.currentTime = isFinite(audio.duration) && audio.duration > 0
-        ? Math.min(target, Math.max(0, audio.duration - 1))
-        : target;
+      audio.currentTime = dur
+        ? Math.min(target, Math.max(0, dur - 1)) : target;
     } catch (e) {}
   };
   if (audio.readyState >= 1) apply();
   else audio.addEventListener("loadedmetadata", apply);
+  return !refused;
 }
 /* The 5-second poll used to rebuild every card and continue row
    even when nothing had changed, so keyboard and screen-reader
@@ -2091,7 +2113,7 @@ function netWorkCard(w, d) {
 function netWorkById(id) {
   return (netStatus.works || []).find((w) => w.work_id === id);
 }
-function playNetChapter(chapter, startAt) {
+function playNetChapter(chapter, startAt, onBeyondEnd) {
   if (!netPlay) return false;
   if (!netChapterPlayable(chapter)) {
     /* Never a partial chapter, never a silent 404: the player
@@ -2119,7 +2141,7 @@ function playNetChapter(chapter, startAt) {
   audio.playbackRate = Number($("speed").value);
   updateMediaMetadata();
   if (typeof startAt === "number" && isFinite(startAt) && startAt > 0) {
-    seekWhenReady(startAt);
+    seekWhenReady(startAt, onBeyondEnd);
   }
   syncTranscript(true);
   audio.play().catch(showAudioError);
@@ -2205,7 +2227,7 @@ function loadTranscript(chapter) {
   const st = transcriptState;
   if (!st) return;
   st.chapter = chapter;
-  st.cues = null; st.error = ""; st.loading = true;
+  st.cues = null; st.error = ""; st.notice = null; st.loading = true;
   st.query = ""; st.active = -1;
   $("transcriptSearch").value = "";
   const request = ++st.request;
@@ -2284,9 +2306,11 @@ function renderTranscriptList() {
   const error = $("transcriptError");
   st.els = new Map();
   st.active = -1;
-  error.hidden = !st.error;
+  error.hidden = !st.error && !st.notice;
   error.textContent = st.error === "format" ? d.transcriptBadFormat
-    : st.error ? d.transcriptError : "";
+    : st.error ? d.transcriptError
+    : st.notice ? d.transcriptBeyondEnd(fmt(st.notice[0]), fmt(st.notice[1]))
+    : "";
   $("transcriptRetry").hidden = !st.error;
   if (st.loading || st.error || !st.cues) {
     $("transcriptStatus").textContent = st.loading ? d.transcriptLoading : "";
@@ -2332,15 +2356,36 @@ function renderTranscriptList() {
   }));
   updateTranscriptActive(true);
 }
+function tellCueBeyondEnd(st, cue, dur) {
+  st.notice = [cue.start, dur];
+  const error = $("transcriptError");
+  error.hidden = false;
+  error.textContent = STR[lang].transcriptBeyondEnd(fmt(cue.start), fmt(dur));
+}
 function seekToCue(cue) {
   const st = transcriptState;
   if (!st || !netPlay) return;
-  if (st.chapter !== netPlay.chapter) {
-    playNetChapter(st.chapter, cue.start);
+  st.notice = null;
+  $("transcriptError").hidden = !st.error;
+  /* A transcript is never proof the text matches the audio, so a
+     passage can sit past the end (a longer edition, a wrong file).
+     Tapping it used to clamp to the last second in silence. Now
+     nothing pretends: the panel says where the passage claims to
+     be and where the audio really ends. Sound this tap started is
+     stopped again; listening already under way is left alone. */
+  const wasPlaying = !audio.paused;
+  const switching = st.chapter !== netPlay.chapter;
+  const beyond = (dur) => {
+    if (!wasPlaying || switching) audio.pause();
+    tellCueBeyondEnd(st, cue, dur);
+  };
+  if (switching) {
+    playNetChapter(st.chapter, cue.start, beyond);
     return;
   }
-  seekWhenReady(cue.start);
-  audio.play().catch(showAudioError);
+  if (seekWhenReady(cue.start, beyond)) {
+    audio.play().catch(showAudioError);
+  }
 }
 /* The passage being heard, marked without jank: a binary search on
    the cue starts, and the page is touched only when the passage
@@ -2382,10 +2427,17 @@ function scrollTranscriptToActive() {
    literal words the speaker's file carried. A block that does not
    parse is skipped, never guessed into a jump target. */
 function vttSeconds(token) {
-  const m = /^(?:(\d+):)?(\d{2,}):([0-5]\d)\.(\d{3})$/.exec(token);
+  /* The app's own gate, mirrored exactly: hours take two digits or
+     more ("1:02:03.000" passed here and was refused only after the
+     whole upload), crafted fields and a jump past thirty days are
+     refused on both sides. Nothing is loosened -- the browser only
+     stops promising what the app will not keep. */
+  const m = /^(?:(\d{2,}):)?(\d{2,}):([0-5]\d)\.(\d{3})$/.exec(token);
   if (!m || (m[1] && Number(m[2]) > 59)) return null;
-  return Number(m[1] || 0) * 3600 + Number(m[2]) * 60
+  if ((m[1] || "").length > 6 || m[2].length > 6) return null;
+  const total = Number(m[1] || 0) * 3600 + Number(m[2]) * 60
     + Number(m[3]) + Number(m[4]) / 1000;
+  return total <= 30 * 24 * 60 * 60 ? total : null;
 }
 function vttWords(lines) {
   const raw = lines.map((l) => l.trim()).join(" ");
@@ -2875,6 +2927,33 @@ function sendAudioFile(file, query) {
     xhr.send(file);
   });
 }
+/* The add-audio form, between one work and the next. It used to keep
+   everything after a success -- the old file, the old transcript,
+   the old title -- so adding a second work meant retyping over the
+   first, and one careless tap could marry the previous transcript
+   to new audio or send the same work again. Success now empties the
+   form and puts the license back on the safe own-work default (the
+   next file never inherits a public-domain claim); a refusal or a
+   cancel keeps every choice, exactly as before. Choosing a file
+   suggests its name as the title, but only into an empty box or
+   over a suggestion of ours -- words the person typed always win. */
+let addTitleSuggested = "";
+function titleFromFileName(name) {
+  return String(name || "").replace(/\.[^.]+$/, "")
+    .replace(/_+/g, " ").replace(/\s+/g, " ").trim().slice(0, 500);
+}
+function suggestAddTitle(file) {
+  const box = $("redeAddTitleInput");
+  if (!file || (box.value.trim() && box.value !== addTitleSuggested)) return;
+  addTitleSuggested = titleFromFileName(file.name);
+  box.value = addTitleSuggested;
+}
+function clearAddForm() {
+  ["redeAddFile", "redeAddTranscriptFile", "redeAddTitleInput",
+   "redeAddAuthorInput"].forEach((id) => { $(id).value = ""; });
+  $("redeAddLicenseInput").selectedIndex = 0; /* the safe default */
+  addTitleSuggested = "";
+}
 function initNetwork() {
   if (!NET_LOCAL) return;
   $("redeToggle").addEventListener("click", () => {
@@ -2921,6 +3000,8 @@ function initNetwork() {
       .catch((err) => netFormError("dir", err));
   });
   $("redeAddCancel").addEventListener("click", cancelAudioUpload);
+  $("redeAddFile").addEventListener("change", (e) =>
+    suggestAddTitle(e.target.files[0]));
   $("redeAddBtn").addEventListener("click", () => {
     const file = $("redeAddFile").files[0];
     const title = $("redeAddTitleInput").value.trim();
@@ -2937,6 +3018,7 @@ function initNetwork() {
       $("redeAddBtn").disabled = true;
       sendAudioFile(body, fullQuery)
         .then(() => {
+          clearAddForm(); /* only success empties it; see above */
           netFormMsg("add", done);
           return netRefresh();
         })
