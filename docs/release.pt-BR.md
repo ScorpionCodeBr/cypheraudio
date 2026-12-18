@@ -897,6 +897,38 @@ segue desligada por padrão, e os limites de NAT são declarados.
 Instalador sem assinatura, SmartScreen explicado no site; o Windows
 não foi executado aqui.
 
+A versão 1.6.32 mantém a rapidez medida onde a rede cresce. Os cards
+da rede não tinham teto: um catálogo legal cheio (2.000 obras
+sintéticas, Chromium real a 360 px, CPU 4x) levava cerca de 2,9 s
+para desenhar e segundos por tecla da busca, cada atualização
+durante um download repintava tudo, campos nos tetos do backend
+ficavam inteiros no card, e 200 títulos de capítulo ocupavam 23
+telas de celular. Agora os cards desenham em páginas de 60 por grupo
+com um Mostrar mais que diz quanto está na tela, totais verdadeiros
+nos títulos e a busca vendo todas as obras; a chave de repintura
+guarda o fato de haver par e a forma do download, e o número de
+blocos se atualiza no lugar; digitar espera 150 ms de pausa; campos
+de estranhos recolhem no card com o texto inteiro ainda na página;
+listas longas de capítulos recolhem atrás da contagem; páginas de
+transcrição são 250 com o total verdadeiro dito. Medido no mesmo
+arreio carregado: 2.000 obras 2.871->157 ms, tecla 8.067->17 ms, 500
+obras de campos máximos 30.780->114 ms. JSON profundo é entrada
+inválida, não quebra: um datagrama de rede local de colchetes
+aninhados podia matar a descoberta da sessão e um arquivo de estado
+fundo podia impedir o aplicativo de abrir; cada porta JSON de
+terceiro agora recusa aninhamento hostil de forma limpa. A sonda de
+áudio tem tetos: acima dos 512 MB de um capítulo, pelo nome, e WAV
+acima de 4.096 chunks de topo recusado (o não visto não é confiado),
+então 500.000 chunks vazios custam milissegundos. A dobra de
+transcrição está cerca de 1,8x com o mesmo resultado provado contra
+a original. Limites honestos: as obras são sintéticas e rotuladas --
+ainda não existe rede viva de voluntários; transcrições muito
+grandes do tocador offline e a lista de curadores ainda não têm teto
+de página; sincronizar com par real não foi cronometrado. Nenhum
+áudio novo; a rede opt-in segue desligada por padrão, e os limites
+de NAT estão declarados. Instalador sem assinatura, SmartScreen
+explicado no site; o Windows não foi executado aqui.
+
 ## Versão 1.1.0: rede com opt-in
 
 O instalador agora carrega a malha com opt-in

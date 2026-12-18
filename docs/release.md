@@ -832,6 +832,36 @@ network stays off by default, and NAT limits are declared. Unsigned
 installer, SmartScreen explained on the site; Windows was not run
 here.
 
+Version 1.6.32 keeps response speed measured where the network
+grows. Network cards had no cap: one full legal catalog (2,000
+synthetic works, real Chromium at 360 px, CPU 4x) took about 2.9 s
+to draw and seconds per search keystroke, every poll during a
+download repainted all of it, fields at the backend caps stood whole
+in the card, and 200 chapter titles stood 23 phone screens tall.
+Cards now draw in pages of 60 a group with a Show more that says how
+much is on screen, true totals in the headings and the search still
+seeing every work; the render key keeps the fact of a peer and a
+download's shape, the moving block count updating in place; typing
+waits 150 ms for a pause; strangers' fields clamp on the card with
+the whole text still in the page; long chapter lists fold behind
+their count; transcript pages are 250 with the true total said.
+Measured on the same loaded harness: 2,000 works 2871->157 ms,
+keystroke blocking 8067->17 ms, 500 maximum-field works
+30780->114 ms. Deep JSON is invalid input, not a crash: one LAN
+datagram of nested brackets could kill discovery for the session and
+a deep state file could stop the app opening; every third-party JSON
+door now refuses hostile nesting cleanly. The audio probe has
+ceilings: past the 512 MB one-chapter cap by name, and a WAV past
+4096 top-level chunks refused (unseen is not trusted), so 500,000
+empty chunks cost milliseconds. Transcript folding is about 1.8x
+with the same result proven against the original. Honest limits:
+the works are synthetic and labelled -- there is still no live
+volunteer network; the offline player's very large transcripts and
+the curator list still have no page cap; sync with a real peer was
+not benchmarked. No new audio; the opt-in network stays off by
+default, and NAT limits are declared. Unsigned installer,
+SmartScreen explained on the site; Windows was not run here.
+
 ## Version 1.1.0: opt-in network
 
 The installer now carries the opt-in mesh (`cypheraudio/network.py`
