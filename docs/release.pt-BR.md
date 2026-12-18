@@ -578,6 +578,27 @@ voluntários, e os limites de NAT estão declarados na documentação da
 rede. Instalador sem assinatura, SmartScreen explicado no site;
 Windows não rodou aqui.
 
+A versão 1.6.20 traz as palavras de cada capítulo junto com ele. A
+transcrição de um capítulo só era pedida depois do último byte de
+áudio da obra inteira, então um capítulo já tocando não podia ser
+pesquisado; agora ela é buscada e verificada por hash no momento em
+que o áudio daquele capítulo fecha — baixado agora, já guardado numa
+retomada, ou compartilhado com outro capítulo — e o botão da
+transcrição aparece sozinho enquanto o resto viaja. As palavras
+nunca roubam o espaço da prateleira que o áudio reservou: uma que
+não cabe, ou que ninguém serve ainda, é pedida de novo no
+fechamento do download, e nunca é prometida antes de provada contra
+o hash do manifesto. Cancelar não escreve nada depois da sua
+escolha e guarda o capítulo pronto com as palavras dele, e uma
+transcrição corrompida é curada em vez de confiada pelo nome para
+sempre. Um custo honesto: uma transcrição que ninguém serve pode
+pagar os tempos de espera dos pares antes do áudio do capítulo
+seguinte, como um bloco de áudio faltando já podia. Nenhum áudio
+novo; a rede opt-in continua desligada por padrão, ainda não existe
+rede viva de voluntários, e os limites de NAT estão declarados na
+documentação da rede. Instalador sem assinatura, SmartScreen
+explicado no site; Windows não rodou aqui.
+
 ## Versão 1.1.0: rede com opt-in
 
 O instalador agora carrega a malha com opt-in

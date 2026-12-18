@@ -534,6 +534,26 @@ stays off by default, there is still no live volunteer network, and
 NAT limits are declared in the network docs. Unsigned installer,
 SmartScreen explained on the site; Windows was not run here.
 
+Version 1.6.20 brings each chapter's words with that chapter. A
+chapter's transcript used to be asked for only after the last audio
+byte of the whole work, so a chapter already playing could not be
+searched; now it is fetched and hash-verified the moment that
+chapter's audio closes -- downloaded just now, already held on a
+resume, or shared with another chapter -- and the transcript
+control appears by itself while the rest travels. The words never
+steal the shelf room the audio reserved: one that does not fit, or
+that nobody serves yet, is asked again when the download closes,
+and is never promised before it is proven against the manifest
+hash. Cancelling writes nothing after the choice and keeps the
+ready chapter and its words, and a corrupted transcript chunk is
+healed instead of trusted by name forever. One honest cost: a
+transcript nobody serves can pay peer timeouts before the next
+chapter's audio, as a missing audio chunk already could. No new
+audio; the opt-in network stays off by default, there is still no
+live volunteer network, and NAT limits are declared in the network
+docs. Unsigned installer, SmartScreen explained on the site;
+Windows was not run here.
+
 ## Version 1.1.0: opt-in network
 
 The installer now carries the opt-in mesh (`cypheraudio/network.py`
