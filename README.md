@@ -104,9 +104,13 @@ designed for that reality first:
 - **Bundles, phone to phone.** A work can be exported as a bundle and
   imported on another device — by cable, memory card, local network, or
   any file transfer — fully hash-verified on arrival, no server needed.
-- **Play while downloading.** Playback can start from the chapters and
-  chunks already present while the rest arrives, with resumable
-  downloads that prioritize what you are about to hear.
+- **Play while downloading.** In the installed app, a network work
+  starts playing as soon as one whole chapter is here, hash-verified
+  and real audio, while the rest keeps downloading; the card names
+  the chapters you can already hear, and a chapter still travelling
+  is never played in part. A single-chapter work therefore waits for
+  that chapter -- verified blocks alone do not make an honest
+  duration or seek. Downloads run in chapter order and resume.
 - **Chapters, resume, speed, bookmarks.** The player core tracks
   chapters and markers, remembers your position, and supports speed
   control and bookmarks, so listening fits around real life. Both
