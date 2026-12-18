@@ -68,6 +68,7 @@ const STR = {
     sleepSet: "Temporizador ligado: vou pausar em ",
     sleepCancelled: "Temporizador desligado.",
     sleepLeft: "pausa em ",
+    sleepPaused: (left) => "temporizador pausado · faltam " + left + " de escuta",
     sleepDone: "Temporizador: pausei para você descansar.",
     continueTitle: "Continuar ouvindo",
     continueNote: "Onde você parou, para retomar com um toque. Essa posição fica só neste aparelho — nada é enviado para lugar nenhum.",
@@ -272,6 +273,7 @@ const STR = {
     sleepSet: "Sleep timer on: I will pause in ",
     sleepCancelled: "Sleep timer off.",
     sleepLeft: "pauses in ",
+    sleepPaused: (left) => "timer paused · " + left + " of listening left",
     sleepDone: "Sleep timer: I paused so you can rest.",
     continueTitle: "Continue listening",
     continueNote: "Where you left off, one tap to resume. That position stays on this device only — nothing is sent anywhere.",
@@ -1063,7 +1065,11 @@ function initMediaSession() {
     else if (tracks.length) playTrack(queue[0] != null ? queue[0] : 0);
   });
   on("pause", () => audio.pause());
-  on("stop", () => { audio.pause(); audio.currentTime = 0; });
+  /* Stop keeps the place, like pause: zeroing first meant the
+     asynchronous pause handler saved 0:00 and erased the very
+     resume place this player exists to keep (reproduced). An
+     audiobook stopped from a pocket resumes where it stopped. */
+  on("stop", () => { recordPosition(); audio.pause(); });
   on("seekbackward", (details) =>
     skipBy(-((details && details.seekOffset) || 15)));
   on("seekforward", (details) =>
@@ -1474,8 +1480,13 @@ let sleepRemaining = null;
 let sleepLastTick = 0;
 let sleepTimerId = 0;
 function renderSleep() {
-  $("sleepLeft").textContent = sleepRemaining === null
-    ? "" : STR[lang].sleepLeft + fmt(Math.ceil(sleepRemaining));
+  /* Frozen is named frozen: the countdown only runs while audio
+     plays, so "pausa em 5:00" over a hand pause promised a clock
+     that was not moving. */
+  const d = STR[lang];
+  $("sleepLeft").textContent = sleepRemaining === null ? ""
+    : audio.paused ? d.sleepPaused(fmt(Math.ceil(sleepRemaining)))
+    : d.sleepLeft + fmt(Math.ceil(sleepRemaining));
 }
 function disarmSleep() {
   sleepRemaining = null;
@@ -1532,6 +1543,7 @@ function armSleep(minutes) {
 let unplayedLink = false;
 let shareState = null;   /* { kind, seconds, url, local } */
 let ownHash = "";
+let shareCopying = false; /* one clipboard write at a time */
 function renderShareMsg() {
   const el = $("shareMsg");
   if (!el) return;
@@ -1556,7 +1568,8 @@ function updateShareControl() {
      for it would be a dead link for anyone else, so the control is
      omitted entirely while one is loaded, never offered broken. */
   btn.hidden = !!netPlay;
-  btn.disabled = !netPlay && (current < 0 || !tracks[current]);
+  btn.disabled = shareCopying
+    || (!netPlay && (current < 0 || !tracks[current]));
   renderShareMsg();
 }
 function clearLinkHold() {
@@ -1575,7 +1588,11 @@ function shareBase() {
            local: loc.protocol === "file:" || NET_LOCAL };
 }
 function copyTrackLink() {
-  if (netPlay || current < 0 || !tracks[current]) return;
+  /* A slow clipboard used to accept every tap, and a late answer
+     could claim "copied" (or rewrite the address bar) over a track
+     the person had already left. One write at a time, button held,
+     and the answer only speaks if this track is still the player's. */
+  if (shareCopying || netPlay || current < 0 || !tracks[current]) return;
   const t = tracks[current];
   const here = shareBase();
   if (!t.id || !here) return;
@@ -1590,7 +1607,10 @@ function copyTrackLink() {
   const hash = "#faixa=" + encodeURIComponent(t.id)
     + (seconds > 0 ? "&t=" + seconds : "");
   const url = here.base + hash;
+  const stillHere = () => !netPlay && tracks[current]
+    && tracks[current].id === t.id;
   const manual = () => {
+    if (!stillHere()) return;
     /* Clipboard unavailable or denied: put the link in the address
        bar without navigating (replaceState fires no hashchange)
        and show it in full, selectable, for the installed app window
@@ -1612,10 +1632,16 @@ function copyTrackLink() {
     }
   } catch (e) { attempt = null; }
   if (attempt && attempt.then) {
+    shareCopying = true;
+    $("shareBtn").disabled = true;
     attempt.then(() => {
+      if (!stillHere()) return;
       shareState = { kind: "copied", seconds, url, local: here.local };
       renderShareMsg();
-    }, manual);
+    }, manual).then(() => {
+      shareCopying = false;
+      updateShareControl();
+    });
   } else manual();
 }
 function parseDeepLink(hash) {
@@ -1825,12 +1851,14 @@ audio.addEventListener("play", () => {
   clearAudioError(); /* it plays: any older failure is history */
   clearLinkHold();   /* actually playing ends the link's protection */
   resumeDismissed = null;   /* and a dismissal: this place counts again */
+  renderSleep();             /* the timer clock is running again */
   setPlayingUI(true);
   renderContinue();
 });
 audio.addEventListener("pause", () => {
   /* Covers hand pause, lock-screen pause and the sleep timer alike. */
   recordPosition();
+  renderSleep();             /* frozen, and it says so at once */
   setPlayingUI(false);
   renderContinue();
 });
@@ -2061,6 +2089,10 @@ function renderNetFormMsgs() {
    work unblocked), the word stays as a closeable notice where the
    cards were, never back at the top. */
 const netCardState = {};
+/* Remote listens already waiting, by work: a double tap sent two
+   download requests and ran two poll loops, so playback started
+   twice (reproduced). One wait per work, freed on every ending. */
+const netListenWaiting = new Set();
 function netCardMsg(id, key, args) { netCardState[id] = { key, args }; }
 function netCardError(id, err) {
   netCardState[id] = {
@@ -2189,7 +2221,8 @@ function renderNetwork() {
           ? " · " + st.my_addresses.join(" · ") : "");
   if (st.last_error) netMsg(st.last_error);
   const key = JSON.stringify([lang, st.enabled, st.works, st.curators,
-    st.blocked_works, st.downloads, netCardState, netQuery]);
+    st.blocked_works, st.downloads, netCardState, netQuery,
+    [...netListenWaiting]]);
   if (key === netRenderKey) return;
   netRenderKey = key;
   const savedFocus = captureFocus(box);
@@ -2359,7 +2392,9 @@ function netWorkCard(w, d) {
                                 !!downloading && !dl.cancelling))
         + "</p>" : "")
     + '<div class="card-actions">'
-    + '<button type="button" class="btn-play" data-net-listen="'
+    + '<button type="button" class="btn-play"'
+    + (netListenWaiting.has(w.work_id) ? " disabled" : "")
+    + ' data-net-listen="'
     + esc(w.work_id) + '"><span>' + esc(d.redeListen) + "</span></button>"
     /* While it downloads, Cancel takes Download's place beside the
        progress -- one real button, no extra width on a small phone,
@@ -3000,6 +3035,8 @@ function listenNetWork(workId) {
      not: tapping Listen never restarts a download the person
      cancelled -- the Download button beside it is that choice. */
   if (work.local || (playableOf(work) || []).length) { start(); return; }
+  if (netListenWaiting.has(workId)) return; /* already waiting */
+  netListenWaiting.add(workId);
   /* The wait speaks on the card that was tapped: a remote listen
      used to be silence until the play started, and a refusal went
      to the panel screens above. */
@@ -3013,9 +3050,18 @@ function listenNetWork(workId) {
         if (fresh && (fresh.local || (playableOf(fresh) || []).length)) {
           /* One whole verified chapter is enough: the rest keeps
              downloading under the listening. */
+          netListenWaiting.delete(workId);
           delete netCardState["obra:" + workId];
           renderNetwork();
           start();
+          return;
+        }
+        if (!fresh) {
+          /* Removed or blocked while waiting: the wait ends with
+             the card, never a poll (or a held button) forever. */
+          netListenWaiting.delete(workId);
+          delete netCardState["obra:" + workId];
+          renderNetwork();
           return;
         }
         if (dl && (dl.error || dl.cancelled)) {
@@ -3023,6 +3069,7 @@ function listenNetWork(workId) {
              cancelled line; the waiting word just steps aside for
              it -- and the wait really ends, instead of polling
              forever for a download the person stopped. */
+          netListenWaiting.delete(workId);
           delete netCardState["obra:" + workId];
           renderNetwork();
           return;
@@ -3031,7 +3078,11 @@ function listenNetWork(workId) {
       });
       wait();
     })
-    .catch((e) => { netCardError("obra:" + workId, e); renderNetwork(); });
+    .catch((e) => {
+      netListenWaiting.delete(workId);
+      netCardError("obra:" + workId, e);
+      renderNetwork();
+    });
 }
 /* One card action, answered on that card: the success word is
    state set before the refresh re-renders the cards, a refusal is
@@ -3301,6 +3352,20 @@ function clearAddForm() {
   $("redeAddLicenseInput").selectedIndex = 0; /* the safe default */
   addTitleSuggested = "";
 }
+/* "Escolha o arquivo e preencha título e autor" left focus on the
+   button, screens below the empty field on a phone. The first
+   missing field gets the focus (and the scroll that comes with
+   it), in the order the form shows them. */
+function focusFirstMissingAddField(file, title, author) {
+  const id = !file ? "redeAddFile"
+    : !title ? "redeAddTitleInput"
+    : !author ? "redeAddAuthorInput" : null;
+  if (id) {
+    const el = $(id);
+    if (el && typeof el.focus === "function") el.focus();
+  }
+  return id;
+}
 function initNetwork() {
   if (!NET_LOCAL) return;
   $("redeToggle").addEventListener("click", () => {
@@ -3353,7 +3418,11 @@ function initNetwork() {
     const file = $("redeAddFile").files[0];
     const title = $("redeAddTitleInput").value.trim();
     const author = $("redeAddAuthorInput").value.trim();
-    if (!file || !title || !author) { netFormMsg("add", "redeAddMissing"); return; }
+    if (!file || !title || !author) {
+      netFormMsg("add", "redeAddMissing");
+      focusFirstMissingAddField(file, title, author);
+      return;
+    }
     if (netUploadState) return; /* one file at a time */
     if (netTranscriptChecking) return;
     const transcriptFile = $("redeAddTranscriptFile").files[0];
