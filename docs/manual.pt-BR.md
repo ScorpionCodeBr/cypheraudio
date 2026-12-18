@@ -472,12 +472,21 @@ identidade, e deixar vazio volta ao nome automático. Desenho
 completo e limites honestos: [`network.pt-BR.md`](network.pt-BR.md).
 
 Se você fechar o aplicativo no meio de um download, os blocos que
-já chegaram ficam neste aparelho. O card da obra diz quantos de
-quantos você tem, com a porcentagem, e o botão vira "Continuar o
-download": nada começa sozinho, e continuar retoma de onde parou.
-Você também pode remover esses blocos no mesmo card para liberar
-espaço — ele pergunta antes, nomeando os blocos, e blocos que
-outra obra usa ficam.
+já chegaram ficam neste aparelho — e o seu pedido também. As obras
+em que você tocou baixar são lembradas: uma baixa de cada vez, na
+ordem em que você tocou, as outras mostram o lugar na fila, e uma
+conexão que cai é tentada de novo sozinha depois de uma espera que
+cresce (trinta segundos até seis horas), sempre retomando de onde
+parou. Reabrir o aplicativo mostra a mesma fila. Com a rede
+desligada nada disca: o pedido espera, e ligar a rede é o que
+começa. Você pode pausar um pedido e continuar depois, cancelar de
+vez, ou remover os blocos que já estão aqui para liberar espaço —
+ele pergunta antes, nomeando os blocos, e blocos que outra obra usa
+ficam. Se uma obra não couber mais, ela para e diz, sem despejar
+nada novo sozinha; tocar de novo, depois de liberar espaço, é o
+caminho. Blocos deixados por versões antigas, sem pedido lembrado,
+nunca começam sozinhos: o card diz quantos você tem e oferece
+"Continuar o download".
 
 Mantenha a data e a hora do aparelho certas — no automático, se
 você puder. Os anúncios são assinados e vivem pouco, então um

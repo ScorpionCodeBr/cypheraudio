@@ -226,7 +226,10 @@ class RefusedBeforeTheFirstBlock(unittest.TestCase):
                 service.download_work(manifest.work_id)
             self.assertIn("não confere", str(caught.exception))
             self.assertNotIn("cheia", str(caught.exception))
-            self.assertIsNone(caught.exception.code)
+            # Coded since cycle 51 so a remembered ask stops on it
+            # instead of retrying -- and still never the no-space
+            # code a full shelf wears.
+            self.assertEqual(caught.exception.code, "download_invalid")
 
 
 class StartedMeansItLands(unittest.TestCase):

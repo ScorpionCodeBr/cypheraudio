@@ -122,7 +122,12 @@ PACKAGE_MODULE_CAP = 32
 # outside the gossip lock, no-progress deferral and per-work retry
 # waits, +11,453 bytes on 884,735 -- 896,188 measured, past 884,736
 # with 1 byte to spare before it; no quality cut to fit).
-PACKAGE_SOURCE_CAP_BYTES = 896 * 1024
+# One more 32 KiB step, from 896 KiB, when a download ask started
+# surviving the app closing (persisted intent with hostile-state
+# cleaning, a one-at-a-time queue, transient-drop retries with
+# persisted next-try, pause that is not a cancel -- 931,986
+# measured, past 917,504; no quality cut to fit).
+PACKAGE_SOURCE_CAP_BYTES = 928 * 1024
 PACKAGE_IMPORT_CAP_SECONDS = 5.0
 
 

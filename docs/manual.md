@@ -457,12 +457,21 @@ and honest limits:
 [`network.md`](network.md).
 
 If you close the app in the middle of a download, the blocks that
-already arrived stay on this device. The work's card says how many
-of how many you have, with a percent, and the button reads
-"Continue the download": nothing starts by itself, and continuing
-resumes where it stopped. You can also remove those blocks from
-the same card to free space -- it asks first, naming them, and
-blocks another work uses stay.
+already arrived stay on this device -- and so does your ask. Works
+you tapped download on are remembered: one downloads at a time, in
+the order you tapped, the rest show their place in the queue, and a
+connection that drops is tried again by itself after a growing
+wait (thirty seconds up to six hours), always resuming where it
+stopped. Reopening the app shows the same queue. With the network
+off nothing dials: the ask waits, and switching the network on is
+what starts it. You can pause an ask and continue it later, cancel
+it for good, or remove the blocks already here to free space -- it
+asks first, naming them, and blocks another work uses stay. If a
+work no longer fits, it stops and says so instead of evicting
+anything new on its own; tapping again, after freeing space, is
+the way on. Blocks left by older versions, with no remembered ask,
+never start by themselves: their card says how many you have and
+offers "Continue the download".
 
 Keep the device's date and time right -- on automatic, if you can.
 Announcements are signed and short-lived, so a clock more than about

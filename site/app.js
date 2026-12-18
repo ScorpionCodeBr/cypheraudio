@@ -147,6 +147,19 @@ const STR = {
     redeDownloadDeferred: (d, t) => "Quem guarda esta obra não respondeu a tempo, então parei por agora para a sincronização não ficar presa nela. " + (t ? "Os blocos já verificados (" + d + "/" + t + " · " + (d >= t ? 100 : Math.max(0, Math.floor(100 * d / t))) + "%" + ") ficaram guardados e " : "") + "eu tento de novo sozinho mais tarde — você também pode baixar agora, se quiser.",
     redePartialHeld: (x, y) => "Você já tem " + x + " de " + y + " blocos (" + Math.max(0, Math.floor(100 * x / y)) + "%) neste aparelho — nada se perdeu. Continue o download quando quiser, ou remova esses blocos para liberar espaço.",
     redeResumeDownload: "Continuar o download",
+    redeIntentQueue: (n) => "Na fila para baixar" + (n ? " (posição " + n + ")" : "") + " — baixo uma obra de cada vez, para a conexão ruim não derrubar todas. Pode fechar o VOX: eu lembro.",
+    redeIntentNetworkOff: "Você pediu esta obra; ela baixa quando você ligar a rede. Pode fechar o VOX: eu lembro.",
+    redeIntentRetry: (when) => "Quem guarda não respondeu agora. Tento de novo sozinho " + (when || "mais tarde") + " — o que já baixou está guardado. Pode fechar o VOX.",
+    redeIntentPaused: "Download pausado por você. Os blocos já baixados ficam; continue quando quiser.",
+    redeIntentNoSpace: "Sem espaço na prateleira para esta obra agora, então parei sem apagar nada seu. Remova obras ou blocos parciais que você não quer guardar e toque em Continuar.",
+    redeIntentWanted: "Você pediu esta obra e eu lembro disso, mesmo se você fechar o VOX.",
+    redeIntentStopped: "Parei de tentar esta obra: o que chegou não passou na conferência, ou ela está bloqueada aqui. Nada foi aceito sem prova. Você pode tentar de novo ou cancelar o pedido.",
+    redeIntentHeld: (x, y) => " Já aqui: " + x + " de " + y + " blocos (" + Math.max(0, Math.floor(100 * x / y)) + "%).",
+    redeIntentAt: (t) => "às " + t,
+    redeIntentOn: (date, t) => "em " + date + ", às " + t,
+    redeIntentDate: (day, month) => day + "/" + month,
+    redeIntentSoon: "já já",
+    redePauseDownload: "Pausar", redeContinueDownload: "Continuar",
     redeRange: (a, b) => a + " a " + b,
     redeRangesMore: (n) => "e mais " + n,
     redeRemovePartialConfirm: (t, x, y) => "Remover o que já baixou de “" + t + "”? Isso apaga os " + x + " de " + y + " blocos guardados neste aparelho (blocos que outra obra usa ficam) e libera o espaço. Para ouvir depois, você baixaria de novo do começo.",
@@ -512,6 +525,19 @@ const STR = {
     redeDownloadDeferred: (d, t) => "Whoever holds this work did not answer in time, so I stopped for now rather than let sync stay stuck on it. " + (t ? "The blocks already verified (" + d + "/" + t + " · " + (d >= t ? 100 : Math.max(0, Math.floor(100 * d / t))) + "%" + ") stay stored, and " : "") + "I will try again by myself later — you can also download now, if you like.",
     redePartialHeld: (x, y) => "You already have " + x + " of " + y + " blocks (" + Math.max(0, Math.floor(100 * x / y)) + "%) on this device — nothing was lost. Continue the download whenever you like, or remove those blocks to free space.",
     redeResumeDownload: "Continue the download",
+    redeIntentQueue: (n) => "In line to download" + (n ? " (position " + n + ")" : "") + " — I download one work at a time, so a bad connection does not bring them all down. You can close VOX: I will remember.",
+    redeIntentNetworkOff: "You asked for this work; it downloads when you switch the network on. You can close VOX: I will remember.",
+    redeIntentRetry: (when) => "Whoever holds it did not answer just now. I will try again by myself " + (when || "later") + " — what already downloaded is stored. You can close VOX.",
+    redeIntentPaused: "Download paused by you. The blocks already downloaded stay; continue whenever you like.",
+    redeIntentNoSpace: "No room on the shelf for this work right now, so I stopped without deleting anything of yours. Remove works or partial blocks you do not want to keep, then tap Continue.",
+    redeIntentWanted: "You asked for this work and I remember it, even if you close VOX.",
+    redeIntentStopped: "I stopped trying this work: what arrived did not pass verification, or it is blocked here. Nothing was accepted without proof. You can try again or cancel the ask.",
+    redeIntentHeld: (x, y) => " Already here: " + x + " of " + y + " blocks (" + Math.max(0, Math.floor(100 * x / y)) + "%).",
+    redeIntentAt: (t) => "at " + t,
+    redeIntentOn: (date, t) => "on " + date + ", at " + t,
+    redeIntentDate: (day, month) => month + "/" + day,
+    redeIntentSoon: "shortly",
+    redePauseDownload: "Pause", redeContinueDownload: "Continue",
     redeRange: (a, b) => a + " to " + b,
     redeRangesMore: (n) => "and " + n + " more",
     redeRemovePartialConfirm: (t, x, y) => "Remove what already downloaded of “" + t + "”? This deletes the " + x + " of " + y + " blocks stored on this device (blocks another work uses stay) and frees the space. To listen later, you would download again from the start.",
@@ -1825,7 +1851,7 @@ function seekToFraction(fraction) {
    action, or on that work's Listen button when the action itself
    is gone. Header words still update every poll. */
 const FOCUS_ATTRS = ["data-net-listen", "data-net-download",
-  "data-net-cancel", "data-net-pin", "data-net-remove", "data-net-block",
+  "data-net-cancel", "data-net-pause", "data-net-pin", "data-net-remove", "data-net-block",
   "data-net-unblock", "data-net-bundle", "data-curator",
   "data-net-dismiss", "data-net-more", "data-net-unwait",
   "data-continue", "data-continue-remove"];
@@ -3091,9 +3117,14 @@ function reconcileNetWaits(st) {
     if (netListenWaiting.has(id)) return;
     const w = (st.works || []).find((x) => x.work_id === id);
     const dl = (st.downloads || {})[id];
+    const asked = (st.download_intents || {})[id];
     const here = !!w && (w.local || (playableOf(w) || []).length > 0);
     if (!w || (waits[id].state === "arrived" && !here)
-        || (!here && dl && (dl.error || dl.cancelled))) {
+        /* An error under a still-wanted ask is only this try: the
+           retry is already named on the card, and the arrival
+           notice stays owed to whoever tapped Listen. */
+        || (!here && dl && (dl.error || dl.cancelled)
+            && !(asked && asked.state === "wanted"))) {
       delete waits[id];
       changed = true;
       const msg = netCardState["obra:" + id];
@@ -3476,6 +3507,12 @@ function renderNetwork() {
      cancelled, failed, total, and whether this app can cancel at
      all) still repaints, because buttons change with it. */
   const downloads = st.downloads || {};
+  /* A remembered ask changes only on a real transition (its place
+     in line, its next try, why it waits), never with the moving
+     block count, so only the fields the card shows ride the key:
+     asked_at, attempts and the last error code would repaint for
+     words nobody sees. An older app sends no field at all. */
+  const intents = st.download_intents || {};
   const key = JSON.stringify([lang, st.enabled, st.works, st.curators,
     st.shelf_name,
     st.blocked_works,
@@ -3484,6 +3521,14 @@ function renderNetwork() {
       return [id, dl.total, dl.error, !!dl.finished, !!dl.cancelling,
               !!dl.cancelled, "cancelled" in dl, !!dl.source_waiting,
               !!dl.deferred];
+    }),
+    Object.keys(intents).sort().map((id) => {
+      const it = intents[id] || {};
+      return [id, it.state, it.waiting_reason, it.queue_position,
+              it.next_try_at, !!it.active,
+              it.last_error_code === "invalid"
+                || it.last_error_code === "blocked"
+                ? it.last_error_code : null];
     }),
     netCardState, netQuery, netCardCaps,
     st.bundles, st.bundle_max_bytes, st.work_details,
@@ -3694,6 +3739,57 @@ function partialHeldOf(w) {
   return !w.local && Number.isInteger(x) && Number.isInteger(y)
       && x > 0 && y > x && y <= 10000000 ? [x, y] : null;
 }
+/* The ask the local app remembered for this work, only when sane:
+   an older app sends no download_intents and its card keeps the
+   old shape entire, and anything mangled says nothing. A work
+   wholly here needs no ask spoken over it. */
+function downloadIntentOf(w) {
+  const it = !w.local && (netStatus.download_intents || {})[w.work_id];
+  return it && (it.state === "wanted" || it.state === "paused")
+    ? it : null;
+}
+/* When the next try falls, in the person's own clock: the hour
+   alone today, the short date with it on another day, "shortly"
+   when it is already due, and nothing at all for a time no honest
+   backoff sends (the line then just says later). */
+function intentTryWhen(it, d) {
+  const at = it && it.next_try_at;
+  if (typeof at !== "number" || !isFinite(at)) return null;
+  const now = Date.now();
+  const when = at * 1000;
+  if (when > now + 7 * 24 * 3600 * 1000) return null;
+  if (when <= now) return d.redeIntentSoon;
+  const date = new Date(when);
+  const pad = (n) => String(n).padStart(2, "0");
+  const hour = pad(date.getHours()) + ":" + pad(date.getMinutes());
+  const today = new Date(now);
+  return date.getFullYear() === today.getFullYear()
+      && date.getMonth() === today.getMonth()
+      && date.getDate() === today.getDate()
+    ? d.redeIntentAt(hour)
+    : d.redeIntentOn(d.redeIntentDate(pad(date.getDate()),
+                                      pad(date.getMonth() + 1)), hour);
+}
+/* One calm line for a remembered ask standing still, carrying the
+   blocks already here instead of stacking the partial line under
+   it (that line tells the person to continue, which a queue or a
+   retry is already doing for them). */
+function intentLineOf(it, partial, d) {
+  const reason = it.state === "paused" ? "paused" : it.waiting_reason;
+  const place = Number.isInteger(it.queue_position)
+      && it.queue_position > 0 && it.queue_position <= 10000
+    ? it.queue_position : null;
+  const stopped = it.last_error_code === "invalid"
+      || it.last_error_code === "blocked";
+  const line = stopped && reason !== "paused" ? d.redeIntentStopped
+    : reason === "queue" ? d.redeIntentQueue(place)
+    : reason === "network_off" ? d.redeIntentNetworkOff
+    : reason === "retry" ? d.redeIntentRetry(intentTryWhen(it, d))
+    : reason === "no_space" ? d.redeIntentNoSpace
+    : reason === "paused" ? d.redeIntentPaused
+    : d.redeIntentWanted;
+  return line + (partial ? d.redeIntentHeld(partial[0], partial[1]) : "");
+}
 function netWorkCard(w, d) {
   const card = document.createElement("article");
   card.className = "card rede-card";
@@ -3705,6 +3801,12 @@ function netWorkCard(w, d) {
   const canCancel = downloading && "cancelled" in dl && !dl.cancelling;
   const playable = w.local ? [] : (playableOf(w) || []);
   const partial = downloading ? null : partialHeldOf(w);
+  /* A remembered ask: while blocks move the progress line above
+     is the whole story, so the ask only speaks standing still --
+     and then it outranks the old error, cancel and deferral
+     lines, which would frighten beside "I try again by myself". */
+  const intent = downloadIntentOf(w);
+  const intentStill = intent && !downloading ? intent : null;
   /* A bundle this app would refuse is said on the card, not sold
      as a button that only fails after the tap. Both numbers are
      the local app's own: the ceiling it sent in the status
@@ -3857,22 +3959,25 @@ function netWorkCard(w, d) {
        poll like the progress line: it neither vanishes before it
        is read nor wears an error's clothes, and the Download
        button below is already back for whenever. */
-    + (dl && dl.cancelled && !w.local
+    + (intentStill
+        ? '<p class="meta" role="status">'
+          + esc(intentLineOf(intentStill, partial, d)) + "</p>" : "")
+    + (!intentStill && dl && dl.cancelled && !w.local
         ? '<p class="meta" role="status" data-net-progress="'
           + esc(w.work_id) + '">'
         + esc(d.redeDownloadCancelled(dl.done, dl.total)) + "</p>" : "")
     /* Deferred by the automatic wall is neither an error nor the
        person's cancel, and an older app never sends the field. */
-    + (dl && dl.deferred && !w.local
+    + (!intentStill && dl && dl.deferred && !w.local
         ? '<p class="meta" role="status">'
         + esc(d.redeDownloadDeferred(dl.done, dl.total)) + "</p>" : "")
-    + (dl && dl.error ? '<p class="meta" role="alert">'
+    + (!intentStill && dl && dl.error ? '<p class="meta" role="alert">'
         + esc(netDownloadErrorText(dl)) + "</p>" : "")
     /* What a bad connection already brought, still here after
        closing the app -- unless a cancel or a deferral line above
        already counts the same blocks. An error keeps this line:
        it says what failed, this says what survived. */
-    + (partial && !(dl && (dl.cancelled || dl.deferred))
+    + (partial && !intentStill && !(dl && (dl.cancelled || dl.deferred))
         ? '<p class="meta" role="status">'
           + esc(d.redePartialHeld(partial[0], partial[1])) + "</p>"
         : "")
@@ -3901,9 +4006,32 @@ function netWorkCard(w, d) {
        and no second Download tap to wonder about. While the cancel
        lands, neither is offered: the line above already answers. */
     + (w.local ? ""
+        : downloading && dl.cancelling ? ""
+        : intent
+        ? /* A remembered ask gets its real doors, short words that
+             wrap on a 360 px phone instead of squeezing: Pause
+             while it moves or waits (never a cancel in disguise),
+             Continue when the person paused it or space stopped
+             it, and Cancel always -- cancelling is what forgets
+             the ask. No Download beside a queue or a retry: the
+             ask is already standing. */
+          (intentStill && (intent.state === "paused"
+              || intent.waiting_reason === "no_space"
+              || intent.last_error_code === "invalid"
+              || intent.last_error_code === "blocked")
+            ? '<button type="button" class="btn-dl" data-net-download="'
+              + esc(w.work_id) + '">' + esc(d.redeContinueDownload)
+              + "</button>" : "")
+          + (intent.state === "wanted"
+            ? '<button type="button" class="btn-dl" data-net-pause="'
+              + esc(w.work_id) + '">' + esc(d.redePauseDownload)
+              + "</button>" : "")
+          + (!downloading || canCancel
+            ? '<button type="button" class="btn-dl" data-net-cancel="'
+              + esc(w.work_id) + '">' + esc(d.redeCancelDownload)
+              + "</button>" : "")
         : canCancel ? '<button type="button" class="btn-dl" data-net-cancel="'
           + esc(w.work_id) + '">' + esc(d.redeCancelDownload) + "</button>"
-        : downloading && dl.cancelling ? ""
         : '<button type="button" class="btn-dl" data-net-download="'
           + esc(w.work_id) + '">'
           + esc(partial ? d.redeResumeDownload : d.redeDownloadWork)
@@ -4937,7 +5065,9 @@ function listenNetWork(workId) {
       delete netListenWaitTokens[workId];
     }
   };
-  netApi("/api/rede/baixar", { work_id: workId })
+  /* The ask remembers it came from Listen; an older local app
+     simply ignores a field it does not know. */
+  netApi("/api/rede/baixar", { work_id: workId, origin: "listen" })
     .then(() => {
       /* Given up while the request travelled: the download was
          still asked for and keeps going, but no loop watches it. */
@@ -4981,13 +5111,24 @@ function listenNetWork(workId) {
           renderNetwork();
           return;
         }
-        if (dl && (dl.error || dl.cancelled)) {
+        const asked = (netStatus.download_intents || {})[workId];
+        if ((dl && (dl.error || dl.cancelled))
+            /* Paused, retrying later, out of room, network off, or
+               forgotten while waiting: the card's own line speaks,
+               the remembered ask still notices the arrival, and no
+               1.2-second poll runs for hours over an ask standing
+               still. A queue keeps waiting: it really moves. */
+            || (asked && (asked.state === "paused"
+                || ["retry", "no_space", "network_off"]
+                     .includes(asked.waiting_reason)))
+            || ("download_intents" in netStatus && !asked
+                && !(dl && !dl.finished && !dl.error))) {
           /* The card already carries the download's own error or
              cancelled line; the waiting word just steps aside for
              it -- and the wait really ends, instead of polling
              forever for a download the person stopped. */
           endWait();
-          forgetNetWait(workId);
+          if (!(asked && asked.state === "wanted")) forgetNetWait(workId);
           delete netCardState["obra:" + workId];
           renderNetwork();
           return;
@@ -5373,7 +5514,9 @@ function wireNetworkButtons() {
           const fresh = netWorkById(workId);
           const dl = (netStatus.downloads || {})[workId];
           if (fresh && fresh.local) netCardMsg(id, "redeDownloadHere");
-          else if (!dl) netCardMsg(id, "redeDownloadAsked");
+          else if (!dl && !(netStatus.download_intents || {})[workId]) {
+            netCardMsg(id, "redeDownloadAsked");
+          }
           else delete netCardState[id];
           renderNetwork();
         })
@@ -5392,6 +5535,20 @@ function wireNetworkButtons() {
       netRenderKey = ""; /* never skip past a held button */
       delete netCardState[id];
       netApi("/api/rede/cancelar-download", { work_id: workId })
+        .then(netRefresh)
+        .catch((e) => { netCardError(id, e); renderNetwork(); });
+    }));
+  document.querySelectorAll("[data-net-pause]").forEach((b) =>
+    b.addEventListener("click", () => {
+      const workId = b.getAttribute("data-net-pause");
+      const id = "obra:" + workId;
+      /* Held at once like Cancel; the refresh shows the backend's
+         own paused state, which every later poll -- and closing
+         and reopening the app -- keeps standing. */
+      b.disabled = true;
+      netRenderKey = "";
+      delete netCardState[id];
+      netApi("/api/rede/pausar-download", { work_id: workId })
         .then(netRefresh)
         .catch((e) => { netCardError(id, e); renderNetwork(); });
     }));
