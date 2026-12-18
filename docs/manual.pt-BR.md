@@ -272,7 +272,13 @@ desligada) recebe o arquivo: cada bloco do áudio, a transcrição e o
 manifesto são conferidos antes de guardar qualquer coisa, então pacote
 danificado ou adulterado não entra, obra que você já tem completa é
 dita como já sua em vez de duplicada, cópia parcial é completada, e
-transcrição que o pacote não trouxe é contada em voz alta. A obra
+transcrição que o pacote não trouxe é contada em voz alta. A espera é dita com honestidade: a barra
+mostra só a porcentagem real do arquivo enviado ao VOX neste aparelho;
+depois, conferindo e guardando não ganha número inventado, porque o
+aplicativo não expõe essa fase. “Cancelar importação” durante o envio
+descarta o pacote interrompido (salvo se ele já tinha chegado inteiro
+no instante do toque); durante a conferência, só para de esperar — a
+obra ainda pode entrar, e a lista se atualiza sozinha. A obra
 aparece pronta para ouvir, em “De pacotes que você importou” (ou no
 grupo onde um catálogo já a tinha), e um
 botão “Ouvir agora” ao lado da palavra de sucesso toca a obra na hora

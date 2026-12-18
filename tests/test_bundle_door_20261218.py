@@ -522,8 +522,23 @@ const renderNetwork = () => {};
 let netBundleImported = null;
 const renderBundleListen = () => {};
 const netRefresh = () => { refreshed += 1; return Promise.resolve(); };
-const input = { disabled: false, value: "x" };
+const input = { disabled: false, value: "x", hidden: true, textContent: "",
+  setAttribute() {}, removeAttribute() {} };
 const $ = () => input;
+const netFormState = {};
+const renderNetFormMsgs = () => {};
+let xhrAnswer = null;
+class XMLHttpRequest {
+  constructor() { this.upload = {}; this.headers = {}; }
+  open(m, path) { this.method = m; this.path = path; }
+  setRequestHeader(k, v) { this.headers[k] = v; }
+  send(body) { calls.push([this.path,
+      { method: this.method, headers: this.headers, body }]);
+    this.status = xhrAnswer.status;
+    this.responseText = JSON.stringify(xhrAnswer.data);
+    setTimeout(() => this.onload(), 0); }
+  abort() { if (this.onabort) this.onabort(); }
+}
 const document = { createElement: () => ({ click() { saved = this.download; },
   remove() {} }), body: { appendChild() {} } };
 const window = { setTimeout: () => {} };
@@ -534,10 +549,15 @@ const fetch = (path, opts) => { calls.push([path, opts]);
 """
         code = stubs + strings + "\n" + cap + "\n".join(
             fn(n) for n in ("fmtBytes", "bundleRefusal", "exportNetBundle",
+                            "cancelBundleImport",
+                            "renderNetBundleProgress", "sendBundleFile",
                             "importNetBundle"))
         # netBundleImporting lives between the two flows in the app.
         code = code.replace("function importNetBundle",
                             "let netBundleImporting = false;\n"
+                            "let netBundleState = null;\n"
+                            "let netBundleXhr = null;\n"
+                            "let netBundleCancelled = null;\n"
                             "function importNetBundle", 1)
         proc = subprocess.run(["node", "-e", code + """
 (async () => {
@@ -562,8 +582,8 @@ const fetch = (path, opts) => { calls.push([path, opts]);
   importNetBundle({ size: BUNDLE_FILE_MAX_BYTES + 1 });
   must(form.at(-1)[1] === "redeBundleErrTooLarge" && calls.length === 2,
        "a huge wrong file never travels");
-  answer = { ok: true, json: () => Promise.resolve({ result:
-    { state: "already", title: "<b>Aula</b>", missing_transcripts: 0 } }) };
+  xhrAnswer = { status: 200, data: { result:
+    { state: "already", title: "<b>Aula</b>", missing_transcripts: 0 } } };
   importNetBundle({ size: 99 });
   await new Promise((r) => setTimeout(r, 10));
   must(calls.at(-1)[0] === "/api/rede/importar-pacote"
@@ -572,8 +592,8 @@ const fetch = (path, opts) => { calls.push([path, opts]);
     && form.at(-1)[2][0] === "<b>Aula</b>", "duplicate said, title as data");
   must(refreshed === 1 && input.value === "" && !input.disabled,
        "list refreshed, form usable again");
-  answer = { ok: false, status: 400, json: () => Promise.resolve(
-    { erro: "x", codigo: "bundle_invalid", parametros: [] }) };
+  xhrAnswer = { status: 400, data:
+    { erro: "x", codigo: "bundle_invalid", parametros: [] } };
   importNetBundle({ size: 99 });
   await new Promise((r) => setTimeout(r, 10));
   must(form.at(-1)[1] === "erro" && form.at(-1)[2] === "bundle_invalid",

@@ -263,7 +263,13 @@ the transcript and the manifest are checked before anything is stored,
 so a damaged or tampered bundle does not get in, a work you already
 hold complete is said so instead of duplicated, a partial copy is
 completed, and a transcript the bundle does not carry is counted
-aloud. The work then appears ready to hear, under "From bundles you
+aloud. The wait is said honestly: the bar shows only
+the real percentage of the file sent to VOX on this device; checking
+and storing then gets no invented number, because the app exposes no
+such phase. "Cancel import" while sending throws the interrupted
+bundle away (unless it had already arrived whole at the instant of
+the tap); while checking, it only stops the waiting -- the work may
+still land, and the list updates by itself. The work then appears ready to hear, under "From bundles you
 imported" (or in the group a catalog already
 had it in), and a "Listen now" button beside the success word plays
 it at once if you tap it -- nothing starts unasked, a duplicate you

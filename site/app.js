@@ -121,7 +121,7 @@ const STR = {
     redeNew: "Novos na rede (aguardando sua confiança)",
     redeNewNote: "Curadores novos aparecem aqui primeiro: nada baixa sozinho deles. Ouça, baixe se quiser e, se confiar, siga o curador para as próximas obras chegarem direto.",
     redeLocal: "neste aparelho", redeAvailable: "disponível na rede",
-    redeListen: "Ouvir", redeDownloadWork: "Baixar", redeDownloading: (d, t) => "Baixando blocos verificados: " + d + "/" + t,
+    redeListen: "Ouvir", redeDownloadWork: "Baixar", redeDownloading: (d, t) => t > 0 ? "Baixando blocos verificados: " + d + "/" + t : "Procurando quem guarda esta obra… pode levar um pouco se ninguém estiver ligado.",
     redePlayableNow: (list, n, busy) => "Já dá para ouvir " + (list.length === 1 ? "o capítulo " : "os capítulos ") + list.join(", ") + " de " + n + " — " + (busy ? "o resto continua baixando enquanto você ouve." : "o resto ainda não baixou por completo."),
     redeChapterWaiting: (i, n) => "O capítulo " + i + " de " + n + " ainda não baixou por completo e verificado, então não toquei nada dele. Você pode continuar daqui quando ele chegar.",
     redeChapterArrived: (i, n) => "O capítulo " + i + " de " + n + " já chegou e foi verificado: ele já pode tocar.",
@@ -220,7 +220,13 @@ const STR = {
     redeBundleFile: "Arquivo do pacote (.zip)",
     redeBundleListen: "Ouvir agora",
     redeBundleGone: "A obra desse pacote não está mais neste aparelho, então não há o que tocar. Importe o pacote de novo se você ainda tiver o arquivo.",
-    redeBundleChecking: (n) => "Recebendo e conferindo o pacote (" + fmtBytes(n) + ")… nada entra antes de tudo conferir.",
+    redeBundleSending: (p, n) => "Enviando o pacote (" + fmtBytes(n) + ") para o VOX neste aparelho: " + p + "%",
+    redeBundleSendingPlain: (n) => "Enviando o pacote (" + fmtBytes(n) + ") para o VOX neste aparelho…",
+    redeBundleChecking: "Pacote enviado. O VOX está conferindo e guardando — nada entra antes de tudo conferir. Em pacote grande, pode levar um pouco.",
+    redeBundleCancel: "Cancelar importação",
+    redeBundleCancelling: "Cancelando a importação…",
+    redeBundleCancelledSending: "Importação cancelada. Um pacote interrompido no envio é descartado e não entra; ele só entraria se já tivesse chegado inteiro no instante do toque, então confira a lista antes de importar de novo.",
+    redeBundleCancelledChecking: "Você parou de esperar, mas o pacote já tinha sido enviado: o VOX pode terminar de conferir e a obra entrar neste aparelho, ou o pacote ser recusado na conferência; confira a lista — ela se atualiza sozinha — antes de importar de novo.",
     redeBundleImported: (t, n) => "“" + t + "” entrou neste aparelho, verificada e pronta para ouvir na lista acima. A rede continua como estava." + (n ? " Só a transcrição de " + (n === 1 ? "1 capítulo" : n + " capítulos") + " não veio no pacote." : ""),
     redeBundleCompleted: (t, n) => "“" + t + "” ficou completa e verificada neste aparelho, pronta para ouvir na lista acima." + (n ? " Só a transcrição de " + (n === 1 ? "1 capítulo" : n + " capítulos") + " não veio no pacote." : ""),
     redeBundleAlready: (t, n) => "Você já tinha “" + t + "” completa e verificada aqui; nada foi duplicado." + (n ? " A transcrição de " + (n === 1 ? "1 capítulo" : n + " capítulos") + " continua faltando: ela não veio no pacote." : ""),
@@ -407,7 +413,7 @@ const STR = {
     redeNew: "New on the network (waiting for your trust)",
     redeNewNote: "New curators appear here first: nothing downloads from them by itself. Listen, download if you like, and follow the curator if you trust them.",
     redeLocal: "on this device", redeAvailable: "available on the network",
-    redeListen: "Listen", redeDownloadWork: "Download", redeDownloading: (d, t) => "Downloading verified blocks: " + d + "/" + t,
+    redeListen: "Listen", redeDownloadWork: "Download", redeDownloading: (d, t) => t > 0 ? "Downloading verified blocks: " + d + "/" + t : "Looking for whoever holds this work… it can take a while if nobody is on.",
     redePlayableNow: (list, n, busy) => "You can already hear " + (list.length === 1 ? "chapter " : "chapters ") + list.join(", ") + " of " + n + " — " + (busy ? "the rest keeps downloading while you listen." : "the rest has not downloaded in full yet."),
     redeChapterWaiting: (i, n) => "Chapter " + i + " of " + n + " has not downloaded complete and verified yet, so I played none of it. You can carry on from here when it arrives.",
     redeChapterArrived: (i, n) => "Chapter " + i + " of " + n + " has arrived and been verified: it can play now.",
@@ -506,7 +512,13 @@ const STR = {
     redeBundleFile: "Bundle file (.zip)",
     redeBundleListen: "Listen now",
     redeBundleGone: "That bundle's work is no longer on this device, so there is nothing to play. Import the bundle again if you still have the file.",
-    redeBundleChecking: (n) => "Receiving and checking the bundle (" + fmtBytes(n) + ")… nothing gets in before everything checks out.",
+    redeBundleSending: (p, n) => "Sending the bundle (" + fmtBytes(n) + ") to VOX on this device: " + p + "%",
+    redeBundleSendingPlain: (n) => "Sending the bundle (" + fmtBytes(n) + ") to VOX on this device…",
+    redeBundleChecking: "Bundle sent. VOX is checking and storing it — nothing gets in before everything checks out. A large bundle can take a little while.",
+    redeBundleCancel: "Cancel import",
+    redeBundleCancelling: "Canceling the import…",
+    redeBundleCancelledSending: "Import canceled. A bundle interrupted while sending is thrown away and does not get in; it would only get in if it had already arrived whole at the instant you tapped, so check the list before importing again.",
+    redeBundleCancelledChecking: "You stopped waiting, but the bundle had already been sent: VOX may finish checking it and the work may land on this device, or the bundle may be refused in the check; check the list — it updates by itself — before importing again.",
     redeBundleImported: (t, n) => "“" + t + "” is on this device now, verified and ready to hear in the list above. The network stays as it was." + (n ? " Only the transcript of " + (n === 1 ? "1 chapter" : n + " chapters") + " did not come in the bundle." : ""),
     redeBundleCompleted: (t, n) => "“" + t + "” is complete and verified on this device now, ready to hear in the list above." + (n ? " Only the transcript of " + (n === 1 ? "1 chapter" : n + " chapters") + " did not come in the bundle." : ""),
     redeBundleAlready: (t, n) => "You already had “" + t + "” complete and verified here; nothing was duplicated." + (n ? " The transcript of " + (n === 1 ? "1 chapter" : n + " chapters") + " is still missing: it did not come in the bundle." : ""),
@@ -782,6 +794,7 @@ function applyLang() {
   renderPlayerLoading();
   renderNetFormMsgs();
   renderNetUpload();
+  renderNetBundleProgress();
   renderShelf();
   renderNetwork();
   updateNow();
@@ -4216,6 +4229,94 @@ function exportNetBundle(workId) {
     .then(() => { netBundleBusy.delete(workId); renderNetwork(); });
 }
 let netBundleImporting = false;
+/* Bundle import progress, the same honest shape as add-audio: only
+   the browser knows how much of the file has been sent, so the bar
+   numbers exactly that (XMLHttpRequest upload events). Sent is not
+   shelved: the app then proves every block before storing anything
+   and exposes no inner phase, so the bar goes indeterminate and
+   the words say so -- never an invented percentage for the check,
+   which alone measured seconds on a large bundle. Cancelling
+   aborts for real, by phase: an interrupted body is refused and
+   its temporary file deleted by the backend, except a file that
+   had already arrived whole at the instant of the tap, which the
+   word names; once sent, an abort only stops the waiting and the
+   import may still land or be refused unseen. The phase is taken
+   at the tap, the button held at once, stray events change nothing. */
+let netBundleState = null; /* {phase, pct, size} */
+let netBundleXhr = null;
+let netBundleCancelled = null; /* phase the tap landed in, or null */
+function cancelBundleImport() {
+  if (!netBundleXhr || !netBundleState || netBundleCancelled) return;
+  netBundleCancelled = netBundleState.phase;
+  renderNetBundleProgress(); /* the word and the held button first */
+  netBundleXhr.abort();
+}
+function renderNetBundleProgress() {
+  const box = $("redeBundleProgress");
+  if (!box) return;
+  box.hidden = !netBundleState;
+  if (!netBundleState) return;
+  const bar = $("redeBundleBar");
+  const d = STR[lang];
+  if (netBundleState.phase === "checking") {
+    bar.removeAttribute("value"); /* indeterminate: not ours to number */
+    $("redeBundleProgressText").textContent = d.redeBundleChecking;
+  } else if (netBundleState.pct == null) {
+    bar.removeAttribute("value");
+    $("redeBundleProgressText").textContent =
+      d.redeBundleSendingPlain(netBundleState.size);
+  } else {
+    bar.setAttribute("value", String(netBundleState.pct));
+    $("redeBundleProgressText").textContent =
+      d.redeBundleSending(netBundleState.pct, netBundleState.size);
+  }
+  const cancel = $("redeBundleCancel");
+  if (cancel) cancel.disabled = !!netBundleCancelled;
+  if (netBundleCancelled) {
+    $("redeBundleProgressText").textContent = d.redeBundleCancelling;
+  }
+}
+function sendBundleFile(file) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", "/api/rede/importar-pacote");
+    xhr.setRequestHeader("X-VOX", "1");
+    xhr.setRequestHeader("Content-Type", "application/zip");
+    xhr.upload.onprogress = (e) => {
+      if (netBundleCancelled) return; /* nothing resurrects a cancel */
+      netBundleState = { phase: "sending", size: file.size,
+        pct: e.lengthComputable && e.total
+          ? Math.min(100, Math.round(100 * e.loaded / e.total)) : null };
+      renderNetBundleProgress();
+    };
+    xhr.upload.onload = () => {
+      if (netBundleCancelled) return;
+      netBundleState = { phase: "checking", size: file.size };
+      renderNetBundleProgress();
+    };
+    xhr.onload = () => {
+      let data = {};
+      try { data = JSON.parse(xhr.responseText || "{}"); } catch (e) { /* below */ }
+      if (xhr.status >= 200 && xhr.status < 300) resolve(data);
+      else reject(bundleRefusal(data, xhr.status));
+    };
+    xhr.onerror = () => reject(new Error(STR[lang].redeBundleSendFail));
+    xhr.onabort = () => {
+      if (!netBundleCancelled) {
+        reject(new Error(STR[lang].redeBundleSendFail));
+        return;
+      }
+      const err = new Error("import canceled");
+      err.bundleCancelled = netBundleCancelled;
+      reject(err);
+    };
+    netBundleXhr = xhr;
+    netBundleCancelled = null;
+    netBundleState = { phase: "sending", pct: null, size: file.size };
+    renderNetBundleProgress();
+    xhr.send(file);
+  });
+}
 function importNetBundle(file) {
   if (!file || netBundleImporting) return;
   if (file.size > BUNDLE_FILE_MAX_BYTES) {
@@ -4226,15 +4327,9 @@ function importNetBundle(file) {
   netBundleImporting = true;
   const input = $("redeBundleFile");
   if (input) input.disabled = true;
-  netFormMsg("bundle", "redeBundleChecking", [file.size]);
-  fetch("/api/rede/importar-pacote", {
-    method: "POST",
-    headers: { "Content-Type": "application/zip", "X-VOX": "1" },
-    body: file,
-  }).then((r) => r.json().catch(() => ({})).then((data) => {
-    if (!r.ok) throw bundleRefusal(data, r.status);
-    return data;
-  })).then((data) => {
+  delete netFormState.bundle; /* the progress box speaks now */
+  renderNetFormMsgs();
+  sendBundleFile(file).then((data) => {
     const got = (data && data.result) || {};
     /* The title is hostile data and stays data: keyed state rendered
        as text beside the form, never markup. */
@@ -4249,12 +4344,23 @@ function importNetBundle(file) {
       netBundleImported = { work_id: got.work_id, seen: false };
     }
     return netRefresh().then(renderBundleListen);
-  }).catch((e) => netFormError("bundle",
-    e && e.codigo ? e
-      : new Error(e && e.message && e.message !== "Failed to fetch"
-          ? e.message : STR[lang].redeBundleSendFail)))
-    .then(() => {
+  }).catch((e) => {
+    if (e && e.bundleCancelled) {
+      netFormMsg("bundle", e.bundleCancelled === "checking"
+        ? "redeBundleCancelledChecking" : "redeBundleCancelledSending");
+      netRefresh(); /* the list the word points at, not awaited */
+      return;
+    }
+    netFormError("bundle",
+      e && e.codigo ? e
+        : new Error(e && e.message && e.message !== "Failed to fetch"
+            ? e.message : STR[lang].redeBundleSendFail));
+  }).then(() => {
       netBundleImporting = false;
+      netBundleState = null;
+      netBundleXhr = null;
+      netBundleCancelled = null;
+      renderNetBundleProgress();
       if (input) { input.disabled = false; input.value = ""; }
     });
 }
@@ -4713,6 +4819,8 @@ function initNetwork() {
   const bundleFile = $("redeBundleFile");
   if (bundleFile) bundleFile.addEventListener("change", (e) =>
     importNetBundle(e.target.files[0]));
+  const bundleCancel = $("redeBundleCancel");
+  if (bundleCancel) bundleCancel.addEventListener("click", cancelBundleImport);
   $("redeAddCancel").addEventListener("click", cancelAudioUpload);
   $("redeAddFile").addEventListener("change", (e) => {
     suggestAddTitle(e.target.files[0]);
