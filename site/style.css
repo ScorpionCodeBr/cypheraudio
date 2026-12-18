@@ -58,7 +58,7 @@ button{font:inherit;cursor:pointer}
 .brand{display:flex;align-items:center;gap:11px;margin:0;font-size:1rem;letter-spacing:.03em;color:var(--muted)}
 .brand strong{color:var(--plum-deep);letter-spacing:.16em}
 .brand-mark{width:28px;height:28px;fill:var(--gold)}
-.lang{display:flex;border:1px solid var(--line-strong);border-radius:999px;overflow:hidden;background:var(--bg-soft)}
+.lang{display:flex;flex:0 0 auto;border:1px solid var(--line-strong);border-radius:999px;overflow:hidden;background:var(--bg-soft)}
 .lang-btn{background:transparent;color:var(--muted);border:0;padding:10px 18px;min-height:44px;font-weight:600}
 .lang-btn.is-active{background:var(--plum);color:var(--on-plum)}
 .hero-text{max-width:740px;padding:48px 0 8px}
@@ -238,6 +238,7 @@ button.btn-ghost:disabled:hover{border-color:var(--player-line);color:var(--play
 .player-meta{min-width:0}
 .share-msg{margin:3px 0 0;color:var(--gold-pale);font-size:.85rem;line-height:1.35;overflow-wrap:anywhere}
 .share-msg:empty{display:none}
+.player-loading{margin:3px 0 0;color:var(--player-sub);font-size:.88rem;line-height:1.35}
 .player-error{margin:6px 0 0;padding:8px 11px;border:1px solid var(--player-line);
   border-radius:11px;background:rgba(255,255,255,.08);color:var(--player-ink);
   font-size:.87rem;line-height:1.4;overflow-wrap:anywhere}
@@ -314,10 +315,19 @@ button.btn-ghost:disabled:hover{border-color:var(--player-line);color:var(--play
   .shelf,.author-grid{grid-template-columns:1fr}
   main,.hero{padding-left:14px;padding-right:14px}
   .search-box{max-width:none}
-  .brand{font-size:.92rem;gap:7px;white-space:nowrap}
+  .brand{font-size:.92rem;gap:7px;white-space:nowrap;min-width:0}
+  .topbar{gap:10px}
+  .lang-btn{padding:10px 13px}
 }
 @media (max-width:380px){
   body{font-size:16px}
+  /* The version number pushed EN off a 360px phone (measured in a
+     real browser: the button ended at 365px, clipped by the pill;
+     at 320px almost none of it showed). The version is still said
+     in full in the download section; the language a person needs
+     is never the thing that gets cut. */
+  .app-version{display:none}
+  .brand-mark{width:24px;height:24px;flex:0 0 auto}
   .controls{gap:4px}
   .ctl{min-width:44px;padding:0 2px}
   .ctl-text{font-size:.85rem}

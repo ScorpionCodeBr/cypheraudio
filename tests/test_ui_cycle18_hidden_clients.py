@@ -60,9 +60,12 @@ for (const L of ["pt","en"]) { lang=L;
   must($("nextBtn").disabled===false, L+" chapters ahead: next live");
   netPlay={chapter:2,chapters:3}; renderStepControls();
   must($("nextBtn").disabled===true, L+" last chapter: next disabled");
-  netPlay=null; renderStepControls();
+  netPlay=null; current=0; renderStepControls();
   must($("nextBtn").disabled===false && $("nextBtn").a["aria-label"]===STR[L].next,
        L+" shelf keeps track labels");
+  current=-1; renderStepControls();  /* cycle 23: nothing chosen */
+  must($("nextBtn").disabled && $("prevBtn").disabled,
+       L+" empty player offers no dead steps");
   must(!/música|track/i.test(STR[L].seek), L+" seek is not a song: "+STR[L].seek);
 }
 """)

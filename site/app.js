@@ -50,6 +50,7 @@ const STR = {
     pause: "Pausar",
     play: "Tocar",
     count: (n, mins) => (n === 1 ? "1 música livre" : n + " músicas livres") + " · " + mins + " min no total",
+    loadingAudio: "Carregando o áudio… numa conexão lenta, pode levar alguns segundos.",
     loadError: "Não consegui carregar a prateleira agora. Confira a conexão e recarregue a página.",
     audioError: "Não consegui tocar este áudio: o arquivo pode estar inválido ou incompleto. Se outra pessoa da rede ainda tiver esta obra, remover deste aparelho e baixar de novo pode ajudar; ou escolha outra obra.",
     audioErrorShelf: "Não consegui tocar esta faixa: o arquivo pode estar inválido ou incompleto. Recarregue a página ou escolha outra faixa da prateleira.",
@@ -255,6 +256,7 @@ const STR = {
     pause: "Pause",
     play: "Play",
     count: (n, mins) => (n === 1 ? "1 free track" : n + " free tracks") + " · " + mins + " min in total",
+    loadingAudio: "Loading the audio… on a slow connection this can take a few seconds.",
     loadError: "I could not load the shelf right now. Check your connection and reload the page.",
     audioError: "I could not play this audio: the file may be invalid or incomplete. If someone on the network still holds this work, removing it from this device and downloading it again may help; or choose another work.",
     audioErrorShelf: "I could not play this track: the file may be invalid or incomplete. Reload the page or choose another track from the shelf.",
@@ -468,6 +470,9 @@ let netQuery = ""; /* network search, same terms */
 let catFilter = "all"; /* "all" or a CATEGORIES id */
 let audioErrorShown = false; /* the player's own error line is up */
 let chapterWaiting = null; /* chapter asked for before it arrived */
+let audioLoading = false; /* asked to play, no sound yet: say so */
+let audioLoadingTimer = null;
+let homeScrollY = null; /* where the shelf was, before an author */
 const audio = document.getElementById("audio");
 const $ = (id) => document.getElementById(id);
 
@@ -602,6 +607,7 @@ function applyLang() {
   renderMore();
   renderContinue();
   renderPlayerError();
+  renderPlayerLoading();
   renderNetFormMsgs();
   renderNetUpload();
   renderShelf();
@@ -933,15 +939,52 @@ function scrollToShelf() {
     }
   }
 }
+/* An author is a place, so it is a history entry. Without one,
+   the phone back button -- the way back a phone person knows --
+   left VOX altogether from an author page (reproduced in a real
+   browser: author open, back, blank page), and the in-page back
+   button dropped the shelf at the top, thousands of pixels from
+   the author just visited. Same address, no hash touched, so a
+   shared link keeps working exactly as before. */
 function openAuthor(composer) {
+  homeScrollY = typeof window !== "undefined" ? (window.scrollY || 0) : null;
   view = { type: "author", composer };
+  try {
+    window.history.pushState(
+      { voxView: "author", composer, homeScrollY }, "");
+  } catch (e) { /* file copies may refuse: the button still works */ }
   renderShelf();
   scrollToShelf();
 }
-function goHome() {
+function showHome() {
   view = { type: "home" };
   renderShelf();
-  scrollToShelf();
+  if (homeScrollY !== null && typeof window !== "undefined") {
+    const y = homeScrollY;
+    homeScrollY = null;
+    window.scrollTo({ top: y, behavior: "instant" });
+  } else scrollToShelf();
+}
+function goHome() {
+  /* The button and the phone's back are one road, not two that
+     drift apart: with our entry on top, going back is the move. */
+  const state = typeof window !== "undefined" && window.history
+    ? window.history.state : null;
+  if (state && state.voxView === "author") { window.history.back(); return; }
+  showHome();
+}
+function onVoxPopState(event) {
+  const state = event && event.state;
+  if (state && state.voxView === "author" && state.composer) {
+    if (typeof state.homeScrollY === "number") {
+      homeScrollY = state.homeScrollY;
+    }
+    view = { type: "author", composer: state.composer };
+    renderShelf();
+    scrollToShelf();
+    return;
+  }
+  if (view.type === "author") showHome();
 }
 
 /* The step buttons must say -- and only offer -- what they will do.
@@ -954,6 +997,21 @@ function renderStepControls() {
   const d = STR[lang];
   const prev = $("prevBtn"), next = $("nextBtn");
   if (!prev || !next) return;
+  /* Nothing chosen, nothing to step or seek in: those five controls
+     sat lit and silently did nothing (reproduced). Play stays lit,
+     because it really does start the shelf. */
+  const empty = !netPlay && current < 0;
+  ["backBtn", "forwardBtn", "seek"].forEach((id) => {
+    const el = $(id);
+    if (el) el.disabled = empty;
+  });
+  if (empty) {
+    prev.setAttribute("aria-label", d.prev);
+    next.setAttribute("aria-label", d.next);
+    prev.disabled = true;
+    next.disabled = true;
+    return;
+  }
   if (netPlay) {
     prev.setAttribute("aria-label", d.prevChapter);
     next.setAttribute("aria-label", d.nextChapter);
@@ -1818,6 +1876,12 @@ document.querySelectorAll("#categoryChips .filter-chip").forEach((chip) =>
       c.setAttribute("aria-pressed", String(active));
     });
     view = { type: "home" };
+    homeScrollY = null;
+    try {
+      if (window.history.state && window.history.state.voxView) {
+        window.history.replaceState(null, "");
+      }
+    } catch (e) {}
     renderShelf();
   }));
 /* The speed a person chose is how they listen -- an audiobook at
@@ -1858,6 +1922,7 @@ audio.addEventListener("play", () => {
 audio.addEventListener("pause", () => {
   /* Covers hand pause, lock-screen pause and the sleep timer alike. */
   recordPosition();
+  setAudioLoading(false);
   renderSleep();             /* frozen, and it says so at once */
   setPlayingUI(false);
   renderContinue();
@@ -1873,6 +1938,36 @@ audio.addEventListener("pause", () => {
    and told a shelf track, not a downloadable work at all, the
    same. Unknown trust (resumed before the status answered) never
    guesses a redownload. */
+/* Silence must say why. On a slow connection a tapped track showed
+   the pause icon and 0:00 for five seconds with no word at all
+   (reproduced against a delayed server in a real browser), which
+   reads as broken, not loading -- exactly on the cheap phones and
+   weak connections this player is for. A short grace keeps a fast
+   local start from flashing; sound, pause or error ends the line. */
+function renderPlayerLoading() {
+  const el = $("playerLoading");
+  if (!el) return;
+  el.textContent = audioLoading ? STR[lang].loadingAudio : "";
+  el.hidden = !audioLoading;
+  syncPlayerSpace();
+}
+function setAudioLoading(wanted) {
+  if (audioLoadingTimer !== null) {
+    clearTimeout(audioLoadingTimer);
+    audioLoadingTimer = null;
+  }
+  if (!wanted || audio.paused || (!netPlay && current < 0)) {
+    if (audioLoading) { audioLoading = false; renderPlayerLoading(); }
+    return;
+  }
+  if (audioLoading) return;
+  audioLoadingTimer = setTimeout(() => {
+    audioLoadingTimer = null;
+    if (audio.paused || (!netPlay && current < 0)) return;
+    audioLoading = true;
+    renderPlayerLoading();
+  }, 350);
+}
 function audioErrorText() {
   const d = STR[lang];
   if (!netPlay) return d.audioErrorShelf;
@@ -1923,13 +2018,19 @@ function showAudioError(failure) {
      AbortError: the person changing their mind, not a broken file. */
   if (failure && failure.name === "AbortError") return;
   /* Invalid/incomplete audio must fail visibly, never in silence. */
+  setAudioLoading(false);
   setPlayingUI(false);
   audioErrorShown = true;
   renderPlayerError();
   if (netPlay && typeof netMsg === "function") netMsg(audioErrorText());
 }
 audio.addEventListener("error", showAudioError);
+audio.addEventListener("waiting", () => setAudioLoading(true));
+audio.addEventListener("loadstart", () => setAudioLoading(true));
+audio.addEventListener("playing", () => setAudioLoading(false));
+audio.addEventListener("canplay", () => setAudioLoading(false));
 audio.addEventListener("ended", () => {
+  setAudioLoading(false);
   if (!netPlay && current >= 0 && tracks[current]) {
     forgetResume(trackKey(tracks[current])); /* finished: never resume at the credits */
     renderContinue();
@@ -1994,6 +2095,7 @@ audio.addEventListener("timeupdate", () => {
 if (typeof window !== "undefined" && window.addEventListener) {
   window.addEventListener("pagehide", recordPosition);
   window.addEventListener("hashchange", applyDeepLink);
+  window.addEventListener("popstate", onVoxPopState);
 }
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) recordPosition();
