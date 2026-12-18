@@ -12,6 +12,7 @@ const STR = {
   pt: {
     skip: "Ir direto à prateleira",
     heroDownload: "Baixar o VOX · no celular",
+    heroRede: "Rede e pacotes",
     badgeFree: "Domínio público e CC0", badgeNoAccount: "Sem conta",
     badgeHere: "Toca nesta página", badgeOffline: "Baixe e ouça sem internet",
     searchLabel: "Buscar na prateleira",
@@ -109,6 +110,7 @@ const STR = {
     redeTitle: "Rede VOX: áudios de outras prateleiras",
     redeExplain: "Ao conectar, sua prateleira fica visível para outros nós da rede, seu endereço de internet (IP) fica visível para os pares e pontos de encontro, o catálogo sincroniza sozinho e os áudios colocados por outras pessoas aparecem aqui para ouvir e baixar. Seu VOX também serve os seus áudios para os outros, dentro de limites de disco e de banda. Sem conta. Dado pessoal, nenhum — a menos que você mesmo escreva um no nome opcional da prateleira, abaixo. A rede vem desligada: só liga quando você aperta o botão, e desligar para de anunciar, servir e sincronizar.",
     redeLimit: "A rede se atualiza continuamente enquanto houver nós ligados e alcançáveis: o catálogo viaja de nó em nó, mesmo que quem colocou o áudio já tenha desligado. O áudio em si baixa de quem estiver online segurando os blocos; se ninguém estiver, a obra fica no catálogo esperando um detentor voltar. Na primeira vez, o Windows pode perguntar se permite a conexão do VOX: permita em redes privadas.",
+    redeConsent: "Ao conectar, sua prateleira e seu endereço de internet (IP) ficam visíveis para os pares — detalhes logo abaixo. A rede vem desligada.",
     redeConnect: "Conectar à rede", redeDisconnect: "Desconectar da rede",
     redeSyncNow: "Sincronizar agora",
     redeOff: "Rede desligada. Nada é anunciado, servido ou sincronizado.",
@@ -228,7 +230,9 @@ const STR = {
     redeBundleErrBusy: "Esta obra está baixando agora. Aguarde terminar e tente de novo.",
     redeBundleErrDisk: "Não consegui guardar isso neste aparelho. Confira se há espaço livre no disco e tente de novo.",
     redeCuratorKey: (id) => "chave " + id,
-    redeEmpty: "Nenhuma obra da rede ainda. Conecte-se e aguarde a sincronização — ou adicione um par manualmente.",
+    redeEmpty: "Nenhuma obra da rede ainda. Conecte-se e aguarde a sincronização — ou adicione um par manualmente. Sem rede, pacotes de outro aparelho também entram, abaixo.",
+    redeEmptyNoPeers: "Conectado, mas nenhum par respondeu por enquanto — a rede pode estar vazia neste momento, e isso não é defeito do seu VOX. Ele funciona inteiro sem ela: ouça a prateleira, coloque um áudio seu ou importe um pacote de outro aparelho, abaixo. Quando alguém estiver online, as obras aparecem aqui sozinhas.",
+    redeEmptyNoWorks: "Conectado e sincronizando, mas nenhuma obra da rede chegou ainda. A rede pode estar vazia por enquanto — o VOX funciona inteiro sem ela, e pacotes viajam sem rede, abaixo.",
     redeChapter: (i, n) => "Capítulo " + i + " de " + n,
     downloadHow: "O VOX instalado mora na sua máquina: o tocador abre só nela, sem conta e sem servidor de uma grande empresa no meio. Desinstalar um dia remove o programa e os atalhos, mas preserva os seus dados. A prateleira completa, com 30 faixas, continua aqui no site para ouvir e baixar faixa a faixa.",
     playShelf: "Tocar a prateleira",
@@ -289,6 +293,7 @@ const STR = {
   en: {
     skip: "Skip to the shelf",
     heroDownload: "Download VOX · on your phone",
+    heroRede: "Network and bundles",
     badgeFree: "Public domain and CC0", badgeNoAccount: "No account",
     badgeHere: "Plays on this page", badgeOffline: "Download and listen offline",
     searchLabel: "Search the shelf",
@@ -386,6 +391,7 @@ const STR = {
     redeTitle: "VOX network: audio from other shelves",
     redeExplain: "When you connect, your shelf becomes visible to other nodes, your internet address (IP) becomes visible to peers and meeting points, the catalog syncs by itself, and audio other people added appears here to listen and download. Your VOX also serves your audio to others, within disk and bandwidth limits. No account. No personal data either — unless you write some yourself into the optional shelf name below. The network starts off: it only turns on when you press the button, and turning it off stops announcing, serving, and syncing.",
     redeLimit: "The network keeps updating while nodes are on and reachable: the catalog travels node to node, even after whoever added the audio switched off. The audio itself downloads from whoever is online holding the blocks; if nobody is, the work stays in the catalog waiting for a holder to return. The first time, Windows may ask whether to allow VOX connections: allow on private networks.",
+    redeConsent: "When you connect, your shelf and your internet address (IP) become visible to peers — details just below. The network starts off.",
     redeConnect: "Connect to the network", redeDisconnect: "Disconnect from the network",
     redeSyncNow: "Sync now",
     redeOff: "Network off. Nothing is announced, served, or synced.",
@@ -505,7 +511,9 @@ const STR = {
     redeBundleErrBusy: "This work is downloading right now. Wait for it to finish and try again.",
     redeBundleErrDisk: "I could not store that on this device. Check there is free disk space and try again.",
     redeCuratorKey: (id) => "key " + id,
-    redeEmpty: "No network works yet. Connect and wait for sync — or add a peer manually.",
+    redeEmpty: "No network works yet. Connect and wait for sync — or add a peer manually. With no network, bundles from another device also come in, below.",
+    redeEmptyNoPeers: "Connected, but no peer has answered yet — the network may simply be empty right now, and that is not a fault in your VOX. It works in full without it: hear the shelf, add audio of your own, or import a bundle from another device, below. When someone is online, works appear here by themselves.",
+    redeEmptyNoWorks: "Connected and syncing, but no network work has arrived yet. The network may be empty for now — VOX works in full without it, and bundles travel with no network, below.",
     redeChapter: (i, n) => "Chapter " + i + " of " + n,
     downloadHow: "Installed VOX lives on your machine: the player opens only there, with no account and no big-company server in between. Uninstalling one day removes the program and shortcuts but preserves your data. The full 30-track shelf stays here on the site to hear and download track by track.",
     playShelf: "Play the shelf",
@@ -2740,6 +2748,7 @@ function netRefresh() {
       }
       syncTranscript(false);
       $("rede").hidden = false;
+      if ($("heroRede")) $("heroRede").hidden = false;
       renderNetwork();
       renderContinue(); /* network rows gain fresh titles, or drop */
       scrollToNetworkAnchor();
@@ -2751,6 +2760,7 @@ function netRefresh() {
          reaches here (NET_LOCAL is loopback-only). The poll keeps
          retrying, so a fixed install recovers by itself. */
       $("rede").hidden = false;
+      if ($("heroRede")) $("heroRede").hidden = false;
       $("redeToggle").disabled = true;
       $("redeSync").hidden = true;
       $("redeStatus").textContent = STR[lang].redeUnavailable;
@@ -2842,7 +2852,7 @@ function renderNetwork() {
   const key = JSON.stringify([lang, st.enabled, st.works, st.curators,
     st.shelf_name,
     st.blocked_works, st.downloads, netCardState, netQuery,
-    st.bundles, st.work_details, [...netListenWaiting],
+    st.bundles, st.work_details, st.peers_online, [...netListenWaiting],
     [...netBundleBusy], [...netDetailsBusy],
     Object.keys(netDetailsCache)]);
   if (key === netRenderKey) return;
@@ -2882,7 +2892,9 @@ function renderNetwork() {
   if (!anyWork) {
     obras.innerHTML = '<div class="empty-state"><p class="empty-mark" aria-hidden="true">♪</p><p>'
       + esc(searching && (st.works || []).length ? d.redeSearchNone
-            : d.redeEmpty) + "</p></div>";
+            : !st.enabled ? d.redeEmpty
+            : !(Number(st.peers_online) > 0) ? d.redeEmptyNoPeers
+            : d.redeEmptyNoWorks) + "</p></div>";
   }
   const searchStatus = $("redeSearchStatus");
   if (searchStatus) {
@@ -4300,6 +4312,11 @@ function addSplitWanted(file, transcriptFile) {
 }
 function initNetwork() {
   if (!NET_LOCAL) return;
+  /* A file dropped on the app window must not navigate it away
+     from VOX (no address bar to come back by). Importing by
+     dropping is its own slice; until then, nothing is lost. */
+  ["dragover", "drop"].forEach((kind) =>
+    document.addEventListener(kind, (e) => e.preventDefault()));
   $("redeToggle").addEventListener("click", () => {
     const turnOn = !(netStatus && netStatus.enabled);
     netApi("/api/rede/ligar", { ligado: turnOn })

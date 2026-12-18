@@ -3,7 +3,8 @@
 *Conhecimento que ninguém pode calar.*
 
 Este manual leva você do nada até estar ouvindo, passo a passo, sem
-pressupor conhecimento técnico. Este manual descreve o VOX v1.0; se
+pressupor conhecimento técnico. Este manual descreve o VOX atual, com rede e pacotes no aplicativo
+instalado; se
 o que você vê for diferente deste manual, o software está mais novo
 que a página — avise o projeto para o manual acompanhar.
 
@@ -415,9 +416,10 @@ roda quando o manifesto está dentro da pasta do nó, mesmo sem o
 avisa claramente que o áudio não foi conferido.
 ## A rede no aplicativo instalado (opt-in)
 
-Abra o VOX e encontre **"Rede VOX"** abaixo da prateleira. A rede
-fica desligada até você apertar **"Conectar à rede"**; o texto acima
-do botão explica o que conectar significa (sua prateleira e seu IP
+Abra o VOX e use **"Rede e pacotes"** no topo, ou encontre
+**"Rede VOX"** abaixo da prateleira. A rede fica desligada até você
+apertar **"Conectar à rede"**; a linha acima do botão diz o essencial
+e o texto logo abaixo explica o que conectar significa (sua prateleira e seu IP
 ficam visíveis para pares, o catálogo sincroniza sozinho, seu áudio
 é servido dentro de limites, sem conta). Conectado, os áudios
 colocados por outras pessoas aparecem em "Novos na rede" — aperte

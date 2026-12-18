@@ -3,8 +3,8 @@
 *Knowledge no one can silence.*
 
 This manual takes you from nothing to listening, step by step, assuming
-no technical background. This manual describes VOX v1.0; if what you
-see differs
+no technical background. This manual describes current VOX, with the network and bundles in
+the installed app; if what you see differs
 from this manual, the software is newer than the page — please tell the
 project so the manual can catch up.
 
@@ -403,9 +403,11 @@ with no `chunks/` beside it and no `--root`, checks only the
 manifest — the command says plainly that the audio was not checked.
 ## The network in the installed app (opt-in)
 
-Open VOX and find **"Rede VOX"** below the shelf. The network is off
-until you press **"Conectar à rede"**; the text above the button
-explains what connecting means (your shelf and IP become visible to
+Open VOX and use **"Rede e pacotes"** ("Network and bundles") at the
+top, or find **"Rede VOX"** below the shelf. The network is off
+until you press **"Conectar à rede"**; the line above the button
+says the essential part and the text just below explains what
+connecting means (your shelf and IP become visible to
 peers, the catalog syncs by itself, your audio is served within
 limits, no account). Once connected, audio other people added
 appears under "Novos na rede" — press **Ouvir** or **Baixar**; every

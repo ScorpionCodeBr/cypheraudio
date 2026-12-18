@@ -167,6 +167,7 @@ FETCH_TIMEOUT = 15.0
 DETAILS_WALL_SECONDS = 30.0
 DETAILS_DESCRIPTION_CHARS = 1200
 DETAILS_CHAPTERS_SHOWN = 200
+DETAILS_SESSION_MAX = 64  # session-only manifests, oldest out
 # A failure at least this slow cools a source for one download attempt;
 # a fast 404 never does (_fetch_chunk_anywhere).
 SLOW_SOURCE_SECONDS = 2.0
@@ -1840,6 +1841,7 @@ class NetworkService:
         try:
             raw = self.store.get_manifest(work_id)
         except (ValueError, OSError):
+            self._manifest_cache.pop(work_id, None)
             return None
         if raw is None:
             return None
@@ -4202,10 +4204,18 @@ class NetworkService:
                 except Exception:
                     continue
                 return self._keep_details(work_id, manifest)
-            for relay, public_key in self._relay_targets_for(work_id):
+            # Relays carry the same count cap as direct holders:
+            # fast refusals must not reveal this work id to every
+            # relay known, and enumerating them (DNS included)
+            # never starts after the tap's wall already fell.
+            relay_targets = (self._relay_targets_for(work_id)
+                             if deadline - time.monotonic() > 0 else [])
+            relayed = 0
+            for relay, public_key in relay_targets:
                 remaining = deadline - time.monotonic()
-                if remaining <= 0:
+                if relayed >= PEERS_PER_ROUND or remaining <= 0:
                     break
+                relayed += 1
                 try:
                     body = _http_get(
                         relay, f"/relay/fetch/{public_key}"
@@ -4247,6 +4257,11 @@ class NetworkService:
         size = len(canonical_json(manifest.to_dict()))
         reservation = self._reserve_disk(size)
         if reservation is None:
+            # Session curiosity is bounded too: at most
+            # DETAILS_SESSION_MAX manifests, oldest out first.
+            while len(self._details_manifests) >= DETAILS_SESSION_MAX:
+                self._details_manifests.pop(
+                    next(iter(self._details_manifests)))
             self._details_manifests[work_id] = manifest
             return self._details_payload(manifest, stored=False)
         with reservation:
