@@ -4388,8 +4388,10 @@ class NetworkService:
         per process, cached by fingerprint: a poll never re-probes
         or re-hashes audio. Exact from sample counts (WAV, FLAC, a
         chapter held whole); a longer MP3/Ogg is the real size at
-        the window's bitrate, said estimated. M4A/AAC stay unknown,
-        never a 128 kbit/s invention; missing or mismatched chunks
+        the window's bitrate, said estimated. AAC measures by its
+        frame chain and M4A by its mvhd when the moov is in the
+        window; a moov past it stays unknown, never a 128 kbit/s
+        invention. Missing or mismatched chunks
         are not cached, the chapter may still arrive whole. A
         poll measures only ``budget`` new chapters, so a big shelf
         fills in over polls instead of freezing the first answer.

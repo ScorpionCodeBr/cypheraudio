@@ -153,7 +153,10 @@ class MeasuredDuration(unittest.TestCase):
             hold(service, manifest, blobs, [1])
             self.assertEqual(entry_of(service, manifest.work_id)
                              ["duration_seconds"], 5.0)
-            # A container the probe cannot measure gets no invention.
+            # Reconciled at integration: this fixture is a forged
+            # ftyp over zeros, not an unmeasurable container -- the
+            # real box walk refuses it outright, so null stands for
+            # the stronger reason, and a real M4A measures below.
             m4a, m4a_blobs = make_work(
                 service, "Caixa",
                 [b"\x00\x00\x00\x18ftypM4A " + bytes(5000)])
@@ -161,6 +164,35 @@ class MeasuredDuration(unittest.TestCase):
             row = entry_of(service, m4a.work_id)
             self.assertIsNone(row["duration_seconds"])
             self.assertEqual(row["chapter_durations"], [None])
+
+    def test_real_m4a_and_aac_measure_a_far_moov_stays_unknown(self):
+        # Hand-built ISO-BMFF and ADTS, expected numbers from the
+        # declared fields: mvhd 90,000 at timescale 1,000 = 90 s;
+        # 100 ADTS frames of 1,024 samples at 44,100 Hz.
+        def box(kind, payload=b""):
+            return struct.pack(">I", 8 + len(payload)) + kind + payload
+        mvhd = box(b"mvhd", bytes(12) + struct.pack(">II", 1000, 90000)
+                   + bytes(80))
+        moov = box(b"moov", mvhd)
+        ftyp = box(b"ftyp", b"M4A " + struct.pack(">I", 512) + b"M4A isom")
+        faststart = ftyp + moov + box(b"mdat", bytes(2_000_000))
+        far_moov = ftyp + box(b"mdat", bytes(2_000_000)) + moov
+        frame = bytes((0xFF, 0xF1, (1 << 6) | (4 << 2), (2 << 6),
+                       (200 >> 3) & 0xFF, ((200 & 7) << 5) | 0x1F,
+                       0xFC)) + bytes(193)
+        with tempfile.TemporaryDirectory() as data:
+            service = make_service(data)
+            for title, raw, seconds, estimated in (
+                    ("Rapido", faststart, 90.0, False),
+                    ("Longe", far_moov, None, False),
+                    ("Quadro", frame * 100,
+                     round(100 * 1024 / 44100, 3), True)):
+                manifest, blobs = make_work(service, title, [raw])
+                hold(service, manifest, blobs, [0])
+                row = entry_of(service, manifest.work_id)
+                self.assertEqual(row["duration_seconds"], seconds, title)
+                self.assertEqual(row["duration_estimated"], estimated,
+                                 title)
 
     def test_catalog_only_and_corruption(self):
         with tempfile.TemporaryDirectory() as data:
