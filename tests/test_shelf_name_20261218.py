@@ -282,7 +282,7 @@ html=netWorkCard({...base,curator:k3,
   curator_name:"<script>alert(1)</script>"},STR.pt).innerHTML;
 must(!html.includes("<script>")&&html.includes("&lt;script&gt;"),
      "a name is never markup: "+html);
-must(!html.includes("chave 33333333"), "unique name wears no fragment");
+must(html.includes("chave 33333333"), "cycle 32: every card says its key");
 /* A peer's 256-character name is bounded by the format and shown
    whole, wrapped by CSS -- never cut into a different name. */
 /* Prototype words are names too, never a crashed render. */

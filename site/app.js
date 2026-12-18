@@ -2344,7 +2344,11 @@ function sharedCuratorKeys(curators) {
   const byName = Object.create(null); /* a peer may be __proto__ */
   (curators || []).forEach((c) => {
     if (!c.public_key || !c.name) return;
-    const key = fold(curatorName(c.name)).trim();
+    /* Invisible twins count as the same words: joiners and
+       variation selectors vanish, a no-break space is a space. */
+    const key = fold(curatorName(c.name))
+      .replace(/[\u200c\u200d\ufe0e\ufe0f]/g, "")
+      .replace(/\u00a0/g, " ").trim();
     (byName[key] = byName[key] || []).push(c.public_key);
   });
   const shared = new Set();
@@ -2727,8 +2731,10 @@ function netWorkCard(w, d) {
        was your node's own generated key fragment. */
     + (w.curator_name && w.trust !== "own"
         ? '<p class="meta">' + esc(d.redeCuratedBy(curatorName(w.curator_name))
-            + (netStatus.sharedCuratorKeys
-                && netStatus.sharedCuratorKeys.has(w.curator)
+            /* The key always rides the card: words anyone may
+               pick -- or disguise -- never stand alone where the
+               person decides to listen. */
+            + (w.curator
                 ? " · " + d.redeCuratorKey(String(w.curator).slice(0, 8))
                 : ""))
           + "</p>" : "")
@@ -3793,6 +3799,16 @@ function initNetwork() {
         return netRefresh();
       })
       .catch((e) => netFormError("point", e)));
+  /* Enter saves, as every keyboard promises -- on a phone the
+     "go" key used to do nothing and say nothing. A disabled
+     button (a save already flying) stays respected. */
+  [["redePeerInput", "redePeerBtn"], ["redePointInput", "redePointBtn"],
+   ["redeShelfNameInput", "redeShelfBtn"]].forEach(([field, btn]) =>
+    $(field).addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !$(btn).disabled) {
+        e.preventDefault(); $(btn).click();
+      }
+    }));
   $("redeShelfNameInput").addEventListener("input", () => {
     netShelfNameDirty = true;
   });

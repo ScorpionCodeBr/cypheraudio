@@ -451,6 +451,26 @@ def _checked_shelf_name(value: object) -> str:
     return name
 
 
+def _display_curator_name(name: str, public_key: str) -> str:
+    """A remote curator name as shown, never as signed.
+
+    The generated shapes are refused for a chosen name on an honest
+    node, but a hostile client can sign another key's generated
+    name into its own catalog; shown as-is, its card would read as
+    that other shelf. So a generated shape whose code is not this
+    key's own becomes this key's generated name, and a remote name
+    longer than a chosen one may be is cut for the screen (64 plus
+    an ellipsis). The signed catalog re-served to peers is never
+    rewritten -- this is display only."""
+    if _GENERATED_SHELF_NAME.match(name):
+        code = re.search(r"[0-9a-f]{8,12}", name.lower())
+        if not code or not public_key.lower().startswith(code.group(0)):
+            return "Prateleira VOX " + public_key[:8]
+    if len(name) > MAX_SHELF_NAME_CHARS:
+        return name[:MAX_SHELF_NAME_CHARS] + "…"
+    return name
+
+
 def _clean_int(value: object, *, low: int = 0,
                high: int = 2 ** 53) -> int | None:
     if isinstance(value, bool) or not isinstance(value, int):
@@ -3584,7 +3604,8 @@ class NetworkService:
                     "total_size_bytes": entry.total_size_bytes,
                     "chapter_count": entry.chapter_count,
                     "curator": public_key,
-                    "curator_name": catalog.curator_name,
+                    "curator_name": _display_curator_name(
+                        catalog.curator_name, public_key),
                     "trust": trust,
                     "local": is_local(entry.work_id),
                     "transcript_chapters":
@@ -5443,8 +5464,9 @@ class NetworkService:
             if isinstance(key, str) and key not in curators:
                 curators[key] = {
                     "public_key": key,
-                    "name": self.config["blocked_curator_names"].get(key)
-                    or f"Curador {key[:12]}…",
+                    "name": _display_curator_name(
+                        self.config["blocked_curator_names"].get(key)
+                        or f"Curador {key[:12]}…", key),
                     "trust": "blocked",
                     "works": len(self.config["blocked_curator_works"]
                                  .get(key) or [])}
