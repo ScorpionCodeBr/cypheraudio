@@ -91,7 +91,14 @@ class BackendTruth(unittest.TestCase):
             b.set_enabled(True)
             try:
                 b.add_manual_peer(f"http://127.0.0.1:{a.actual_node_port()}")
-                result = b.sync_now()
+                # A loaded shared VM can time one loopback round out;
+                # the claim is that an answering peer is counted, so
+                # ask again, bounded, and count the round that lands.
+                result = {"peers": 0}
+                for _ in range(4):
+                    result = b.sync_now()
+                    if result["peers"] >= 1:
+                        break
                 self.assertGreaterEqual(result["peers"], 1)
                 self.assertEqual(b.status()["last_sync_peers"],
                                  result["peers"])

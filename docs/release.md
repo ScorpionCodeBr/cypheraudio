@@ -1076,6 +1076,46 @@ declared. Unsigned installer, SmartScreen explained on the site;
 Windows was not run here, and the author's Windows 11 retest is the
 final proof.
 
+Version 1.6.40 never calls a busy device nobody, and sync stops
+being silent. Our own anti-abuse cap is 240 requests a minute, so a
+work past about 60 MiB from one peer always met a pause request --
+and the card said no device was serving it, about a device that was
+on and serving. Now 429 and 503 (never a shelf switched off) mean
+"busy, wait": the client waits cancellably, the server's own
+Retry-After when it is a plain sane count of seconds and a doubling
+backoff otherwise, every wait clamped to 1-90 seconds, at most
+eight waits and eight minutes per block, then asks the same source
+again only for what is missing. A free source is never held behind
+a busy one, optional words never wait, an automatic download waits
+once per block so it cannot hold a sync round hostage, and the
+ending, if the device stays busy, says so in Portuguese and English
+with what already arrived kept. The servers name their own pause;
+the cap itself never softens. Sync is in sight: the button says it
+is syncing and the line says a round can take minutes on a slow
+network, the last round carries its date when it was not today and
+says plainly when no device answered -- a stamp alone used to read
+as success behind a closed NAT -- and a device that never synced no
+longer claims to be working. One status that never answers cannot
+freeze a tab's poll forever (a generous 15-second deadline), and a
+transient hiccup keeps the last screen with its age named instead
+of accusing the install.
+Honest limits: there is still no live volunteer network, so peers
+are synthetic or loopback, labelled; a sync round still has no wall
+budget and the automatic download still rides inside its lock --
+now visible, not yet bounded, and the next slice; a wrong device
+clock still empties the network without a word; a download's intent
+still does not survive closing the app; a connection too slow to
+finish one block still makes no progress and still blames absence;
+a full shelf's status measured about 0.2 seconds per poll here and
+its cache needs an equivalence proof before it exists; the phone
+still opens no bundle or local file; the public site still serves
+1.6.34 while its mirror waits on a decision -- this version is on
+the main branch, and its installer is not the site's download yet.
+No new audio; the opt-in network stays off by default, and NAT
+limits are declared. Unsigned installer, SmartScreen explained on
+the site; Windows was not run here, and the author's Windows 11
+retest is the final proof.
+
 ## Version 1.1.0: opt-in network
 
 The installer now carries the opt-in mesh (`cypheraudio/network.py`

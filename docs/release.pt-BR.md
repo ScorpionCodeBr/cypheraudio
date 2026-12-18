@@ -1155,6 +1155,50 @@ estão declarados. Instalador sem assinatura, com o SmartScreen
 explicado em português simples no site; o Windows não foi rodado
 aqui, e o reteste do autor no Windows 11 é a prova final.
 
+A versão 1.6.40 nunca chama aparelho ocupado de ninguém, e
+sincronizar deixa de ser silêncio. Nosso próprio teto antiabuso é
+de 240 pedidos por minuto, então obra acima de cerca de 60 MiB de
+um par só sempre batia num pedido de pausa — e o card dizia que
+nenhum aparelho estava servindo, sobre um aparelho ligado e
+servindo. Agora 429 e 503 (nunca prateleira desligada) querem dizer
+"ocupado, espere": o cliente espera de forma cancelável, o
+Retry-After do próprio servidor quando é uma contagem simples e sã
+de segundos e um recuo que dobra nos outros casos, toda espera
+presa entre 1 e 90 segundos, no máximo oito esperas e oito minutos
+por bloco, e então pede à mesma fonte só o que falta. Fonte livre
+nunca fica atrás de fonte ocupada, palavra opcional nunca espera,
+download automático espera uma vez por bloco para não fazer a
+rodada de sincronização de refém, e o fim, se o aparelho continuar
+ocupado, diz isso em português e inglês, com o que já chegou
+guardado. Os servidores nomeiam a própria pausa; o teto em si nunca
+afrouxa. Sincronizar está à vista: o botão diz que está
+sincronizando e a linha diz que uma rodada pode levar minutos numa
+rede lenta, a última rodada carrega a data quando não foi hoje e
+diz com clareza quando nenhum aparelho respondeu — um carimbo
+sozinho lia como sucesso atrás de NAT fechado — e aparelho que
+nunca sincronizou não finge mais trabalho. Um status que nunca
+responde não congela mais o poll de uma aba para sempre (prazo
+folgado de 15 segundos), e soluço transitório mantém a última tela
+com a idade nomeada, em vez de acusar a instalação.
+Limites honestos: ainda não existe rede viva de voluntários, então
+os pares são sintéticos ou loopback, rotulados; a rodada de
+sincronização ainda não tem orçamento de parede e o download
+automático ainda mora dentro da trava dela — agora visível, ainda
+não limitado, e a próxima fatia; relógio errado do aparelho ainda
+esvazia a rede sem uma palavra; a intenção de um download ainda não
+sobrevive a fechar o aplicativo; conexão lenta demais para fechar
+um bloco continua sem progresso e ainda culpa a ausência; o status
+de prateleira cheia mediu cerca de 0,2 segundo por poll aqui, e o
+cache dele precisa de prova de equivalência antes de existir; o
+celular ainda não abre pacote nem arquivo local; o site público
+continua servindo a 1.6.34 enquanto o espelho espera uma decisão —
+esta versão está no branch main, e o instalador dela ainda não é o
+download do site. Sem áudio novo; a rede opt-in continua desligada
+por padrão, e os limites de NAT estão declarados. Instalador sem
+assinatura, com o SmartScreen explicado em português simples no
+site; o Windows não foi rodado aqui, e o reteste do autor no
+Windows 11 é a prova final.
+
 ## Versão 1.1.0: rede com opt-in
 
 O instalador agora carrega a malha com opt-in
