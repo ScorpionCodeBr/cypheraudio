@@ -1762,7 +1762,8 @@ class NetworkService:
                 head, head_total, mp3_only=id3_tag):
             raise NetworkError(
                 "Esse arquivo não parece um áudio válido (formatos "
-                "aceitos: MP3, OGG, WAV, FLAC, M4A ou AAC). Confira "
+                "aceitos: MP3, OGG, WAV, FLAC, M4A, AAC ou WebM). "
+                "Confira "
                 "se você escolheu o arquivo certo e tente de novo.")
         if duration is None or duration <= 0:
             try:
@@ -4007,6 +4008,8 @@ class NetworkService:
         if len(data) >= 2 and data[0] == 0xFF and \
                 (data[1] & 0xF6) == 0xF0:
             return ".aac"
+        if data[:4] == b"\x1a\x45\xdf\xa3":
+            return ".webm"
         return ".audio"
 
     # Extensions _sniff_extension can produce; only these names are
@@ -4015,7 +4018,7 @@ class NetworkService:
     # (a short "0.audio" sorting before the real "0.wav" used to do
     # exactly that).
     _AUDIO_EXTENSIONS = (".ogg", ".wav", ".flac", ".mp3", ".m4a",
-                         ".aac", ".audio")
+                         ".aac", ".webm", ".audio")
 
     def _materialize_lock(self, work_id: str) -> threading.Lock:
         with self._materialize_locks_guard:
@@ -5146,6 +5149,7 @@ class NetworkService:
 _AUDIO_TYPES = {
     ".ogg": "audio/ogg", ".mp3": "audio/mpeg", ".wav": "audio/wav",
     ".flac": "audio/flac", ".m4a": "audio/mp4", ".aac": "audio/aac",
+    ".webm": "audio/webm",
     ".audio": "application/octet-stream",
 }
 # Digit-capped like the player server: an unbounded \d* fed int()

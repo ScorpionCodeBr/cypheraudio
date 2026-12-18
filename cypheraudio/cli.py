@@ -800,7 +800,7 @@ def cmd_ingest(args: argparse.Namespace) -> int:
         # A duration override cannot turn foreign bytes into audio.
         raise ValueError(
             f"could not recognize {source} as WAV, MP3, Ogg, FLAC, "
-            "AAC, or M4A "
+            "AAC, M4A, or WebM "
             "audio from its contents; convert it to one of those first"
         )
     probed = getattr(info, "duration_seconds", None)
@@ -975,6 +975,12 @@ def _audio_extension(data: bytes) -> str:
         return ".ogg"
     if data[:4] == b"fLaC":
         return ".flac"
+    if data[4:8] == b"ftyp":
+        return ".m4a"
+    if data[:4] == b"\x1a\x45\xdf\xa3":
+        return ".webm"
+    if len(data) >= 2 and data[0] == 0xFF and (data[1] & 0xF6) == 0xF0:
+        return ".aac"  # ADTS before MP3: its sync matches MP3's too.
     if data[:3] == b"ID3" or (
         len(data) >= 2 and data[0] == 0xFF and data[1] & 0xE0 == 0xE0
     ):
@@ -1805,7 +1811,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=cmd_demo)
 
     p = sub.add_parser("ingest", help="add an audio file as a one-chapter work")
-    p.add_argument("file", help="audio file (WAV, MP3, Ogg, FLAC, AAC, M4A)")
+    p.add_argument("file", help="audio file (WAV, MP3, Ogg, FLAC, AAC, M4A, WebM)")
     p.add_argument("--title", required=True, help="title of the work")
     p.add_argument("--author", required=True, help="author of the work")
     p.add_argument("--language", default="pt-BR",

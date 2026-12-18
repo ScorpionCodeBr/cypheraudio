@@ -8,10 +8,12 @@ and headers, never the file name, because a renamed file must not lie about
 what it is.
 
 Supported: WAV (RIFF), MP3 (MPEG audio frames, optional ID3v2 tag), Ogg
-(Vorbis and Opus), FLAC, AAC (an ADTS frame chain), and M4A (an ISO-BMFF
-box walk -- sane boxes, never a bare ``ftyp``). Anything else, and
-anything too truncated to read its essential header fields, reports format ``"unknown"`` with the
-other fields ``None``. Probing never raises on garbage input: a corrupt or
+(Vorbis and Opus), FLAC, AAC (an ADTS frame chain), M4A (an ISO-BMFF
+box walk -- sane boxes, never a bare ``ftyp``), and WebM (an EBML walk
+that must name a real Opus or Vorbis track and reach its blocks).
+Anything else, and anything too truncated to read its
+essential header fields, reports format ``"unknown"`` with the other
+fields ``None``. Probing never raises on garbage input: a corrupt or
 foreign file is a fact to report, not an exception. (``probe_file`` still
 raises ``OSError`` if the path itself cannot be read.)
 
@@ -70,7 +72,8 @@ class AudioInfo:
     """What probing learned about one audio file.
 
     ``format`` is one of ``"wav"``, ``"mp3"``, ``"ogg"``, ``"flac"``,
-    ``"aac"``, ``"m4a"``, or ``"unknown"``. Undetermined fields are ``None``.
+    ``"aac"``, ``"m4a"``, ``"webm"``, or ``"unknown"``. Undetermined
+    fields are ``None``.
     ``size_bytes`` is always the true size of the probed data.
     """
 
@@ -150,6 +153,8 @@ def probe_bytes(data: bytes, filename: str = "", *,
             return _probe_ogg(data, total_size) or _unknown(total_size)
         if data[4:8] == b"ftyp":
             return _probe_m4a(data, total_size) or _unknown(total_size)
+        if data[:4] == b"\x1a\x45\xdf\xa3":
+            return _probe_webm(data, total_size) or _unknown(total_size)
         if size >= 2 and data[0] == 0xFF and (data[1] & 0xF6) == 0xF0:
             # ADTS (zero layer bits), never MP3. No ID3v2: the app
             # serves a tagged file as MP3, so AAC behind one stays out.
@@ -853,6 +858,399 @@ def _probe_m4a(data: bytes, total_size: int) -> AudioInfo | None:
         channels=None,
         bitrate_kbps=total_size * 8 / duration / 1000 if duration else None,
         size_bytes=total_size, estimated=False)
+
+
+# ---------------------------------------------------------------------------
+# WebM (EBML: Opus / Vorbis)
+# ---------------------------------------------------------------------------
+
+# Segment-level ids. One of these at a child boundary is also what ends
+# a Cluster of unknown size, the shape a live recorder writes.
+_EBML_SEGMENT_IDS = frozenset((0x114D9B74, 0x1549A966, 0x1654AE6B,
+                               0x1F43B675, 0x1C53BB6B, 0x1941A469,
+                               0x1043A770, 0x1254C367))
+_EBML_CUT = object()  # The window ended here; nothing was disproved.
+
+
+def _ebml_header(data: bytes, pos: int, end: int):
+    """``(id, body, body_end)``, ``body_end`` None for an unknown
+    size; None when malformed, ``_EBML_CUT`` when a window ends in the
+    header. Ids at most four bytes, sizes eight, a zero first byte is
+    no vint, and a known size must fit its parent -- a declared size
+    is never allocated or trusted past the real file."""
+    if pos >= len(data):
+        return _EBML_CUT
+    if not data[pos]:
+        return None
+    id_bytes = 9 - data[pos].bit_length()
+    if id_bytes > 4 or pos + id_bytes > end:
+        return None
+    if pos + id_bytes > len(data):
+        return _EBML_CUT
+    eid = int.from_bytes(data[pos:pos + id_bytes], "big")
+    at = pos + id_bytes
+    if at >= end:
+        return None
+    if at >= len(data):
+        return _EBML_CUT
+    if not data[at]:
+        return None
+    size_bytes = 9 - data[at].bit_length()
+    if at + size_bytes > end:
+        return None
+    if at + size_bytes > len(data):
+        return _EBML_CUT
+    value = int.from_bytes(data[at:at + size_bytes], "big") \
+        & ((1 << (7 * size_bytes)) - 1)
+    body = at + size_bytes
+    if value == (1 << (7 * size_bytes)) - 1:
+        return eid, body, None  # Unknown size; the caller judges where.
+    return (eid, body, body + value) if body + value <= end else None
+
+
+def _ebml_children(data: bytes, start: int, end: int):
+    """Children of a fully visible element, known sizes only, or
+    None. Flat: every level read is named in code, so a hostile file
+    gets no recursion and no unbounded list."""
+    children, pos = [], start
+    while pos < end:
+        head = _ebml_header(data, pos, end)
+        if head is None or head is _EBML_CUT or head[2] is None \
+                or len(children) >= 1024:
+            return None
+        children.append(head)
+        pos = head[2]
+    return children
+
+
+def _ebml_uint(data: bytes, start: int, end: int) -> int | None:
+    return int.from_bytes(data[start:end], "big") \
+        if end - start <= 8 else None
+
+
+def _ebml_float(data: bytes, start: int, end: int) -> float | None:
+    if end - start not in (4, 8):
+        return None
+    value = struct.unpack_from(">f" if end - start == 4 else ">d",
+                               data, start)[0]
+    return value if math.isfinite(value) else None
+
+
+def _webm_codec(codec: bytes, private: bytes):
+    """``(channels, rate)`` the codec's own header proves, or None:
+    an OpusHead, or the Vorbis identification header among its three
+    Xiph-laced headers. Merely spelling a codec decodes nothing."""
+    if codec == b"A_OPUS":
+        if len(private) < 19 or private[:8] != b"OpusHead" \
+                or not 1 <= private[8] <= 15 \
+                or not 1 <= private[9] <= 8 \
+                or (private[18] == 0 and private[9] > 2) \
+                or (private[18] in (1, 255)
+                    and len(private) < 21 + private[9]) \
+                or private[18] not in (0, 1, 255):
+            return None  # A channel mapping no decoder could use.
+        return private[9], _OPUS_GRANULE_RATE
+    if codec == b"A_VORBIS" and private[:1] == b"\x02":
+        pos, sizes = 1, []
+        for _ in range(2):
+            size = 0
+            while pos < len(private):
+                size += private[pos]
+                pos += 1
+                if private[pos - 1] < 255:
+                    break
+            else:
+                return None
+            sizes.append(size)
+        if sizes[0] != 30 or pos + sum(sizes) >= len(private):
+            return None
+        parsed = _parse_ogg_id_header(private[pos:pos + 30])
+        return parsed[:2] if parsed else None
+    return None
+
+
+def _webm_tracks(data: bytes, start: int, end: int):
+    """``({track numbers}, {audio: (channels, rate)})`` or None."""
+    children = _ebml_children(data, start, end)
+    if children is None:
+        return None
+    numbers, audio = set(), {}
+    for eid, body, stop in children:
+        if eid != 0xAE:  # TrackEntry; anything else here is skipped.
+            continue
+        fields = _ebml_children(data, body, stop)
+        if fields is None:
+            return None
+        number = kind = codec = private = None
+        enabled, rate, channels, seen = 1, None, None, set()
+        for fid, b, e in fields:
+            if fid in (0xD7, 0x83, 0xB9, 0x86, 0x63A2, 0xE1):
+                if fid in seen:
+                    return None  # Two answers; players pick differently.
+                seen.add(fid)
+            if fid == 0xD7:
+                number = _ebml_uint(data, b, e)
+            elif fid == 0x83:
+                kind = _ebml_uint(data, b, e)
+            elif fid == 0xB9:
+                enabled = _ebml_uint(data, b, e)
+            elif fid == 0x86:
+                codec = data[b:e]
+            elif fid == 0x63A2:
+                private = data[b:e]
+            elif fid == 0xE1:  # Audio: sampling frequency, channels.
+                for aid, ab, ae in _ebml_children(data, b, e) or ():
+                    if aid == 0xB5:
+                        rate = _ebml_float(data, ab, ae)
+                    elif aid == 0x9F:
+                        channels = _ebml_uint(data, ab, ae)
+        if not number or number in numbers:
+            return None  # No number, or two tracks answering to one.
+        numbers.add(number)
+        proven = _webm_codec(codec, private or b"") \
+            if kind == 2 and enabled else None
+        if proven:
+            # The Audio element must be sane when stated, but the
+            # codec header is what a decoder obeys: report its
+            # channels and rate, never a contradicting claim.
+            if (channels is None or 1 <= channels <= _MAX_CHANNELS) \
+                    and (not rate or _MIN_SAMPLE_RATE <= round(rate)
+                         <= _MAX_SAMPLE_RATE):
+                audio[number] = proven
+    return (numbers, audio) if numbers else None
+
+
+def _webm_block(data: bytes, body: int, end: int):
+    """``(track, timecode)`` of a block, None, or ``_EBML_CUT``: a
+    track vint, a signed offset from the cluster clock, flags, and
+    at least one byte that could be a frame (more when laced)."""
+    if body >= len(data):
+        return _EBML_CUT
+    if not data[body]:
+        return None
+    track_bytes = 9 - data[body].bit_length()
+    if body + track_bytes + 4 > end:
+        return None
+    if body + track_bytes + 3 > len(data):
+        return _EBML_CUT
+    track = int.from_bytes(data[body:body + track_bytes], "big") \
+        & ((1 << (7 * track_bytes)) - 1)
+    flags = data[body + track_bytes + 2]
+    if not track or (flags & 0x06 and body + track_bytes + 5 > end):
+        return None
+    return (track, struct.unpack_from(">h", data, body + track_bytes)[0],
+            body + track_bytes + 3)
+
+
+def _webm_group_block(data: bytes, start: int, end: int):
+    """The Block inside a BlockGroup, as ``(body, end)``."""
+    pos = start
+    while pos < end:
+        if pos >= len(data):
+            return _EBML_CUT
+        head = _ebml_header(data, pos, end)
+        if head is None or head is _EBML_CUT or head[2] is None:
+            return head if head is _EBML_CUT else None
+        if head[0] == 0xA1:
+            return head[1], head[2]
+        if head[2] > len(data):
+            return _EBML_CUT
+        pos = head[2]
+    return None
+
+
+def _webm_cluster(data: bytes, body: int, end: int | None, seg_end: int,
+                  tracks, scale: int, state: dict):
+    """Walk one Cluster's blocks; the next position, None, or cut.
+    Every block answers to a declared track, on a stated clock that
+    never runs before zero. An unknown size ends at the next segment
+    element; a window may end inside a block already judged, never
+    one overrunning the real file -- the header check saw to that."""
+    limit = seg_end if end is None else end
+    pos, timestamp = body, None
+    while pos < limit:
+        if pos >= len(data):
+            return _EBML_CUT
+        head = _ebml_header(data, pos, limit)
+        if head is None or head is _EBML_CUT:
+            return head
+        eid, b, e = head
+        if end is None and eid in _EBML_SEGMENT_IDS:
+            return pos
+        state["elements"] += 1
+        if e is None or state["elements"] > state["cap"]:
+            return None  # Unknown size here, or elements past any muxer.
+        if eid == 0xE7:  # Timestamp, in TimestampScale units.
+            if e > len(data):
+                return _EBML_CUT
+            timestamp = _ebml_uint(data, b, e)
+            if timestamp is None:
+                return None
+        elif eid in (0xA3, 0xA0):  # SimpleBlock / BlockGroup.
+            if timestamp is None:
+                return None
+            block = (b, e) if eid == 0xA3 \
+                else _webm_group_block(data, b, e)
+            parsed = block if block is None or block is _EBML_CUT \
+                else _webm_block(data, *block)
+            if parsed is None or parsed is _EBML_CUT:
+                return parsed
+            track, offset, header_end = parsed
+            when = (timestamp + offset) * scale / 1e9
+            if track not in tracks[0] or when < 0 \
+                    or when > state["total"] * 8 \
+                    / _MIN_PLAUSIBLE_BITRATE_BPS + 5:
+                return None  # A clock these bytes cannot have played.
+            state["blocks"] += 1
+            if e <= len(data):
+                state["end"] = max(state["end"], when)
+            if track in tracks[1]:
+                state.setdefault("first", header_end)
+                state["audio"] += 1
+                if e <= len(data) and when >= state["last"]:
+                    state["last"], state["last_end"] = when, e
+            if e > len(data):
+                return _EBML_CUT
+        elif e > len(data):
+            return _EBML_CUT
+        pos = e
+    return pos
+
+
+def _probe_webm(data: bytes, total_size: int) -> AudioInfo | None:
+    """Accept WebM only as a sane EBML walk to real audio blocks.
+
+    DocType ``webm`` itself -- Matroska is the same skeleton, but no
+    browser player promises it, so a ``.mka`` is refused rather than
+    catalogued into a window that may not open it. Tracks must hold
+    an enabled Opus or Vorbis track with a usable codec header (video
+    alone is not audio); a Cluster's blocks must answer to declared
+    tracks. Unknown Segment and Cluster sizes are the live recorder's
+    shape and are walked, not feared. A whole file walks exactly to
+    its end holding audio blocks; a window must reach a judged block
+    and may end inside an element that fits the real file -- the head
+    is not the file, the hash proves the bytes. Duration is the Info
+    clock when stated, plausible, and uncontradicted by the blocks; a
+    recorder states none, so a whole file answers from its last audio
+    block, a window from its measured bitrate, both estimated. The
+    frames themselves are not decoded here."""
+    size, prefix = len(data), total_size > len(data)
+    head = _ebml_header(data, 0, total_size)
+    if head is None or head is _EBML_CUT or head[0] != 0x1A45DFA3 \
+            or head[2] is None or head[2] > size:
+        return None
+    doctype = None
+    for eid, b, e in _ebml_children(data, head[1], head[2]) or ():
+        if eid == 0x4282:
+            if doctype is not None:
+                return None  # Matroska, then webm, is neither.
+            doctype = data[b:e]
+        elif eid == 0x4285 and (_ebml_uint(data, b, e) or 0) > 2:
+            return None  # A read version this probe does not speak.
+    if doctype != b"webm":
+        return None
+    pos, segment = head[2], None
+    while pos < total_size:  # Void or CRC may sit before the Segment.
+        head = _ebml_header(data, pos, total_size) if pos < size else None
+        if head is None or head is _EBML_CUT:
+            return None
+        if head[0] == 0x18538067:
+            segment = head
+            break
+        if head[0] not in (0xEC, 0xBF) or head[2] is None \
+                or head[2] > size:
+            return None
+        pos = head[2]
+    if segment is None or (segment[2] is not None
+                           and segment[2] != total_size):
+        return None  # Trailing junk is not a recording.
+    seg_end = total_size
+    scale, claim, tracks = 1_000_000, None, None
+    state = {"elements": 0, "cap": size // 4 + 1024, "blocks": 0,
+             "audio": 0, "last": 0.0, "last_end": 0, "end": 0.0,
+             "total": total_size}
+    info_seen = False
+    pos, cut = segment[1], False
+    while pos < seg_end:
+        if pos >= size:
+            cut = True
+            break
+        head = _ebml_header(data, pos, seg_end)
+        if head is _EBML_CUT:
+            cut = True
+            break
+        if head is None:
+            return None
+        eid, b, e = head
+        state["elements"] += 1
+        if state["elements"] > state["cap"]:
+            return None
+        if eid == 0x1F43B675:  # Cluster; tracks must already be known.
+            if tracks is None:
+                return None
+            walked = _webm_cluster(data, b, e, seg_end, tracks,
+                                   scale, state)
+            if walked is None:
+                return None
+            if walked is _EBML_CUT:
+                cut = True
+                break
+            pos = walked
+            continue
+        if e is None:
+            return None  # Unknown size belongs to Segment and Cluster.
+        if e > size:
+            cut = True  # SeekHead, cover art, cues: past this window.
+            break
+        if eid == 0x1549A966 and not info_seen:  # Info, the first one.
+            info_seen = True  # A later Info cannot rescale the blocks.
+            for fid, fb, fe in _ebml_children(data, b, e) or ():
+                if fid == 0x2AD7B1:
+                    scale = _ebml_uint(data, fb, fe) or 0
+                elif fid == 0x4489:
+                    claim = _ebml_float(data, fb, fe)
+            if not 1 <= scale <= 1_000_000_000:
+                return None
+        elif eid == 0x1654AE6B and tracks is None:
+            tracks = _webm_tracks(data, b, e)
+            if tracks is None or not tracks[1]:
+                return None  # No tracks, or none of them playable audio.
+        pos = e
+    # The first judged AUDIO block must show inside 64 KiB, the
+    # smallest gate window: a declared track whose blocks are all
+    # video or disabled is not a recording, and one pushed past the
+    # window by a giant video block cannot be promised either;
+    # reserved index space or cover art pushing the
+    # audio past it would pass a 1 MiB ingest and be born a work the
+    # player gate can never promise. Refused visibly instead.
+    if tracks is None or not state["audio"] \
+            or state.get("first", 65537) > 65536 \
+            or (not prefix and (cut or pos != seg_end)):
+        return None
+    channels, rate = next(iter(tracks[1].values()))
+    duration = bitrate = None
+    estimated = False
+    stated = claim * scale / 1e9 if claim and claim > 0 else None
+    if stated and _plausible_duration(stated, total_size) \
+            and state["last"] <= stated + 2 \
+            and (prefix or stated <= state["end"] + 5):
+        duration = stated
+    elif state["last"] > 0 and not prefix \
+            and _plausible_duration(state["last"], total_size):
+        duration, estimated = state["last"], True
+    elif state["last"] >= 0.2 and state["last_end"] \
+            and _plausible_duration(state["last"], state["last_end"]):
+        # The window's own average, headers included, for the caller
+        # to estimate from the real total -- never a partial time
+        # pretending to be the whole recording.
+        bitrate = state["last_end"] * 8 / state["last"] / 1000
+        estimated = True
+    return AudioInfo(
+        format="webm", duration_seconds=duration, sample_rate=rate,
+        channels=channels,
+        bitrate_kbps=total_size * 8 / duration / 1000 if duration
+        else bitrate,
+        size_bytes=total_size, estimated=estimated)
 
 
 # ---------------------------------------------------------------------------

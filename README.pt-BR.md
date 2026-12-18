@@ -128,8 +128,9 @@ desenhado para essa realidade primeiro:
   curador), ao lado da busca da prateleira, e cada card diz quantos
   capítulos a obra tem e se uma transcrição provada está aqui; com
   o áudio já aqui, a duração é medida do próprio arquivo — exata
-  para WAV, FLAC, Ogg e M4A, marcada como estimativa onde só dá
-  para medir o bitrate, nunca a palavra do manifesto. Quando um áudio não toca, o conselho segue a
+  para WAV, FLAC, Ogg, M4A e um WebM que declara o relógio dele,
+  marcada como estimativa onde só dá para medir o bitrate ou o
+  último bloco de um gravador, nunca a palavra do manifesto. Quando um áudio não toca, o conselho segue a
   origem dele: a sua própria obra — talvez a única cópia — nunca é
   mandada baixar de novo, uma faixa da prateleira não é tratada como
   obra baixável, e baixar de novo a obra de outra pessoa só é
