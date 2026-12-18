@@ -138,6 +138,13 @@
         </p>
         <p id="redeAddMsg" class="rede-msg rede-form-msg" role="status" aria-live="polite"></p>
       </article>
+      <article id="redeBundleBox" hidden>
+        <h3 data-i18n="redeBundleTitle">Importar um pacote de outro aparelho</h3>
+        <p data-i18n="redeBundleText">Alguém passou um pacote do VOX (.zip) para você? Escolha o arquivo: o VOX confere cada bloco do áudio, a transcrição e o manifesto antes de guardar qualquer coisa — pacote danificado ou adulterado não entra. Funciona sem internet, não liga a rede e não anuncia nada. Um pacote leva uma obra, até cerca de 512 MB. Para fazer um, use “Pacote para outro aparelho” no card de uma obra que já está aqui.</p>
+        <label><span data-i18n="redeBundleFile">Arquivo do pacote (.zip)</span>
+          <input type="file" id="redeBundleFile" accept=".zip,application/zip"></label>
+        <p id="redeBundleMsg" class="rede-msg rede-form-msg" role="status" aria-live="polite"></p>
+      </article>
       <article>
         <h3 data-i18n="redeManualTitle">Encontrar alguém manualmente</h3>
         <p data-i18n="redeManualText">A descoberta automática já procura pares na sua rede de casa e na rede distribuída pública. Se quiser, adicione o endereço de um par ou de um ponto de encontro que alguém te passou, ou importe um arquivo de diretório.</p>
@@ -182,7 +189,7 @@
       </article>
       <article>
         <h3 data-i18n="how3t">Passe de aparelho em aparelho</h3>
-        <p data-i18n="how3">Com o VOX instalado, você pode conectar à rede (só se quiser: vem desligada) e os áudios de outras prateleiras aparecem no seu catálogo, sincronizando de nó em nó sem servidor central. Pacotes verificados também viajam de aparelho para aparelho, mesmo sem internet.</p>
+        <p data-i18n="how3">Com o VOX instalado, você pode conectar à rede (só se quiser: vem desligada) e os áudios de outras prateleiras aparecem no seu catálogo, sincronizando de nó em nó sem servidor central. E, também no aplicativo instalado, cada obra que você já tem vira um pacote verificado para levar a outro aparelho — pen drive, mensagem, sem internet — e quem recebe importa conferindo tudo antes de guardar.</p>
       </article>
     </div>
   </section>

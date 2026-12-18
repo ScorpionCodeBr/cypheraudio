@@ -111,10 +111,16 @@ desenhado para essa realidade primeiro:
   rede distribuída pública, pontos de encontro substituíveis que
   qualquer pessoa pode rodar e reserva manual de par/diretório. Veja
   [`docs/network.pt-BR.md`](docs/network.pt-BR.md).
-- **Pacotes, de celular para celular.** Uma obra pode ser exportada
-  como pacote e importada em outro aparelho — por cabo, cartão de
-  memória, rede local ou qualquer transferência de arquivo — totalmente
-  verificada por hash na chegada, sem precisar de servidor.
+- **Pacotes, de celular para celular.** No aplicativo instalado, cada
+  obra que está inteira no aparelho tem “Pacote para outro aparelho” no
+  card, e “Importar um pacote” recebe um — por cabo, pen drive,
+  mensagem ou qualquer transferência de arquivo. Tudo é provado antes
+  de guardar um byte (hashes, manifesto, transcrições, áudio de
+  verdade, o teto de disco), duplicada é dita como duplicada, cópia
+  parcial é completada, e nenhuma direção liga a rede nem anuncia
+  nada; o arquivo não leva seu nome nem a sua chave. Um pacote, uma
+  obra, até cerca de 512 MB — o teto do próprio formato, dito na
+  interface. A linha de comando faz o mesmo.
 - **Tocar enquanto baixa.** No aplicativo instalado, uma obra da rede
   começa a tocar assim que um capítulo inteiro está aqui, verificado
   por hash e áudio de verdade, enquanto o resto continua baixando; o

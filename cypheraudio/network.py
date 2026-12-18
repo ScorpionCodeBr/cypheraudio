@@ -93,11 +93,13 @@ import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
+from .bundle import MAX_BUNDLE_TOTAL_BYTES
 from .catalog import CatalogEntry, SignedCatalog
 from .chunks import DEFAULT_CHUNK_SIZE
 from .manifest import (Chapter, WorkManifest, _require_display_string,
                        canonical_json)
-from .node import (MAX_CHUNK_BYTES, BoundedThreadingHTTPServer,
+from .node import (MAX_CHUNK_BYTES, MAX_MANIFEST_BYTES,
+                   BoundedThreadingHTTPServer,
                    HeaderDeadlineMixin, NodeStore, _DeadlineSocket,
                    fetch_chunk, fetch_manifest)
 from .signing import generate_keypair, public_from_private, sign, verify
@@ -132,6 +134,10 @@ MAX_WORK_BYTES = 4 * 1024 * 1024 * 1024
 MAX_STORE_BYTES = 2 * 1024 * 1024 * 1024     # network shelf disk cap
 AUTO_DOWNLOAD_BYTES_PER_ROUND = 256 * 1024 * 1024
 MAX_UPLOAD_BYTES = 1024 * 1024 * 1024        # add-audio cap
+# A bundle file on the wire: the format cap on its contents plus
+# room for zip headers and deflate expansion, so a bundle this
+# app itself exported at the edge is never refused for its coat.
+MAX_BUNDLE_FILE_BYTES = MAX_BUNDLE_TOTAL_BYTES + 4 * 1024 * 1024
 # Splitting one long added file into parts that play while the rest
 # downloads (see split_long_plan): duration decides, bytes only set
 # a low floor. A heavy line here (16 MiB, until cycle 34) punished
@@ -1521,6 +1527,10 @@ class NetworkService:
         # user asking again (download, add the audio) clears one.
         self.removed_works: set[str] = set(
             _clean_hex_list(state.get("removed_works"), 20000))
+        # Works that arrived as a bundle by hand: their own honest
+        # group, never dressed as a followed curator's.
+        self.bundle_works: set[str] = set(
+            _clean_hex_list(state.get("bundle_works"), 20000))
         # Starter track fingerprint -> work id, so a known track is
         # skipped without re-reading and re-hashing its audio.
         seeded = state.get("seeded_starter")
@@ -1600,6 +1610,7 @@ class NetworkService:
                 "first_seen": self.first_seen,
                 "downloaded_at": self.downloaded_at,
                 "removed_works": sorted(self.removed_works),
+                "bundle_works": sorted(self.bundle_works),
                 "seeded_starter": self.seeded_starter,
                 "announcement_marks": self._announcement_marks,
             })
@@ -2580,6 +2591,7 @@ class NetworkService:
             raise NetworkError("Obra inválida.")
         with self._materialize_lock(work_id), self._lock:
             self.own_work_ids.discard(work_id)
+            self.bundle_works.discard(work_id)
             self.downloaded_at.pop(work_id, None)
             if _tombstone:
                 self.removed_works.add(work_id)
@@ -2616,6 +2628,263 @@ class NetworkService:
                         pass
             self._blocked_chunk_cache = None
             self._disk_forget_cache()
+
+    # -- device-to-device bundles (a door in the installed app) --------
+    # The format and its verification live in bundle.py; this is only
+    # the shelf side. Neither direction touches the network switch,
+    # announces anything, or carries this node's identity: an exported
+    # bundle holds no catalog, key or shelf name, and a catalog riding
+    # an imported one is verified by bundle.py and then left out --
+    # only the work the person chose enters, pinned like a download
+    # they asked for, never as their own curation.
+
+    @staticmethod
+    def _bundle_error(code: str) -> NetworkError:
+        words = {
+            "bundle_invalid":
+                "Esse arquivo não passou na conferência de pacote do "
+                "VOX: ele pode estar danificado, adulterado, "
+                "incompleto ou nem ser um pacote do VOX. Nada foi "
+                "guardado.",
+            "bundle_too_large":
+                "Grande demais para um pacote: um pacote do VOX leva "
+                "até cerca de 512 MB por obra. Nada foi mudado.",
+            "bundle_blocked":
+                "Esta obra está bloqueada por você neste aparelho. "
+                "Desbloqueie primeiro, se quiser mesmo ficar com ela.",
+            "bundle_no_space":
+                "Não há espaço reservado para esta obra na "
+                "prateleira da rede (o limite é de 2 GB, contando os "
+                "blocos e a cópia que toca). Nada foi guardado. "
+                "Remova obras baixadas que você não quer guardar e "
+                "tente de novo.",
+            "bundle_not_audio":
+                "O áudio dentro do pacote não parece um áudio "
+                "válido, então nada foi guardado.",
+            "bundle_incomplete":
+                "Não deu para fazer o pacote desta obra: ela não "
+                "está completa e verificada neste aparelho (falta "
+                "áudio ou transcrição, ou algo não conferiu), ou não "
+                "cabe no formato de pacote. Nenhum arquivo foi "
+                "criado.",
+            "bundle_unknown": "Obra desconhecida neste aparelho.",
+            "bundle_busy":
+                "Esta obra está baixando agora. Aguarde terminar e "
+                "tente de novo.",
+            "bundle_disk":
+                "Não consegui guardar isso neste aparelho. Confira "
+                "se há espaço livre no disco e tente de novo.",
+        }
+        return NetworkError(words[code], code=code)
+
+    def export_bundle(self, work_id: str):
+        """One complete local work as a verified bundle file.
+
+        Returns ``(temporary path, download name)``; the caller
+        sends it and deletes it. Every chunk and declared transcript
+        is re-hashed on read, so an incomplete or corrupted work
+        refuses here instead of travelling broken.
+        """
+        from .bundle import export_bundle as write_bundle
+        if not _HEX64.match(work_id or ""):
+            raise self._bundle_error("bundle_unknown")
+        if work_id in self._serving_blocked_ids():
+            raise self._bundle_error("bundle_blocked")
+        if work_id in self._downloading:
+            raise self._bundle_error("bundle_busy")
+        manifest = self._manifest_of(work_id)
+        if manifest is None:
+            raise self._bundle_error("bundle_unknown")
+        if manifest.total_size_bytes > MAX_BUNDLE_TOTAL_BYTES:
+            raise self._bundle_error("bundle_too_large")
+        chunks: dict[str, bytes] = {}
+        transcripts: dict[str, str] = {}
+        try:
+            for chapter in manifest.chapters:
+                for chunk_hash in chapter.chunk_hashes:
+                    if chunk_hash not in chunks:
+                        data = self.store.get_chunk(chunk_hash)
+                        if data is None:
+                            raise self._bundle_error("bundle_incomplete")
+                        chunks[chunk_hash] = data
+                if chapter.transcript_hash:
+                    words = self.store.get_chunk(chapter.transcript_hash)
+                    if words is None:
+                        raise self._bundle_error("bundle_incomplete")
+                    transcripts[chapter.id] = words.decode("utf-8")
+        except (ValueError, OSError, UnicodeDecodeError):
+            raise self._bundle_error("bundle_incomplete") from None
+        tmp = self.root / f".bundle-{secrets.token_hex(6)}.zip"
+        try:
+            write_bundle(tmp, manifest.to_dict(), chunks,
+                         transcripts=transcripts or None)
+        except ValueError as exc:
+            tmp.unlink(missing_ok=True)
+            raise self._bundle_error(
+                "bundle_too_large" if "exceeds the cap" in str(exc)
+                else "bundle_incomplete") from None
+        except OSError:
+            tmp.unlink(missing_ok=True)
+            raise self._bundle_error("bundle_disk") from None
+        # A name a person recognises, from hostile words made safe:
+        # accents folded, only plain letters, digits and dashes, our
+        # own prefix (never a reserved system name), the work's code.
+        slug = re.sub(r"[^A-Za-z0-9]+", "-", unicodedata.normalize(
+            "NFKD", manifest.title).encode("ascii", "ignore")
+            .decode()).strip("-")[:60].strip("-") or "obra"
+        return tmp, f"vox-{slug}-{work_id[:8]}.zip"
+
+    def _register_imported(self, work_id: str) -> None:
+        self._clear_removed(work_id)  # asking by hand outranks removal
+        with self._lock:
+            if work_id not in self.own_work_ids:
+                self.downloaded_at[work_id] = _now()
+                self.bundle_works.add(work_id)
+                pins = set(self.config["pinned"]); pins.add(work_id)
+                self.config["pinned"] = sorted(pins)
+            self.first_seen.setdefault(work_id, _now())
+            self._save_config(); self._save_state()
+
+    def import_bundle_file(self, path, *,
+                           _reservation: _DiskReservation | None = None
+                           ) -> dict:
+        """Verify a received bundle whole, then shelve its work.
+
+        Nothing is written until bundle.py has proven hashes,
+        manifest, transcripts and any signed catalog, the audio
+        heads read as real audio (the download gate), and the shelf
+        cap holds the chunks plus the playable copy. A work already
+        here complete and verified is said so, not rewritten; a
+        partial or corrupted one is completed from the bundle. A
+        declared transcript the bundle does not carry is counted
+        and told, never silently dropped. ``_reservation`` is the
+        upload route's temporary and its room: the file goes once
+        verified in memory, its room becoming the work's.
+        """
+        from .bundle import import_bundle as read_bundle
+        try:
+            result = read_bundle(path)
+        except ValueError as exc:
+            raise self._bundle_error(
+                "bundle_too_large"
+                if "exceeds the cap" in str(exc)
+                or "larger than" in str(exc)
+                or "implausibly large" in str(exc)
+                else "bundle_invalid") from None
+        except OSError:
+            raise self._bundle_error("bundle_disk") from None
+        if _reservation is not None:
+            Path(path).unlink(missing_ok=True)
+        manifest = WorkManifest.from_dict(result["manifest"])
+        work_id = manifest.work_id
+        if work_id in self._serving_blocked_ids():
+            raise self._bundle_error("bundle_blocked")
+        if work_id in self._downloading:
+            raise self._bundle_error("bundle_busy")
+        manifest_raw = canonical_json(manifest.to_dict())
+        if len(manifest_raw) > MAX_MANIFEST_BYTES:
+            raise self._bundle_error("bundle_invalid")
+        chunks = dict(result["chunks"])
+        words = {c.transcript_hash: result["transcripts"][c.id].encode()
+                 for c in manifest.chapters
+                 if c.id in result["transcripts"]}
+        for chapter in manifest.chapters:
+            parts = [chunks[h] for h in chapter.chunk_hashes]
+
+            def read_at(offset, count, parts=parts):
+                out, pos = bytearray(), 0
+                for part in parts:
+                    if pos + len(part) > offset and len(out) < count:
+                        start = max(0, offset - pos)
+                        out += part[start:start + count - len(out)]
+                    pos += len(part)
+                return bytes(out)
+
+            # The ingest window, not the download's smaller one: a
+            # work this app accepted must never be refused its own
+            # bundle for a cover tag or a late box.
+            head, total, _audio, tag = self._audio_window(
+                read_at, chapter.size_bytes, 1024 * 1024)
+            if not self._audio_head_ok(head, total, mp3_only=tag):
+                raise self._bundle_error("bundle_not_audio")
+        missing_words = sum(
+            1 for c in manifest.chapters if c.transcript_hash
+            and c.transcript_hash not in words
+            and not self._transcript_verified(c.transcript_hash))
+        answer = {"work_id": work_id, "title": manifest.title,
+                  "author": manifest.author,
+                  "chapters": len(manifest.chapters),
+                  "missing_transcripts": missing_words}
+        existed = self._manifest_of(work_id) is not None
+        stored = {**chunks, **words}
+        if existed:
+            try:
+                whole = all(self.store.get_chunk(h) is not None
+                            for h in stored)
+            except (ValueError, OSError):
+                whole = False
+            if whole:
+                self._register_imported(work_id)
+                return {**answer, "state": "already"}
+
+        def held(path_) -> int:
+            try:
+                return path_.stat().st_size
+            except OSError:
+                return 0
+
+        deltas = {h: len(d) - held(self.root / "node" / "chunks" / h)
+                  for h, d in stored.items()}
+        manifest_delta = len(manifest_raw) - held(
+            self.root / "node" / "manifests" / f"{work_id}.json")
+        copy_held = sum(held(self.audio_dir / work_id / f"{i}{ext}")
+                        for i in range(len(manifest.chapters))
+                        for ext in self._AUDIO_EXTENSIONS)
+        needed = sum(max(0, d) for d in deltas.values()) \
+            + max(0, manifest_delta) \
+            + max(0, manifest.total_size_bytes - copy_held)
+        self._prune_unpinned(
+            needed - (_reservation.remaining if _reservation else 0),
+            keep=work_id)
+        reservation = _reservation or self._reserve_disk(needed)
+        if _reservation is not None and \
+                not self._extend_disk(_reservation, needed):
+            reservation = None
+        if reservation is None:
+            raise self._bundle_error("bundle_no_space")
+        written: list[str] = []
+        try:
+            for chunk_hash, data in stored.items():
+                fresh = not self.store.has_chunk(chunk_hash)
+                with reservation.landing(deltas[chunk_hash]):
+                    self.store.put_chunk(chunk_hash, data)
+                if fresh:
+                    written.append(chunk_hash)
+            with reservation.landing(manifest_delta):
+                self.store.put_manifest(work_id, manifest.to_dict())
+            self.materialize(work_id, _reservation=reservation)
+        except Exception as exc:
+            # No half-shelved work: what this import wrote goes back
+            # (chunks another work references are spared), a work
+            # that was already here keeps what it had.
+            if not existed:
+                (self.root / "node" / "manifests"
+                 / f"{work_id}.json").unlink(missing_ok=True)
+                shutil.rmtree(self.audio_dir / work_id,
+                              ignore_errors=True)
+            self._cleanup_fetched(work_id, written)
+            self._disk_forget_cache()
+            if isinstance(exc, NetworkError) and exc.code:
+                raise
+            raise self._bundle_error(
+                "bundle_no_space" if isinstance(exc, NetworkError)
+                else "bundle_disk") from None
+        finally:
+            if _reservation is None:
+                reservation.release()
+        self._register_imported(work_id)
+        return {**answer,
+                "state": "completed" if existed else "imported"}
 
     # -- ingest: announcements and catalogs (the gossip) ------------------
 
@@ -3682,7 +3951,8 @@ class NetworkService:
                     "total_size_bytes": manifest.total_size_bytes,
                     "chapter_count": len(manifest.chapters),
                     "curator": "", "curator_name": "",
-                    "trust": "followed",
+                    "trust": "bundle"
+                    if work_id in self.bundle_works else "followed",
                     "local": is_local(work_id),
                     "transcript_chapters":
                         transcript_chapters(work_id),
@@ -3692,7 +3962,7 @@ class NetworkService:
                     "pinned": work_id in pinned,
                     "first_seen": first_seen.get(work_id),
                 }
-        order = {"own": 0, "followed": 1, "new": 2}
+        order = {"own": 0, "bundle": 1, "followed": 2, "new": 3}
         return sorted(works.values(),
                       key=lambda w: (order.get(w["trust"], 3),
                                      w["author"].casefold(),
@@ -4377,7 +4647,7 @@ class NetworkService:
         threading.Thread(target=run, daemon=True,
                          name="vox-download").start()
 
-    def _prune_unpinned(self, needed: int) -> None:
+    def _prune_unpinned(self, needed: int, keep: str = "") -> None:
         # Real shelf bytes (chunks plus the playable copies) plus
         # the room writers in flight already hold, the same measure
         # the cap is enforced with; counting chunks alone used to
@@ -4393,7 +4663,7 @@ class NetworkService:
         candidates = sorted(
             ((ts, work_id) for work_id, ts in downloaded.items()
              if work_id not in pinned and work_id not in own
-             and work_id not in busy))
+             and work_id not in busy and work_id != keep))
         for _ts, work_id in candidates:
             if self._disk_effective_bytes() + needed \
                     <= MAX_STORE_BYTES:
@@ -5557,6 +5827,10 @@ class NetworkService:
             "downloads": downloads,
             "last_import": self.last_import,
             "last_error": self.last_error or self._choice_warning,
+            # The interface offers bundles only when the local app
+            # says it has the door; an older app shows neither form.
+            "bundles": True,
+            "bundle_max_bytes": MAX_BUNDLE_TOTAL_BYTES,
             "sync_interval_seconds": self.sync_interval,
             "peers_per_round": PEERS_PER_ROUND,
         }
@@ -5794,6 +6068,40 @@ def handle_local_api(service: NetworkService, handler) -> bool:
                                      "split": split_outcome,
                                      "status": service.status()})
             return True
+        if path == "/api/rede/importar-pacote":
+            # Same gate as every mutation (loopback Host, X-VOX), the
+            # raw bundle as the body, streamed to a temporary counted
+            # against the shelf cap like an audio upload. The file cap
+            # is the format's contents cap plus its zip coat; what is
+            # inside is bundle.py's to prove, before a byte is shelved.
+            length = int(handler.headers.get("Content-Length") or 0)
+            if length <= 0:
+                raise service._bundle_error("bundle_invalid")
+            if length > MAX_BUNDLE_FILE_BYTES:
+                raise service._bundle_error("bundle_too_large")
+            service._prune_unpinned(needed=length)
+            room = service._reserve_disk(length)
+            if room is None:
+                raise service._bundle_error("bundle_no_space")
+            tmp = service.root / f".pacote-{secrets.token_hex(6)}.tmp"
+            try:
+                remaining = length
+                with tmp.open("wb") as handle:
+                    while remaining > 0:
+                        piece = handler.rfile.read(min(remaining, 262144))
+                        if not piece:
+                            break
+                        handle.write(piece)
+                        remaining -= len(piece)
+                if remaining > 0:
+                    raise service._bundle_error("bundle_invalid")
+                result = service.import_bundle_file(tmp, _reservation=room)
+            finally:
+                tmp.unlink(missing_ok=True)
+                room.release()
+            _api_send(handler, 200, {"ok": True, "result": result,
+                                     "status": service.status()})
+            return True
         data = _api_read_json(handler)
         if path == "/api/rede/ligar":
             status = service.set_enabled(data.get("ligado") is True)
@@ -5886,6 +6194,34 @@ def handle_local_api(service: NetworkService, handler) -> bool:
             service.remove_work(str(data.get("work_id") or ""))
             _api_send(handler, 200, {"ok": True,
                                      "status": service.status()})
+        elif path == "/api/rede/exportar-pacote":
+            # A POST under the mutation gate, not a bare link: building
+            # a bundle is real work a random site must not trigger, and
+            # a refusal must reach the card as words, never download
+            # as a broken file. The interface saves the answer itself.
+            tmp, name = service.export_bundle(
+                str(data.get("work_id") or ""))
+            try:
+                size = tmp.stat().st_size
+                handler.send_response(200)
+                handler.send_header("Content-Type", "application/zip")
+                handler.send_header(
+                    "Content-Disposition",
+                    f'attachment; filename="{name}"')
+                handler.send_header("Content-Length", str(size))
+                handler.send_header("Cache-Control", "no-store")
+                handler.send_header("X-Content-Type-Options", "nosniff")
+                handler.end_headers()
+                with tmp.open("rb") as handle:
+                    while True:
+                        piece = handle.read(262144)
+                        if not piece:
+                            break
+                        handler.wfile.write(piece)
+            except OSError:
+                pass  # the person stopped the download; nothing kept
+            finally:
+                tmp.unlink(missing_ok=True)
         else:
             _api_send(handler, 404, {"erro": "Pedido desconhecido."})
         return True

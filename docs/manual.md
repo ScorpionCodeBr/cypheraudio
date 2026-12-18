@@ -253,6 +253,25 @@ A bundle is a single file containing a work, made to travel without a
 server — by cable, memory card, local network, or any way you can move
 a file to another device.
 
+**In the installed app, no commands needed.** A work wholly on your
+device has a "Bundle for another device" button on its card, with the
+size said before the tap; the verified file downloads on that device,
+ready to carry however you like. On the other device, "Import a bundle
+from another device" (in the VOX network section, which is there
+whether the network is on or off) takes the file: every audio block,
+the transcript and the manifest are checked before anything is stored,
+so a damaged or tampered bundle does not get in, a work you already
+hold complete is said so instead of duplicated, a partial copy is
+completed, and a transcript the bundle does not carry is counted
+aloud. The work then appears ready to hear, under "From bundles you
+imported". Neither direction switches the network on or announces
+anything, and the file carries neither your shelf name nor your key.
+One bundle carries one work, up to about 512 MB; a larger work refuses
+in plain words instead of travelling broken. The public site has no
+backend, so this door exists only in the installed app.
+
+The same journey by command line, for a node folder:
+
 Export a work as a bundle:
 
 ```sh

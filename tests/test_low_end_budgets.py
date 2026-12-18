@@ -103,9 +103,14 @@ PACKAGE_MODULE_CAP = 32
 # its own impossible pins (the payload builder swaps the download
 # section for the version being built plus the official site, +2,692
 # bytes on 786,220 -- 788,912 measured, past 786,432 with 212 to
-# spare before it; no quality cut to fit). The cap still bites on
-# accidental bloat; it is a guardrail, not a target.
-PACKAGE_SOURCE_CAP_BYTES = 800 * 1024
+# spare before it; no quality cut to fit), and from 800 KiB in one
+# 32 KiB step when device-to-device bundles got their door in the
+# installed app (the shelf side of export and import, coded refusals,
+# the two loopback routes and the format cap closing the repeated-
+# chunk hole, +18,173 bytes on 809,756 -- 827,929 measured, past
+# 819,200 with 9,444 to spare before it; no quality cut to fit). The
+# cap still bites on accidental bloat; it is a guardrail, not a target.
+PACKAGE_SOURCE_CAP_BYTES = 832 * 1024
 PACKAGE_IMPORT_CAP_SECONDS = 5.0
 
 
