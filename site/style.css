@@ -207,6 +207,7 @@ h2{font-family:var(--sans);font-weight:720;letter-spacing:-.015em;font-size:1.75
 .ctl{background:transparent;border:0;color:var(--player-sub);min-width:44px;height:44px;
   display:grid;place-items:center;border-radius:50%;padding:0 6px}
 .ctl:hover{color:var(--player-ink);background:rgba(255,255,255,.10)}
+.ctl:disabled{opacity:.35;cursor:not-allowed;background:transparent}
 .ctl svg{width:24px;height:24px;fill:currentColor}
 .ctl-text{font-size:.92rem;font-weight:700;color:var(--player-ink)}
 .play{width:58px;height:58px;flex:none;border-radius:50%;border:1px solid transparent;
