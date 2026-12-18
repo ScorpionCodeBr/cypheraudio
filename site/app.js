@@ -142,10 +142,10 @@ const STR = {
     redeAddDone: "Áudio colocado na sua prateleira. Com a rede ligada, ele aparece para as outras pessoas na próxima sincronização.",
     redeAddMissing: "Escolha o arquivo e preencha título e autor.",
     redeAddTranscript: "Transcrição (.vtt ou .srt, opcional)",
-    redeAddTranscriptNote: "A transcrição só entra junto, na criação: uma obra que já está na prateleira não muda — para dar transcrição a ela, coloque o áudio de novo com a transcrição, e nasce uma obra nova. De um .vtt o VOX guarda os bytes exatos; um .srt ele converte para WebVTT ao criar a obra, e o hash prova a transcrição convertida guardada, verificável por quem baixar — nunca que o texto combina com o áudio. Só você sabe se o texto combina com o áudio.",
+    redeAddTranscriptNote: "A transcrição só entra junto, na criação: uma obra que já está na prateleira não muda — para dar transcrição a ela, coloque o áudio de novo com a transcrição, e nasce uma obra nova. De um .vtt em UTF-8 o VOX guarda os bytes exatos; um arquivo em Windows-1252 ele guarda como UTF-8 das mesmas palavras; um .srt ele converte para WebVTT ao criar a obra, e o hash prova a transcrição convertida guardada, verificável por quem baixar — nunca que o texto combina com o áudio. Só você sabe se o texto combina com o áudio.",
     redeAddDoneTranscript: "Áudio e transcrição colocados na sua prateleira. Ao ouvir, você pode abrir a transcrição, buscar uma palavra e pular para a fala. Com a rede ligada, os dois aparecem para as outras pessoas na próxima sincronização.",
     redeAddDoneTranscriptSrt: "Áudio colocado na sua prateleira, com o .srt convertido para WebVTT na criação — é a transcrição convertida que o hash prova. Ao ouvir, você pode abrir a transcrição, buscar uma palavra e pular para a fala.",
-    redeAddTranscriptInvalid: "Esse arquivo não é uma transcrição válida: aceito WebVTT (.vtt começando com WEBVTT) ou SRT (.srt), em UTF-8, com os tempos e o texto de cada fala e o fim nunca antes do começo. Um texto comum, sem tempos, não serve aqui. Nada foi enviado: corrija, escolha outra transcrição ou retire-a — o áudio escolhido continua aqui.",
+    redeAddTranscriptInvalid: "Esse arquivo não é uma transcrição válida: aceito WebVTT (.vtt começando com WEBVTT) ou SRT (.srt), em UTF-8 ou Windows-1252, com os tempos e o texto de cada fala e o fim nunca antes do começo. Um texto comum, sem tempos, não serve aqui. Nada foi enviado: corrija, escolha outra transcrição ou retire-a — o áudio escolhido continua aqui.",
     redeAddTranscriptLarge: "A transcrição é grande demais para um capítulo (o limite é de 4 MB de texto, dias de fala). Nada foi enviado: escolha uma transcrição menor ou retire a transcrição — o áudio escolhido continua aqui.",
     redeManualTitle: "Encontrar alguém manualmente",
     redeManualText: "A descoberta automática já procura pares na sua rede de casa e na rede distribuída pública. Se quiser, adicione o endereço de um par ou de um ponto de encontro que alguém te passou, ou importe um arquivo de diretório.",
@@ -346,10 +346,10 @@ const STR = {
     redeAddDone: "Audio added to your shelf. With the network on, it appears for other people at the next sync.",
     redeAddMissing: "Choose the file and fill in title and author.",
     redeAddTranscript: "Transcript (.vtt or .srt, optional)",
-    redeAddTranscriptNote: "A transcript only joins at creation: a work already on the shelf never changes — to give it a transcript, add the audio again with the transcript and a new work is born. From a .vtt VOX keeps its exact bytes; an .srt it converts to WebVTT as the work is created, and the hash proves the converted transcript stored, verifiable by whoever downloads it — never that the text matches the audio. Only you know whether the text matches the audio.",
+    redeAddTranscriptNote: "A transcript only joins at creation: a work already on the shelf never changes — to give it a transcript, add the audio again with the transcript and a new work is born. From a UTF-8 .vtt VOX keeps its exact bytes; a Windows-1252 file it stores as the UTF-8 of the same words; an .srt it converts to WebVTT as the work is created, and the hash proves the converted transcript stored, verifiable by whoever downloads it — never that the text matches the audio. Only you know whether the text matches the audio.",
     redeAddDoneTranscript: "Audio and transcript added to your shelf. While listening, you can open the transcript, search a word and jump to the passage. With the network on, both appear for other people at the next sync.",
     redeAddDoneTranscriptSrt: "Audio added to your shelf, with the .srt converted to WebVTT at creation — the converted transcript is what the hash proves. While listening, you can open the transcript, search a word and jump to the passage.",
-    redeAddTranscriptInvalid: "That file is not a valid transcript: WebVTT (.vtt starting with WEBVTT) or SRT (.srt) will do, in UTF-8, with each line's times and words and no end before its start. Plain text, with no times, will not. Nothing was sent: fix it, choose another transcript, or remove it — the audio you chose is still here.",
+    redeAddTranscriptInvalid: "That file is not a valid transcript: WebVTT (.vtt starting with WEBVTT) or SRT (.srt) will do, in UTF-8 or Windows-1252, with each line's times and words and no end before its start. Plain text, with no times, will not. Nothing was sent: fix it, choose another transcript, or remove it — the audio you chose is still here.",
     redeAddTranscriptLarge: "The transcript is too large for one chapter (the limit is 4 MB of text, days of speech). Nothing was sent: choose a smaller transcript or remove the transcript — the audio you chose is still here.",
     redeManualTitle: "Find someone manually",
     redeManualText: "Automatic discovery already looks for peers on your home network and on the public distributed network. If you like, add a peer or meeting-point address someone gave you, or import a directory file.",
@@ -2764,16 +2764,58 @@ function transcriptKindOk(text) {
   }
   return transcriptSrtOk(text) ? "srt" : null;
 }
+/* Transcript bytes as text, the app's decode_transcript mirrored
+   exactly: valid UTF-8 always wins; only plausible Windows-1252
+   text falls back (no BOM promising another encoding, no control
+   or undefined byte, stray high bytes outnumbering valid UTF-8
+   sequences, so damaged UTF-8 is refused, never mojibaked).
+   Null means unreadable. The ORIGINAL bytes are what get sent --
+   the app is the gate that normalizes before any hash. */
+function decodeTranscriptBytes(buffer) {
+  const raw = new Uint8Array(buffer);
+  try { return new TextDecoder("utf-8", { fatal: true }).decode(raw); }
+  catch (e) { /* not UTF-8; the Windows-1252 reading gets its turn */ }
+  const bom = (a) => a.every((b, i) => raw[i] === b);
+  if (bom([0xef, 0xbb, 0xbf]) || bom([0xff, 0xfe]) || bom([0xfe, 0xff])) {
+    return null;
+  }
+  let valid = 0, stray = 0;
+  const utf8 = new TextDecoder("utf-8", { fatal: true });
+  for (let at = 0; at < raw.length;) {
+    const b = raw[at];
+    if (b <= 0x08 || b === 0x0b || b === 0x0c
+        || (b >= 0x0e && b <= 0x1f) || b === 0x7f
+        || [0x81, 0x8d, 0x8f, 0x90, 0x9d].includes(b)) return null;
+    if (b < 0x80) { at++; continue; }
+    let end = at;
+    while (end < raw.length && raw[end] >= 0x80) {
+      if ([0x81, 0x8d, 0x8f, 0x90, 0x9d].includes(raw[end])) return null;
+      end++;
+    }
+    while (at < end) {
+      const lead = raw[at];
+      const size = lead >= 0xc2 && lead <= 0xdf ? 2
+        : lead >= 0xe0 && lead <= 0xef ? 3
+        : lead >= 0xf0 && lead <= 0xf4 ? 4 : 0;
+      let ok = false;
+      if (size && at + size <= end) {
+        try { utf8.decode(raw.subarray(at, at + size)); ok = true; }
+        catch (e) { ok = false; }
+      }
+      if (ok) { valid++; at += size; } else { stray++; at++; }
+    }
+  }
+  if (stray <= valid) return null;
+  return new TextDecoder("windows-1252").decode(raw);
+}
 function readCheckedTranscript(file) {
   if (!file.size) return Promise.reject("redeAddTranscriptInvalid");
   if (file.size > TRANSCRIPT_MAX_BYTES) {
     return Promise.reject("redeAddTranscriptLarge");
   }
   return file.arrayBuffer().then((bytes) => {
-    let text;
-    try {
-      text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-    } catch (e) { throw "redeAddTranscriptInvalid"; }
+    const text = decodeTranscriptBytes(bytes);
+    if (text === null) throw "redeAddTranscriptInvalid";
     const kind = transcriptKindOk(text);
     if (!kind) throw "redeAddTranscriptInvalid";
     return { bytes, kind };

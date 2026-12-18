@@ -241,10 +241,14 @@ if (scenario === "add_transcript") {
            name + ": every choice still in the form");
   }
 
-  // 2. Not UTF-8 is caught here too, not after the upload.
+  // 2. Damaged UTF-8 is caught here too, not after the upload:
+  // many sound accents and one truncated character is damage, not
+  // Windows-1252 (a real Windows-1252 file is welcome -- the
+  // encoding test proves it against the backend oracle).
   fill(new Blob([new Uint8Array(
     [...new TextEncoder().encode(
-      "WEBVTT\n\n00:00.000 --> 00:01.000\nFala "), 0xff, 0x2e])]));
+      "WEBVTT\n\n00:00.000 --> 00:01.000\n"
+      + "cora\u00e7\u00e3o a\u00e7\u00e3o li\u00e7\u00e3o manh\u00e3 "), 0xc3])]));
   $("redeAddBtn").click();
   await settle();
   assert(page.xhrs.length === 0 && msg().includes("UTF-8"),
