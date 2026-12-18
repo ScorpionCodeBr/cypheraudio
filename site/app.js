@@ -215,6 +215,8 @@ const STR = {
     redeBundleTitle: "Importar um pacote de outro aparelho",
     redeBundleText: "Alguém passou um pacote do VOX (.zip) para você? Escolha o arquivo: o VOX confere cada bloco do áudio, a transcrição e o manifesto antes de guardar qualquer coisa — pacote danificado ou adulterado não entra. Funciona sem internet, não liga a rede e não anuncia nada. Um pacote leva uma obra, até cerca de 512 MB. Para fazer um, use “Pacote para outro aparelho” no card de uma obra que já está aqui.",
     redeBundleFile: "Arquivo do pacote (.zip)",
+    redeBundleListen: "Ouvir agora",
+    redeBundleGone: "A obra desse pacote não está mais neste aparelho, então não há o que tocar. Importe o pacote de novo se você ainda tiver o arquivo.",
     redeBundleChecking: (n) => "Recebendo e conferindo o pacote (" + fmtBytes(n) + ")… nada entra antes de tudo conferir.",
     redeBundleImported: (t, n) => "“" + t + "” entrou neste aparelho, verificada e pronta para ouvir na lista acima. A rede continua como estava." + (n ? " Só a transcrição de " + (n === 1 ? "1 capítulo" : n + " capítulos") + " não veio no pacote." : ""),
     redeBundleCompleted: (t, n) => "“" + t + "” ficou completa e verificada neste aparelho, pronta para ouvir na lista acima." + (n ? " Só a transcrição de " + (n === 1 ? "1 capítulo" : n + " capítulos") + " não veio no pacote." : ""),
@@ -496,6 +498,8 @@ const STR = {
     redeBundleTitle: "Import a bundle from another device",
     redeBundleText: "Did someone hand you a VOX bundle (.zip)? Choose the file: VOX checks every audio block, the transcript, and the manifest before storing anything — a damaged or tampered bundle does not get in. It works offline, does not switch the network on, and announces nothing. One bundle carries one work, up to about 512 MB. To make one, use “Bundle for another device” on the card of a work already here.",
     redeBundleFile: "Bundle file (.zip)",
+    redeBundleListen: "Listen now",
+    redeBundleGone: "That bundle's work is no longer on this device, so there is nothing to play. Import the bundle again if you still have the file.",
     redeBundleChecking: (n) => "Receiving and checking the bundle (" + fmtBytes(n) + ")… nothing gets in before everything checks out.",
     redeBundleImported: (t, n) => "“" + t + "” is on this device now, verified and ready to hear in the list above. The network stays as it was." + (n ? " Only the transcript of " + (n === 1 ? "1 chapter" : n + " chapters") + " did not come in the bundle." : ""),
     redeBundleCompleted: (t, n) => "“" + t + "” is complete and verified on this device now, ready to hear in the list above." + (n ? " Only the transcript of " + (n === 1 ? "1 chapter" : n + " chapters") + " did not come in the bundle." : ""),
@@ -1242,7 +1246,7 @@ function updateNow() {
       + (netPlay.chapters > 1
           ? " · " + (netPlay.split_parts ? d.redePart : d.redeChapter)(netPlay.chapter + 1, netPlay.chapters) : "");
     $("playerInitials").textContent = initials(netPlay.author);
-    $("downloadNow").hidden = true;
+    renderNetDownload();
     updateShareControl();
     updateMediaMetadata();
     return;
@@ -1491,9 +1495,10 @@ function recordPosition() {
      person must never overwrite (or erase) the saved resume place:
      pagehide, tab switches and stray pause events all land here. */
   if (unplayedLink && !netPlay) return;
-  /* A track this browser cannot play has no place to save: the
-     clock still shows whatever sounded before it. */
-  if (audioFormatRefused && !netPlay) return;
+  /* Audio this browser cannot play has no place to save, shelf
+     track or network chapter: the clock still shows whatever
+     sounded before it, and a ghost place would erase the real one. */
+  if (audioFormatRefused) return;
   if (netPlay) {
     if (netPlay.finished) return; /* finished stays finished */
     const pos = audio.currentTime;
@@ -1589,6 +1594,7 @@ function renderSeekAria(pos, dur) {
     dur > 0 ? fmt(pos) + " / " + fmt(dur) : fmt(pos));
 }
 function skipBy(delta) {
+  if (audioFormatRefused) { renderPlayerError(); return; }
   if (!netPlay && current < 0) return;   /* nothing loaded: no ghost */
   if (pendingFraction !== null) return;  /* no duration to skip within */
   clearLinkHold();
@@ -1603,6 +1609,7 @@ function skipBy(delta) {
   renderSeekAria(target, dur || knownDuration());
 }
 function seekToFraction(fraction) {
+  if (audioFormatRefused) { renderPlayerError(); return; }
   if (!isFinite(fraction)) return;
   fraction = Math.min(1, Math.max(0, fraction));
   clearLinkHold();   /* the person's own seek wins over any resume */
@@ -2303,23 +2310,65 @@ function audioErrorText() {
   }
   return d.audioErrorUnknown;
 }
-/* The shelf knows each track's codec before any tap (all Ogg today,
-   Vorbis or Opus), so a browser that cannot play it can be named
-   as the limit instead of the file being called invalid -- which
-   is what a dead src used to say. Only a plain "" from canPlayType
-   is a no; "maybe" is tried. Network and own works carry no format
-   in the status the local app sends, so nothing is guessed there:
-   their media errors keep the old, source-aware words. */
-const SHELF_AUDIO_FORMATS = {
-  "ogg-vorbis": ['audio/ogg; codecs="vorbis"', "Ogg Vorbis"],
-  "ogg-opus": ['audio/ogg; codecs="opus"', "Ogg Opus"],
+/* A browser that cannot play a known format can be named as the
+   limit instead of the file being called invalid -- which is what
+   a dead src used to say. The shelf knows each track's codec; a
+   network, own or bundle chapter is measured by the local app from
+   the bytes it holds ("chapter_formats", null until held and
+   measured, absent from an older app), never declared by the
+   manifest, which names no codec, and never by a peer. Only a
+   plain "" from canPlayType is a no; "maybe" is tried. The codec
+   word is asked only where it was proven and browsers speak it
+   (Ogg, WebM): M4A is a container that may hold AAC, ALAC or
+   video, so it is asked as audio/mp4 with no codec promise, and a
+   chapter whose format is unknown is tried exactly as before. */
+const AUDIO_FORMATS = {
+  "ogg-vorbis": ['audio/ogg; codecs="vorbis"', "Ogg Vorbis", ".ogg"],
+  "ogg-opus": ['audio/ogg; codecs="opus"', "Ogg Opus", ".ogg"],
+  "webm-vorbis": ['audio/webm; codecs="vorbis"', "WebM Vorbis", ".webm"],
+  "webm-opus": ['audio/webm; codecs="opus"', "WebM Opus", ".webm"],
+  "webm": ["audio/webm", "WebM", ".webm"],
+  "mp3": ["audio/mpeg", "MP3", ".mp3"],
+  "mp2": ["audio/mpeg", "MPEG Layer II", ".mp2"],
+  "mp1": ["audio/mpeg", "MPEG Layer I", ".mp1"],
+  "wav": ["audio/wav", "WAV", ".wav"],
+  "flac": ["audio/flac", "FLAC", ".flac"],
+  "aac": ["audio/aac", "AAC", ".aac"],
+  "m4a": ["audio/mp4", "M4A/MP4", ".m4a"],
 };
-function shelfFormatRefused(t) {
-  const known = t && SHELF_AUDIO_FORMATS[t.format];
+function formatEntry(name) {
+  /* Status words are data: "__proto__" is not a format. */
+  return typeof name === "string"
+    && Object.prototype.hasOwnProperty.call(AUDIO_FORMATS, name)
+    ? AUDIO_FORMATS[name] : null;
+}
+function refusedFormat(name) {
+  const known = formatEntry(name);
   if (!known || typeof audio.canPlayType !== "function") return null;
   try {
-    return audio.canPlayType(known[0]) === "" ? known[1] : null;
+    return audio.canPlayType(known[0]) === "" ? known : null;
   } catch (e) { return null; }
+}
+function shelfFormatRefused(t) {
+  const known = refusedFormat(t && t.format);
+  return known ? known[1] : null;
+}
+/* The remedy the refusal line names must be on screen: a network
+   chapter normally offers no download in the player, so the one
+   this browser cannot play offers its own verified file, under a
+   readable name with the measured format's ending. */
+function renderNetDownload() {
+  const dl = $("downloadNow");
+  const known = netPlay && audioFormatRefused
+    ? formatEntry(Array.isArray(netPlay.chapter_formats)
+        ? netPlay.chapter_formats[netPlay.chapter] : null) : null;
+  if (!known) { dl.hidden = true; return; }
+  dl.href = "/api/rede/audio/" + netPlay.work_id + "/" + netPlay.chapter;
+  const named = netPlay.title + (netPlay.chapters > 1
+    ? " - " + (netPlay.chapter + 1) : "");
+  dl.setAttribute("download", downloadName({ file: "vox" + known[2],
+    composer: netPlay.author, title_pt: named, title_en: named }));
+  dl.hidden = false;
 }
 function renderPlayerError() {
   const el = $("playerError");
@@ -2605,6 +2654,33 @@ function renderNetFormMsgs() {
     const el = $(NET_FORM_MSGS[form]);
     if (el) el.textContent = netMsgText(netFormState[form]);
   });
+  renderBundleListen();
+}
+/* "Listen now", beside the import that just landed: the success
+   word used to send the person hunting the list above for a work
+   the app had just verified. The button is the person's own tap,
+   so it plays even over other music -- that is what tapping it
+   means -- and it is offered only while the status still holds
+   the work here and playable. A work removed or blocked since
+   takes the button away and says so, never a tap into nothing;
+   a duplicate already here is offered the same, since hearing it
+   was the point either way. */
+let netBundleImported = null; /* {work_id, seen} */
+function renderBundleListen() {
+  const btn = $("redeBundleListen");
+  if (!btn) return;
+  btn.textContent = STR[lang].redeBundleListen;
+  const got = netBundleImported;
+  const work = got && netStatus ? netWorkById(got.work_id) : null;
+  if (work) got.seen = true;
+  if (got && got.seen && !work) {
+    netBundleImported = null;
+    btn.hidden = true;
+    netFormMsg("bundle", "redeBundleGone");
+    return;
+  }
+  btn.hidden = !(work && (work.local
+    || (playableOf(work) || []).length));
 }
 /* A card answers beside its own buttons too. Card and curator
    actions (download, listen, pin, remove, block, follow) used to
@@ -2739,6 +2815,7 @@ function netRefresh() {
           netPlay.trust = fresh.trust;
           netPlay.transcript_chapters = fresh.transcript_chapters;
           netPlay.playable_chapters = fresh.playable_chapters;
+          netPlay.chapter_formats = fresh.chapter_formats;
           netPlay.split_parts = !!fresh.split_parts;
           /* A chapter waited on may just have landed: the player
              line turns from waiting to arrived by itself, without
@@ -2848,6 +2925,7 @@ function renderNetwork() {
      The public site never reaches here at all (loopback only). */
   const bundleBox = $("redeBundleBox");
   if (bundleBox) bundleBox.hidden = !st.bundles;
+  renderBundleListen(); /* a poll may have taken the work away */
   st.sharedCuratorKeys = sharedCuratorKeys(st.curators);
   const key = JSON.stringify([lang, st.enabled, st.works, st.curators,
     st.shelf_name,
@@ -3176,13 +3254,38 @@ function playNetChapter(chapter, startAt, onBeyondEnd) {
     + (netPlay.chapters > 1
         ? " · " + (netPlay.split_parts ? d.redePart : d.redeChapter)(chapter + 1, netPlay.chapters) : "");
   $("playerInitials").textContent = initials(netPlay.author);
-  $("downloadNow").hidden = true;
   current = -1;
   pendingStart = null; pendingFraction = null;
   unplayedLink = false;
   shareState = null;
   updateShareControl();
   clearAudioError();
+  const refused = refusedFormat(Array.isArray(netPlay.chapter_formats)
+    ? netPlay.chapter_formats[chapter] : null);
+  if (refused) {
+    /* Measured here, refused by this browser: the chapter still
+       takes the player -- title, transcript, and its file to
+       download -- but no dead src is loaded to be misreported as
+       broken, no clock of whatever sounded before stays up, and
+       the saved place is left exactly as it was. Stepping to a
+       chapter in another format plays normally. */
+    audioFormatRefused = refused[1]; /* before the pause can save */
+    audio.pause();
+    if (audio.removeAttribute) audio.removeAttribute("src");
+    try { audio.currentTime = 0; } catch (e) {}
+    $("curTime").textContent = fmt(0);
+    $("totTime").textContent = fmt(0);
+    $("seek").value = "0";
+    renderSeekAria(0, 0);
+    renderNetDownload();
+    updateMediaMetadata();
+    syncTranscript(true);
+    setAudioLoading(false);
+    setPlayingUI(false);
+    renderPlayerError();
+    return false;
+  }
+  $("downloadNow").hidden = true;
   audio.src = "/api/rede/audio/" + netPlay.work_id + "/" + chapter;
   audio.playbackRate = Number($("speed").value);
   updateMediaMetadata();
@@ -3749,6 +3852,7 @@ function resumeNetEntry(workId, entry) {
               trust: known && known.trust,
               transcript_chapters: known && known.transcript_chapters,
               playable_chapters: known && known.playable_chapters,
+              chapter_formats: known && known.chapter_formats,
               split_parts: !!(known && known.split_parts) };
   playNetChapter(entry.chapter, entry.pos);
 }
@@ -3774,6 +3878,7 @@ function listenNetWork(workId) {
                 trust: fresh.trust,
                 transcript_chapters: fresh.transcript_chapters,
                 playable_chapters: fresh.playable_chapters,
+                chapter_formats: fresh.chapter_formats,
                 split_parts: !!fresh.split_parts };
     playNetChapter(chapter, chapter === place.chapter ? place.pos : 0);
   };
@@ -3927,6 +4032,7 @@ function importNetBundle(file) {
     netFormMsg("bundle", "redeBundleErrTooLarge");
     return;
   }
+  netBundleImported = null; /* a new file retires the old offer */
   netBundleImporting = true;
   const input = $("redeBundleFile");
   if (input) input.disabled = true;
@@ -3949,7 +4055,10 @@ function importNetBundle(file) {
       [String(got.title || ""),
        Number.isInteger(got.missing_transcripts)
          ? got.missing_transcripts : 0]);
-    return netRefresh();
+    if (typeof got.work_id === "string" && got.work_id) {
+      netBundleImported = { work_id: got.work_id, seen: false };
+    }
+    return netRefresh().then(renderBundleListen);
   }).catch((e) => netFormError("bundle",
     e && e.codigo ? e
       : new Error(e && e.message && e.message !== "Failed to fetch"
@@ -4389,6 +4498,16 @@ function initNetwork() {
         return netRefresh();
       })
       .catch((err) => netFormError("dir", err));
+  });
+  const bundleListen = $("redeBundleListen");
+  if (bundleListen) bundleListen.addEventListener("click", () => {
+    const got = netBundleImported;
+    const work = got && netStatus ? netWorkById(got.work_id) : null;
+    if (!work || !(work.local || (playableOf(work) || []).length)) {
+      renderBundleListen(); /* gone since the render: say it */
+      return;
+    }
+    listenNetWork(got.work_id);
   });
   const bundleFile = $("redeBundleFile");
   if (bundleFile) bundleFile.addEventListener("change", (e) =>

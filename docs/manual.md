@@ -264,7 +264,10 @@ so a damaged or tampered bundle does not get in, a work you already
 hold complete is said so instead of duplicated, a partial copy is
 completed, and a transcript the bundle does not carry is counted
 aloud. The work then appears ready to hear, under "From bundles you
-imported". Neither direction switches the network on or announces
+imported", and a "Listen now" button beside the success word plays
+it at once if you tap it -- nothing starts unasked, a duplicate you
+already held is offered the same, and if the work leaves the device
+the button goes with it and the line says so. Neither direction switches the network on or announces
 anything, and the file carries neither your shelf name nor your key.
 One bundle carries one work, up to about 512 MB; a larger work refuses
 in plain words instead of travelling broken. The public site has no
@@ -475,7 +478,13 @@ shelf") and open `http://127.0.0.1:8000/`.
 have finished downloading; VOX plays what is present and keeps fetching
 the rest when a network is available. On a weak link, give it time, or
 get the work as a bundle from someone nearby (step 5). Run `verify`
-(step 8) to check whether stored audio is complete.
+(step 8) to check whether stored audio is complete. If the player
+instead says this browser does not play a named format (Ogg Opus,
+say), the file is whole and the browser is the limit: VOX measured
+the chapter it holds, never took a manifest's or a peer's word for
+it, and the download button in the player hands you that chapter's
+file for another player -- or use another browser. A chapter in
+another format plays normally, and your saved place is untouched.
 
 **Import refuses a bundle** — Some chunk did not match its hash: the
 file was damaged or changed in transit. Get a fresh copy of the bundle

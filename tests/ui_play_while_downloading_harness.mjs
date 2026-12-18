@@ -618,6 +618,198 @@ if (scenario === "play_while") {
   assert(line().includes("ainda não baixou por completo")
          && !line().includes("Toque no play"),
          "the travelling chapter speaks, not the stale tap: " + line());
+} else if (scenario === "net_format_refused") {
+  // Cycle 38: the local app measured each chapter; a browser
+  // without Ogg Opus is named as the limit for a network chapter
+  // too, with its file to download and no ghost place.
+  const asked = [];
+  const status = {
+    enabled: true, peers_online: 1, last_error: "", downloads: {},
+    works: [work("f-livro", { trust: "followed", local: true,
+      pinned: true, chapter_count: 3, playable_chapters: [0, 1, 2],
+      chapter_formats: ["mp3", "ogg-opus", "flac"] })],
+    curators: [], blocked_works: [],
+  };
+  const api = (url) => url === "/api/rede/status"
+    ? reply(true, JSON.parse(JSON.stringify(status)))
+    : Promise.reject(new Error("unexpected api " + url));
+  const page = await loadSite({ api, audio: (audio) => {
+    audio.canPlayType = (mime) => { asked.push(mime);
+      return mime.includes("audio/ogg") ? "" : "maybe"; };
+    audio.removeAttribute = (k) => { if (k === "src") audio.src = ""; };
+  } });
+  const { tap } = helpers(page);
+  const line = () => page.$("playerError").textContent;
+  tap("data-net-listen", "f-livro");
+  await settle();
+  assert(page.audio.src === "/api/rede/audio/f-livro/0"
+         && !page.audio.paused, "\"maybe\" is tried: " + page.audio.src);
+  page.audio.currentTime = 50;
+  page.$("playBtn").click(); /* pause: the real place is chapter 1 */
+  await settle();
+  page.$("nextBtn").click();
+  await settle();
+  assert(asked.includes('audio/ogg; codecs="opus"'),
+         "asked about the measured codec: " + asked);
+  assert(line().includes("Este navegador não toca Ogg Opus")
+         && line().includes("Baixe o arquivo")
+         && !line().includes("inválido"),
+         "the browser is the limit: " + line());
+  assert(page.audio.paused && !page.audio.src,
+         "no dead src: " + page.audio.src);
+  assert(page.$("curTime").textContent === "0:00"
+         && page.$("totTime").textContent === "0:00",
+         "no clock of the chapter before: " + page.$("curTime").textContent);
+  assert(page.$("downloadNow").hidden === false
+         && page.$("downloadNow").href === "/api/rede/audio/f-livro/1"
+         && String(page.$("downloadNow").getAttribute("download"))
+              .endsWith(".ogg"),
+         "the chapter file is right there: "
+         + page.$("downloadNow").getAttribute("download"));
+  page.$("playBtn").click();
+  page.$("forwardBtn").click();
+  await settle();
+  assert(line().includes("Este navegador não toca Ogg Opus")
+         && page.audio.paused && !page.audio.src,
+         "play and skip keep telling the truth: " + line());
+  page.$("langEn").click();
+  await settle();
+  assert(line().includes("This browser does not play Ogg Opus")
+         && page.$("downloadNow").hidden === false,
+         "same truth and remedy in English: " + line());
+  page.$("langPt").click();
+  await settle();
+  // The saved place was never overwritten by the refused chapter:
+  // Listen returns to chapter 1, not to the one that cannot play.
+  tap("data-net-listen", "f-livro");
+  await settle();
+  assert(page.audio.src === "/api/rede/audio/f-livro/0",
+         "the real place survived: " + page.audio.src);
+  page.$("nextBtn").click();
+  await settle();
+  assert(line().includes("Ogg Opus"), "refused again: " + line());
+  page.$("nextBtn").click();
+  await settle();
+  assert(page.audio.src === "/api/rede/audio/f-livro/2"
+         && !page.audio.paused && line() === ""
+         && page.$("downloadNow").hidden === true,
+         "another format plays normally: " + page.audio.src);
+} else if (scenario === "net_format_unknown_and_containers") {
+  // Unknown, absent (older app) and hostile format words are tried
+  // exactly as before; M4A is asked with no codec promise and
+  // Layer II is never called MP3.
+  const asked = [];
+  const local = (id, extra) => work(id, { trust: "own", local: true,
+    chapter_count: 1, playable_chapters: [0], ...extra });
+  const status = {
+    enabled: true, peers_online: 0, last_error: "", downloads: {},
+    works: [local("u-velho", {}),
+            local("u-nulo", { chapter_formats: [null] }),
+            local("u-hostil", { chapter_formats: ["__proto__"] }),
+            local("u-m4a", { chapter_formats: ["m4a"] }),
+            local("u-mp2", { chapter_formats: ["mp2"] })],
+    curators: [], blocked_works: [],
+  };
+  const api = (url) => url === "/api/rede/status"
+    ? reply(true, JSON.parse(JSON.stringify(status)))
+    : Promise.reject(new Error("unexpected api " + url));
+  const page = await loadSite({ api, audio: (audio) => {
+    audio.canPlayType = (mime) => { asked.push(mime); return ""; };
+    audio.removeAttribute = (k) => { if (k === "src") audio.src = ""; };
+  } });
+  const { tap } = helpers(page);
+  const line = () => page.$("playerError").textContent;
+  for (const id of ["u-velho", "u-nulo", "u-hostil"]) {
+    tap("data-net-listen", id);
+    await settle();
+    assert(page.audio.src === "/api/rede/audio/" + id + "/0"
+           && !page.audio.paused, id + " tried as before: " + page.audio.src);
+  }
+  assert(asked.length === 0, "nothing guessed: " + asked);
+  tap("data-net-listen", "u-m4a");
+  await settle();
+  assert(asked.join() === "audio/mp4",
+         "container asked with no codec word: " + asked);
+  assert(line().includes("M4A/MP4") && !page.audio.src,
+         "M4A refused honestly: " + line());
+  tap("data-net-listen", "u-mp2");
+  await settle();
+  assert(line().includes("MPEG Layer II") && !line().includes("MP3"),
+         "Layer II is not MP3: " + line());
+} else if (scenario === "bundle_listen_now") {
+  // Cycle 38: a verified import offers "Ouvir agora" beside the
+  // success word; nothing starts unasked, a duplicate is offered
+  // too, and a work taken away takes the button with it.
+  const status = {
+    enabled: false, peers_online: 0, last_error: "", downloads: {},
+    bundles: true,
+    works: [work("b-outra", { trust: "own", local: true,
+      chapter_count: 1, playable_chapters: [0],
+      chapter_formats: ["mp3"] })],
+    curators: [], blocked_works: [],
+  };
+  let imports = 0;
+  const api = (url) => {
+    if (url === "/api/rede/status") {
+      return reply(true, JSON.parse(JSON.stringify(status)));
+    }
+    if (url === "/api/rede/importar-pacote") {
+      imports++;
+      if (!status.works.some((w) => w.work_id === "b-pacote")) {
+        status.works.push(work("b-pacote", { trust: "bundle",
+          local: true, chapter_count: 1, playable_chapters: [0],
+          chapter_formats: ["mp3"] }));
+      }
+      return reply(true, { result: { work_id: "b-pacote",
+        title: "Obra b-pacote", missing_transcripts: 0,
+        state: imports > 1 ? "already" : "imported" } });
+    }
+    return Promise.reject(new Error("unexpected api " + url));
+  };
+  const page = await loadSite({ api });
+  const { tap, poll } = helpers(page);
+  const btn = () => page.$("redeBundleListen");
+  const send = async () => {
+    const input = page.$("redeBundleFile");
+    input.files = [{ size: 1234, name: "pacote.zip" }];
+    input.fire("change", { target: input });
+    await settle(); await settle();
+  };
+  assert(btn().hidden === true, "no offer before any import");
+  tap("data-net-listen", "b-outra");
+  await settle();
+  assert(!page.audio.paused, "other music playing");
+  await send();
+  assert(page.$("redeBundleMsg").textContent.includes("verificada"),
+         "success word: " + page.$("redeBundleMsg").textContent);
+  assert(btn().hidden === false
+         && btn().textContent === "Ouvir agora",
+         "listen now offered beside it");
+  assert(page.audio.src === "/api/rede/audio/b-outra/0"
+         && !page.audio.paused, "the import interrupted nothing");
+  btn().click();
+  await settle();
+  assert(page.audio.src === "/api/rede/audio/b-pacote/0"
+         && !page.audio.paused,
+         "the person's tap plays the imported work: " + page.audio.src);
+  await send();
+  assert(page.$("redeBundleMsg").textContent.includes("já tinha")
+         && btn().hidden === false,
+         "a duplicate is offered too: "
+         + page.$("redeBundleMsg").textContent);
+  status.works = status.works.filter((w) => w.work_id !== "b-pacote");
+  await poll();
+  assert(btn().hidden === true
+         && page.$("redeBundleMsg").textContent
+              .includes("não está mais neste aparelho"),
+         "gone work, gone button, said plainly: "
+         + page.$("redeBundleMsg").textContent);
+  page.$("langEn").click();
+  await settle();
+  assert(page.$("redeBundleMsg").textContent
+           .includes("no longer on this device"),
+         "the same truth in English: "
+         + page.$("redeBundleMsg").textContent);
 } else {
   console.error("unknown scenario", scenario);
   process.exit(2);

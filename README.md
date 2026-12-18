@@ -109,7 +109,10 @@ designed for that reality first:
   so, a partial copy is completed, and neither direction switches the
   network on or announces anything; the file carries neither your name
   nor your key. One bundle, one work, up to about 512 MB — the format's
-  own cap, said in the interface. The command line does the same.
+  own cap, said in the interface. A verified import offers "Listen
+  now" beside the success word -- your tap, nothing starts unasked,
+  a duplicate is offered too, and a work taken away takes the button
+  with it. The command line does the same.
 - **Details before the download.** A network work you do not hold
   yet has a "Details" button: one tap fetches only its manifest --
   kilobytes, proven against the work's own code, no audio -- and
@@ -173,7 +176,14 @@ designed for that reality first:
   here its duration is measured from the file itself -- exact for
   WAV, FLAC, Ogg, M4A and a WebM that states its clock, marked as
   an estimate where only a bitrate or a recorder's last block can
-  be measured, never the manifest's word. WebM audio (Opus or
+  be measured, never the manifest's word. The same probe names each
+  held chapter's proven format (Ogg Opus is not Ogg Vorbis, MPEG
+  Layer II is not MP3, M4A gets no codec word because ALAC wears the
+  same boxes), so a browser that cannot play it is named as the
+  limit before any dead source can call a whole chapter invalid --
+  the chapter keeps its transcript and offers its file to download,
+  and an unmeasured or unknown format is simply tried as before.
+  WebM audio (Opus or
   Vorbis) is judged by an EBML walk to real audio blocks:
   video-only or mute files are refused, while a WebM carrying
   real audio with video is accepted and plays -- the whole

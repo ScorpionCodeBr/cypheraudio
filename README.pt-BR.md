@@ -120,7 +120,10 @@ desenhado para essa realidade primeiro:
   parcial é completada, e nenhuma direção liga a rede nem anuncia
   nada; o arquivo não leva seu nome nem a sua chave. Um pacote, uma
   obra, até cerca de 512 MB — o teto do próprio formato, dito na
-  interface. A linha de comando faz o mesmo.
+  interface. Uma importação verificada oferece "Ouvir agora" ao
+  lado da palavra de sucesso — o toque é seu, nada começa sem você
+  pedir, duplicada também é oferecida, e obra retirada do aparelho
+  leva o botão junto. A linha de comando faz o mesmo.
 - **Detalhes antes de baixar.** Uma obra da rede que você ainda não
   tem ganha um botão "Detalhes": um toque busca só o manifesto dela —
   kilobytes, provado pelo código da própria obra, sem áudio — e o
@@ -187,7 +190,14 @@ desenhado para essa realidade primeiro:
   o áudio já aqui, a duração é medida do próprio arquivo — exata
   para WAV, FLAC, Ogg, M4A e um WebM que declara o relógio dele,
   marcada como estimativa onde só dá para medir o bitrate ou o
-  último bloco de um gravador, nunca a palavra do manifesto.
+  último bloco de um gravador, nunca a palavra do manifesto. A
+  mesma sonda nomeia o formato provado de cada capítulo que está
+  aqui (Ogg Opus não é Ogg Vorbis, MPEG Layer II não é MP3, M4A não
+  ganha palavra de codec porque ALAC usa as mesmas caixas), então
+  um navegador que não toca aquele formato é nomeado como o limite
+  antes que uma fonte morta chame um capítulo inteiro de inválido —
+  o capítulo mantém a transcrição e oferece o arquivo para baixar,
+  e formato ainda não medido ou desconhecido é tentado como antes.
   Áudio WebM (Opus ou Vorbis) é julgado por uma caminhada EBML
   até blocos de áudio de verdade: arquivo só com vídeo ou mudo
   é recusado, e um WebM com áudio de verdade junto do vídeo é
