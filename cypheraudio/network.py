@@ -1198,6 +1198,7 @@ class NetworkService:
         # re-hashes a partial work; a fresh process re-verifies.
         self._verified_chunks: dict[str, tuple] = {}
         self._chapter_head_ok: dict[str, bool] = {}
+        self._chapter_durations: dict[str, tuple] = {}
         self._stop = threading.Event()
         self._server = None
         self._threads: list[threading.Thread] = []
@@ -3251,6 +3252,24 @@ class NetworkService:
                     in enumerate(manifest.chapters)
                     if self._chapter_playable(chapter, local_chunks)]
 
+        probe_budget = [8]  # new chapters measured per poll
+
+        def durations(work_id: str) -> dict:
+            # Measured here or unknown (a catalog names no
+            # duration); a total only when every chapter is known.
+            manifest = local_manifest(work_id)
+            measured = [self._chapter_duration(
+                            chapter, local_chunks, probe_budget)
+                        for chapter in manifest.chapters] \
+                if manifest else []
+            known = [s for s, _e in measured if s]
+            return {
+                "duration_seconds": round(sum(known), 3)
+                if known and len(known) == len(measured) else None,
+                "duration_estimated": any(e for s, e in measured if s),
+                "chapter_durations": [s for s, _e in measured],
+            }
+
         own_manifests = {}
         for work_id in own_ids:
             if work_id in hidden:
@@ -3271,6 +3290,7 @@ class NetworkService:
                 "local": is_local(work_id),
                 "transcript_chapters": transcript_chapters(work_id),
                 "playable_chapters": playable_chapters(work_id),
+                **durations(work_id),
                 "pinned": work_id in pinned or True,
                 "first_seen": first_seen.get(work_id),
             }
@@ -3307,6 +3327,7 @@ class NetworkService:
                         transcript_chapters(entry.work_id),
                     "playable_chapters":
                         playable_chapters(entry.work_id),
+                    **durations(entry.work_id),
                     "pinned": entry.work_id in pinned,
                     "first_seen": first_seen.get(entry.work_id),
                 }
@@ -3331,6 +3352,7 @@ class NetworkService:
                     "transcript_chapters":
                         transcript_chapters(work_id),
                     "playable_chapters": playable_chapters(work_id),
+                    **durations(work_id),
                     "pinned": work_id in pinned,
                     "first_seen": first_seen.get(work_id),
                 }
@@ -4339,6 +4361,73 @@ class NetworkService:
             pass
         return len(data)
 
+    def _chapter_reader(self, chapter, sizes):
+        """``read_at`` over chunks the store re-proves by hash."""
+        def read_at(offset, count):
+            end = min(chapter.size_bytes, offset + count)
+            pieces, position = [], 0
+            for chunk_hash, chunk_size in zip(chapter.chunk_hashes,
+                                              sizes):
+                if position + chunk_size > offset and position < end:
+                    data = self.store.get_chunk(chunk_hash)
+                    if data is None or len(data) != chunk_size:
+                        raise OSError("proven chunk moved")
+                    pieces.append(data[max(0, offset - position):
+                                       end - position])
+                position += chunk_size
+            return b"".join(pieces)
+        return read_at
+
+    def _chapter_duration(self, chapter, local_chunks: set,
+                          budget: list) -> tuple:
+        """``(seconds, estimated)`` measured from the audio held
+        here, or ``(None, False)`` when unknown. Never the
+        manifest's word -- a curator can declare any length, and
+        an unmeasurable upload was born with a display guess. The
+        1 MiB window ingest probes, from hash-proven chunks, once
+        per process, cached by fingerprint: a poll never re-probes
+        or re-hashes audio. Exact from sample counts (WAV, FLAC, a
+        chapter held whole); a longer MP3/Ogg is the real size at
+        the window's bitrate, said estimated. M4A/AAC stay unknown,
+        never a 128 kbit/s invention; missing or mismatched chunks
+        are not cached, the chapter may still arrive whole. A
+        poll measures only ``budget`` new chapters, so a big shelf
+        fills in over polls instead of freezing the first answer.
+        """
+        from .audio_probe import probe_bytes
+        if not chapter.chunk_hashes or any(
+                c not in local_chunks for c in chapter.chunk_hashes):
+            return None, False
+        fingerprint = self._chapter_fingerprint(chapter)
+        if fingerprint in self._chapter_durations:
+            return self._chapter_durations[fingerprint]
+        if budget[0] <= 0:
+            return None, False
+        budget[0] -= 1
+        try:
+            sizes = [(self.root / "node" / "chunks" / c).stat().st_size
+                     for c in chapter.chunk_hashes]
+            if sum(sizes) != chapter.size_bytes:
+                return None, False
+            head, head_total, audio, id3_tag = self._audio_window(
+                self._chapter_reader(chapter, sizes),
+                chapter.size_bytes, 1024 * 1024)
+            info = probe_bytes(head, total_size=head_total)
+        except (ValueError, OSError):
+            return None, False
+        result = (None, False)
+        if not (id3_tag and info.format != "mp3"):
+            if info.duration_seconds:
+                result = (round(info.duration_seconds, 3),
+                          info.estimated)
+            elif info.bitrate_kbps and audio:
+                result = (round(audio * 8
+                                / (info.bitrate_kbps * 1000), 3), True)
+        if len(self._chapter_durations) >= 20000:
+            self._chapter_durations.clear()
+        self._chapter_durations[fingerprint] = result
+        return result
+
     def _chapter_playable(self, chapter, local_chunks: set) -> bool:
         """True only when this chapter can really play right now.
 
@@ -4364,23 +4453,10 @@ class NetworkService:
             # the chunks that hold it -- a cover-art tag is skipped by
             # offset, never joined into memory on a status poll, and
             # tiny chunks join up to the window and no further.
-            def read_at(offset, count):
-                end = min(chapter.size_bytes, offset + count)
-                pieces, position = [], 0
-                for chunk_hash, chunk_size in zip(
-                        chapter.chunk_hashes, sizes):
-                    if position + chunk_size > offset \
-                            and position < end:
-                        data = self.store.get_chunk(chunk_hash)
-                        if data is None or len(data) != chunk_size:
-                            raise OSError("proven chunk moved")
-                        pieces.append(data[max(0, offset - position):
-                                           end - position])
-                    position += chunk_size
-                return b"".join(pieces)
             try:
                 head, head_total, _audio, id3_tag = self._audio_window(
-                    read_at, chapter.size_bytes, 65536)
+                    self._chapter_reader(chapter, sizes),
+                    chapter.size_bytes, 65536)
             except (ValueError, OSError):
                 return False
             ok = self._audio_head_ok(head, head_total, mp3_only=id3_tag)
