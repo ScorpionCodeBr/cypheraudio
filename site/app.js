@@ -220,7 +220,7 @@ const STR = {
     redeBundleMaking: "Preparando o pacote verificado… em obra grande, pode levar um pouco.",
     redeBundleDone: (n, m) => "Pacote pronto (" + fmtBytes(n) + ")" + (m ? ", sem a transcrição de " + (m === 1 ? "1 capítulo" : m + " capítulos") + " (ela não está neste aparelho; o áudio vai inteiro e verificado)" : "") + ", baixado neste aparelho. Leve o arquivo como você quiser — pen drive, mensagem, cabo — e, no outro VOX, use “Importar um pacote”. Sem internet, sem conta, e a rede continua como estava; o pacote não leva seu nome nem a sua chave.",
     redeBundleTitle: "Importar um pacote de outro aparelho",
-    redeBundleText: "Alguém passou um pacote do VOX (.zip) para você? Escolha o arquivo: o VOX confere cada bloco do áudio, a transcrição e o manifesto antes de guardar qualquer coisa — pacote danificado ou adulterado não entra. Funciona sem internet, não liga a rede e não anuncia nada. Um pacote leva uma obra, até cerca de 512 MB. Para fazer um, use “Pacote para outro aparelho” no card de uma obra que já está aqui.",
+    redeBundleText: "Alguém passou um pacote do VOX (.zip) para você? Escolha o arquivo: primeiro você vê uma prévia — obra, tamanho real e o que sairia para caber — e decide; ao importar, o VOX confere cada bloco do áudio, a transcrição e o manifesto antes de guardar qualquer coisa — pacote danificado ou adulterado não entra. Funciona sem internet, não liga a rede e não anuncia nada. Um pacote leva uma obra, até cerca de 512 MB. Para fazer um, use “Pacote para outro aparelho” no card de uma obra que já está aqui.",
     redeBundleFile: "Arquivo do pacote (.zip)",
     redeBundleListen: "Ouvir agora",
     redeBundleGone: "A obra desse pacote não está mais neste aparelho, então não há o que tocar. Importe o pacote de novo se você ainda tiver o arquivo.",
@@ -244,6 +244,37 @@ const STR = {
     redeBundleErrUnknown: "Obra desconhecida neste aparelho.",
     redeBundleErrBusy: "Esta obra está baixando agora. Aguarde terminar e tente de novo.",
     redeBundleErrDisk: "Não consegui guardar isso neste aparelho. Confira se há espaço livre no disco e tente de novo.",
+    redeBundleErrChanged: "A prateleira mudou desde a prévia (ou o arquivo não é o mesmo), então nada foi guardado nem removido. Escolha o pacote de novo para ver uma prévia nova antes de importar.",
+    redeBundlePreviewing: "Lendo a prévia do pacote — nada é guardado ainda…",
+    redeBundlePreviewOld: "O VOX neste aparelho é antigo e não sabe mostrar a prévia do pacote, então nada foi importado às cegas. Atualize o aplicativo e escolha o pacote de novo.",
+    redeBundlePreviewCancelled: "Prévia cancelada. Nada foi guardado nem removido.",
+    redeBundleImport: "Importar",
+    redeBundlePreviewCancel: "Cancelar",
+    redeBundlePreviewLines: (p) => {
+      const lines = ["“" + p.title + "”" + (p.author ? " — " + p.author : ""),
+        (p.chapters === 1 ? "1 capítulo" : p.chapters + " capítulos")
+          + " · a obra tem " + fmtBytes(p.total_size_bytes)
+          + " (o arquivo do pacote tem " + fmtBytes(p.file_bytes) + ")"
+          + (p.state === "already" ? "."
+            : " e vai ocupar " + fmtBytes(p.needed_bytes)
+              + " neste aparelho, contando os blocos e a cópia que toca.")];
+      lines.push(p.transcripts
+        ? "Transcrição no pacote: " + p.transcripts
+          + (p.transcripts === 1 ? " capítulo." : " capítulos.")
+          + (p.missing_transcripts ? " Faltando: " + p.missing_transcripts + "." : "")
+        : p.missing_transcripts
+          ? "Sem transcrição no pacote (" + p.missing_transcripts + " capítulo(s) declaram uma)."
+          : "Sem transcrição declarada.");
+      if (p.state === "already") lines.push("Você já tem esta obra completa aqui; importar de novo não duplica nada.");
+      else if (p.state === "partial") lines.push("Uma parte desta obra já está aqui; o pacote completaria o que falta.");
+      if (!p.fits) lines.push("Não cabe na prateleira da rede (limite de 2 GB), nem removendo as obras que você não fixou. Remova obras baixadas que você não quer guardar e tente de novo — nada foi guardado nem removido.");
+      else if (p.evictions.length) lines.push("Para caber, estas obras que você não fixou sairiam deste aparelho: "
+        + p.evictions.map((e) => "“" + (e.title || "obra sem título") + "”").join(", ")
+        + ". Nenhuma outra sai: se a prateleira mudar, o VOX recusa e pede uma prévia nova.");
+      else if (p.state !== "already") lines.push("Cabe sem remover nenhuma obra.");
+      lines.push("Já conferido: a estrutura, os tamanhos e o manifesto do pacote. Ao importar, o VOX ainda confere cada bloco do áudio e se é áudio de verdade — se algo não conferir, nada entra.");
+      return lines;
+    },
     redeCuratorKey: (id) => "chave " + id,
     redeEmpty: "Nenhuma obra da rede ainda. Conecte-se e aguarde a sincronização — ou adicione um par manualmente. Sem rede, pacotes de outro aparelho também entram, abaixo.",
     redeEmptyNoPeers: "Conectado, mas nenhum par respondeu por enquanto — a rede pode estar vazia neste momento, e isso não é defeito do seu VOX. Ele funciona inteiro sem ela: ouça a prateleira, coloque um áudio seu ou importe um pacote de outro aparelho, abaixo. Quando alguém estiver online, as obras aparecem aqui sozinhas.",
@@ -518,7 +549,7 @@ const STR = {
     redeBundleMaking: "Preparing the verified bundle… a large work can take a little while.",
     redeBundleDone: (n, m) => "Bundle ready (" + fmtBytes(n) + ")" + (m ? ", without the transcript of " + (m === 1 ? "1 chapter" : m + " chapters") + " (it is not on this device; the audio travels whole and verified)" : "") + ", downloaded on this device. Carry the file however you like — USB stick, message, cable — and, in the other VOX, use “Import a bundle”. No internet, no account, and the network stays as it was; the bundle carries neither your name nor your key.",
     redeBundleTitle: "Import a bundle from another device",
-    redeBundleText: "Did someone hand you a VOX bundle (.zip)? Choose the file: VOX checks every audio block, the transcript, and the manifest before storing anything — a damaged or tampered bundle does not get in. It works offline, does not switch the network on, and announces nothing. One bundle carries one work, up to about 512 MB. To make one, use “Bundle for another device” on the card of a work already here.",
+    redeBundleText: "Did someone hand you a VOX bundle (.zip)? Choose the file: first you see a preview — the work, its real size, and what would leave to make room — and decide; on import, VOX checks every audio block, the transcript, and the manifest before storing anything — a damaged or tampered bundle does not get in. It works offline, does not switch the network on, and announces nothing. One bundle carries one work, up to about 512 MB. To make one, use “Bundle for another device” on the card of a work already here.",
     redeBundleFile: "Bundle file (.zip)",
     redeBundleListen: "Listen now",
     redeBundleGone: "That bundle's work is no longer on this device, so there is nothing to play. Import the bundle again if you still have the file.",
@@ -542,6 +573,37 @@ const STR = {
     redeBundleErrUnknown: "Work unknown on this device.",
     redeBundleErrBusy: "This work is downloading right now. Wait for it to finish and try again.",
     redeBundleErrDisk: "I could not store that on this device. Check there is free disk space and try again.",
+    redeBundleErrChanged: "The shelf changed since the preview (or the file is not the same), so nothing was stored or removed. Choose the bundle again to see a fresh preview before importing.",
+    redeBundlePreviewing: "Reading the bundle preview — nothing is stored yet…",
+    redeBundlePreviewOld: "VOX on this device is older and cannot show a bundle preview, so nothing was imported blind. Update the app and choose the bundle again.",
+    redeBundlePreviewCancelled: "Preview canceled. Nothing was stored or removed.",
+    redeBundleImport: "Import",
+    redeBundlePreviewCancel: "Cancel",
+    redeBundlePreviewLines: (p) => {
+      const lines = ["“" + p.title + "”" + (p.author ? " — " + p.author : ""),
+        (p.chapters === 1 ? "1 chapter" : p.chapters + " chapters")
+          + " · the work is " + fmtBytes(p.total_size_bytes)
+          + " (the bundle file is " + fmtBytes(p.file_bytes) + ")"
+          + (p.state === "already" ? "."
+            : " and will take " + fmtBytes(p.needed_bytes)
+              + " on this device, counting the blocks and the playable copy.")];
+      lines.push(p.transcripts
+        ? "Transcript in the bundle: " + p.transcripts
+          + (p.transcripts === 1 ? " chapter." : " chapters.")
+          + (p.missing_transcripts ? " Missing: " + p.missing_transcripts + "." : "")
+        : p.missing_transcripts
+          ? "No transcript in the bundle (" + p.missing_transcripts + " chapter(s) declare one)."
+          : "No transcript declared.");
+      if (p.state === "already") lines.push("You already have this work complete here; importing again duplicates nothing.");
+      else if (p.state === "partial") lines.push("Part of this work is already here; the bundle would complete what is missing.");
+      if (!p.fits) lines.push("It does not fit the network shelf (2 GB limit), even removing the works you did not pin. Remove downloaded works you do not want to keep and try again — nothing was stored or removed.");
+      else if (p.evictions.length) lines.push("To make room, these works you did not pin would leave this device: "
+        + p.evictions.map((e) => "“" + (e.title || "untitled work") + "”").join(", ")
+        + ". No other work leaves: if the shelf changes, VOX refuses and asks for a fresh preview.");
+      else if (p.state !== "already") lines.push("It fits without removing any work.");
+      lines.push("Already checked: the bundle's structure, sizes, and manifest. On import, VOX still checks every audio block and that it is real audio — if anything fails, nothing gets in.");
+      return lines;
+    },
     redeCuratorKey: (id) => "key " + id,
     redeEmpty: "No network works yet. Connect and wait for sync — or add a peer manually. With no network, bundles from another device also come in, below.",
     redeEmptyNoPeers: "Connected, but no peer has answered yet — the network may simply be empty right now, and that is not a fault in your VOX. It works in full without it: hear the shelf, add audio of your own, or import a bundle from another device, below. When someone is online, works appear here by themselves.",
@@ -806,6 +868,7 @@ function applyLang() {
   renderPlayerLoading();
   renderNetFormMsgs();
   renderNetUpload();
+  renderBundlePreview();
   renderNetBundleProgress();
   renderShelf();
   renderNetwork();
@@ -2929,6 +2992,7 @@ const NET_ERROR_KEYS = {
   bundle_unknown: "redeBundleErrUnknown",
   bundle_busy: "redeBundleErrBusy",
   bundle_disk: "redeBundleErrDisk",
+  bundle_changed: "redeBundleErrChanged",
   details_off: "redeDetailsErrOff",
   details_unavailable: "redeDetailsErrUnavailable",
   details_refused: "redeDetailsErrRefused",
@@ -4490,10 +4554,11 @@ function renderNetBundleProgress() {
     $("redeBundleProgressText").textContent = d.redeBundleCancelling;
   }
 }
-function sendBundleFile(file) {
+function sendBundleFile(file, token) {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    xhr.open("POST", "/api/rede/importar-pacote");
+    xhr.open("POST", "/api/rede/importar-pacote"
+      + (token ? "?previa=" + encodeURIComponent(token) : ""));
     xhr.setRequestHeader("X-VOX", "1");
     xhr.setRequestHeader("Content-Type", "application/zip");
     xhr.upload.onprogress = (e) => {
@@ -4556,7 +4621,7 @@ function revealImportedNetWork(workId) {
     renderNetwork();
   }
 }
-function importNetBundle(file) {
+function importNetBundle(file, token) {
   if (!file || netBundleImporting) return;
   const input = $("redeBundleFile");
   if (file.size > BUNDLE_FILE_MAX_BYTES) {
@@ -4571,7 +4636,7 @@ function importNetBundle(file) {
   if (input) input.disabled = true;
   delete netFormState.bundle; /* the progress box speaks now */
   renderNetFormMsgs();
-  sendBundleFile(file).then((data) => {
+  sendBundleFile(file, token).then((data) => {
     const got = (data && data.result) || {};
     /* The title is hostile data and stays data: keyed state rendered
        as text beside the form, never markup. */
@@ -4609,6 +4674,85 @@ function importNetBundle(file) {
       renderNetBundleProgress();
       if (input) { input.disabled = false; input.value = ""; }
     });
+}
+/* Preview and consent (hidden clients, cycle 43: a 2.4 KB zip
+   materialized 394 MB and could evict unpinned works in silence).
+   Choosing a file only previews: the backend proves structure, caps
+   and sizes from headers, stores and prunes nothing, and names the
+   work, its real size, and exactly which unpinned works would
+   leave. The same File object stays held here and the backend token
+   binds its sha256 to that eviction list, so a swapped file or a
+   moved shelf refuses instead of importing something else or
+   evicting more than was consented to. An older backend without the
+   preview imports nothing blind. Hostile titles render as text. */
+let netBundlePending = null; /* {file, preview} awaiting the person */
+function renderBundlePreview() {
+  const box = $("redeBundlePreview");
+  if (!box) return;
+  box.hidden = !netBundlePending;
+  if (!netBundlePending) return;
+  const d = STR[lang];
+  const p = netBundlePending.preview;
+  $("redeBundlePreviewText").textContent =
+    d.redeBundlePreviewLines(p).join("\n");
+  const go = $("redeBundleImport");
+  go.textContent = d.redeBundleImport;
+  go.hidden = !p.fits;
+  go.disabled = false;
+  $("redeBundlePreviewCancel").textContent = d.redeBundlePreviewCancel;
+}
+function closeBundlePreview(word) {
+  netBundlePending = null;
+  renderBundlePreview();
+  const input = $("redeBundleFile");
+  if (input) { input.disabled = false; input.value = ""; }
+  if (word) netFormMsg("bundle", word);
+}
+function previewNetBundle(file) {
+  if (!file || netBundleImporting || netBundlePending) return;
+  const input = $("redeBundleFile");
+  if (file.size > BUNDLE_FILE_MAX_BYTES) {
+    netFormMsg("bundle", "redeBundleErrTooLarge");
+    if (input) input.value = "";
+    return;
+  }
+  if (!netStatus || !netStatus.bundle_preview) {
+    netFormMsg("bundle", "redeBundlePreviewOld");
+    if (input) input.value = "";
+    return;
+  }
+  netBundleImported = null;
+  netBundleImporting = true; /* held while the preview travels */
+  if (input) input.disabled = true;
+  netFormMsg("bundle", "redeBundlePreviewing");
+  fetch("/api/rede/previa-pacote", { method: "POST",
+    headers: { "X-VOX": "1", "Content-Type": "application/zip" },
+    body: file,
+  }).then((r) => r.json().catch(() => ({})).then((data) => {
+    if (!r.ok) throw bundleRefusal(data, r.status);
+    return data.preview;
+  })).then((preview) => {
+    netBundleImporting = false;
+    delete netFormState.bundle;
+    renderNetFormMsgs();
+    netBundlePending = { file, preview };
+    renderBundlePreview();
+    const go = $("redeBundleImport");
+    if (preview.fits && go && go.focus) go.focus();
+  }).catch((e) => {
+    netBundleImporting = false;
+    if (input) { input.disabled = false; input.value = ""; }
+    netFormError("bundle", e && e.codigo ? e
+      : new Error(STR[lang].redeBundleSendFail));
+  });
+}
+function confirmBundlePreview() {
+  if (!netBundlePending || netBundleImporting) return;
+  const { file, preview } = netBundlePending;
+  if (!preview.fits) return;
+  netBundlePending = null; /* one consent, one import: no double tap */
+  renderBundlePreview();
+  importNetBundle(file, preview.token);
 }
 function wireNetworkButtons() {
   document.querySelectorAll("[data-net-chapters]").forEach((el) =>
@@ -5075,7 +5219,12 @@ function initNetwork() {
   });
   const bundleFile = $("redeBundleFile");
   if (bundleFile) bundleFile.addEventListener("change", (e) =>
-    importNetBundle(e.target.files[0]));
+    previewNetBundle(e.target.files[0]));
+  const bundleGo = $("redeBundleImport");
+  if (bundleGo) bundleGo.addEventListener("click", confirmBundlePreview);
+  const bundlePreviewCancel = $("redeBundlePreviewCancel");
+  if (bundlePreviewCancel) bundlePreviewCancel.addEventListener(
+    "click", () => closeBundlePreview("redeBundlePreviewCancelled"));
   const bundleCancel = $("redeBundleCancel");
   if (bundleCancel) bundleCancel.addEventListener("click", cancelBundleImport);
   $("redeAddCancel").addEventListener("click", cancelAudioUpload);

@@ -110,7 +110,12 @@ PACKAGE_MODULE_CAP = 32
 # chunk hole, +18,173 bytes on 809,756 -- 827,929 measured, past
 # 819,200 with 9,444 to spare before it; no quality cut to fit). The
 # cap still bites on accidental bloat; it is a guardrail, not a target.
-PACKAGE_SOURCE_CAP_BYTES = 832 * 1024
+# One more 32 KiB step, from 832 KiB, when bundle import gained a
+# preview and consent (the header-only preview in bundle.py, the
+# shared room measure and eviction plan, the token binding file to
+# named evictions, the route; measured 863,940 bytes on 851,507,
+# 461 to spare before it; no quality cut to fit).
+PACKAGE_SOURCE_CAP_BYTES = 864 * 1024
 PACKAGE_IMPORT_CAP_SECONDS = 5.0
 
 

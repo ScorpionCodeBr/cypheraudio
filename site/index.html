@@ -141,7 +141,7 @@
       </article>
       <article id="redeBundleBox" hidden>
         <h3 data-i18n="redeBundleTitle">Importar um pacote de outro aparelho</h3>
-        <p data-i18n="redeBundleText">Alguém passou um pacote do VOX (.zip) para você? Escolha o arquivo: o VOX confere cada bloco do áudio, a transcrição e o manifesto antes de guardar qualquer coisa — pacote danificado ou adulterado não entra. Funciona sem internet, não liga a rede e não anuncia nada. Um pacote leva uma obra, até cerca de 512 MB. Para fazer um, use “Pacote para outro aparelho” no card de uma obra que já está aqui.</p>
+        <p data-i18n="redeBundleText">Alguém passou um pacote do VOX (.zip) para você? Escolha o arquivo: primeiro você vê uma prévia — obra, tamanho real e o que sairia para caber — e decide; ao importar, o VOX confere cada bloco do áudio, a transcrição e o manifesto antes de guardar qualquer coisa — pacote danificado ou adulterado não entra. Funciona sem internet, não liga a rede e não anuncia nada. Um pacote leva uma obra, até cerca de 512 MB. Para fazer um, use “Pacote para outro aparelho” no card de uma obra que já está aqui.</p>
         <label><span data-i18n="redeBundleFile">Arquivo do pacote (.zip)</span>
           <input type="file" id="redeBundleFile" accept=".zip,application/zip"></label>
         <p id="redeBundleProgress" class="rede-progress" hidden>
@@ -149,6 +149,13 @@
           <span id="redeBundleProgressText" role="status" aria-live="polite"></span>
           <button type="button" id="redeBundleCancel" class="btn-dl" data-i18n="redeBundleCancel">Cancelar importação</button>
         </p>
+        <div id="redeBundlePreview" class="rede-preview" hidden>
+          <p id="redeBundlePreviewText" role="status" aria-live="polite"></p>
+          <p class="rede-preview-actions">
+            <button type="button" id="redeBundleImport" class="btn-dl">Importar</button>
+            <button type="button" id="redeBundlePreviewCancel" class="btn-dl">Cancelar</button>
+          </p>
+        </div>
         <p id="redeBundleMsg" class="rede-msg rede-form-msg" role="status" aria-live="polite"></p>
         <p><button type="button" id="redeBundleListen" class="btn-dl" data-i18n="redeBundleListen" hidden>Ouvir agora</button></p>
       </article>

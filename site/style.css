@@ -604,3 +604,8 @@ body.installed .category{margin-top:24px}
 
 /* The arrival notice carries its own close, a real target. */
 .rede-card-msg .btn-dl{display:block;margin-top:10px;min-height:44px}
+
+.rede-preview{margin:14px 0 0;border:1px solid var(--line-strong);border-radius:14px;padding:14px;color:var(--ink)}
+.rede-preview p{margin:0;white-space:pre-line;overflow-wrap:anywhere}
+.rede-preview-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px!important}
+.rede-preview-actions .btn-dl{min-height:48px;padding:10px 20px}

@@ -1103,3 +1103,36 @@ def bundle_info(
         return _summary(path, len(bundle["chunk_hashes"]))
     finally:
         archive.close()
+
+
+def bundle_preview(
+    path: Union[str, os.PathLike],
+    max_total_bytes: int = _DEFAULT_MAX_TOTAL_BYTES,
+) -> dict:
+    """What a bundle claims, proven as far as headers can prove it.
+
+    The same boundary as :func:`bundle_info` -- layout, caps before
+    anything is decompressed (entries, declared total, the work per
+    reference, so a small zip repeating one chunk is measured at the
+    size it would materialize), manifest, catalog signature, size
+    truth -- plus the facts a person consents to: the manifest, each
+    chunk's declared size, and which chapters carry a transcript.
+    Chunk and transcript bytes are NOT read, so their hashes and the
+    audio itself are not proven here; :func:`import_bundle` remains
+    the judge, and callers must say so.
+    """
+    max_total_bytes = _check_max_total_bytes(max_total_bytes)
+    archive, bundle, chunk_infos, transcript_infos, _manifest = (
+        _open_and_validate(path, max_total_bytes)
+    )
+    try:
+        return {
+            "manifest": bundle["manifest"],
+            "chunk_sizes": {h: i.file_size
+                            for h, i in chunk_infos.items()},
+            "transcript_sizes": {c: i.file_size
+                                 for c, i in transcript_infos.items()},
+            "bytes": Path(path).stat().st_size,
+        }
+    finally:
+        archive.close()

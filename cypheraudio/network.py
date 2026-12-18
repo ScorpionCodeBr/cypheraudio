@@ -1455,6 +1455,10 @@ class NetworkService:
         self._seeding = False
         self._downloads: dict[str, dict] = {}
         self._downloading: set[str] = set()
+        # Bundle previews a person may consent to: token -> (expiry,
+        # file sha256, work id, eviction ids named). Session-only and
+        # few; an import carrying one may evict only what was named.
+        self._bundle_previews: dict[str, tuple] = {}
         # One cancel signal per download in flight, created when the
         # download registers and dropped when it ends, so a stale
         # signal can never cancel a later attempt at the same work.
@@ -2774,6 +2778,11 @@ class NetworkService:
             "bundle_busy":
                 "Esta obra está baixando agora. Aguarde terminar e "
                 "tente de novo.",
+            "bundle_changed":
+                "A prateleira mudou desde a prévia (ou o arquivo não "
+                "é o mesmo), então nada foi guardado nem removido. "
+                "Escolha o pacote de novo para ver uma prévia nova "
+                "antes de importar.",
             "bundle_disk":
                 "Não consegui guardar isso neste aparelho. Confira "
                 "se há espaço livre no disco e tente de novo.",
@@ -2852,8 +2861,126 @@ class NetworkService:
             self.first_seen.setdefault(work_id, _now())
             self._save_config(); self._save_state()
 
+    @classmethod
+    def _bundle_read(cls, read, path):
+        try:
+            return read(path)
+        except ValueError as exc:
+            raise cls._bundle_error(
+                "bundle_too_large"
+                if "exceeds the cap" in str(exc)
+                or "larger than" in str(exc)
+                or "implausibly large" in str(exc)
+                else "bundle_invalid") from None
+        except OSError:
+            raise cls._bundle_error("bundle_disk") from None
+
+    def _bundle_room(self, manifest, sizes: dict) -> tuple:
+        """Shelf bytes this work still needs: chunks and transcripts
+        not held, the manifest, and the playable copy not yet here.
+        One measure for the preview and the import, so the number a
+        person consented to is the number the import asks for."""
+        def held(path_) -> int:
+            try:
+                return path_.stat().st_size
+            except OSError:
+                return 0
+
+        deltas = {h: n - held(self.root / "node" / "chunks" / h)
+                  for h, n in sizes.items()}
+        manifest_delta = len(canonical_json(manifest.to_dict())) - held(
+            self.root / "node" / "manifests"
+            / f"{manifest.work_id}.json")
+        copy_held = sum(
+            held(self.audio_dir / manifest.work_id / f"{i}{ext}")
+            for i in range(len(manifest.chapters))
+            for ext in self._AUDIO_EXTENSIONS)
+        needed = sum(max(0, d) for d in deltas.values()) \
+            + max(0, manifest_delta) \
+            + max(0, manifest.total_size_bytes - copy_held)
+        return needed, deltas, manifest_delta
+
+    def preview_bundle_file(self, path, file_sha256: str) -> dict:
+        """Say what importing this bundle would do, storing nothing.
+
+        Structure, caps, manifest, signature and size truth are
+        proven from headers (bundle.py); chunk hashes and real audio
+        are not -- the import still proves those before shelving, and
+        the interface says so. The eviction plan is the import's own
+        simulation, and the token returned binds this exact file
+        (by sha256) to exactly the works named here: an import
+        carrying it evicts a subset of those, or refuses and asks
+        for a fresh preview. No prune, no reservation, no write.
+        """
+        from .bundle import bundle_preview
+        info = self._bundle_read(bundle_preview, path)
+        manifest = WorkManifest.from_dict(info["manifest"])
+        work_id = manifest.work_id
+        if work_id in self._serving_blocked_ids():
+            raise self._bundle_error("bundle_blocked")
+        if work_id in self._downloading:
+            raise self._bundle_error("bundle_busy")
+        if len(canonical_json(manifest.to_dict())) > MAX_MANIFEST_BYTES:
+            raise self._bundle_error("bundle_invalid")
+        sizes = dict(info["chunk_sizes"])
+        carried = 0
+        for chapter in manifest.chapters:
+            if chapter.id in info["transcript_sizes"]:
+                sizes[chapter.transcript_hash] = \
+                    info["transcript_sizes"][chapter.id]
+                carried += 1
+        missing = sum(
+            1 for c in manifest.chapters if c.transcript_hash
+            and c.transcript_hash not in sizes
+            and not self._transcript_verified(c.transcript_hash))
+        existed = self._manifest_of(work_id) is not None
+        held = {}
+        for chunk_hash, size in sizes.items():
+            try:
+                held[chunk_hash] = (self.root / "node" / "chunks"
+                                    / chunk_hash).stat().st_size
+            except OSError:
+                held[chunk_hash] = 0
+        whole = existed and all(held[h] == n for h, n in sizes.items())
+        state = "already" if whole else (
+            "partial" if existed or any(held.values()) else "new")
+        if whole:
+            needed, ids, fits = 0, [], True
+        else:
+            needed = self._bundle_room(manifest, sizes)[0]
+            ids, fits, needed = self._plan_unpinned(
+                needed, keep=work_id, incoming=held)
+        evictions = []
+        for other in ids:
+            other_manifest = self._manifest_of(other)
+            evictions.append({
+                "work_id": other,
+                "title": other_manifest.title if other_manifest else "",
+                "author": other_manifest.author if other_manifest else ""})
+        token = ""
+        if fits:
+            now = time.monotonic()
+            with self._lock:
+                self._bundle_previews = {
+                    t: v for t, v in self._bundle_previews.items()
+                    if v[0] > now}
+                while len(self._bundle_previews) >= 8:
+                    self._bundle_previews.pop(
+                        next(iter(self._bundle_previews)))
+                token = secrets.token_hex(16)
+                self._bundle_previews[token] = (
+                    now + 1800, file_sha256, work_id, tuple(ids))
+        return {"token": token, "work_id": work_id,
+                "title": manifest.title, "author": manifest.author,
+                "chapters": len(manifest.chapters),
+                "total_size_bytes": manifest.total_size_bytes,
+                "file_bytes": info["bytes"], "needed_bytes": needed,
+                "transcripts": carried, "missing_transcripts": missing,
+                "state": state, "fits": fits, "evictions": evictions}
+
     def import_bundle_file(self, path, *,
-                           _reservation: _DiskReservation | None = None
+                           _reservation: _DiskReservation | None = None,
+                           _preview: tuple | None = None
                            ) -> dict:
         """Verify a received bundle whole, then shelve its work.
 
@@ -2869,21 +2996,23 @@ class NetworkService:
         verified in memory, its room becoming the work's.
         """
         from .bundle import import_bundle as read_bundle
-        try:
-            result = read_bundle(path)
-        except ValueError as exc:
-            raise self._bundle_error(
-                "bundle_too_large"
-                if "exceeds the cap" in str(exc)
-                or "larger than" in str(exc)
-                or "implausibly large" in str(exc)
-                else "bundle_invalid") from None
-        except OSError:
-            raise self._bundle_error("bundle_disk") from None
+        consent = None
+        if _preview is not None:
+            # The token is spent whatever happens: a refusal asks for
+            # a fresh preview, never a replay against a moved shelf.
+            token, file_sha256 = _preview
+            with self._lock:
+                consent = self._bundle_previews.pop(token, None)
+            if consent is None or consent[0] <= time.monotonic() \
+                    or consent[1] != file_sha256:
+                raise self._bundle_error("bundle_changed")
+        result = self._bundle_read(read_bundle, path)
         if _reservation is not None:
             Path(path).unlink(missing_ok=True)
         manifest = WorkManifest.from_dict(result["manifest"])
         work_id = manifest.work_id
+        if consent is not None and consent[2] != work_id:
+            raise self._bundle_error("bundle_changed")
         if work_id in self._serving_blocked_ids():
             raise self._bundle_error("bundle_blocked")
         if work_id in self._downloading:
@@ -2934,25 +3063,32 @@ class NetworkService:
                 self._register_imported(work_id)
                 return {**answer, "state": "already"}
 
-        def held(path_) -> int:
-            try:
-                return path_.stat().st_size
-            except OSError:
-                return 0
-
-        deltas = {h: len(d) - held(self.root / "node" / "chunks" / h)
-                  for h, d in stored.items()}
-        manifest_delta = len(manifest_raw) - held(
-            self.root / "node" / "manifests" / f"{work_id}.json")
-        copy_held = sum(held(self.audio_dir / work_id / f"{i}{ext}")
-                        for i in range(len(manifest.chapters))
-                        for ext in self._AUDIO_EXTENSIONS)
-        needed = sum(max(0, d) for d in deltas.values()) \
-            + max(0, manifest_delta) \
-            + max(0, manifest.total_size_bytes - copy_held)
-        self._prune_unpinned(
-            needed - (_reservation.remaining if _reservation else 0),
-            keep=work_id)
+        sizes = {h: len(d) for h, d in stored.items()}
+        needed, deltas, manifest_delta = self._bundle_room(
+            manifest, sizes)
+        evicted: list[str] = []
+        if consent is not None:
+            # The heart of the consent: plan against the shelf as it
+            # stands now, and evict only a subset of what the preview
+            # named. A shelf that moved -- more room wanted, another
+            # work in the way, no fit at all -- refuses whole, having
+            # removed nothing, and asks for a fresh preview.
+            held_now = {h: sizes[h] - deltas[h] for h in sizes}
+            ids, fits, _after = self._plan_unpinned(
+                needed, keep=work_id, incoming=held_now)
+            if not fits or not set(ids) <= set(consent[3]):
+                raise self._bundle_error("bundle_changed")
+            for other in ids:
+                self.remove_work(other, _tombstone=False)
+            evicted = ids
+            # An eviction may have swept a chunk this work was
+            # counting as held; ask for the room as it stands now.
+            needed, deltas, manifest_delta = self._bundle_room(
+                manifest, sizes)
+        else:
+            self._prune_unpinned(
+                needed - (_reservation.remaining if _reservation else 0),
+                keep=work_id)
         reservation = _reservation or self._reserve_disk(needed)
         if _reservation is not None and \
                 not self._extend_disk(_reservation, needed):
@@ -2990,7 +3126,7 @@ class NetworkService:
             if _reservation is None:
                 reservation.release()
         self._register_imported(work_id)
-        return {**answer,
+        return {**answer, "evicted": evicted,
                 "state": "completed" if existed else "imported"}
 
     # -- ingest: announcements and catalogs (the gossip) ------------------
@@ -4932,27 +5068,91 @@ class NetworkService:
         threading.Thread(target=run, daemon=True,
                          name="vox-download").start()
 
-    def _prune_unpinned(self, needed: int, keep: str = "") -> None:
-        # Real shelf bytes (chunks plus the playable copies) plus
-        # the room writers in flight already hold, the same measure
-        # the cap is enforced with; counting chunks alone used to
-        # declare room that was not there, and ignoring reservations
-        # would prune for room another writer is already filling.
-        if self._disk_effective_bytes() + needed <= MAX_STORE_BYTES:
-            return
+    def _plan_unpinned(self, needed: int, keep: str = "",
+                       incoming: dict | None = None) -> tuple:
+        """Which unpinned downloads would leave for ``needed`` bytes.
+
+        A simulation of the prune, removing nothing: oldest first,
+        pinned, own, busy and ``keep`` never candidates; each removal
+        frees its manifest, its playable copy, and every chunk no
+        remaining work references (the first removal also sweeps
+        orphans, exactly as remove_work does). ``incoming`` maps the
+        arriving work's chunk hashes to the bytes already held, so a
+        chunk an eviction would sweep is charged back to the room
+        wanted. Returns ``(ids, fits, needed_after)``.
+        """
+        effective = self._disk_effective_bytes()
+        if effective + needed <= MAX_STORE_BYTES:
+            return [], True, needed
         pinned = set(self.config["pinned"])
         with self._lock:
             downloaded = dict(self.downloaded_at)
             own = set(self.own_work_ids)
             busy = set(self._downloading)
-        candidates = sorted(
-            ((ts, work_id) for work_id, ts in downloaded.items()
-             if work_id not in pinned and work_id not in own
-             and work_id not in busy and work_id != keep))
-        for _ts, work_id in candidates:
-            if self._disk_effective_bytes() + needed \
-                    <= MAX_STORE_BYTES:
-                break
+        candidates = [work_id for _ts, work_id in sorted(
+            (ts, work_id) for work_id, ts in downloaded.items()
+            if work_id not in pinned and work_id not in own
+            and work_id not in busy and work_id != keep)]
+        refs: dict[str, int] = {}
+        manifests = {}
+        for work_id in self.store.manifest_ids():
+            manifest = manifests[work_id] = self._manifest_of(work_id)
+            if manifest:
+                for chunk_hash in {h for c in manifest.chapters
+                                   for h in c.chunk_hashes} | {
+                        c.transcript_hash for c in manifest.chapters
+                        if c.transcript_hash}:
+                    refs[chunk_hash] = refs.get(chunk_hash, 0) + 1
+        chunks = {}
+        for chunk_hash in self.store.chunk_hashes():
+            try:
+                chunks[chunk_hash] = (self.root / "node" / "chunks"
+                                      / chunk_hash).stat().st_size
+            except OSError:
+                pass
+        incoming = incoming or {}
+        freed, ids, swept = 0, [], set()
+        needed_after = needed
+        for work_id in candidates:
+            ids.append(work_id)
+            manifest = manifests.pop(work_id, None)
+            if manifest:
+                for chunk_hash in {h for c in manifest.chapters
+                                   for h in c.chunk_hashes} | {
+                        c.transcript_hash for c in manifest.chapters
+                        if c.transcript_hash}:
+                    refs[chunk_hash] -= 1
+            try:
+                freed += (self.root / "node" / "manifests"
+                          / f"{work_id}.json").stat().st_size
+            except OSError:
+                pass
+            folder = self.audio_dir / work_id
+            if folder.is_dir():
+                for path_ in folder.rglob("*"):
+                    if path_.is_file() and not path_.name.startswith("."):
+                        try:
+                            freed += path_.stat().st_size
+                        except OSError:
+                            pass
+            for chunk_hash, size in list(chunks.items()):
+                if not refs.get(chunk_hash):
+                    freed += size
+                    swept.add(chunk_hash)
+                    del chunks[chunk_hash]
+            needed_after = needed + sum(
+                incoming[h] for h in swept if h in incoming)
+            if effective - freed + needed_after <= MAX_STORE_BYTES:
+                return ids, True, needed_after
+        return ids, False, needed_after
+
+    def _prune_unpinned(self, needed: int, keep: str = "") -> None:
+        # Real shelf bytes (chunks plus the playable copies) plus the
+        # room writers in flight already hold, the same measure the
+        # cap is enforced with; the plan is shared with the bundle
+        # preview, so what was named is what leaves.
+        ids, _fits, _after = self._plan_unpinned(needed, keep=keep)
+        for work_id in ids:
             self.remove_work(work_id, _tombstone=False)
 
     # -- materialize for the player -------------------------------------------
@@ -6131,6 +6331,7 @@ class NetworkService:
             # The interface offers bundles only when the local app
             # says it has the door; an older app shows neither form.
             "bundles": True,
+            "bundle_preview": True,
             # Same rule: no Details button an older app cannot serve.
             "work_details": True,
             "bundle_max_bytes": MAX_BUNDLE_TOTAL_BYTES,
@@ -6371,37 +6572,61 @@ def handle_local_api(service: NetworkService, handler) -> bool:
                                      "split": split_outcome,
                                      "status": service.status()})
             return True
-        if path == "/api/rede/importar-pacote":
+        if path in ("/api/rede/importar-pacote",
+                    "/api/rede/previa-pacote"):
             # Same gate as every mutation (loopback Host, X-VOX), the
-            # raw bundle as the body, streamed to a temporary counted
-            # against the shelf cap like an audio upload. The file cap
-            # is the format's contents cap plus its zip coat; what is
-            # inside is bundle.py's to prove, before a byte is shelved.
+            # raw bundle as the body. A preview -- and an import
+            # carrying its token -- never prunes or reserves to
+            # receive: the preview must answer on a full shelf, and
+            # the consented import may evict only what was named, so
+            # the temporary (bounded by the file cap, deleted either
+            # way) sits outside the shelf account until the import
+            # itself asks for the work's room. A tokenless import is
+            # the older interface: streamed to a temporary counted
+            # against the cap like an audio upload, unpinned downloads
+            # making room first. The file cap is the format's contents
+            # cap plus its zip coat; what is inside is bundle.py's to
+            # prove, before a byte is shelved.
             length = int(handler.headers.get("Content-Length") or 0)
             if length <= 0:
                 raise service._bundle_error("bundle_invalid")
             if length > MAX_BUNDLE_FILE_BYTES:
                 raise service._bundle_error("bundle_too_large")
-            service._prune_unpinned(needed=length)
-            room = service._reserve_disk(length)
-            if room is None:
-                raise service._bundle_error("bundle_no_space")
+            token = (urllib.parse.parse_qs(parsed.query)
+                     .get("previa") or [""])[0][:64]
+            previewing = path.endswith("previa-pacote")
+            room = None
+            if not previewing and not token:
+                service._prune_unpinned(needed=length)
+                room = service._reserve_disk(length)
+                if room is None:
+                    raise service._bundle_error("bundle_no_space")
             tmp = service.root / f".pacote-{secrets.token_hex(6)}.tmp"
             try:
-                remaining = length
+                remaining, digest = length, hashlib.sha256()
                 with tmp.open("wb") as handle:
                     while remaining > 0:
                         piece = handler.rfile.read(min(remaining, 262144))
                         if not piece:
                             break
                         handle.write(piece)
+                        digest.update(piece)
                         remaining -= len(piece)
                 if remaining > 0:
                     raise service._bundle_error("bundle_invalid")
-                result = service.import_bundle_file(tmp, _reservation=room)
+                if previewing:
+                    _api_send(handler, 200, {"ok": True, "preview":
+                        service.preview_bundle_file(
+                            tmp, digest.hexdigest())})
+                    return True
+                result = service.import_bundle_file(
+                    tmp, _reservation=room,
+                    _preview=(token, digest.hexdigest())
+                    if token else None)
             finally:
                 tmp.unlink(missing_ok=True)
-                room.release()
+                if room is not None:
+                    room.release()
             _api_send(handler, 200, {"ok": True, "result": result,
                                      "status": service.status()})
             return True

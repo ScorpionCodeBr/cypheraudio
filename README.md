@@ -104,7 +104,7 @@ designed for that reality first:
 - **Bundles, phone to phone.** In the installed app, any work wholly on
   the device has a "Bundle for another device" button on its card, and
   "Import a bundle" receives one — by cable, USB stick, message, or any
-  file transfer. Everything is proven before a byte is stored (hashes,
+  file transfer. Choosing a file only previews it — the work, its real size, and which unpinned works would leave to make room — and you decide; a shelf that moved refuses instead of removing more than was said. Everything is proven before a byte is stored (hashes,
   manifest, transcripts, real audio, the disk cap), a duplicate is said
   so, a partial copy is completed, and neither direction switches the
   network on or announces anything; the file carries neither your name

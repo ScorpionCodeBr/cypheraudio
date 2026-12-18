@@ -268,7 +268,7 @@ seu aparelho tem “Pacote para outro aparelho” no card, com o tamanho
 dito antes do toque; o arquivo verificado baixa nesse aparelho, pronto
 para você levar como quiser. No outro aparelho, “Importar um pacote de
 outro aparelho” (na seção da rede VOX, que está lá com a rede ligada ou
-desligada) recebe o arquivo: cada bloco do áudio, a transcrição e o
+desligada) recebe o arquivo — primeiro como prévia, sem guardar nem remover nada: a obra, o tamanho real (um zip pequeno pode virar centenas de MB, e é esse número que aparece), capítulos, transcrição, se você já tem a obra, e exatamente quais obras não fixadas sairiam para caber, ou que não cabe. Você toca “Importar” ou “Cancelar”; se a prateleira mudar entre a prévia e o toque, o VOX recusa e pede uma prévia nova, nunca remove mais do que foi dito. Ao importar, cada bloco do áudio, a transcrição e o
 manifesto são conferidos antes de guardar qualquer coisa, então pacote
 danificado ou adulterado não entra, obra que você já tem completa é
 dita como já sua em vez de duplicada, cópia parcial é completada, e

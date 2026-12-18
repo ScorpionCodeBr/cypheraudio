@@ -258,7 +258,7 @@ device has a "Bundle for another device" button on its card, with the
 size said before the tap; the verified file downloads on that device,
 ready to carry however you like. On the other device, "Import a bundle
 from another device" (in the VOX network section, which is there
-whether the network is on or off) takes the file: every audio block,
+whether the network is on or off) takes the file -- first as a preview, storing and removing nothing: the work, its real size (a small zip can become hundreds of MB, and that is the number shown), chapters, transcript, whether you already hold it, and exactly which unpinned works would leave to make room, or that it does not fit. You tap "Import" or "Cancel"; if the shelf changes between preview and tap, VOX refuses and asks for a fresh preview, never removing more than was said. On import, every audio block,
 the transcript and the manifest are checked before anything is stored,
 so a damaged or tampered bundle does not get in, a work you already
 hold complete is said so instead of duplicated, a partial copy is

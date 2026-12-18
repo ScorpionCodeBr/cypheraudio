@@ -114,7 +114,7 @@ desenhado para essa realidade primeiro:
 - **Pacotes, de celular para celular.** No aplicativo instalado, cada
   obra que está inteira no aparelho tem “Pacote para outro aparelho” no
   card, e “Importar um pacote” recebe um — por cabo, pen drive,
-  mensagem ou qualquer transferência de arquivo. Tudo é provado antes
+  mensagem ou qualquer transferência de arquivo. Escolher um arquivo só mostra uma prévia — obra, tamanho real, e quais obras não fixadas sairiam para caber — e você decide; uma prateleira que mudou recusa em vez de remover mais do que foi dito. Tudo é provado antes
   de guardar um byte (hashes, manifesto, transcrições, áudio de
   verdade, o teto de disco), duplicada é dita como duplicada, cópia
   parcial é completada, e nenhuma direção liga a rede nem anuncia
