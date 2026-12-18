@@ -1270,7 +1270,12 @@ function loadResume() {
     const pos = Number(e.pos), dur = Number(e.dur) || 0, at = Number(e.at);
     if (!isFinite(pos) || pos < 0 || pos > 86400) return;
     if (!isFinite(dur) || dur < 0 || dur > 86400) return;
-    if (!isFinite(at) || at < 0) return;
+    /* A phone whose clock ran far ahead and was corrected left
+       entries dated years from now; sorting newest-first, a
+       hundred of them evicted every real place forever
+       (reproduced: 100 future rows, a real save, nothing real
+       kept). A day of skew is a clock; more is corruption. */
+    if (!isFinite(at) || at < 0 || at > Date.now() + 86400000) return;
     if (key.startsWith("net:")) {
       /* A network work: chapter + position inside it, plus the
          title/author so "Continue listening" can name it before
@@ -1503,6 +1508,16 @@ function restoreFocus(box, saved) {
     || (saved.attr.startsWith("data-net-") ? find("data-net-listen") : null);
   if (el && typeof el.focus === "function") el.focus({ preventScroll: true });
 }
+/* Removing the focused row dropped keyboard/screen-reader focus
+   to BODY, restarting the page from the top (reproduced). The
+   next row takes it, or the shelf search when the list emptied. */
+function focusAfterContinueRemove(list) {
+  const next = (list && list.querySelector("[data-continue]"))
+    || $("shelfSearch");
+  if (next && typeof next.focus === "function") {
+    next.focus({ preventScroll: true });
+  }
+}
 let netRenderKey = "";
 let continueRenderKey = "";
 function renderContinue() {
@@ -1584,9 +1599,11 @@ function renderContinue() {
     remove.setAttribute("aria-label", d.continueRemove + ": " + r.name);
     remove.textContent = d.continueRemove;
     remove.addEventListener("click", () => {
+      const hadFocus = document.activeElement === remove;
       resumeDismissed = r.key;
       forgetResume(r.key);
       renderContinue();
+      if (hadFocus) focusAfterContinueRemove(list);
     });
     row.appendChild(main);
     row.appendChild(remove);
@@ -1602,17 +1619,24 @@ function renderContinue() {
 let sleepRemaining = null;
 let sleepLastTick = 0;
 let sleepTimerId = 0;
+let sleepDoneShown = false;
 function renderSleep() {
   /* Frozen is named frozen: the countdown only runs while audio
      plays, so "pausa em 5:00" over a hand pause promised a clock
      that was not moving. */
   const d = STR[lang];
-  $("sleepLeft").textContent = sleepRemaining === null ? ""
-    : audio.paused ? d.sleepPaused(fmt(Math.ceil(sleepRemaining)))
-    : d.sleepLeft + fmt(Math.ceil(sleepRemaining));
+  if (!audio.paused) sleepDoneShown = false; /* sound again: history */
+  /* The done word is state, not a one-off write: pause() fires its
+     event afterwards, and that handler's renderSleep erased the
+     only explanation of why the music stopped (reproduced). */
+  $("sleepLeft").textContent = sleepRemaining !== null
+    ? (audio.paused ? d.sleepPaused(fmt(Math.ceil(sleepRemaining)))
+       : d.sleepLeft + fmt(Math.ceil(sleepRemaining)))
+    : sleepDoneShown ? d.sleepDone : "";
 }
 function disarmSleep() {
   sleepRemaining = null;
+  sleepDoneShown = false;
   if (sleepTimerId) window.clearInterval(sleepTimerId);
   sleepTimerId = 0;
   $("sleep").value = "0";
@@ -1626,8 +1650,9 @@ function sleepTick() {
   sleepLastTick = now;
   if (sleepRemaining !== null && sleepRemaining <= 0) {
     disarmSleep();
+    sleepDoneShown = true;
     audio.pause();
-    $("sleepLeft").textContent = STR[lang].sleepDone;
+    renderSleep();
     $("sleepMsg").textContent = STR[lang].sleepDone;
     return;
   }
@@ -2234,8 +2259,12 @@ document.addEventListener("keydown", (e) => {
   if (/INPUT|SELECT|TEXTAREA/.test(tag) || (el && el.isContentEditable)) return;
   if (e.code === "Space" && tag !== "BUTTON" && tag !== "A") {
     e.preventDefault(); $("playBtn").click();
-  } else if (e.key === "ArrowRight") { e.preventDefault(); skipBy(15); }
-  else if (e.key === "ArrowLeft") { e.preventDefault(); skipBy(-15); }
+  } else if ((e.key === "ArrowRight" || e.key === "ArrowLeft")
+             && (netPlay || current >= 0)) {
+    /* Nothing chosen, the arrows stay the page's: they were
+       swallowed for a seek that did nothing (reproduced). */
+    e.preventDefault(); skipBy(e.key === "ArrowRight" ? 15 : -15);
+  }
 });
 $("langPt").addEventListener("click", () => setLang("pt"));
 $("langEn").addEventListener("click", () => setLang("en"));
@@ -2384,9 +2413,17 @@ function netApi(path, payload) {
     return data;
   }));
 }
+let netRefreshFlight = null;
+let netRefreshAgain = false;
 function netRefresh() {
   if (!NET_LOCAL) return Promise.resolve();
-  return fetch("/api/rede/status")
+  /* One status at a time: on a slow local server the 5-second poll
+     stacked requests, and an older answer landing last repainted
+     stale works over fresh ones. A call during a flight queues
+     exactly one rerun, and its promise resolves after that rerun,
+     so "refresh after my action" still means fresh. */
+  if (netRefreshFlight) { netRefreshAgain = true; return netRefreshFlight; }
+  netRefreshFlight = fetch("/api/rede/status")
     .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
     .then((data) => {
       netStatus = data;
@@ -2421,7 +2458,12 @@ function netRefresh() {
       $("redeToggle").disabled = true;
       $("redeSync").hidden = true;
       $("redeStatus").textContent = STR[lang].redeUnavailable;
+    })
+    .then(() => {
+      netRefreshFlight = null;
+      if (netRefreshAgain) { netRefreshAgain = false; return netRefresh(); }
     });
+  return netRefreshFlight;
 }
 function fmtBytes(n) {
   if (!n) return "0 B";
@@ -2857,8 +2899,16 @@ function renderTranscriptHead() {
     chip.className = "chip" + (i === st.chapter ? " is-active" : "");
     chip.setAttribute("aria-pressed", String(i === st.chapter));
     chip.textContent = (netPlay.split_parts ? d.partN : d.chapterN)(i + 1);
+    chip.setAttribute("data-transcript-chapter", String(i));
     chip.addEventListener("click", () => {
-      if (transcriptState && transcriptState.chapter !== i) loadTranscript(i);
+      if (!transcriptState || transcriptState.chapter === i) return;
+      const hadFocus = document.activeElement === chip;
+      loadTranscript(i); /* rebuilds this row: focus fell to BODY */
+      if (hadFocus) {
+        const again = box.querySelector(
+          '[data-transcript-chapter="' + i + '"]');
+        if (again) again.focus({ preventScroll: true });
+      }
     });
     return chip;
   }) : []));
@@ -3765,7 +3815,12 @@ function initNetwork() {
   });
   netRefresh();
   window.setInterval(() => {
-    if (!$("rede").hidden) netRefresh();
+    /* A pocketed phone owes no poll: hidden hours of status
+       requests were battery for a screen nobody saw. */
+    if (!$("rede").hidden && !document.hidden) netRefresh();
   }, 5000);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && !$("rede").hidden) netRefresh();
+  });
 }
 initNetwork();

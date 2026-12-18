@@ -132,7 +132,7 @@ must($("transcriptBtn").focused===1, "already closed: nothing");
         block = block[:block.index("});")]
         self.assertIn("e.ctrlKey || e.metaKey || e.altKey", block)
         self.assertIn('tag !== "BUTTON" && tag !== "A"', block)
-        self.assertIn("e.preventDefault(); skipBy(15)", block)
+        self.assertIn('e.preventDefault(); skipBy(e.key === "ArrowRight" ? 15 : -15)', block)  # cycle 27: only when chosen
         self.assertIn("isContentEditable", block)
         self.assertIn('$("backBtn").addEventListener("click", () => skipBy(-15))', APP)
         self.assertNotIn("audio.duration || 0, audio.currentTime + 30", APP)

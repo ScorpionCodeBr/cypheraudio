@@ -502,11 +502,16 @@ function renderPlay() {
 }
 function renderProgress() {
   var pos = getPosition(), total = totalDuration();
-  els.currentTime.textContent = fmt(pos);
+  /* While a finger drags the bar, the clock it is pointing at is
+     the drag's, not the still-playing second: timeupdate kept
+     repainting the old place over it. */
+  if (!state.seeking) {
+    els.currentTime.textContent = fmt(pos);
+    els.currentTime.setAttribute("aria-label", t("currentTime") + ": " + fmt(pos));
+    els.seekBar.setAttribute("aria-valuetext", fmt(pos) + " / " + fmt(total));
+  }
   els.totalTime.textContent = fmt(total);
-  els.currentTime.setAttribute("aria-label", t("currentTime") + ": " + fmt(pos));
   els.totalTime.setAttribute("aria-label", t("totalTime") + ": " + fmt(total));
-  els.seekBar.setAttribute("aria-valuetext", fmt(pos) + " / " + fmt(total));
   if (!state.seeking && total > 0) {
     els.seekBar.value = String(Math.round((pos / total) * 1000));
   }
@@ -886,6 +891,7 @@ els.langEn.addEventListener("click", function () { applyLanguage("en"); });
 document.addEventListener("keydown", function (event) {
   var target = event.target;
   var tag = target && target.tagName ? target.tagName.toLowerCase() : "";
+  if (event.ctrlKey || event.metaKey || event.altKey) return;
   if (tag === "input" || tag === "select" || tag === "textarea") return;
   if (event.key === " " && tag !== "button" && tag !== "a") {
     event.preventDefault(); togglePlay();
