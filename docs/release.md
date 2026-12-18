@@ -272,6 +272,24 @@ the full signature path. No new audio; the opt-in network stays off
 by default, there is still no live volunteer network, and NAT limits
 are declared in the network docs.
 
+Version 1.6.8 welcomes the transcript file a person usually
+actually has: SRT (.srt), in the add-audio form and in
+`ingest --transcript`, beside the WebVTT of 1.6.7. A .vtt is still
+kept byte for byte, so no existing work and no identity a .vtt
+would have produced changes. An .srt is converted to WebVTT
+deterministically as the work is created, before any hash exists:
+index lines, formatting tags and positioning dropped, cues sorted,
+spoken markup escaped back into words, timings read exactly as
+written and never guessed -- a malformed or backwards timing
+refuses plainly and stores nothing. The manifest hash therefore
+proves the converted transcript that is stored and replicates with
+the audio, verifiable by everyone, and never that the text matches
+the audio. UTF-8 only, the same size and spoken-line gates both
+ways in, and the form checks the file before a byte of audio is
+sent. No new audio; the opt-in network stays off by default, there
+is still no live volunteer network, and NAT limits are declared in
+the network docs.
+
 ## Version 1.1.0: opt-in network
 
 The installer now carries the opt-in mesh (`cypheraudio/network.py`

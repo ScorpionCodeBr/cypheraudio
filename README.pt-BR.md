@@ -180,7 +180,7 @@ desenhado para essa realidade primeiro:
   no seu aparelho: busca sem se importar com acentos, toque num trecho
   para ouvi-lo. Desde a 1.6.7 um áudio seu também pode nascer com uma: o formulário
   de colocar áudio (e o `ingest --transcript`) aceita um arquivo
-  WebVTT (.vtt) ou SRT (.srt) opcional, conferido antes de qualquer
+  WebVTT (.vtt) ou, desde a 1.6.8, SRT (.srt) opcional, conferido antes de qualquer
   coisa ser guardada. De um .vtt ficam os bytes exatos; um .srt — o
   arquivo que você geralmente tem de verdade — é convertido para
   WebVTT ao criar a obra (índices, tags de formatação e posicionamento

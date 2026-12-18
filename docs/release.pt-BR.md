@@ -289,6 +289,26 @@ rede opcional continua desligada por padrão, ainda não existe rede
 voluntária viva, e os limites de NAT estão declarados nos documentos
 da rede.
 
+A versão 1.6.8 recebe o arquivo de transcrição que você
+geralmente tem de verdade: SRT (.srt), no formulário de colocar
+áudio e no `ingest --transcript`, ao lado do WebVTT da 1.6.7. De um
+.vtt continuam ficando os bytes exatos, então nenhuma obra existente
+e nenhuma identidade que um .vtt teria produzido muda. Um .srt é
+convertido para WebVTT de forma determinística ao criar a obra,
+antes de existir qualquer hash: linhas de índice, tags de
+formatação e posicionamento descartados, falas ordenadas, marcação
+falada escapada de volta para palavras, tempos lidos exatamente
+como estão escritos e nunca adivinhados — um tempo malformado ou com
+o fim antes do começo é recusado com palavras claras e nada é
+guardado. O hash no manifesto prova, portanto, a transcrição
+convertida guardada, que replica junto com o áudio e pode ser
+verificada por qualquer pessoa — nunca que o texto combina com o
+áudio. Só UTF-8, os mesmos limites de tamanho e de fala nas duas
+entradas, e o formulário confere o arquivo antes de enviar um byte
+do áudio. Sem áudio novo; a rede opcional continua desligada por
+padrão, ainda não existe rede voluntária viva, e os limites de NAT
+estão declarados nos documentos da rede.
+
 ## Versão 1.1.0: rede com opt-in
 
 O instalador agora carrega a malha com opt-in
