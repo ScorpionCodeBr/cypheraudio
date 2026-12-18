@@ -15,6 +15,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const shelf = JSON.parse(readFileSync(join(root, "site/shelf.json"), "utf8"));
 const siteJs = readFileSync(join(root, "site/app.js"), "utf8");
 let checks = 0;
+let lastFocused = null; /* where restoreFocus really landed */
 const assert = (cond, msg) => {
   checks++;
   if (!cond) { console.error("FAIL:", msg); process.exit(1); }
@@ -55,6 +56,7 @@ class El {
   appendChild(c) { this.children.push(c); return c; }
   click() { if (this.disabled) return; /* a browser holds a disabled button */
     (this.listeners.click || []).slice().forEach((f) => f({})); }
+  focus() { lastFocused = this; }
   fire(ev, arg) {
     (this.listeners[ev] || []).slice()
       .forEach((f) => f(arg || { target: this }));
@@ -118,7 +120,19 @@ async function loadSite(options) {
   const document = {
     documentElement: {}, activeElement: { tagName: "BODY" },
     hidden: false, body: new El("body"),
-    getElementById: (id) => (byId[id] ||= new El()),
+    getElementById: (id) => {
+      const el = (byId[id] ||= new El());
+      if (id === "rede" && !el._sections) {
+        // In the page the network section really contains the
+        // cards, curators and notices, so focus restore searches
+        // them through it; the stub must contain them too.
+        el._sections = true;
+        el.querySelectorAll = (sel) =>
+          ["redeObras", "redeCuradores", "redeAvisos"].flatMap(
+            (x) => (byId[x] ? byId[x].querySelectorAll(sel) : []));
+      }
+      return el;
+    },
     createElement: (tag) => new El(tag),
     querySelectorAll: (sel) => {
       if (sel.startsWith("[data-") && sel !== "[data-i18n]") {
@@ -167,9 +181,10 @@ async function loadSite(options) {
     abort() { if (this.onabort) this.onabort(); }
   }
   const ctx = {
-    document, window, navigator: {}, console,
-    localStorage: (() => { const s = makeStorage();
-      if (options.lang) s.setItem("vox:site-lang", options.lang); return s; })(),
+    document, window, navigator: {}, console, setTimeout, clearTimeout,
+    localStorage: (() => { const s = options.storage || makeStorage();
+      if (options.lang) s.setItem("vox:site-lang", options.lang);
+      options._storage = s; return s; })(),
     XMLHttpRequest: FakeXhr,
     fetch: (url, init) => {
       const u = String(url);
@@ -187,6 +202,7 @@ async function loadSite(options) {
   vm.runInContext(siteJs, ctx, { filename: "site/app.js" });
   await settle();
   return { byId, audio, intervals, document, xhrs,
+           storage: options._storage, focused: () => lastFocused,
            $: (id) => document.getElementById(id),
            buttons: (attr) => document.querySelectorAll("[" + attr + "]") };
 }
@@ -252,6 +268,41 @@ async function waitPage(ids, options) {
 }
 const arrivedPt = "não interrompi o seu tocador";
 const arrivedEn = "I did not interrupt your player";
+
+
+// Cycle 42: a wait the scenario can reload -- shared device storage
+// and backend truth across page loads, real 64-hex work ids, every
+// API call recorded so "the download was not canceled" is proved,
+// not assumed.
+async function listenPage(ids, options) {
+  options = options || {};
+  const titles = ["Obra Esperada", "Obra Que Sai", "Obra Parada"];
+  const status = options.status || {
+    enabled: true, peers_online: 1, last_error: "", downloads: {},
+    works: ids.map((id, i) => work(id, { title: titles[i] || "Obra " + i,
+      chapter_count: 2, playable_chapters: [] })),
+    curators: [], blocked_works: [],
+  };
+  const calls = [];
+  const api = (url, init) => {
+    if (url === "/api/rede/status") {
+      return reply(true, JSON.parse(JSON.stringify(status)));
+    }
+    calls.push(url);
+    if (url === "/api/rede/baixar") {
+      const id = JSON.parse(init.body).work_id;
+      status.downloads[id] = downloading(0, 0); /* nobody holds it yet */
+      return reply(true, { ok: true });
+    }
+    throw new Error("unexpected api " + url);
+  };
+  const page = await loadSite({ api, storage: options.storage });
+  const land = (id) => {
+    status.works.find((w) => w.work_id === id).playable_chapters = [0];
+    status.downloads[id] = downloading(6, 12);
+  };
+  return { page, status, calls, land, ...helpers(page) };
+}
 
 if (scenario === "play_while") {
   const status = {
@@ -823,6 +874,236 @@ if (scenario === "play_while") {
            .includes("no longer on this device"),
          "the same truth in English: "
          + page.$("redeBundleMsg").textContent);
+} else if (scenario === "give_up_waiting_keeps_the_download") {
+  // Cycle 42: the only way out of a remote wait used to be cancelling
+  // the download itself (reproduced: Listen disabled, no other door,
+  // and a work nobody holds waits with total=0 for as long as the
+  // page lives). Giving up the wait is its own choice: the work will
+  // not start by itself, the download keeps going, the player and
+  // the focus stay where the person left them.
+  const id = "a".repeat(64);
+  const { page, status, calls, land, obras, button, tap, poll } =
+    await listenPage([id]);
+  tap("data-net-listen", id);
+  await settle();
+  assert(obras().includes("Baixando para tocar"), "the wait speaks");
+  assert(obras().includes("disabled data-net-listen"), "Listen held");
+  const unwait = button("data-net-unwait", id);
+  assert(!!unwait, "a way out of the wait itself: " + obras());
+  assert(obras().includes("Parar de esperar"), "named in Portuguese");
+  assert(!!button("data-net-cancel", id),
+         "cancelling the download stays its own, separate button");
+  page.document.activeElement = unwait; /* keyboard person, on it */
+  unwait.click();
+  unwait.click(); /* an impatient second tap changes nothing */
+  await settle();
+  assert(!obras().includes("Baixando para tocar"), "the wait is over");
+  assert(obras().includes("Você parou de esperar")
+         && obras().includes("o download não foi cancelado"),
+         "said plainly, download untouched: " + obras());
+  assert(!obras().includes("disabled data-net-listen"),
+         "Listen is the person's again");
+  assert(!calls.some((c) => c.includes("cancel")),
+         "no cancel ever sent: " + calls);
+  assert(page.focused()
+         && page.focused().getAttribute("data-net-listen") === id,
+         "focus lands on Listen, never BODY");
+  // The chapter lands minutes later: no sound, no arrival notice --
+  // the person said they were done waiting, and that is respected.
+  land(id);
+  await poll(); await settle();
+  assert(page.audio.paused && !page.audio.src,
+         "nothing starts by itself: " + page.audio.src);
+  assert(!obras().includes(arrivedPt), "and no notice they refused");
+  assert(status.downloads[id] && !status.downloads[id].cancelled,
+         "the download really kept going");
+  // English says the same, and asking again really waits again:
+  // a fresh wait on a work still travelling, which may start.
+  const id2 = "b".repeat(64);
+  status.works.push(work(id2, { title: "Segunda Obra",
+    chapter_count: 2, playable_chapters: [] }));
+  await poll();
+  tap("data-net-listen", id2);
+  await settle();
+  page.$("langEn").click();
+  await settle();
+  assert(obras().includes("Stop waiting"), "the door in English");
+  tap("data-net-unwait", id2);
+  await settle();
+  assert(obras().includes("You stopped waiting")
+         && obras().includes("the download was not canceled"),
+         "the same truth in English: " + obras());
+  page.$("langPt").click();
+  await settle();
+  tap("data-net-listen", id2); /* changed their mind: wait again */
+  await settle();
+  assert(obras().includes("Baixando para tocar"), "waiting again");
+  land(id2);
+  await settle(); await settle();
+  assert(page.audio.src === "/api/rede/audio/" + id2 + "/0"
+         && !page.audio.paused,
+         "the new wait may start it: " + page.audio.src);
+} else if (scenario === "arrival_survives_poll_language_and_reload") {
+  // Cycle 42: the arrival word lived only in memory (reproduced: a
+  // reload lost it, the card had no way to close it, and away from
+  // its card it never said which work arrived). Now it names the
+  // work, stands through polls and a language switch, survives a
+  // reload on this device only, closes on the person's tap, and a
+  // reload never makes sound.
+  const id = "c".repeat(64);
+  const first = await listenPage([id]);
+  first.tap("data-net-listen", id);
+  await settle();
+  first.page.$("playShelfBtn").click(); /* other music, deliberately */
+  await settle();
+  first.land(id);
+  await settle(); await settle();
+  assert(first.obras().includes("“Obra Esperada” já chegou e foi verificada")
+         && first.obras().includes(arrivedPt),
+         "the notice names the work: " + first.obras());
+  assert(!first.page.audio.paused
+         && !first.page.audio.src.includes("/api/rede/"),
+         "the player was never stolen");
+  await first.poll();
+  assert(first.obras().includes(arrivedPt), "the poll keeps it standing");
+  first.page.$("langEn").click();
+  await settle();
+  assert(first.obras().includes(arrivedEn), "reworded in English");
+  first.page.$("langPt").click();
+  await settle();
+  // Reload: same device storage, same backend truth.
+  const again = await listenPage([id],
+    { storage: first.page.storage, status: first.status });
+  await settle();
+  assert(again.obras().includes("“Obra Esperada” já chegou e foi verificada")
+         && again.obras().includes(arrivedPt),
+         "the notice survived the reload: " + again.obras());
+  assert(again.page.audio.paused && !again.page.audio.src,
+         "and no sound without a tap");
+  const close = again.button("data-net-dismiss", "obra:" + id);
+  assert(!!close, "closeable on its own card");
+  again.page.document.activeElement = close;
+  close.click();
+  await settle();
+  assert(!again.obras().includes(arrivedPt), "closed means closed");
+  assert(again.page.focused()
+         && again.page.focused().getAttribute("data-net-listen") === id,
+         "focus on Listen, never BODY");
+  const third = await listenPage([id],
+    { storage: first.page.storage, status: first.status });
+  await settle();
+  assert(!third.obras().includes(arrivedPt),
+         "a closed notice does not come back on reload");
+} else if (scenario === "wait_survives_reload_removed_never_resurrects") {
+  // Closing the page mid-wait used to forget the person ever asked
+  // (reproduced). The ask is remembered on this device: when the
+  // work lands, the notice appears -- never sound, the gesture is
+  // gone. A work removed, blocked or whose download was cancelled
+  // takes the ask with it, and corrupt storage breaks nothing.
+  const id = "d".repeat(64), gone = "e".repeat(64), stoppedId = "f".repeat(64);
+  const first = await listenPage([id, gone, stoppedId]);
+  first.tap("data-net-listen", id);
+  first.tap("data-net-listen", gone);
+  first.tap("data-net-listen", stoppedId);
+  await settle();
+  const status = first.status;
+  status.works = status.works.filter((w) => w.work_id !== gone);
+  status.downloads[stoppedId] = stopped(3, 12); /* cancelled meanwhile */
+  const again = await listenPage([], { storage: first.page.storage, status });
+  await settle();
+  assert(!again.obras().includes(arrivedPt),
+         "nothing arrived yet, nothing claimed");
+  assert(again.page.audio.paused && !again.page.audio.src, "no sound");
+  again.land(id);
+  await again.poll();
+  assert(again.obras().includes("“Obra Esperada” já chegou e foi verificada")
+         && again.obras().includes(arrivedPt),
+         "the remembered ask is answered: " + again.obras());
+  assert(again.page.audio.paused && !again.page.audio.src,
+         "a notice, never autoplay after a reload");
+  // The removed and the cancelled come back playable later: no
+  // notice resurrects for an ask that already ended.
+  status.works.push(work(gone, { title: "Obra Removida", local: true,
+    chapter_count: 1, playable_chapters: [0] }));
+  status.works.find((w) => w.work_id === stoppedId).local = true;
+  status.works.find((w) => w.work_id === stoppedId).playable_chapters = [0];
+  delete status.downloads[stoppedId];
+  await again.poll();
+  const notices = (again.obras().match(/não interrompi o seu tocador/g)
+                   || []).length;
+  assert(notices === 1, "only the real wait speaks: " + notices);
+  // Corrupt and hostile storage: the page loads, the player works.
+  const bad = makeStorage();
+  bad.setItem("vox:net-waits:v1", "{broken json");
+  const p1 = await listenPage([id], { storage: bad });
+  assert(!!p1.button("data-net-listen", id), "corrupt JSON breaks nothing");
+  const hostile = {};
+  for (let i = 0; i < 500; i++) {
+    hostile[String(i).padStart(64, "0")] = { at: i, state: "arrived" };
+  }
+  hostile["../../etc"] = { at: 1, state: "arrived" };
+  hostile[id] = { at: "x", state: "arrived" };
+  bad.setItem("vox:net-waits:v1", JSON.stringify(hostile));
+  const p2 = await listenPage([id], { storage: bad });
+  await settle();
+  assert(!!p2.button("data-net-listen", id)
+         && !p2.obras().includes(arrivedPt),
+         "hostile rows are dropped, not drawn: " + p2.obras().slice(0, 300));
+} else if (scenario === "curators_and_blocked_have_a_ceiling") {
+  // Cycle 42 (speed): curator and blocked rows had no ceiling --
+  // measured in real Chromium, 360px, CPU 4x, synthetic: 2,000
+  // curators 2.2s and a 293,000px page on every repaint, 2.4s a
+  // search. Pages of 60 like the cards, true totals, and the search
+  // still sees every curator and blocked work.
+  const status = {
+    enabled: true, peers_online: 1, last_error: "", downloads: {},
+    works: [work("a".repeat(64), { title: "Obra Solta" })],
+    curators: Array.from({ length: 200 }, (_, i) => ({
+      public_key: String(i).padStart(64, "a"),
+      name: "Curadora Numero " + i,
+      trust: i % 3 ? "new" : "followed", works: 3 })),
+    blocked_works: Array.from({ length: 150 }, (_, i) => ({
+      work_id: String(i).padStart(64, "c"),
+      title: "Bloqueada " + i, author: "Autora" })),
+  };
+  const api = (url) => url === "/api/rede/status"
+    ? reply(true, JSON.parse(JSON.stringify(status)))
+    : Promise.reject(new Error("unexpected api " + url));
+  const page = await loadSite({ api });
+  const { button, tap } = helpers(page);
+  const box = () => page.$("redeCuradores").innerHTML;
+  const rows = () => (box().match(/curator-row/g) || []).length;
+  assert(rows() === 120, "60 + 60 rows drawn, not 350: " + rows());
+  assert(box().includes("200 curadores") && box().includes("150 obras"),
+         "true totals in the headings");
+  assert(box().includes("você está vendo 60 de 200 curadores"),
+         "the road to the rest, counted: " + box().slice(0, 400));
+  tap("data-net-more", "curadores");
+  await settle();
+  assert(rows() === 180, "one more page of curators: " + rows());
+  // The search sees everyone: the last curator and the last blocked
+  // work are one search away, and non-matching rows step aside.
+  const search = async (text) => {
+    const el = page.$("redeSearch");
+    el.value = text;
+    el.fire("input", { target: el });
+    await new Promise((r) => setTimeout(r, 230));
+  };
+  await search("Numero 199");
+  assert(box().includes("Curadora Numero 199") && rows() === 1,
+         "the last curator, found: " + rows());
+  await search("Bloqueada 149");
+  assert(box().includes("Bloqueada 149") && rows() === 1,
+         "the last blocked work, found: " + rows());
+  await search("");
+  assert(rows() === 120, "clearing brings the pages back: " + rows());
+  page.$("langEn").click();
+  await settle();
+  assert(box().includes("200 curators")
+         && box().includes("you are seeing 60 of 200 curators"),
+         "the same ceiling in English");
+  assert(!!button("data-net-more", "bloqueadas"),
+         "blocked works keep their own road");
 } else {
   console.error("unknown scenario", scenario);
   process.exit(2);

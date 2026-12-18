@@ -79,6 +79,7 @@ const restoreFocus = () => {};
 const renderNetNotices = () => {};
 const wireNetworkButtons = () => {};
 const renderBundleListen = () => {};  /* cycle 38 */
+const reconcileNetWaits = () => {};  /* cycle 42: real-script harness */
 let netCardCaps = {};  /* cycle 40: cards drawn per group */
 """
 
@@ -137,7 +138,7 @@ class NetworkCardAndSearch(unittest.TestCase):
         return STUBS + strings() + "\n".join(
             fn(APP, n) for n in ("esc", "initials", "licenseWord", "curatorName",
                                  "fmtBytes", "chaptersOf", "playableOf", "fold",
-                                 "matchesNetQuery", "netWorkCard",
+                                 "matchesNetQuery", "netQueryMatches", "netWorkCard",
                                  "sharedCuratorKeys",
                                  "renderShelfNameForm",
                                  "renderNetwork"))

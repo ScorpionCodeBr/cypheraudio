@@ -99,6 +99,7 @@ const netMsg = () => {};
 const captureFocus = () => null;
 const restoreFocus = () => {};
 const renderBundleListen = () => {};
+const reconcileNetWaits = () => {}; /* cycle 42: proved in the real-script harness */
 const flat = (e) => [e, ...e.children.flatMap(flat)];
 const cards = () => flat(els.redeObras)
   .filter((e) => e.className.includes("rede-card"));
@@ -117,7 +118,7 @@ const status = (works, extra) => ({ enabled: true, peers_online: 3,
 def code(wire=False):
     parts = [STUBS, strings()] + [fn(n) for n in (
         "esc", "fmt", "initials", "licenseWord", "curatorName",
-        "fmtBytes", "chaptersOf", "playableOf", "fold", "matchesNetQuery",
+        "fmtBytes", "chaptersOf", "playableOf", "fold", "matchesNetQuery", "netQueryMatches",
         "splitReasonText", "netMsgText", "netCardMsgHtml", "renderNetNotices",
         "sharedCuratorKeys", "renderShelfNameForm", "netWorkCard",
         "renderNetwork")]

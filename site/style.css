@@ -601,3 +601,6 @@ body.installed .category{margin-top:24px}
    screen; they stay in the page, findable and readable, with an
    honest estimated height so the scroll does not jump far. */
 .rede-card{content-visibility:auto;contain-intrinsic-size:auto 320px}
+
+/* The arrival notice carries its own close, a real target. */
+.rede-card-msg .btn-dl{display:block;margin-top:10px;min-height:44px}

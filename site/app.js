@@ -166,6 +166,9 @@ const STR = {
     redeSearchResults: (n) => n === 1 ? "1 obra encontrada" : n + " obras encontradas",
     redeSearchNone: "Nenhuma obra da rede com esse nome por aqui. Limpe a busca para ver todas as obras.",
     redeShowMore: (shown, total) => "Mostrar mais — você está vendo " + shown + " de " + total + " obras",
+    redeCuratorsWord: (n) => n + (n === 1 ? " curador" : " curadores"),
+    redeShowMoreCurators: (shown, total) => "Mostrar mais — você está vendo " + shown + " de " + total + " curadores",
+    redeShowMoreBlocked: (shown, total) => "Mostrar mais — você está vendo " + shown + " de " + total + " obras bloqueadas",
     redeChapterTitles: (n, parts) => (parts ? "Partes" : "Capítulos") + " (" + n + ")",
     redeAddTitle: "Colocar um áudio na minha prateleira",
     redeAddText: "Escolha um áudio seu, livre para compartilhar. Ele entra na sua prateleira e, com a rede ligada, aparece no catálogo das outras pessoas.",
@@ -264,7 +267,9 @@ const STR = {
     redeDownloadAsked: "Download pedido. O andamento aparece aqui no card.",
     redeDownloadHere: "Já está neste aparelho, pronta para ouvir.",
     redeListenWaiting: "Baixando para tocar: assim que um capítulo inteiro estiver verificado, sem esperar a obra toda, o play começa — se você não tiver posto outra coisa; senão eu aviso aqui, sem interromper você.",
-    redeListenArrived: "Já chegou e foi verificada, e eu não interrompi o seu tocador. Toque em Ouvir para ouvir.",
+    redeListenArrived: (t) => (t ? "“" + t + "”" : "A obra que você esperava") + " já chegou e foi verificada, e eu não interrompi o seu tocador. Toque em Ouvir para ouvir.",
+    redeStopWaiting: "Parar de esperar",
+    redeListenGaveUp: "Você parou de esperar: ela não vai tocar sozinha quando chegar, e o download não foi cancelado — ele continua por conta própria.",
     redeRemoved: (t) => "“" + t + "” saiu deste aparelho. Ela continua no catálogo, para baixar de novo se você quiser.",
     redeRemovedOwn: (t) => "“" + t + "” saiu da sua prateleira e você deixou de servi-la na rede.",
     redeBlockedDone: (t) => "“" + t + "” foi bloqueada e saiu do catálogo. Para desfazer, use Desbloquear aqui.",
@@ -458,6 +463,9 @@ const STR = {
     redeSearchResults: (n) => n === 1 ? "1 work found" : n + " works found",
     redeSearchNone: "No network work by that name here. Clear the search to see every work.",
     redeShowMore: (shown, total) => "Show more — you are seeing " + shown + " of " + total + " works",
+    redeCuratorsWord: (n) => n + (n === 1 ? " curator" : " curators"),
+    redeShowMoreCurators: (shown, total) => "Show more — you are seeing " + shown + " of " + total + " curators",
+    redeShowMoreBlocked: (shown, total) => "Show more — you are seeing " + shown + " of " + total + " blocked works",
     redeChapterTitles: (n, parts) => (parts ? "Parts" : "Chapters") + " (" + n + ")",
     redeAddTitle: "Put audio on my shelf",
     redeAddText: "Pick audio of yours that is free to share. It joins your shelf and, with the network on, appears in other people's catalogs.",
@@ -556,7 +564,9 @@ const STR = {
     redeDownloadAsked: "Download requested. Progress shows here on the card.",
     redeDownloadHere: "Already on this device, ready to hear.",
     redeListenWaiting: "Downloading to play: as soon as one whole chapter is verified, without waiting for the whole work, playback starts — if you have not put something else on; otherwise I say so here, without interrupting you.",
-    redeListenArrived: "It has arrived and been verified, and I did not interrupt your player. Tap Listen to hear it.",
+    redeListenArrived: (t) => (t ? "“" + t + "”" : "The work you were waiting for") + " has arrived and been verified, and I did not interrupt your player. Tap Listen to hear it.",
+    redeStopWaiting: "Stop waiting",
+    redeListenGaveUp: "You stopped waiting: it will not start by itself when it arrives, and the download was not canceled — it keeps going on its own.",
     redeRemoved: (t) => "“" + t + "” left this device. It stays in the catalog, to download again if you like.",
     redeRemovedOwn: (t) => "“" + t + "” left your shelf and you stopped serving it on the network.",
     redeBlockedDone: (t) => "“" + t + "” was blocked and left the catalog. To undo it, use Unblock here.",
@@ -1658,7 +1668,7 @@ function seekToFraction(fraction) {
 const FOCUS_ATTRS = ["data-net-listen", "data-net-download",
   "data-net-cancel", "data-net-pin", "data-net-remove", "data-net-block",
   "data-net-unblock", "data-net-bundle", "data-curator",
-  "data-net-dismiss", "data-net-more",
+  "data-net-dismiss", "data-net-more", "data-net-unwait",
   "data-continue", "data-continue-remove"];
 function captureFocus(box) {
   const a = document.activeElement;
@@ -1674,12 +1684,17 @@ function captureFocus(box) {
 }
 function restoreFocus(box, saved) {
   if (!saved || !box || typeof box.querySelectorAll !== "function") return;
-  const find = (attr) => [...box.querySelectorAll("[" + attr + "]")]
-    .find((el) => el.getAttribute(attr) === saved.value
+  const find = (attr, value) => [...box.querySelectorAll("[" + attr + "]")]
+    .find((el) => el.getAttribute(attr) === (value != null ? value : saved.value)
       && (attr !== "data-curator" || !saved.acao
           || el.getAttribute("data-acao") === saved.acao));
+  /* A dismiss button names its message ("obra:<id>"), the Listen
+     button the work alone: without stripping the prefix, closing a
+     notice dropped focus to BODY (reproduced). */
   const el = find(saved.attr)
-    || (saved.attr.startsWith("data-net-") ? find("data-net-listen") : null);
+    || (saved.attr.startsWith("data-net-")
+        ? find("data-net-listen",
+               String(saved.value).replace(/^obra:/, "")) : null);
   if (el && typeof el.focus === "function") el.focus({ preventScroll: true });
 }
 /* Removing the focused row dropped keyboard/screen-reader focus
@@ -2750,6 +2765,101 @@ const netCardState = {};
    download requests and ran two poll loops, so playback started
    twice (reproduced). One wait per work, freed on every ending. */
 const netListenWaiting = new Set();
+/* Which tap owns each live wait (its playback generation): giving
+   up, or asking again, retires the old poll loop for real instead
+   of letting it land minutes later and speak for a dead wait. */
+const netListenWaitTokens = {};
+/* The ask itself, remembered on this device only. Closing the page
+   mid-wait used to forget the person ever asked, and the arrival
+   word lived only in memory, so a reload lost both (reproduced).
+   One small row per waited work -- id, when, waiting or arrived,
+   never a title the status cannot say fresher -- capped, every
+   access guarded like the resume places: corrupt, hostile or full
+   storage means no memory, never a broken page. A remembered wait
+   can only ever become a notice: the gesture is gone, so nothing
+   sounds without a new tap. */
+const NET_WAITS_KEY = "vox:net-waits:v1";
+const NET_WAITS_MAX = 20;
+let netWaitsCache = null;
+function loadNetWaits() {
+  if (netWaitsCache) return netWaitsCache;
+  netWaitsCache = {};
+  const store = resumeStorage();
+  let raw;
+  try { raw = store && store.getItem(NET_WAITS_KEY); } catch (e) { return netWaitsCache; }
+  if (!raw || raw.length > 16384) return netWaitsCache;
+  let data;
+  try { data = JSON.parse(raw); } catch (e) { return netWaitsCache; }
+  if (!data || typeof data !== "object" || Array.isArray(data)) return netWaitsCache;
+  Object.keys(data).forEach((id) => {
+    const e = data[id];
+    if (!/^[0-9a-f]{64}$/.test(id) || !e || typeof e !== "object") return;
+    const at = Number(e.at);
+    if (!isFinite(at) || at < 0 || at > Date.now() + 86400000) return;
+    if (e.state !== "waiting" && e.state !== "arrived") return;
+    netWaitsCache[id] = { at, state: e.state };
+  });
+  const ids = Object.keys(netWaitsCache)
+    .sort((a, b) => netWaitsCache[b].at - netWaitsCache[a].at);
+  ids.slice(NET_WAITS_MAX).forEach((id) => { delete netWaitsCache[id]; });
+  return netWaitsCache;
+}
+function storeNetWaits() {
+  const store = resumeStorage();
+  if (!store) return;
+  try { store.setItem(NET_WAITS_KEY, JSON.stringify(loadNetWaits())); }
+  catch (e) { /* full or blocked: a convenience, not a gate */ }
+}
+function rememberNetWait(workId, state) {
+  if (!/^[0-9a-f]{64}$/.test(String(workId))) return;
+  const waits = loadNetWaits();
+  waits[workId] = { at: Date.now(), state };
+  const ids = Object.keys(waits).sort((a, b) => waits[b].at - waits[a].at);
+  ids.slice(NET_WAITS_MAX).forEach((id) => { delete waits[id]; });
+  storeNetWaits();
+}
+function forgetNetWait(workId) {
+  const waits = loadNetWaits();
+  if (waits[workId]) { delete waits[workId]; storeNetWaits(); }
+}
+/* Remembered asks against the backend's own truth, every render.
+   A live wait belongs to its poll loop; the rest: arrived and
+   still here keeps its notice standing (the card's own word, if
+   one is up, speaks first and the notice waits in storage), a
+   work gone, no longer playable, or whose download failed or was
+   canceled takes the ask with it -- a removed work never
+   resurrects a notice. */
+function reconcileNetWaits(st) {
+  if (!Array.isArray(st.works)) return; /* no truth, no verdict */
+  const waits = loadNetWaits();
+  let changed = false;
+  Object.keys(waits).forEach((id) => {
+    if (netListenWaiting.has(id)) return;
+    const w = (st.works || []).find((x) => x.work_id === id);
+    const dl = (st.downloads || {})[id];
+    const here = !!w && (w.local || (playableOf(w) || []).length > 0);
+    if (!w || (waits[id].state === "arrived" && !here)
+        || (!here && dl && (dl.error || dl.cancelled))) {
+      delete waits[id];
+      changed = true;
+      const msg = netCardState["obra:" + id];
+      if (msg && msg.key === "redeListenArrived") {
+        delete netCardState["obra:" + id];
+      }
+      return;
+    }
+    if (here) {
+      if (waits[id].state !== "arrived") {
+        waits[id].state = "arrived";
+        changed = true;
+      }
+      if (!netCardState["obra:" + id]) {
+        netCardMsg("obra:" + id, "redeListenArrived", [w.title]);
+      }
+    }
+  });
+  if (changed) storeNetWaits();
+}
 /* Bundles being built, by work: one at a time per card, held across
    the poll like a remote listen, freed on every ending. */
 const netBundleBusy = new Set();
@@ -2768,7 +2878,15 @@ function netCardMsgHtml(id) {
   if (!msg) return "";
   return '<p class="rede-card-msg' + (msg.error ? " is-error" : "")
     + '" role="' + (msg.error ? "alert" : "status") + '">'
-    + esc(netMsgText(msg)) + "</p>";
+    + esc(netMsgText(msg))
+    /* The arrival notice stands until the person closes it -- so
+       it carries the close, on its own card and not only when the
+       card is gone. Other card words still yield to the next act. */
+    + (msg.key === "redeListenArrived"
+        ? '<button type="button" class="btn-dl" data-net-dismiss="'
+          + esc(id) + '">' + esc(STR[lang].redeDismiss) + "</button>"
+        : "")
+    + "</p>";
 }
 /* Notices for messages whose card or row is gone this render. */
 function renderNetNotices(shown) {
@@ -2933,13 +3051,16 @@ function fmtBytes(n) {
    and the curator's whole key, so the 8-character code printed on
    the card (or the full key, any case) finds the work too. */
 function matchesNetQuery(w) {
-  const q = fold(netQuery.trim());
-  if (!q) return true;
   /* The curator as signed and as shown, so the words on the card
      find the work in either language. */
-  const hay = fold([w.title, w.author, w.curator_name,
+  return netQueryMatches([w.title, w.author, w.curator_name,
                     curatorName(w.curator_name), w.curator,
                     w.language, w.license].join(" "));
+}
+function netQueryMatches(text) {
+  const q = fold(netQuery.trim());
+  if (!q) return true;
+  const hay = fold(text);
   return q.split(/\s+/).every((word) => hay.includes(word));
 }
 function renderNetwork() {
@@ -2975,6 +3096,7 @@ function renderNetwork() {
   if (bundleBox) bundleBox.hidden = !st.bundles;
   renderBundleListen(); /* a poll may have taken the work away */
   st.sharedCuratorKeys = sharedCuratorKeys(st.curators);
+  reconcileNetWaits(st); /* before the key: a landed wait repaints */
   /* What may repaint the list, and what may not. The peer count
      itself is header words, already written above: 3 peers
      becoming 4 used to rebuild every card (measured seconds at
@@ -3092,22 +3214,45 @@ function renderNetwork() {
       + esc(c.public_key) + '" data-acao="bloquear">'
       + esc(d.redeBlock) + "</button>";
   };
-  const blockedWorks = st.blocked_works || [];
+  /* Rows have the cards' ceiling, for the cards' reason. Measured
+     in real Chromium at 360px, CPU 4x, synthetic (no live network
+     yet, 20 new curators a round and no total cap in the backend):
+     2,000 curators took 2.2s and a 293,000px page on every repaint,
+     4.0s at maximum names, 2.4s a search; 2,000 blocked works
+     1.2s. Pages of 60, true totals in the headings, and the search
+     -- which never looked at these lists at all -- now sees every
+     curator (name as signed and as shown, whole key) and blocked
+     work, so the last of 2,000 is one search away. */
+  const shownCurators = curators.filter((c) => netQueryMatches(
+    [c.name, curatorName(c.name), c.public_key].join(" ")));
+  const curatorPage = shownCurators.slice(0, netCardCaps.curadores || 60);
+  const blockedWorks = (st.blocked_works || []).filter((w) =>
+    netQueryMatches([w.title, w.author, w.work_id].join(" ")));
+  const blockedPage = blockedWorks.slice(0, netCardCaps.bloqueadas || 60);
+  const moreRows = (cap, page, total, words) => total > page.length
+    ? '<button type="button" class="btn-dl rede-more" data-net-more="'
+      + cap + '">' + esc(words(page.length, total)) + "</button>" : "";
   cur.innerHTML =
-    (curators.length
-      ? '<div class="category-head"><h3>' + esc(d.redeCurators) + "</h3></div>"
-        + '<ul class="curator-list">' + curators.map((c) =>
+    (shownCurators.length
+      ? '<div class="category-head"><h3>' + esc(d.redeCurators)
+        + '</h3><p class="category-meta">'
+        + esc(d.redeCuratorsWord(shownCurators.length)) + "</p></div>"
+        + '<ul class="curator-list">' + curatorPage.map((c) =>
             '<li class="curator-row"><span class="curator-who"><strong>' + esc(curatorName(c.name)) + "</strong> · "
             + esc(d.redeCuratorKey(String(c.public_key).slice(0, 8))) + " · "
             + esc(d.redeWorksWord(c.works)) + " · " + esc(trustWord(c))
             + '</span><span class="curator-actions">' + curatorButtons(c)
             + "</span>" + netCardMsgHtml("curador:" + c.public_key)
             + "</li>").join("") + "</ul>"
+        + moreRows("curadores", curatorPage, shownCurators.length,
+                   d.redeShowMoreCurators)
       : "")
     + (blockedWorks.length
-      ? '<div class="category-head"><h3>' + esc(d.redeBlockedWorks) + "</h3></div>"
+      ? '<div class="category-head"><h3>' + esc(d.redeBlockedWorks)
+        + '</h3><p class="category-meta">'
+        + esc(d.redeWorksWord(blockedWorks.length)) + "</p></div>"
         + '<p class="category-note">' + esc(d.redeBlockedNote) + "</p>"
-        + '<ul class="curator-list">' + blockedWorks.map((w) =>
+        + '<ul class="curator-list">' + blockedPage.map((w) =>
             '<li class="curator-row"><span class="curator-who"><strong>'
             + esc(w.title) + "</strong>"
             + (w.author ? " · " + esc(w.author) : "")
@@ -3116,6 +3261,8 @@ function renderNetwork() {
             + esc(w.work_id) + '">' + esc(d.redeUnblock)
             + "</button></span>" + netCardMsgHtml("obra:" + w.work_id)
             + "</li>").join("") + "</ul>"
+        + moreRows("bloqueadas", blockedPage, blockedWorks.length,
+                   d.redeShowMoreBlocked)
       : "");
   /* A message whose card or row this render no longer shows (the
      action removed it, or a sync did) stays readable as a notice
@@ -3124,8 +3271,8 @@ function renderNetwork() {
     /* Drawn, not merely known: a message on a card past the page
        or filtered out by the search would otherwise be nowhere. */
     ...drawn.map((w) => "obra:" + w.work_id),
-    ...blockedWorks.map((w) => "obra:" + w.work_id),
-    ...curators.map((c) => "curador:" + c.public_key),
+    ...blockedPage.map((w) => "obra:" + w.work_id),
+    ...curatorPage.map((c) => "curador:" + c.public_key),
   ]));
   wireNetworkButtons();
   restoreFocus(box, savedFocus);
@@ -3308,6 +3455,15 @@ function netWorkCard(w, d) {
     + (netListenWaiting.has(w.work_id) ? " disabled" : "")
     + ' data-net-listen="'
     + esc(w.work_id) + '"><span>' + esc(d.redeListen) + "</span></button>"
+    /* Giving up the wait is not canceling the download: the only
+       door out of a wait used to be stopping the download itself
+       (reproduced, total=0 and nobody holding the work). This one
+       only says "do not start by yourself, do not warn me"; the
+       download, the player and Cancel beside it are untouched. */
+    + (netListenWaiting.has(w.work_id)
+        ? '<button type="button" class="btn-dl" data-net-unwait="'
+          + esc(w.work_id) + '">' + esc(d.redeStopWaiting) + "</button>"
+        : "")
     /* While it downloads, Cancel takes Download's place beside the
        progress -- one real button, no extra width on a small phone,
        and no second Download tap to wonder about. While the cancel
@@ -4061,6 +4217,7 @@ function listenNetWork(workId) {
   const work = netWorkById(workId);
   if (!work) return;
   const start = () => {
+    forgetNetWait(workId); /* hearing it is the answer; no notice */
     delete netCardState["obra:" + workId]; /* no stale card word */
     renderNetwork();
     recordPosition(); /* keep the shelf place before leaving it */
@@ -4093,14 +4250,26 @@ function listenNetWork(workId) {
      last asked may start by itself, and anything played, paused
      or loaded after this tap outranks it. */
   const generation = ++playbackGeneration;
+  netListenWaitTokens[workId] = generation;
+  rememberNetWait(workId, "waiting"); /* a reload keeps the ask */
   /* The wait speaks on the card that was tapped: a remote listen
      used to be silence until the play started, and a refusal went
      to the panel screens above. */
   netCardMsg("obra:" + workId, "redeListenWaiting");
   renderNetwork();
+  const endWait = () => {
+    netListenWaiting.delete(workId);
+    if (netListenWaitTokens[workId] === generation) {
+      delete netListenWaitTokens[workId];
+    }
+  };
   netApi("/api/rede/baixar", { work_id: workId })
     .then(() => {
+      /* Given up while the request travelled: the download was
+         still asked for and keeps going, but no loop watches it. */
+      if (netListenWaitTokens[workId] !== generation) return;
       const wait = () => netRefresh().then(() => {
+        if (netListenWaitTokens[workId] !== generation) return;
         const fresh = netWorkById(workId);
         const dl = (netStatus.downloads || {})[workId];
         if (fresh && (fresh.local || (playableOf(fresh) || []).length)) {
@@ -4113,13 +4282,18 @@ function listenNetWork(workId) {
              win (all reproduced). Otherwise the card says it
              arrived, in keyed state a language switch rewords,
              and one tap on Listen hears it. */
-          netListenWaiting.delete(workId);
+          endWait();
           if (generation === playbackGeneration && audio.paused) {
+            forgetNetWait(workId); /* before the render can notice it */
             delete netCardState["obra:" + workId];
             renderNetwork();
             start();
           } else {
-            netCardMsg("obra:" + workId, "redeListenArrived");
+            /* Remembered, named, closeable: polls, a language
+               switch and a reload all keep it standing. */
+            rememberNetWait(workId, "arrived");
+            netCardMsg("obra:" + workId, "redeListenArrived",
+                       [fresh.title]);
             renderNetwork();
           }
           return;
@@ -4127,7 +4301,8 @@ function listenNetWork(workId) {
         if (!fresh) {
           /* Removed or blocked while waiting: the wait ends with
              the card, never a poll (or a held button) forever. */
-          netListenWaiting.delete(workId);
+          endWait();
+          forgetNetWait(workId);
           delete netCardState["obra:" + workId];
           renderNetwork();
           return;
@@ -4137,7 +4312,8 @@ function listenNetWork(workId) {
              cancelled line; the waiting word just steps aside for
              it -- and the wait really ends, instead of polling
              forever for a download the person stopped. */
-          netListenWaiting.delete(workId);
+          endWait();
+          forgetNetWait(workId);
           delete netCardState["obra:" + workId];
           renderNetwork();
           return;
@@ -4147,10 +4323,28 @@ function listenNetWork(workId) {
       wait();
     })
     .catch((e) => {
-      netListenWaiting.delete(workId);
+      /* A newer wait owns the card now; otherwise the refusal is
+         said even to someone who gave up meanwhile -- "the download
+         keeps going" must never stand over a download never asked. */
+      if (netListenWaitTokens[workId] != null
+          && netListenWaitTokens[workId] !== generation) return;
+      endWait();
+      forgetNetWait(workId);
       netCardError("obra:" + workId, e);
       renderNetwork();
     });
+}
+/* "Do not start by yourself, do not warn me" -- nothing else. The
+   poll loop is retired by token, the remembered ask is dropped, the
+   download and the player are not touched, and focus falls back to
+   this work's Listen button, which the render just gave back. */
+function giveUpNetWait(workId) {
+  if (!netListenWaiting.has(workId)) return; /* double tap contained */
+  netListenWaiting.delete(workId);
+  delete netListenWaitTokens[workId];
+  forgetNetWait(workId);
+  netCardMsg("obra:" + workId, "redeListenGaveUp");
+  renderNetwork();
 }
 /* One card action, answered on that card: the success word is
    state set before the refresh re-renders the cards, a refusal is
@@ -4505,9 +4699,20 @@ function wireNetworkButtons() {
   document.querySelectorAll("[data-net-bundle]").forEach((b) =>
     b.addEventListener("click", () =>
       exportNetBundle(b.getAttribute("data-net-bundle"))));
+  document.querySelectorAll("[data-net-unwait]").forEach((b) =>
+    b.addEventListener("click", () =>
+      giveUpNetWait(b.getAttribute("data-net-unwait"))));
   document.querySelectorAll("[data-net-dismiss]").forEach((b) =>
     b.addEventListener("click", () => {
-      delete netCardState[b.getAttribute("data-net-dismiss")];
+      const id = b.getAttribute("data-net-dismiss");
+      const msg = netCardState[id];
+      /* Closing the arrival closes it for good: the remembered ask
+         goes too, or the next render would draw it right back. */
+      if (msg && msg.key === "redeListenArrived"
+          && id.startsWith("obra:")) {
+        forgetNetWait(id.slice(5));
+      }
+      delete netCardState[id];
       renderNetwork();
     }));
 }

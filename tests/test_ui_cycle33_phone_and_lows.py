@@ -175,7 +175,7 @@ let window = { location: { hash: "#rede" }, scrollY: 0,
 """
         code = stubs + strings() + "\nlet redeAnchorDone = false;\n" \
             + "\n".join(fn(n) for n in (
-                "fold", "curatorName", "fmtBytes", "matchesNetQuery",
+                "fold", "curatorName", "fmtBytes", "matchesNetQuery", "netQueryMatches",
                 "scrollToNetworkAnchor")) + r"""
 must(fmtBytes(48000) === "46,9 KB", "PT comma: " + fmtBytes(48000));
 must(fmtBytes(512) === "512 B", "bytes stay whole");

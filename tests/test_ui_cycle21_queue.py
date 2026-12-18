@@ -38,6 +38,8 @@ let tracks=[{id:"a",sha256:"h1",duration_seconds:300,file:"a.ogg"},
 let pendingStart=null, pendingFraction=null, resumeDismissed=null,
     lastResumeSave=0, shareState=null, ownHash="", shareCopying=false;
 const netListenWaiting=new Set();
+const netListenWaitTokens={}; /* cycle 42 */
+const rememberNetWait=()=>{}, forgetNetWait=()=>{};
 const RESUME_KEY="k", RESUME_MIN_SECONDS=5, RESUME_END_SECONDS=10,
       RESUME_MAX_ENTRIES=100;
 const must=(c,m)=>{if(!c){console.error(m);process.exit(1);}};
