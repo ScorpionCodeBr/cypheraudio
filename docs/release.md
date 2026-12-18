@@ -88,6 +88,14 @@ line in `SHA256SUMS.txt` exactly; if it does not, do not run it —
 download again. Each archive also contains `RELEASE-MANIFEST.json`
 with the SHA-256 of every file inside it.
 
+The installed app (and the shelf page inside an archive) never prints
+its own installer's size or SHA-256: inside the .exe those numbers can
+never be exact, because they exist only after it is built around the
+page. It shows the installed version and links the official site,
+where each installer's exact bytes and fingerprint live beside the
+download; the builder refuses a page whose download section it cannot
+swap exactly once, so stale pins cannot ship again.
+
 ## Building the release (reproducible)
 
 Standard library only, no network:

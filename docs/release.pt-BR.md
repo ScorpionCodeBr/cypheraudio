@@ -92,6 +92,16 @@ exatamente com a linha do `SHA256SUMS.txt`; se não bater, não execute —
 baixe de novo. Cada arquivo também contém `RELEASE-MANIFEST.json` com
 o SHA-256 de cada arquivo dentro dele.
 
+O aplicativo instalado (e a página da prateleira dentro de um arquivo
+de lançamento) nunca mostra o tamanho nem o SHA-256 do próprio
+instalador: dentro do .exe esses números nunca poderiam estar certos,
+porque só existem depois que ele fica pronto. Ele mostra a versão
+instalada e aponta o site oficial, onde os bytes exatos e a impressão
+digital de cada instalador ficam ao lado do download, para você
+conferir antes de abrir; quem monta o pacote recusa uma página cuja
+seção de download não consiga trocar exatamente uma vez, então número
+velho não embarca de novo.
+
 ## Gerando o lançamento (reprodutível)
 
 Só biblioteca padrão, sem rede:
