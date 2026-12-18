@@ -978,6 +978,32 @@ No new audio; the opt-in network stays off by default, and NAT
 limits are declared. Unsigned installer, SmartScreen explained on
 the site; Windows was not run here.
 
+Version 1.6.37 gives a long work a door to its chapters, in the
+player. A sheet like the transcript's lists titles from the details
+route that already existed -- only when the manifest is proven on
+this device, so opening the list dials nobody -- numbers when there
+are none, the heard chapter marked, a button only for a chapter the
+backend named complete and hash-proven, a plain honest row for one
+still travelling, sixty rows in a window around the listening with
+true totals, hostile titles through textContent only and bounded,
+and keyboard focus kept when a chapter lands mid-download. The tap
+writes no saved place of its own. Removal now asks when the copy may
+be the only one here (a bundle, or a catalog that aged out) and
+names the bundle, not a catalog the work is not in; blocking no
+longer forgets the saved place. The add form keeps author and
+license for the next file and says plainly that title and author are
+final. ArrowRight jumps the button's 30 seconds, and field borders
+pass 3:1 in both themes. Honest limits: there is still no live
+volunteer network, so large lists are synthetic, labelled; disk
+space is still invisible, auto-downloads still arrive pinned, and a
+download still reserves its blocks before its playable copy -- the
+named next slice, not hidden here; recovering the place before an
+accidental step is its own slice; the public site still serves
+1.6.34 while its mirror waits on a decision -- this version is on
+the main branch. No new audio; the opt-in network stays off by
+default, and NAT limits are declared. Unsigned installer,
+SmartScreen explained on the site; Windows was not run here.
+
 ## Version 1.1.0: opt-in network
 
 The installer now carries the opt-in mesh (`cypheraudio/network.py`

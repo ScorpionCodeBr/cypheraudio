@@ -1049,6 +1049,35 @@ desligada por padrão, e os limites de NAT estão declarados.
 Instalador sem assinatura, SmartScreen explicado no site; o Windows
 não foi rodado aqui.
 
+A versão 1.6.37 dá à obra longa uma porta para os capítulos, no
+tocador. Uma folha como a da transcrição lista os títulos pela rota
+de detalhes que já existia — só quando o manifesto está provado
+neste aparelho, então abrir a lista não liga para ninguém —, números
+quando não há títulos, o capítulo ouvido marcado, botão só para o
+capítulo que o backend nomeou completo e provado por hash, linha
+simples e honesta para o que ainda viaja, sessenta linhas numa
+janela ao redor da escuta com os totais verdadeiros, títulos hostis
+só por textContent e limitados, e o foco do teclado guardado quando
+um capítulo pousa no meio do download. O toque não grava lugar salvo
+por conta própria. Remover agora pergunta quando a cópia pode ser a
+única aqui (um pacote, ou um catálogo que envelheceu) e nomeia o
+pacote, não um catálogo em que a obra não está; bloquear não apaga
+mais o lugar salvo. O formulário de colocar áudio mantém autor e
+licença para o próximo arquivo e diz com clareza que título e autor
+ficam como estão. A seta direita pula os 30 segundos do botão, e a
+borda dos campos passa de 3:1 nos dois temas. Limites honestos:
+ainda não existe rede viva de voluntários, então listas grandes são
+sintéticas, rotuladas; o espaço em disco continua invisível, o
+download automático continua nascendo fixado e um download continua
+reservando os blocos antes da cópia que toca — a próxima fatia
+nomeada, não escondida aqui; recuperar o lugar anterior a um passo
+acidental é fatia própria; o site público continua servindo a 1.6.34
+enquanto o espelho espera uma decisão — esta versão está no branch
+main. Sem áudio novo; a rede opt-in continua desligada por padrão, e
+os limites de NAT estão declarados. Instalador sem assinatura, com o
+SmartScreen explicado em português simples no site; o Windows não
+foi rodado aqui.
+
 ## Versão 1.1.0: rede com opt-in
 
 O instalador agora carrega a malha com opt-in
