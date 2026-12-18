@@ -3606,10 +3606,56 @@ function vttSeconds(token) {
 }
 function vttWords(lines) {
   const raw = lines.map((l) => l.trim()).join(" ");
-  const voice = /<v(?:\.[^\s>]+)?(?:\s+([^>]+))?>/.exec(raw);
+  /* Linear, like the backend: the voice regex and <[^>]+> rescan a
+     cue from every opener when no ">" closes it (80,000 "<" measured
+     past 20 s in Node), and one crafted transcript must not freeze
+     the player. A match crosses no ">" and ends at one, so each
+     segment holds at most one voice, and the tail past the last ">"
+     can hold no tag at all. Same speaker, same words. */
+  const voice = (() => {
+    const segments = raw.split(">");
+    for (const segment of segments.slice(0, -1)) {
+      if (!segment.includes("<v")) continue;
+      const size = segment.length;
+      const spaces = [...segment.matchAll(/\s/g)].map((m) => m.index);
+      let at = segment.indexOf("<v");
+      while (at >= 0) {
+        const start = at + 2;
+        let rest = -1, matched = false;
+        if (start === size) matched = true;
+        else if (segment[start] === ".") {
+          let lo = 0, hi = spaces.length;
+          while (lo < hi) {
+            const mid = (lo + hi) >> 1;
+            if (spaces[mid] < start + 1) lo = mid + 1; else hi = mid;
+          }
+          const first = spaces[lo];
+          if (start + 1 < size && first !== start + 1) {
+            if (first === undefined) matched = true;
+            else if (size - first >= 2) { matched = true; rest = first; }
+          }
+        } else if (/\s/.test(segment[start]) && size - start >= 2) {
+          matched = true; rest = start;
+        }
+        if (matched) {
+          if (rest < 0) return null;
+          const end = rest + /^\s+/.exec(segment.slice(rest))[0].length;
+          return [null, end < size ? segment.slice(end)
+                                    : segment.slice(-1)];
+        }
+        at = segment.indexOf("<v", at + 1);
+      }
+    }
+    return null;
+  })();
+  const toLast = (text, pattern, repl) => {
+    const cut = text.lastIndexOf(">") + 1;
+    return cut ? text.slice(0, cut).replace(pattern, repl)
+      + text.slice(cut) : text;
+  };
   const named = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'",
                   nbsp: " ", lrm: "", rlm: "" };
-  const text = raw.replace(/<[^>]+>/g, "")
+  const text = toLast(raw, /<[^>]+>/g, "")
     .replace(/&(#\d+|#x[0-9a-fA-F]+|[a-z]+);/g, (whole, name) => {
       if (name[0] !== "#") return name in named ? named[name] : whole;
       const code = name[1] === "x"
@@ -3734,8 +3780,16 @@ function transcriptSrtOk(text) {
           && srtTiming(lines[at + 1])) break;
       payload.push(lines[at]); at++;
     }
-    const words = vttWords(payload.map((l) => l
-      .replace(/\{\\[^}]*\}/g, "").replace(/<br\s*\/?>/gi, " "))).text;
+    /* Bounded at the last closer, as in vttWords: override openers
+       with no "}" must not rescan the line from every opener. */
+    const words = vttWords(payload.map((l) => {
+      const cut = l.lastIndexOf("}") + 1;
+      const bare = cut ? l.slice(0, cut).replace(/\{\\[^}]*\}/g, "")
+        + l.slice(cut) : l;
+      const gt = bare.lastIndexOf(">") + 1;
+      return gt ? bare.slice(0, gt).replace(/<br\s*\/?>/gi, " ")
+        + bare.slice(gt) : bare;
+    })).text;
     if (words.length > 10000) return false;
     if (words) spoken++;
   }

@@ -1029,8 +1029,12 @@ function parseTranscript(text) {
     var range = lines[timeIdx].split("-->");
     var start = parseTimestamp(range[0]);
     var end = range[1] ? parseTimestamp(range[1].trim().split(/\s+/)[0]) : start;
-    var body = lines.slice(timeIdx + 1).join(" ")
-      .replace(/<[^>]*>/g, "").trim();
+    var joined = lines.slice(timeIdx + 1).join(" ");
+    /* No tag can start past the last ">"; without this bound a cue
+       of repeated "<" rescans itself from every opener. */
+    var cut = joined.lastIndexOf(">") + 1;
+    var body = (cut ? joined.slice(0, cut).replace(/<[^>]*>/g, "")
+      + joined.slice(cut) : joined).trim();
     if (body && Number.isFinite(start)) {
       cues.push({ start: start, end: end, text: body.slice(0, MAX_CUE_CHARS) });
     }
