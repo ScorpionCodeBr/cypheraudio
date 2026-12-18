@@ -68,13 +68,13 @@ body.playing .wave span:nth-child(3n){animation-delay:.5s}
 }
 .player-card{border-top:2px solid var(--accent)}
 h2{font-family:var(--sans);font-weight:720;letter-spacing:-.015em;font-size:26px;margin:0 0 10px;line-height:1.25}
-#workTitle{font-size:clamp(26px,6vw,34px);margin:4px 0 2px}
+#workTitle{font-size:clamp(26px,6vw,34px);margin:4px 0 2px;overflow-wrap:anywhere}
 p{margin:8px 0}
 .eyebrow{margin:0;text-transform:uppercase;letter-spacing:.16em;font-size:13px;font-weight:700;color:var(--accent)}
-.chapter-now{color:var(--muted);min-height:1.55em;margin-top:2px;font-weight:600}
+.chapter-now{color:var(--muted);min-height:1.55em;margin-top:2px;font-weight:600;overflow-wrap:anywhere}
 .muted,.hint{color:var(--muted)}
 .hint{font-size:15px}
-.status{min-height:1.55em;color:var(--accent-2);font-weight:600}
+.status{min-height:1.55em;color:var(--accent-2);font-weight:600;overflow-wrap:anywhere}
 .empty-state{border:1.5px dashed var(--line-strong);border-radius:14px;
   background:var(--ink-2);color:var(--muted);padding:18px;text-align:center;margin:10px 0 0}
 .seek-row{display:flex;align-items:center;gap:10px;margin:20px 0 6px}
@@ -199,3 +199,6 @@ input.visually-hidden:focus-visible + .file-btn{outline:3px solid var(--focus);o
     --shadow:0 1px 2px rgba(22,18,31,.05),0 10px 28px rgba(22,18,31,.08);
   }
 }
+
+/* A cue can be one unspaced word from someone else: wrap it. */
+.cue span{min-width:0;overflow-wrap:anywhere}

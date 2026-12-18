@@ -741,8 +741,8 @@ class LicenseFormAndCardTest(unittest.TestCase):
                  / "index.html").read_text(encoding="utf-8")
         self.assertNotIn("<option>CC BY</option>", index)
         self.assertNotIn("CC BY-SA", index)
-        self.assertIn("<option>Domínio público</option>", index)
-        self.assertIn("<option>CC0</option>", index)
+        self.assertIn('value="Domínio público"', index)
+        self.assertIn('<option value="CC0">CC0</option>', index)
         self.assertIn("Minha obra, compartilho livremente", index)
 
     def test_card_meta_is_one_line_without_duplicated_license(self):

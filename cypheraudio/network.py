@@ -1194,6 +1194,10 @@ class NetworkService:
         # bytes this process has already proven against that hash,
         # so the status poll does not re-hash every transcript.
         self._verified_transcripts: dict[str, tuple] = {}
+        # Proven chunks / chapter heads, so the status poll never
+        # re-hashes a partial work; a fresh process re-verifies.
+        self._verified_chunks: dict[str, tuple] = {}
+        self._chapter_head_ok: dict[str, bool] = {}
         self._stop = threading.Event()
         self._server = None
         self._threads: list[threading.Thread] = []
@@ -3177,6 +3181,19 @@ class NetworkService:
                     and self._transcript_verified(
                         chapter.transcript_hash)]
 
+        def playable_chapters(work_id: str) -> list[int]:
+            # Playable while the rest downloads (see
+            # _chapter_playable). Wholly here keeps the old "local"
+            # promise without re-hashing a full shelf per poll.
+            manifest = local_manifest(work_id)
+            if manifest is None:
+                return []
+            if is_local(work_id):
+                return list(range(len(manifest.chapters)))
+            return [index for index, chapter
+                    in enumerate(manifest.chapters)
+                    if self._chapter_playable(chapter, local_chunks)]
+
         own_manifests = {}
         for work_id in own_ids:
             if work_id in hidden:
@@ -3196,6 +3213,7 @@ class NetworkService:
                 "curator_name": self.curator_name(), "trust": "own",
                 "local": is_local(work_id),
                 "transcript_chapters": transcript_chapters(work_id),
+                "playable_chapters": playable_chapters(work_id),
                 "pinned": work_id in pinned or True,
                 "first_seen": first_seen.get(work_id),
             }
@@ -3230,6 +3248,8 @@ class NetworkService:
                     "local": is_local(entry.work_id),
                     "transcript_chapters":
                         transcript_chapters(entry.work_id),
+                    "playable_chapters":
+                        playable_chapters(entry.work_id),
                     "pinned": entry.work_id in pinned,
                     "first_seen": first_seen.get(entry.work_id),
                 }
@@ -3253,6 +3273,7 @@ class NetworkService:
                     "local": is_local(work_id),
                     "transcript_chapters":
                         transcript_chapters(work_id),
+                    "playable_chapters": playable_chapters(work_id),
                     "pinned": work_id in pinned,
                     "first_seen": first_seen.get(work_id),
                 }
@@ -4226,6 +4247,77 @@ class NetworkService:
             return None
         return paths[0] if paths else None
 
+    def _verified_chunk_size(self, chunk_hash: str) -> int | None:
+        """Size of a stored chunk proven against its hash, or None.
+
+        Presence by name proves nothing: hashed once per process,
+        then the stat signature (identical around the read) is
+        trusted, as in ``_transcript_verified``.
+        """
+        if not _HEX64.match(chunk_hash or ""):
+            return None
+        path = self.root / "node" / "chunks" / chunk_hash
+        try:
+            signature = self._stat_signature(path.stat())
+        except OSError:
+            self._verified_chunks.pop(chunk_hash, None)
+            return None
+        cached = self._verified_chunks.get(chunk_hash)
+        if cached is not None and cached[0] == signature:
+            return cached[1]
+        try:
+            data = self.store.get_chunk(chunk_hash)
+        except (ValueError, OSError):
+            data = None
+        if data is None:
+            self._verified_chunks.pop(chunk_hash, None)
+            return None
+        try:
+            if self._stat_signature(path.stat()) == signature:
+                if len(self._verified_chunks) >= 20000:
+                    self._verified_chunks.clear()
+                self._verified_chunks[chunk_hash] = (signature, len(data))
+        except OSError:
+            pass
+        return len(data)
+
+    def _chapter_playable(self, chapter, local_chunks: set) -> bool:
+        """True only when this chapter can really play right now.
+
+        Every named chunk proven against its hash, proven sizes
+        adding up to the declared size, first bytes real audio --
+        the finished-download gate, so verified text is never
+        promised as listening. Serving re-verifies again.
+        """
+        if not chapter.chunk_hashes or \
+                any(c not in local_chunks for c in chapter.chunk_hashes):
+            return False
+        sizes = [self._verified_chunk_size(c)
+                 for c in chapter.chunk_hashes]
+        if any(size is None for size in sizes) or \
+                sum(sizes) != chapter.size_bytes:
+            return False
+        fingerprint = self._chapter_fingerprint(chapter)
+        ok = self._chapter_head_ok.get(fingerprint)
+        if ok is None:
+            # Content-addressed: the fingerprint names the hashes, so
+            # the head can never change under this cache. Tiny chunks
+            # are joined up to the same 64 KiB a finished download
+            # probes.
+            head = b""
+            for chunk_hash in chapter.chunk_hashes:
+                if len(head) >= 65536:
+                    break
+                try:
+                    head += self.store.get_chunk(chunk_hash) or b""
+                except (ValueError, OSError):
+                    return False
+            ok = self._audio_head_ok(head[:65536])
+            if len(self._chapter_head_ok) >= 20000:
+                self._chapter_head_ok.clear()
+            self._chapter_head_ok[fingerprint] = ok
+        return ok
+
     def _transcript_verified(self, transcript_hash: str) -> bool:
         """True when the stored transcript chunk proves its hash.
 
@@ -4961,8 +5053,10 @@ def handle_local_api(service: NetworkService, handler) -> bool:
             audio_path = service.chapter_file(work_id, index)
             if audio_path is None:
                 _api_send(handler, 404, {
-                    "erro": "Esta obra ainda não está neste aparelho. "
-                            "Baixe-a da rede primeiro."})
+                    "erro": "Este capítulo ainda não está completo "
+                            "e verificado neste aparelho, então nada "
+                            "dele foi tocado. Baixe a obra da rede e "
+                            "aguarde este capítulo chegar."})
                 return True
             _serve_audio_file(handler, audio_path)
             return True

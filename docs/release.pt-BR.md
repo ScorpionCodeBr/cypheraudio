@@ -309,6 +309,27 @@ do áudio. Sem áudio novo; a rede opcional continua desligada por
 padrão, ainda não existe rede voluntária viva, e os limites de NAT
 estão declarados nos documentos da rede.
 
+A versão 1.6.9 toca enquanto baixa, capítulo verificado por
+capítulo verificado: no aplicativo instalado, uma obra da rede
+começa assim que um capítulo inteiro está aqui, verificado pelo hash
+e áudio de verdade, o card diz quais capítulos você já pode ouvir, e
+um capítulo ainda viajando nunca toca pela metade — uma obra de um
+capítulo só espera esse capítulo, dito com clareza. Junto vão quatro
+falhas que clientes rigorosos acharam na 1.6.8: um título ou autor
+sem espaços não estica mais a página para fora de um celular barato;
+a atualização de cinco segundos não reconstrói nada quando nada
+mudou e devolve o foco do teclado e do leitor de tela para a mesma
+obra e ação quando algo mudou, inclusive um capítulo que acabou de
+chegar; colocar um áudio seu não presume mais domínio público, e as
+escolhas de licença falam os dois idiomas com as palavras guardadas
+fixas; e uma transcrição WebVTT cujos minutos passam de 99 sem horas
+(125:30.000, um audiolivro de mais de duas horas) é aceita pelo
+aplicativo como o navegador já aceitava, com todos os outros limites
+de tempo iguais. O aplicativo instalado também volta a dizer a
+própria versão certa. Sem áudio novo; a rede opcional continua
+desligada por padrão, ainda não existe rede voluntária viva, e os
+limites de NAT estão declarados nos documentos da rede.
+
 A versão 1.6.10 guarda o teto de disco de 2 GB da prateleira da
 rede numa conta única compartilhada. Antes, quem escrevia media o
 disco sozinho e depois escrevia, então um download, um áudio
