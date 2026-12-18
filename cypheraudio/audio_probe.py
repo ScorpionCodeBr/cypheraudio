@@ -75,8 +75,15 @@ class AudioInfo:
     """What probing learned about one audio file.
 
     ``format`` is one of ``"wav"``, ``"mp3"``, ``"ogg"``, ``"flac"``,
-    ``"aac"``, ``"m4a"``, ``"webm"``, or ``"unknown"``. Undetermined
-    fields are ``None``.
+    ``"aac"``, ``"m4a"``, ``"webm"``, or ``"unknown"``. ``codec``
+    names only what the bytes prove (``"vorbis"``/``"opus"`` in Ogg
+    and WebM, the MPEG layer behind ``"mp3"`` -- Layer II is not
+    MP3 -- ``"pcm"``/``"float"``, ``"flac"``, ``"aac"``); it stays
+    ``None`` where the probe reads the container only (M4A may hold
+    AAC, ALAC or video, and no header read here tells them apart),
+    for a WAVE_FORMAT_EXTENSIBLE subformat it never opened, and for
+    a WebM whose audio tracks disagree. Undetermined fields are
+    ``None``.
     ``size_bytes`` is always the true size of the probed data.
     """
 
@@ -87,6 +94,7 @@ class AudioInfo:
     bitrate_kbps: float | None
     size_bytes: int
     estimated: bool = False
+    codec: str | None = None
 
     def to_dict(self) -> dict:
         """Return a plain JSON-ready dict of every field."""
@@ -98,6 +106,7 @@ class AudioInfo:
             "bitrate_kbps": self.bitrate_kbps,
             "size_bytes": self.size_bytes,
             "estimated": self.estimated,
+            "codec": self.codec,
         }
 
 
@@ -269,6 +278,9 @@ def _probe_wav(data: bytes, total_size: int) -> AudioInfo | None:
         bitrate_kbps=sample_rate * frame_bytes * 8 / 1000,
         size_bytes=total_size,
         estimated=False,
+        # Extensible names its real subformat in a GUID this probe
+        # never read, so it proves the container and nothing more.
+        codec={1: "pcm", 3: "float"}.get(audio_format),
     )
 
 
@@ -479,6 +491,9 @@ def _probe_mp3(data: bytes, total_size: int) -> AudioInfo | None:
         ),
         size_bytes=total_size,
         estimated=True,
+        # The chain held one layer throughout; name that layer,
+        # never MP3 for the Layer I/II stream the format word covers.
+        codec={1: "mp1", 2: "mp2", 3: "mp3"}[first[5][1]],
     )
 
 # Lowest average bitrate a measured duration may imply. Lossless or
@@ -512,6 +527,7 @@ def _probe_ogg(data: bytes, total_size: int) -> AudioInfo | None:
     granule_rate: int | None = None  # Rate the granule clock counts at.
     last_granule: int | None = None
     stream_serial: int | None = None
+    codec: str | None = None
     pre_skip = 0
     pages = 0
 
@@ -554,7 +570,7 @@ def _probe_ogg(data: bytes, total_size: int) -> AudioInfo | None:
             parsed = _parse_ogg_id_header(payload)
             if parsed is None:
                 return None  # Ogg container, but not Vorbis or Opus audio.
-            channels, sample_rate, granule_rate, pre_skip = parsed
+            channels, sample_rate, granule_rate, pre_skip, codec = parsed
 
         offset = payload_start + payload_size
 
@@ -590,13 +606,14 @@ def _probe_ogg(data: bytes, total_size: int) -> AudioInfo | None:
         bitrate_kbps=bitrate_kbps,
         size_bytes=total_size,
         estimated=total_size > size and bitrate_kbps is not None,
+        codec=codec,
     )
 
 
 def _parse_ogg_id_header(payload: bytes):
     """Parse a Vorbis or Opus identification header.
 
-    Returns ``(channels, sample_rate, granule_rate, pre_skip)``. For
+    Returns ``(channels, sample_rate, granule_rate, pre_skip, codec)``. For
     Vorbis the granule clock is the stream sample rate and nothing is
     skipped; for Opus it is always 48 kHz even though OpusHead records
     the original input sample rate, and the pre-skip is the encoder
@@ -615,7 +632,7 @@ def _parse_ogg_id_header(payload: bytes):
             return None
         if not _MIN_SAMPLE_RATE <= sample_rate <= _MAX_SAMPLE_RATE:
             return None
-        return channels, sample_rate, sample_rate, 0
+        return channels, sample_rate, sample_rate, 0, "vorbis"
     if payload[:8] == b"OpusHead":
         # OpusHead, version u8, channels u8, pre-skip u16, input rate u32.
         if len(payload) < 16:
@@ -629,7 +646,7 @@ def _parse_ogg_id_header(payload: bytes):
         if not _MIN_SAMPLE_RATE <= sample_rate <= _MAX_SAMPLE_RATE:
             return None
         return (channels, sample_rate, _OPUS_GRANULE_RATE,
-                struct.unpack_from("<H", payload, 10)[0])
+                struct.unpack_from("<H", payload, 10)[0], "opus")
     return None
 
 
@@ -681,6 +698,7 @@ def _probe_flac(data: bytes, total_size: int) -> AudioInfo | None:
         bitrate_kbps=bitrate_kbps,
         size_bytes=total_size,
         estimated=False,
+        codec="flac",
     )
 
 
@@ -766,7 +784,7 @@ def _probe_adts(data: bytes, total_size: int) -> AudioInfo | None:
         duration_seconds=None if prefix else seconds,
         sample_rate=first[2], channels=first[3],
         bitrate_kbps=frame_bytes * 8 / seconds / 1000,
-        size_bytes=total_size, estimated=True)
+        size_bytes=total_size, estimated=True, codec="aac")
 
 
 # Plainly non-audio major brands (images, DRM): a deny list, so exotic
@@ -940,7 +958,7 @@ def _ebml_float(data: bytes, start: int, end: int) -> float | None:
 
 
 def _webm_codec(codec: bytes, private: bytes):
-    """``(channels, rate)`` the codec's own header proves, or None:
+    """``(channels, rate, codec)`` its own header proves, or None:
     an OpusHead, or the Vorbis identification header among its three
     Xiph-laced headers. Merely spelling a codec decodes nothing."""
     if codec == b"A_OPUS":
@@ -952,7 +970,7 @@ def _webm_codec(codec: bytes, private: bytes):
                     and len(private) < 21 + private[9]) \
                 or private[18] not in (0, 1, 255):
             return None  # A channel mapping no decoder could use.
-        return private[9], _OPUS_GRANULE_RATE
+        return private[9], _OPUS_GRANULE_RATE, "opus"
     if codec == b"A_VORBIS" and private[:1] == b"\x02":
         pos, sizes = 1, []
         for _ in range(2):
@@ -968,7 +986,7 @@ def _webm_codec(codec: bytes, private: bytes):
         if sizes[0] != 30 or pos + sum(sizes) >= len(private):
             return None
         parsed = _parse_ogg_id_header(private[pos:pos + 30])
-        return parsed[:2] if parsed else None
+        return parsed[:2] + ("vorbis",) if parsed else None
     return None
 
 
@@ -1230,7 +1248,8 @@ def _probe_webm(data: bytes, total_size: int) -> AudioInfo | None:
             or state.get("first", 65537) > 65536 \
             or (not prefix and (cut or pos != seg_end)):
         return None
-    channels, rate = next(iter(tracks[1].values()))
+    channels, rate, _first = next(iter(tracks[1].values()))
+    codecs = {value[2] for value in tracks[1].values()}
     duration = bitrate = None
     estimated = False
     stated = claim * scale / 1e9 if claim and claim > 0 else None
@@ -1253,7 +1272,10 @@ def _probe_webm(data: bytes, total_size: int) -> AudioInfo | None:
         channels=channels,
         bitrate_kbps=total_size * 8 / duration / 1000 if duration
         else bitrate,
-        size_bytes=total_size, estimated=estimated)
+        size_bytes=total_size, estimated=estimated,
+        # Tracks that disagree prove the container, not which codec
+        # a player would pick.
+        codec=codecs.pop() if len(codecs) == 1 else None)
 
 
 # ---------------------------------------------------------------------------
@@ -1314,7 +1336,7 @@ def _ogg_tail_duration(read_at, total: int, head: bytes) -> float | None:
     parsed = _parse_ogg_id_header(payload)
     if parsed is None:
         return None
-    _channels, _rate, granule_rate, pre_skip = parsed
+    _channels, _rate, granule_rate, pre_skip, _codec = parsed
     start = max(0, total - _OGG_TAIL_BYTES)
     tail = read_at(start, total - start)
     if len(tail) != total - start:
@@ -1849,7 +1871,7 @@ def _split_ogg(read, total, targets):
             or comment[0][:len(signature)] != signature \
             or len(comment[0]) < len(signature) + 4:
         return None, "unsafe"
-    _channels, _rate, rate, pre_skip = parsed
+    _channels, _rate, rate, pre_skip, _codec = parsed
     at = len(signature)
     vendor_len = struct.unpack_from("<I", comment[0], at)[0]
     if vendor_len > 4096 or at + 8 + vendor_len > comment[1] \

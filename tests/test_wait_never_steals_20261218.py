@@ -87,7 +87,7 @@ class ShelfFormatsAreKnownTest(unittest.TestCase):
             encoding="utf-8"))
         formats = {t["format"] for t in shelf}
         self.assertTrue(formats)
-        block = re.search(r"const SHELF_AUDIO_FORMATS = \{(.*?)\};",
+        block = re.search(r"const AUDIO_FORMATS = \{(.*?)\};",
                           APP, re.S)
         self.assertIsNotNone(block, "no format table in the player")
         for name in formats:

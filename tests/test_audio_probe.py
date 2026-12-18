@@ -337,6 +337,7 @@ class UnknownAndRobustnessTests(unittest.TestCase):
                 "bitrate_kbps": 128.0,
                 "size_bytes": 200000,
                 "estimated": True,
+                "codec": None,
             },
         )
 

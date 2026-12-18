@@ -3953,12 +3953,19 @@ class NetworkService:
                             chapter, local_chunks, probe_budget)
                         for chapter in manifest.chapters] \
                 if manifest else []
-            known = [s for s, _e in measured if s]
+            known = [s for s, _e, _f in measured if s]
             return {
                 "duration_seconds": round(sum(known), 3)
                 if known and len(known) == len(measured) else None,
-                "duration_estimated": any(e for s, e in measured if s),
-                "chapter_durations": [s for s, _e in measured],
+                "duration_estimated": any(e for s, e, _f in measured
+                                          if s),
+                "chapter_durations": [s for s, _e, _f in measured],
+                # Measured from the local bytes in the same probe,
+                # never the manifest (it names no codec) and never
+                # a peer: null until this device holds and has
+                # measured the chapter, so the player guesses
+                # nothing and an older app simply sends no field.
+                "chapter_formats": [f for _s, _e, f in measured],
             }
 
         own_manifests = {}
@@ -5331,8 +5338,16 @@ class NetworkService:
 
     def _chapter_duration(self, chapter, local_chunks: set,
                           budget: list) -> tuple:
-        """``(seconds, estimated)`` measured from the audio held
-        here, or ``(None, False)`` when unknown. Never the
+        """``(seconds, estimated, format)`` measured from the audio
+        held here, ``(None, False, None)`` when unknown. The format
+        is the same probe's proven container and codec
+        (``"ogg-opus"``, ``"mp2"`` -- Layer II is not MP3 --
+        ``"m4a"`` with no codec word, because the probe walks that
+        container only and ALAC would wear an AAC promise), so the
+        player can ask the browser before a dead src calls a whole
+        chapter invalid; it rides this cache and this budget, and
+        a chapter whose length proves nothing still names its
+        format. Never the
         manifest's word -- a curator can declare any length, and
         an unmeasurable upload was born with a display guess. The
         1 MiB window ingest probes, from hash-proven chunks, once
@@ -5352,18 +5367,18 @@ class NetworkService:
         from .audio_probe import probe_bytes
         if not chapter.chunk_hashes or any(
                 c not in local_chunks for c in chapter.chunk_hashes):
-            return None, False
+            return None, False, None
         fingerprint = self._chapter_fingerprint(chapter)
         if fingerprint in self._chapter_durations:
             return self._chapter_durations[fingerprint]
         if budget[0] <= 0:
-            return None, False
+            return None, False, None
         budget[0] -= 1
         try:
             sizes = [(self.root / "node" / "chunks" / c).stat().st_size
                      for c in chapter.chunk_hashes]
             if sum(sizes) != chapter.size_bytes:
-                return None, False
+                return None, False, None
             reader = self._chapter_reader(chapter, sizes)
             head, head_total, audio, id3_tag = self._audio_window(
                 reader, chapter.size_bytes, 1024 * 1024)
@@ -5375,17 +5390,25 @@ class NetworkService:
                 exact = duration_from_tail(
                     reader, chapter.size_bytes, head)
         except (ValueError, OSError):
-            return None, False
-        result = (None, False)
+            return None, False, None
+        seconds, estimated, measured_format = None, False, None
         if not (id3_tag and info.format != "mp3"):
+            if info.format == "mp3":
+                measured_format = info.codec  # the proven layer
+            elif info.format in ("ogg", "webm") and info.codec:
+                measured_format = f"{info.format}-{info.codec}"
+            elif info.format != "unknown":
+                measured_format = info.format
             if exact:
-                result = (round(exact, 3), False)
+                seconds = round(exact, 3)
             elif info.duration_seconds:
-                result = (round(info.duration_seconds, 3),
-                          info.estimated)
+                seconds = round(info.duration_seconds, 3)
+                estimated = info.estimated
             elif info.bitrate_kbps and audio:
-                result = (round(audio * 8
-                                / (info.bitrate_kbps * 1000), 3), True)
+                seconds = round(audio * 8
+                                / (info.bitrate_kbps * 1000), 3)
+                estimated = True
+        result = (seconds, estimated, measured_format)
         if len(self._chapter_durations) >= 20000:
             self._chapter_durations.clear()
         self._chapter_durations[fingerprint] = result

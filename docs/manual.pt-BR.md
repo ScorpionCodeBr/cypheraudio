@@ -273,7 +273,11 @@ manifesto são conferidos antes de guardar qualquer coisa, então pacote
 danificado ou adulterado não entra, obra que você já tem completa é
 dita como já sua em vez de duplicada, cópia parcial é completada, e
 transcrição que o pacote não trouxe é contada em voz alta. A obra
-aparece pronta para ouvir, em “De pacotes que você importou”. Nenhuma
+aparece pronta para ouvir, em “De pacotes que você importou”, e um
+botão “Ouvir agora” ao lado da palavra de sucesso toca a obra na hora
+se você tocar nele — nada começa sem você pedir, duplicada que você
+já tinha é oferecida do mesmo jeito, e se a obra sair do aparelho o
+botão vai junto e a linha diz isso. Nenhuma
 direção liga a rede nem anuncia nada, e o arquivo não leva o nome da
 sua prateleira nem a sua chave. Um pacote leva uma obra, até cerca de
 512 MB; obra maior recusa em palavras claras em vez de viajar quebrada.
@@ -490,7 +494,14 @@ passo 3 (“A prateleira de música”) e abra `http://127.0.0.1:8000/`.
 ter terminado de baixar; o VOX toca o que está presente e continua
 buscando o resto quando há rede. Num link fraco, dê tempo, ou pegue a
 obra como pacote de alguém por perto (passo 5). Rode o `verify`
-(passo 8) para conferir se o áudio guardado está completo.
+(passo 8) para conferir se o áudio guardado está completo. Se o
+tocador disser que este navegador não toca um formato nomeado (Ogg
+Opus, por exemplo), o arquivo está inteiro e o limite é o navegador:
+o VOX mediu o capítulo que está aqui, nunca aceitou a palavra do
+manifesto nem de um par, e o botão de baixar no tocador entrega o
+arquivo daquele capítulo para outro tocador — ou use outro navegador.
+Capítulo em outro formato toca normalmente, e o seu lugar salvo fica
+intocado.
 
 **A importação recusa um pacote** — Algum bloco não bateu com o hash
 dele: o arquivo foi danificado ou alterado no transporte. Pegue uma

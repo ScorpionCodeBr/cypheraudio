@@ -516,6 +516,8 @@ const netCardError = (id, e) => card.push([id, "erro", e.codigo]);
 const netFormMsg = (f, key, args) => form.push([f, key, args]);
 const netFormError = (f, e) => form.push([f, "erro", e.codigo]);
 const renderNetwork = () => {};
+let netBundleImported = null;
+const renderBundleListen = () => {};
 const netRefresh = () => { refreshed += 1; return Promise.resolve(); };
 const input = { disabled: false, value: "x" };
 const $ = () => input;
