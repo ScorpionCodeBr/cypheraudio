@@ -1615,23 +1615,67 @@ class NetworkService:
             works=len(self.own_work_ids))
 
     @staticmethod
-    def _audio_head_ok(head: bytes) -> bool:
+    def _audio_head_ok(head: bytes, total_size: int | None = None,
+                       mp3_only: bool = False) -> bool:
         """True when the first bytes are a playable audio format.
 
         Detection is by content, never by file name: a text file
         renamed to .wav is refused here, visibly, instead of being
-        catalogued and then failing silently in the player.
+        catalogued and then failing silently in the player. The head
+        is not the file: ``total_size`` is the real size the window
+        came from, so an MP3 chain cut mid-frame by the window is
+        judged as a window, strictly inside it -- never as a whole
+        file that ends broken, which refused nearly every real MP3
+        chapter. A window proves format sanity, never the tail;
+        the hash proves the bytes, and a broken tail shows at play.
+        Behind a skipped ID3v2 tag only MP3 may pass (``mp3_only``):
+        the file is served as MP3, so a WAV or container hiding
+        behind cover art would be catalogued into a player that
+        cannot play it -- and a small tag never allowed it either.
         """
         from .audio_probe import probe_bytes
-        if len(head) > 8 and head[4:8] == b"ftyp":
+        if not mp3_only and len(head) > 8 and head[4:8] == b"ftyp":
             return True  # m4a/mp4 audio container
-        if len(head) >= 2 and head[0] == 0xFF and \
+        if not mp3_only and len(head) >= 2 and head[0] == 0xFF and \
                 (head[1] & 0xF6) == 0xF0:
             return True  # AAC (ADTS) frame sync, layer bits zero
         try:
-            return probe_bytes(head).format != "unknown"
+            found = probe_bytes(head, total_size=total_size).format
+            return found == "mp3" if mp3_only else found != "unknown"
         except Exception:
             return False
+
+    @staticmethod
+    def _audio_window(read_at, total: int, limit: int):
+        """``(window, total, audio_bytes, id3_tag)`` for a gate.
+
+        An ID3v2 tag with embedded cover art routinely outgrows the
+        whole window, so the window skips the tag instead of growing:
+        when little or no audio shows behind it, the same bounded
+        read starts where the audio does. ``read_at(offset, count)``
+        is a file seek or a chunk slice; nothing here ever reads the
+        tag itself into memory. A tag claiming the whole file leaves
+        no audio and is refused by the gate; a malformed tag is left
+        for the probe to refuse.
+        """
+        from .audio_probe import id3v2_length
+        head = read_at(0, limit)
+        tag = id3v2_length(head[:10]) if head[:3] == b"ID3" else None
+        if not tag or tag < 0:
+            return head, total, total, False
+        if tag >= total:
+            return b"", total, 0, True
+        if tag + 4096 > len(head):
+            return read_at(tag, limit), total - tag, total - tag, True
+        return head, total, total - tag, True
+
+    @classmethod
+    def _file_audio_window(cls, path: Path, total: int, limit: int):
+        with path.open("rb") as handle:
+            def read_at(offset, count):
+                handle.seek(offset)
+                return handle.read(count)
+            return cls._audio_window(read_at, total, limit)
 
     @staticmethod
     def _checked_transcript(data: bytes) -> bytes:
@@ -1705,24 +1749,37 @@ class NetworkService:
         size = path.stat().st_size
         if size <= 0:
             raise NetworkError("O arquivo de áudio está vazio.")
-        # Probe only the head: reading a whole (up to 1 GiB) upload
-        # into memory just to learn its format would freeze a cheap
-        # machine.
-        with path.open("rb") as handle:
-            head = handle.read(1024 * 1024)
-        if validate_audio and not self._audio_head_ok(head):
+        # Probe only a window, past any cover-art tag: reading a
+        # whole (up to 1 GiB) upload into memory just to learn its
+        # format would freeze a cheap machine.
+        head, head_total, audio_bytes, id3_tag = self._file_audio_window(
+            path, size, 1024 * 1024)
+        if validate_audio and not self._audio_head_ok(
+                head, head_total, mp3_only=id3_tag):
             raise NetworkError(
                 "Esse arquivo não parece um áudio válido (formatos "
                 "aceitos: MP3, OGG, WAV, FLAC, M4A ou AAC). Confira "
                 "se você escolheu o arquivo certo e tente de novo.")
         if duration is None or duration <= 0:
             try:
-                duration = probe_bytes(head).duration_seconds
+                info = probe_bytes(head, total_size=head_total)
+                if id3_tag and info.format != "mp3":
+                    raise ValueError("not MP3 behind its ID3 tag")
+                duration = info.duration_seconds
+                if not duration and info.bitrate_kbps:
+                    # The window measured the bitrate, so speech at
+                    # 32 kbit/s is no longer born four times shorter
+                    # than it plays. Still an estimate -- a VBR or
+                    # Ogg window average, tag already excluded -- and
+                    # the manifest has no "estimated" field to say so;
+                    # playback uses the real file either way.
+                    duration = audio_bytes * 8 \
+                        / (info.bitrate_kbps * 1000)
             except Exception:
                 duration = None
         if not duration or duration <= 0:
-            # Display-only estimate at ~128 kbit/s; playback uses the
-            # real file, the manifest number only guides the listener.
+            # Only what the probe cannot measure (M4A/AAC, a FLAC
+            # with no sample count): display-only ~128 kbit/s.
             duration = max(1.0, size * 8 / 128000)
         # First pass hashes without writing: chunk identities,
         # their real sizes, and the manifest are all known before
@@ -3781,9 +3838,10 @@ class NetworkService:
             # Invalid audio must fail visibly here, not silently in
             # the player later.
             for path in paths:
-                with path.open("rb") as handle:
-                    head = handle.read(65536)
-                if not self._audio_head_ok(head):
+                head, head_total, _audio, id3_tag = self._file_audio_window(
+                    path, path.stat().st_size, 65536)
+                if not self._audio_head_ok(head, head_total,
+                                           mp3_only=id3_tag):
                     for materialized in paths:
                         materialized.unlink(missing_ok=True)
                     self._disk_forget_cache()
@@ -4301,18 +4359,31 @@ class NetworkService:
         ok = self._chapter_head_ok.get(fingerprint)
         if ok is None:
             # Content-addressed: the fingerprint names the hashes, so
-            # the head can never change under this cache. Tiny chunks
-            # are joined up to the same 64 KiB a finished download
-            # probes.
-            head = b""
-            for chunk_hash in chapter.chunk_hashes:
-                if len(head) >= 65536:
-                    break
-                try:
-                    head += self.store.get_chunk(chunk_hash) or b""
-                except (ValueError, OSError):
-                    return False
-            ok = self._audio_head_ok(head[:65536])
+            # the window can never change under this cache. The same
+            # 64 KiB a finished download probes, sliced out of only
+            # the chunks that hold it -- a cover-art tag is skipped by
+            # offset, never joined into memory on a status poll, and
+            # tiny chunks join up to the window and no further.
+            def read_at(offset, count):
+                end = min(chapter.size_bytes, offset + count)
+                pieces, position = [], 0
+                for chunk_hash, chunk_size in zip(
+                        chapter.chunk_hashes, sizes):
+                    if position + chunk_size > offset \
+                            and position < end:
+                        data = self.store.get_chunk(chunk_hash)
+                        if data is None or len(data) != chunk_size:
+                            raise OSError("proven chunk moved")
+                        pieces.append(data[max(0, offset - position):
+                                           end - position])
+                    position += chunk_size
+                return b"".join(pieces)
+            try:
+                head, head_total, _audio, id3_tag = self._audio_window(
+                    read_at, chapter.size_bytes, 65536)
+            except (ValueError, OSError):
+                return False
+            ok = self._audio_head_ok(head, head_total, mp3_only=id3_tag)
             if len(self._chapter_head_ok) >= 20000:
                 self._chapter_head_ok.clear()
             self._chapter_head_ok[fingerprint] = ok
