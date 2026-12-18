@@ -708,6 +708,36 @@ no live volunteer network, and NAT limits are declared. Unsigned
 installer, SmartScreen explained on the site; Windows was not run
 here.
 
+Version 1.6.27 gives device-to-device bundles a door in the
+installed app. Until now the promise travelled without a way in:
+the verified bundle format existed, but only a command line could
+make or open one. Now any work wholly on the device exports from
+its own card as one verified file, its size said before the tap,
+carrying no catalog, key or shelf name -- carry it by USB stick,
+message or cable, with no internet and no account. Whoever
+receives it imports it in their own VOX, which proves everything
+before a byte is shelved: hashes, manifest, transcripts, any
+signed catalog riding along (verified, then left out), real audio
+heads, and the shelf disk cap. Damaged, tampered, truncated,
+traversing, oversize and non-audio bundles refuse in plain coded
+words beside the action, in Portuguese and English, storing
+nothing; a duplicate is said so, a partial or corrupted copy is
+completed, a missing transcript is counted aloud, and the work
+lands pinned in its own honest group, never as your own curation.
+Neither direction switches the network on or announces anything,
+and the public page shows no form -- it names the installed app,
+which is where the door is. The format cap also closes a measured
+hole: a 1,962-byte zip repeating one chunk a thousand times claimed
+a gigabyte chapter and passed a cap that only totalled zip entries,
+and export checked no total at all; both directions now cap the
+declared entries and the work per chunk reference. Limits, said in
+the interface: one bundle carries one work, up to about 512 MB, and
+the import has no progress bar or cancel yet. No new audio; the
+opt-in network stays off by default, there is still no live
+volunteer network, and NAT limits are declared. Unsigned
+installer, SmartScreen explained on the site; Windows was not run
+here.
+
 ## Version 1.1.0: opt-in network
 
 The installer now carries the opt-in mesh (`cypheraudio/network.py`

@@ -767,6 +767,37 @@ existe rede viva de voluntários, e os limites de NAT estão
 declarados. Instalador sem assinatura, SmartScreen explicado no
 site; o Windows não foi rodado aqui.
 
+A versão 1.6.27 dá aos pacotes de aparelho para aparelho uma porta
+no aplicativo instalado. Até agora a promessa viajava sem entrada: o
+formato de pacote verificado existia, mas só uma linha de comando
+fazia ou abria um. Agora qualquer obra inteira neste aparelho vira,
+do card dela mesma, um arquivo verificado só, com o tamanho dito
+antes do toque, sem catálogo, sem chave e sem nome de prateleira —
+leve por pen drive, mensagem ou cabo, sem internet e sem conta.
+Quem recebe importa no VOX dele, que confere tudo antes de guardar
+qualquer byte: hashes, manifesto, transcrições, um catálogo
+assinado que venha junto (conferido e depois deixado de fora),
+cabeças de áudio reais e o teto de disco da prateleira. Pacote
+danificado, adulterado, truncado, com caminho que escapa, grande
+demais ou que não é áudio recusa em palavras simples com código ao
+lado da ação, em português e inglês, sem guardar nada; duplicada é
+dita como duplicada, cópia parcial ou corrompida é completada,
+transcrição faltando é contada em voz alta, e a obra entra fixada no
+grupo honesto dela, nunca como curadoria sua. Nenhuma das duas
+direções liga a rede nem anuncia nada, e a página pública não mostra
+formulário nenhum — ela nomeia o aplicativo instalado, que é onde a
+porta está. O teto do formato também fecha um furo medido: um zip de
+1.962 bytes repetindo um bloco mil vezes reivindicava um capítulo de
+um gigabyte e passava num teto que só somava as entradas do zip, e a
+exportação não conferia total nenhum; agora as duas direções limitam
+as entradas declaradas e a obra por referência de bloco. Limites,
+ditos na interface: um pacote leva uma obra, até cerca de 512 MB, e
+a importação ainda não tem barra de progresso nem cancelamento. Sem
+áudio novo; a rede opcional continua desligada por padrão, ainda não
+existe rede viva de voluntários, e os limites de NAT estão
+declarados. Instalador sem assinatura, SmartScreen explicado no
+site; o Windows não foi rodado aqui.
+
 ## Versão 1.1.0: rede com opt-in
 
 O instalador agora carrega a malha com opt-in
