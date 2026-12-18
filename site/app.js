@@ -185,6 +185,12 @@ const STR = {
     redeShelfNote: "Com a rede ligada, esse nome vai no seu catálogo assinado e as outras pessoas o veem ao sincronizar — escreva só o que você quer mostrar. O nome não prova quem você é: qualquer pessoa pode escolher as mesmas palavras, sem conta e sem registro. Quem identifica a prateleira é a chave, e é por ela que seguir e bloquear funcionam. Deixe vazio e salve para voltar ao nome automático.",
     redeShelfDone: (n) => "A prateleira agora se chama “" + n + "”. Com a rede ligada, as outras pessoas veem o nome quando sincronizarem com o seu catálogo; desligada, ele espera você conectar. Quem já tinha um catálogo antigo pode ver o nome velho até sincronizar de novo.",
     redeShelfCleared: "Nome escolhido apagado: a prateleira voltou ao nome automático, com o código da chave. Quem já tinha o catálogo antigo pode ver o nome velho até sincronizar de novo.",
+    redeShelfErrNotText: "O nome da prateleira precisa ser um texto. Nada foi mudado.",
+    redeShelfErrTooLong: (n) => "Esse nome é longo demais: o limite é de " + (n || 64) + " caracteres, para caber no card de qualquer celular. Nada foi mudado.",
+    redeShelfErrInvisible: "Esse nome tem caracteres invisíveis ou de controle, que podem disfarçar o que as outras pessoas leem. Escreva o nome só com letras, números e sinais visíveis. Nada foi mudado.",
+    redeShelfErrGenerated: "Esse é o formato do nome automático de uma prateleira (o código da chave), então ele não pode ser escolhido à mão — pareceria a prateleira de outra chave. Escolha um nome seu. Nada foi mudado.",
+    redeShelfErrDisk: "Não consegui guardar o nome no disco (talvez ele esteja cheio). O nome de antes continua valendo; tente de novo.",
+    redeErrInvalidRequest: "Pedido inválido. Nada foi mudado.",
     redeCuratorKey: (id) => "chave " + id,
     redeEmpty: "Nenhuma obra da rede ainda. Conecte-se e aguarde a sincronização — ou adicione um par manualmente.",
     redeChapter: (i, n) => "Capítulo " + i + " de " + n,
@@ -419,6 +425,12 @@ const STR = {
     redeShelfNote: "With the network on, this name rides your signed catalog and other people see it when they sync — write only what you want to show. The name proves nothing about who you are: anyone may choose the same words, with no account and no registry. The key is what identifies the shelf, and following and blocking work by it. Leave it empty and save to return to the automatic name.",
     redeShelfDone: (n) => "The shelf is now called “" + n + "”. With the network on, other people see the name when they sync with your catalog; off, it waits until you connect. Whoever already held an older catalog may see the old name until they sync again.",
     redeShelfCleared: "Chosen name erased: the shelf is back to its automatic name, with the key's code. Whoever already held the older catalog may see the old name until they sync again.",
+    redeShelfErrNotText: "The shelf name needs to be text. Nothing was changed.",
+    redeShelfErrTooLong: (n) => "That name is too long: the limit is " + (n || 64) + " characters, so it fits on any phone's card. Nothing was changed.",
+    redeShelfErrInvisible: "That name has invisible or control characters, which can disguise what other people read. Write the name only with visible letters, numbers and signs. Nothing was changed.",
+    redeShelfErrGenerated: "That is the shape of a shelf's automatic name (the key's code), so it cannot be chosen by hand — it would look like another key's shelf. Choose a name of your own. Nothing was changed.",
+    redeShelfErrDisk: "I could not save the name to disk (it may be full). The name from before still stands; please try again.",
+    redeErrInvalidRequest: "Invalid request. Nothing was changed.",
     redeCuratorKey: (id) => "key " + id,
     redeEmpty: "No network works yet. Connect and wait for sync — or add a peer manually.",
     redeChapter: (i, n) => "Chapter " + i + " of " + n,
@@ -2345,9 +2357,9 @@ function netMsg(text) { const el = $("redeMsg"); if (el) el.textContent = text |
    and met silence -- and the 5-second poll then overwrote even that
    with any general sync error. Form messages are state keyed by
    form: the poll never touches them (no flicker, no vanishing), and
-   a language switch re-renders ours; a backend error keeps the
-   backend's own words. The top panel keeps only what belongs to the
-   whole network (connect, sync, the poll's last error). */
+   a language switch re-renders ours and any backend refusal that
+   carries a known code; the rest keep the backend's own words.
+   The top panel keeps only what belongs to the whole network (connect, sync, the poll's last error). */
 const NET_FORM_MSGS = { add: "redeAddMsg", peer: "redePeerMsg",
                         point: "redePointMsg", dir: "redeDirMsg",
                         shelf: "redeShelfMsg" };
@@ -2440,7 +2452,8 @@ function renderNetFormMsgs() {
    curator they belong to, re-rendered with the card on every poll:
    nothing vanishes before it is read, a new action on the same
    card replaces the old word, and a language switch re-renders
-   ours while a backend error keeps the backend's own words. When
+   ours (and coded backend refusals) while other backend errors
+   keep the backend's own words. When
    the action itself removes the card (your own work removed, a
    work unblocked), the word stays as a closeable notice where the
    cards were, never back at the top. */
@@ -2451,8 +2464,7 @@ const netCardState = {};
 const netListenWaiting = new Set();
 function netCardMsg(id, key, args) { netCardState[id] = { key, args }; }
 function netCardError(id, err) {
-  netCardState[id] = {
-    text: String((err && err.message) || err || ""), error: true };
+  netCardState[id] = { ...netErrorState(err), error: true };
 }
 function netCardMsgHtml(id) {
   const msg = netCardState[id];
@@ -2479,8 +2491,28 @@ function netFormMsg(form, key, args, split) {
   netFormState[form] = { key, args, split };
   renderNetFormMsgs();
 }
+/* Stable refusal codes the backend may send beside its Portuguese
+   words. A known code becomes keyed state, so it speaks the
+   person's language and a language switch rewords it like our own
+   messages; an unknown code, or an older local app that sends
+   none, keeps the backend's own words exactly as before. */
+const NET_ERROR_KEYS = {
+  shelf_name_not_text: "redeShelfErrNotText",
+  shelf_name_too_long: "redeShelfErrTooLong",
+  shelf_name_invisible: "redeShelfErrInvisible",
+  shelf_name_generated: "redeShelfErrGenerated",
+  shelf_name_disk: "redeShelfErrDisk",
+  invalid_request: "redeErrInvalidRequest",
+};
+function netErrorState(err) {
+  const key = err && Object.prototype.hasOwnProperty
+    .call(NET_ERROR_KEYS, err.codigo) ? NET_ERROR_KEYS[err.codigo] : null;
+  if (key) return { key, args: Array.isArray(err.parametros)
+    ? err.parametros.filter((a) => typeof a === "number") : [] };
+  return { text: String((err && err.message) || err || "") };
+}
 function netFormError(form, err) {
-  netFormState[form] = { text: String((err && err.message) || err || "") };
+  netFormState[form] = netErrorState(err);
   renderNetFormMsgs();
 }
 function netApi(path, payload) {
@@ -2489,7 +2521,11 @@ function netApi(path, payload) {
     headers: { "Content-Type": "application/json", "X-VOX": "1" },
     body: JSON.stringify(payload || {}),
   }).then((r) => r.json().then((data) => {
-    if (!r.ok) throw new Error(data.erro || r.status);
+    if (!r.ok) {
+      const err = new Error(data.erro || r.status);
+      err.codigo = data.codigo; err.parametros = data.parametros;
+      throw err;
+    }
     return data;
   }));
 }

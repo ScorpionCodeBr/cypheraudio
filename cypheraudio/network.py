@@ -210,7 +210,20 @@ def _segment_chunks(handle, segments):
 
 
 class NetworkError(Exception):
-    """A network problem with a message a person can act on (PT)."""
+    """A network problem with a message a person can act on (PT).
+
+    ``code`` is an optional stable identifier (with ``params``) for
+    refusals the interface rewords in the person's own language;
+    the Portuguese message always rides along, so an older
+    interface that knows no codes still shows exactly what it
+    showed before. Codes are a contract: never rename one.
+    """
+
+    def __init__(self, message: str, code: str | None = None,
+                 params: tuple = ()):
+        super().__init__(message)
+        self.code = code
+        self.params = params
 
 
 class _DownloadCancelled(Exception):
@@ -420,12 +433,13 @@ def _checked_shelf_name(value: object) -> str:
     collapsed and accents composed. Angle brackets stay legal
     ("A <3 música"); every surface escapes or sets text, so a name
     is words, never markup. Raises :class:`NetworkError` in plain
-    Portuguese; the caller changes nothing on a refusal.
+    Portuguese with a stable code the interface rewords in the
+    person's language; the caller changes nothing on a refusal.
     """
     if not isinstance(value, str):
         raise NetworkError(
             "O nome da prateleira precisa ser um texto. "
-            "Nada foi mudado.")
+            "Nada foi mudado.", code="shelf_name_not_text")
     name = " ".join(unicodedata.normalize("NFC", value).split())
     if not name:
         return ""
@@ -433,7 +447,8 @@ def _checked_shelf_name(value: object) -> str:
         raise NetworkError(
             f"Esse nome é longo demais: o limite é de "
             f"{MAX_SHELF_NAME_CHARS} caracteres, para caber no card "
-            f"de qualquer celular. Nada foi mudado.")
+            f"de qualquer celular. Nada foi mudado.",
+            code="shelf_name_too_long", params=(MAX_SHELF_NAME_CHARS,))
     try:
         _require_display_string(name, "shelf_name", MAX_SHELF_NAME_CHARS)
     except ValueError:
@@ -441,13 +456,15 @@ def _checked_shelf_name(value: object) -> str:
             "Esse nome tem caracteres invisíveis ou de controle, "
             "que podem disfarçar o que as outras pessoas leem. "
             "Escreva o nome só com letras, números e sinais "
-            "visíveis. Nada foi mudado.") from None
+            "visíveis. Nada foi mudado.",
+            code="shelf_name_invisible") from None
     if _GENERATED_SHELF_NAME.match(name):
         raise NetworkError(
             "Esse é o formato do nome automático de uma prateleira "
             "(o código da chave), então ele não pode ser escolhido "
             "à mão — pareceria a prateleira de outra chave. "
-            "Escolha um nome seu. Nada foi mudado.")
+            "Escolha um nome seu. Nada foi mudado.",
+            code="shelf_name_generated")
     return name
 
 
@@ -1690,7 +1707,8 @@ class NetworkService:
                 raise NetworkError(
                     "Não consegui guardar o nome no disco (talvez "
                     "ele esteja cheio). O nome de antes continua "
-                    "valendo; tente de novo.") from None
+                    "valendo; tente de novo.",
+                    code="shelf_name_disk") from None
             self._my_catalog_cache = None
         return checked
 
@@ -5546,11 +5564,11 @@ def _api_send(handler, status: int, payload: object) -> None:
 def _api_read_json(handler, cap: int = 4 * 1024 * 1024) -> dict:
     length = int(handler.headers.get("Content-Length") or 0)
     if length <= 0 or length > cap:
-        raise NetworkError("Pedido inválido.")
+        raise NetworkError("Pedido inválido.", code="invalid_request")
     raw = handler.rfile.read(length)
     data = json.loads(raw.decode("utf-8"))
     if not isinstance(data, dict):
-        raise NetworkError("Pedido inválido.")
+        raise NetworkError("Pedido inválido.", code="invalid_request")
     return data
 
 
@@ -5842,7 +5860,11 @@ def handle_local_api(service: NetworkService, handler) -> bool:
         return True
     except NetworkError as exc:
         try:
-            _api_send(handler, 400, {"erro": str(exc)})
+            payload = {"erro": str(exc)}
+            if exc.code:  # the interface may reword it; PT stays
+                payload["codigo"] = exc.code
+                payload["parametros"] = list(exc.params)
+            _api_send(handler, 400, payload)
         except OSError:
             pass  # the client is already gone (a canceled upload)
         return True
