@@ -125,7 +125,10 @@ desenhado para essa realidade primeiro:
   começa a tocar assim que um capítulo inteiro está aqui, verificado
   por hash e áudio de verdade, enquanto o resto continua baixando; o
   card diz quais capítulos você já pode ouvir, e um capítulo ainda a
-  caminho nunca toca pela metade. Uma obra de capítulo único, por
+  caminho nunca toca pela metade. A espera nunca sequestra o
+  tocador, porém: se você pôs outra coisa, pausou de propósito ou
+  pediu outra obra no meio-tempo, o card avisa que o capítulo chegou
+  e um toque ouve. Uma obra de capítulo único, por
   isso, espera esse capítulo — blocos verificados sozinhos não fazem
   uma duração nem um avanço honestos. Os downloads vão na ordem dos
   capítulos e retomam de onde pararam. Desde a 1.6.20, a

@@ -110,6 +110,10 @@ async function loadSite(options) {
   });
   audio.play = () => { audio.paused = false; audio.fire("play"); return Promise.resolve(); };
   audio.pause = () => { if (!audio.paused) { audio.paused = true; audio.fire("pause"); } };
+  // A scenario may dress the element as a stricter browser (an
+  // autoplay refusal, a canPlayType that says no) before the page
+  // ever runs, the way a real browser arrives already decided.
+  if (options.audio) options.audio(audio);
   byId.audio = audio;
   const document = {
     documentElement: {}, activeElement: { tagName: "BODY" },
@@ -127,7 +131,8 @@ async function loadSite(options) {
   };
   const intervals = [];
   const window = {
-    location: { hostname: "127.0.0.1", protocol: "http:", hash: "",
+    location: { hostname: "127.0.0.1", protocol: "http:",
+                hash: options.hash || "",
                 href: "http://127.0.0.1:8765/site/" },
     history: { replaceState: () => {} },
     addEventListener: () => {},
@@ -203,6 +208,37 @@ function helpers(page) {
     page.intervals.forEach((fn) => fn()); await settle(); };
   return { obras, button, tap, poll };
 }
+
+// Remote works whose chapters land only when the scenario says so:
+// the wait really polls (the stub clock runs it at once), and the
+// person really taps other things in between.
+async function waitPage(ids, options) {
+  const status = {
+    enabled: true, peers_online: 1, last_error: "", downloads: {},
+    works: ids.map((id) => work(id, { chapter_count: 2,
+                                     playable_chapters: [] })),
+    curators: [], blocked_works: [],
+  };
+  const api = (url, init) => {
+    if (url === "/api/rede/status") {
+      return reply(true, JSON.parse(JSON.stringify(status)));
+    }
+    if (url === "/api/rede/baixar") {
+      const id = JSON.parse(init.body).work_id;
+      status.downloads[id] = downloading(0, 12);
+      return reply(true, { ok: true });
+    }
+    throw new Error("unexpected api " + url);
+  };
+  const page = await loadSite({ api, ...(options || {}) });
+  const land = (id) => {
+    status.works.find((w) => w.work_id === id).playable_chapters = [0];
+    status.downloads[id] = downloading(6, 12);
+  };
+  return { page, status, land, ...helpers(page) };
+}
+const arrivedPt = "não interrompi o seu tocador";
+const arrivedEn = "I did not interrupt your player";
 
 if (scenario === "play_while") {
   const status = {
@@ -366,6 +402,200 @@ if (scenario === "play_while") {
   assert(page.$("playerError").textContent.includes(
            "Chapter 2 of 3 has not downloaded complete and verified"),
          "EN waiting: " + page.$("playerError").textContent);
+} else if (scenario === "wait_loses_to_later_music") {
+  // Tap Listen on a remote work, put shelf music on while it
+  // travels: the landing chapter must not steal the player.
+  const { page, land, obras, tap } = await waitPage(["r-livro"]);
+  tap("data-net-listen", "r-livro");
+  await settle();
+  assert(obras().includes("Baixando para tocar"), "the wait speaks");
+  page.$("playShelfBtn").click();
+  await settle();
+  const music = page.audio.src;
+  assert(music.endsWith(".ogg") && !page.audio.paused,
+         "shelf music really playing: " + music);
+  land("r-livro");
+  await settle(); await settle();
+  assert(page.audio.src === music && !page.audio.paused,
+         "the late chapter stole nothing: " + page.audio.src);
+  assert(obras().includes(arrivedPt)
+         && obras().includes("Toque em Ouvir para ouvir"),
+         "the card says it arrived: " + obras());
+  page.$("langEn").click();
+  await settle();
+  assert(obras().includes(arrivedEn) && !obras().includes(arrivedPt),
+         "a language switch rewords the card");
+  page.$("langPt").click();
+  await settle();
+  tap("data-net-listen", "r-livro");
+  await settle();
+  assert(page.audio.src === "/api/rede/audio/r-livro/0"
+         && !page.audio.paused,
+         "one tap now hears it: " + page.audio.src);
+  assert(!obras().includes(arrivedPt),
+         "no stale arrived word over the playing work");
+} else if (scenario === "wait_loses_to_pause_and_to_playing") {
+  // A deliberate pause is a decision too: music on, Listen tapped,
+  // pause pressed, chapter lands -- silence stays silence.
+  {
+    const { page, land, obras, tap } = await waitPage(["r-livro"]);
+    page.$("playShelfBtn").click();
+    await settle();
+    const music = page.audio.src;
+    tap("data-net-listen", "r-livro");
+    await settle();
+    page.$("playBtn").click(); /* pause, on purpose */
+    assert(page.audio.paused, "paused by hand");
+    land("r-livro");
+    await settle(); await settle();
+    assert(page.audio.src === music && page.audio.paused,
+           "the pause was respected: " + page.audio.src);
+    assert(obras().includes(arrivedPt), "and the card says it arrived");
+  }
+  // Music already playing when Listen was tapped, untouched since:
+  // still sounding at landing, so it is not cut off either.
+  {
+    const { page, land, obras, tap } = await waitPage(["r-livro"]);
+    page.$("playShelfBtn").click();
+    await settle();
+    const music = page.audio.src;
+    tap("data-net-listen", "r-livro");
+    await settle();
+    land("r-livro");
+    await settle(); await settle();
+    assert(page.audio.src === music && !page.audio.paused,
+           "music already playing keeps the player: " + page.audio.src);
+    assert(obras().includes(arrivedPt), "the card says it arrived");
+  }
+} else if (scenario === "only_last_wait_may_start") {
+  // Three works asked for, nothing playing: only the last one asked
+  // may start by itself; the others arrive in words. A work removed
+  // mid-wait ends its wait with no play and no arrived word.
+  const { page, status, land, obras, tap } =
+    await waitPage(["a-livro", "b-livro", "c-livro", "d-livro"]);
+  tap("data-net-listen", "a-livro");
+  tap("data-net-listen", "b-livro");
+  tap("data-net-listen", "c-livro");
+  await settle();
+  land("a-livro");
+  await settle(); await settle();
+  assert(!page.audio.src && page.audio.paused,
+         "the first to land was not the last asked: " + page.audio.src);
+  assert(obras().includes(arrivedPt), "it arrived in words");
+  land("b-livro");
+  await settle(); await settle();
+  assert(!page.audio.src, "nor the second: " + page.audio.src);
+  land("c-livro");
+  await settle(); await settle();
+  assert(page.audio.src === "/api/rede/audio/c-livro/0"
+         && !page.audio.paused,
+         "the last asked starts by itself: " + page.audio.src);
+  // Removed while waiting (nothing asked after it): no resurrection.
+  page.$("playBtn").click(); /* pause c */
+  tap("data-net-listen", "d-livro");
+  await settle();
+  status.works = status.works.filter((w) => w.work_id !== "d-livro");
+  delete status.downloads["d-livro"];
+  await settle(); await settle();
+  assert(page.audio.src === "/api/rede/audio/c-livro/0"
+         && page.audio.paused,
+         "a removed work plays nothing: " + page.audio.src);
+  assert(!obras().includes("d-livro"), "and its card is gone");
+} else if (scenario === "not_allowed_says_tap_play") {
+  // The browser refuses a play() long after the gesture: verified
+  // audio must never be called invalid for that.
+  let allowed = false;
+  const { page, land, tap } = await waitPage(["r-livro"], {
+    audio: (audio) => {
+      const real = audio.play;
+      audio.play = () => {
+        if (allowed) return real();
+        const e = new Error("play() failed because the user didn't "
+                            + "interact with the document first");
+        e.name = "NotAllowedError";
+        return Promise.reject(e);
+      };
+    },
+  });
+  tap("data-net-listen", "r-livro");
+  await settle();
+  land("r-livro");
+  await settle(); await settle();
+  assert(page.audio.src === "/api/rede/audio/r-livro/0"
+         && page.audio.paused,
+         "loaded and paused, ready: " + page.audio.src);
+  const line = () => page.$("playerError").textContent;
+  assert(line().includes("Toque no play para ouvir")
+         && !line().includes("inválido"),
+         "honest word, never a broken file: " + line());
+  page.$("langEn").click();
+  await settle();
+  assert(line().includes("Tap play to listen")
+         && !line().includes("invalid"),
+         "the same truth in English: " + line());
+  page.$("langPt").click();
+  allowed = true;
+  page.$("playBtn").click();
+  await settle();
+  assert(!page.audio.paused && line() === "",
+         "the person's tap plays it and clears the line");
+} else if (scenario === "browser_cannot_play_ogg") {
+  // Every shelf track is Ogg; a browser that says no to the codec
+  // must be named as the limit, never the file.
+  const asked = [];
+  const noOgg = (audio) => {
+    audio.canPlayType = (mime) => { asked.push(mime); return ""; };
+  };
+  const { page } = await waitPage([], { audio: noOgg });
+  page.$("playShelfBtn").click();
+  await settle();
+  const line = () => page.$("playerError").textContent;
+  assert(asked.some((m) => m.includes("audio/ogg")
+                           && m.includes("codecs=")),
+         "asked about the real codec: " + asked);
+  assert(line().includes("Este navegador não toca Ogg")
+         && line().includes("Baixe o arquivo")
+         && !line().includes("inválido"),
+         "the browser is the limit: " + line());
+  assert(page.audio.paused && !page.audio.src,
+         "nothing half-loaded: " + page.audio.src);
+  assert(page.$("downloadNow").hidden === false
+         && String(page.$("downloadNow").href).endsWith(".ogg"),
+         "and the file is right there to download");
+  page.$("playBtn").click();
+  await settle();
+  assert(line().includes("Este navegador não toca Ogg")
+         && !line().includes("inválido"),
+         "play again still tells the truth: " + line());
+  page.$("langEn").click();
+  await settle();
+  assert(line().includes("This browser does not play Ogg")
+         && !line().includes("invalid"),
+         "the same truth in English: " + line());
+  // A shared link into the same browser: same honesty, no dead src.
+  const linked = await waitPage([], {
+    audio: noOgg, hash: "#faixa=" + shelf[0].id + "&t=30" });
+  await settle();
+  assert(linked.page.$("playerError").textContent
+           .includes("Este navegador não toca Ogg"),
+         "deep link: " + linked.page.$("playerError").textContent);
+  assert(!linked.page.audio.src && linked.page.audio.paused,
+         "deep link loads no dead audio: " + linked.page.audio.src);
+} else if (scenario === "maybe_plays_real_error_truthful") {
+  // "maybe" is not a no: the track is tried. And a media error on a
+  // format the browser accepts still says the file may be broken.
+  const { page } = await waitPage([], {
+    audio: (audio) => { audio.canPlayType = () => "maybe"; } });
+  page.$("playShelfBtn").click();
+  await settle();
+  assert(page.audio.src.endsWith(".ogg") && !page.audio.paused,
+         "maybe plays: " + page.audio.src);
+  page.audio.fire("error");
+  await settle();
+  assert(page.$("playerError").textContent
+           .includes("inválido ou incompleto"),
+         "a real media error keeps its words: "
+         + page.$("playerError").textContent);
 } else {
   console.error("unknown scenario", scenario);
   process.exit(2);

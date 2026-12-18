@@ -114,7 +114,10 @@ designed for that reality first:
   starts playing as soon as one whole chapter is here, hash-verified
   and real audio, while the rest keeps downloading; the card names
   the chapters you can already hear, and a chapter still travelling
-  is never played in part. A single-chapter work therefore waits for
+  is never played in part. A wait never hijacks the player, though:
+  if you put something else on, paused on purpose or asked for
+  another work meanwhile, the card says the chapter arrived and one
+  tap hears it. A single-chapter work therefore waits for
   that chapter -- verified blocks alone do not make an honest
   duration or seek. Downloads run in chapter order and resume.
   Since 1.6.20 each chapter's transcript is fetched and

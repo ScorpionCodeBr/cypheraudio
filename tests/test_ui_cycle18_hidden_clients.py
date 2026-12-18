@@ -35,6 +35,7 @@ def run(script):
 
 STUBS = """
 let lang="pt", netPlay=null, current=-1, tracks=[], pendingStart=null, pendingFraction=null, resumeDismissed=null, unplayedLink=false;
+let playbackGeneration=0, audioFormatRefused=null, audioTapNeeded=false;
 const must=(c,m)=>{if(!c){console.error(m);process.exit(1);}};
 class El{constructor(){this.a={};this.disabled=false;this.textContent="";this.value="";}
  setAttribute(k,v){this.a[k]=v;} getAttribute(k){return this.a[k];}}

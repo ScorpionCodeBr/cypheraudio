@@ -59,6 +59,8 @@ const STR = {
     audioErrorShelf: "Não consegui tocar esta faixa: o arquivo pode estar inválido ou incompleto. Recarregue a página ou escolha outra faixa da prateleira.",
     audioErrorOwn: "Não consegui tocar esta obra sua: o arquivo original pode estar inválido ou num formato que este tocador não abre (por exemplo, vídeo ou ALAC). Ela continua guardada neste aparelho — não remova esperando baixar de novo, porque pode ser a sua única cópia. Confira o original e, se for o caso, coloque uma versão em MP3, OGG, M4A comum ou WebM de áudio.",
     audioErrorUnknown: "Não consegui tocar este áudio: o arquivo pode estar inválido ou incompleto. A obra continua neste aparelho; escolha outra ou tente de novo depois.",
+    audioTapToPlay: "Está pronto no tocador: o navegador só deixa começar com o seu toque. Toque no play para ouvir.",
+    audioFormatUnsupported: (f) => "Este navegador não toca " + f + " — o arquivo está inteiro, é o navegador que não abre este formato. Baixe o arquivo para ouvir em outro tocador, ou use outro navegador.",
     license: "Licença da gravação",
     source: "fonte",
     hash: "verificação",
@@ -234,7 +236,8 @@ const STR = {
     redeUnpinned: "Desfixada. Ela continua neste aparelho, mas pode ser apagada se faltar espaço.",
     redeDownloadAsked: "Download pedido. O andamento aparece aqui no card.",
     redeDownloadHere: "Já está neste aparelho, pronta para ouvir.",
-    redeListenWaiting: "Baixando para tocar: o play começa assim que um capítulo inteiro estiver verificado, sem esperar a obra toda.",
+    redeListenWaiting: "Baixando para tocar: assim que um capítulo inteiro estiver verificado, sem esperar a obra toda, o play começa — se você não tiver posto outra coisa; senão eu aviso aqui, sem interromper você.",
+    redeListenArrived: "Já chegou e foi verificada, e eu não interrompi o seu tocador. Toque em Ouvir para ouvir.",
     redeRemoved: (t) => "“" + t + "” saiu deste aparelho. Ela continua no catálogo, para baixar de novo se você quiser.",
     redeRemovedOwn: (t) => "“" + t + "” saiu da sua prateleira e você deixou de servi-la na rede.",
     redeBlockedDone: (t) => "“" + t + "” foi bloqueada e saiu do catálogo. Para desfazer, use Desbloquear aqui.",
@@ -321,6 +324,8 @@ const STR = {
     audioErrorShelf: "I could not play this track: the file may be invalid or incomplete. Reload the page or choose another track from the shelf.",
     audioErrorOwn: "I could not play this work of yours: the original file may be invalid or in a format this player cannot open (video or ALAC, for example). It stays stored on this device — do not remove it expecting to download it again, because it may be your only copy. Check the original and, if needed, add a version in MP3, OGG, ordinary M4A, or audio WebM.",
     audioErrorUnknown: "I could not play this audio: the file may be invalid or incomplete. The work stays on this device; choose another or try again later.",
+    audioTapToPlay: "It is ready in the player: the browser only lets it start with your tap. Tap play to listen.",
+    audioFormatUnsupported: (f) => "This browser does not play " + f + " — the file is whole; it is the browser that cannot open this format. Download the file to listen in another player, or use another browser.",
     license: "Recording license",
     source: "source",
     hash: "verification",
@@ -496,7 +501,8 @@ const STR = {
     redeUnpinned: "Unpinned. It stays on this device, but may be erased if space runs short.",
     redeDownloadAsked: "Download requested. Progress shows here on the card.",
     redeDownloadHere: "Already on this device, ready to hear.",
-    redeListenWaiting: "Downloading to play: playback starts as soon as one whole chapter is verified, without waiting for the whole work.",
+    redeListenWaiting: "Downloading to play: as soon as one whole chapter is verified, without waiting for the whole work, playback starts — if you have not put something else on; otherwise I say so here, without interrupting you.",
+    redeListenArrived: "It has arrived and been verified, and I did not interrupt your player. Tap Listen to hear it.",
     redeRemoved: (t) => "“" + t + "” left this device. It stays in the catalog, to download again if you like.",
     redeRemovedOwn: (t) => "“" + t + "” left your shelf and you stopped serving it on the network.",
     redeBlockedDone: (t) => "“" + t + "” was blocked and left the catalog. To undo it, use Unblock here.",
@@ -582,6 +588,16 @@ let query = ""; /* shelf search text (in memory only, never stored) */
 let netQuery = ""; /* network search, same terms */
 let catFilter = "all"; /* "all" or a CATEGORIES id */
 let audioErrorShown = false; /* the player's own error line is up */
+let audioTapNeeded = false; /* ready, but the browser wants a tap */
+let audioFormatRefused = null; /* format name this browser cannot play */
+/* Bumped whenever what is -- or is not -- playing changes: a track
+   or chapter started, a play, a pause by any hand, a link loaded,
+   a work taken out of the player, a remote listen asked for. A
+   download waited on may start by itself only while the generation
+   it was asked in still stands, so a chapter landing minutes later
+   never steals the player from other music, a deliberate pause or
+   a newer request (reproduced: it did all three). */
+let playbackGeneration = 0;
 let chapterWaiting = null; /* chapter asked for before it arrived */
 let audioLoading = false; /* asked to play, no sound yet: say so */
 let audioLoadingTimer = null;
@@ -1279,6 +1295,7 @@ function initMediaSession() {
     try { ms.setActionHandler(action, handler); } catch (e) {}
   };
   on("play", () => {
+    if (audioFormatRefused) { renderPlayerError(); return; }
     if (netPlay || current >= 0) audio.play().catch(showAudioError);
     else if (tracks.length) playTrack(queue[0] != null ? queue[0] : 0);
   });
@@ -1442,6 +1459,9 @@ function recordPosition() {
      person must never overwrite (or erase) the saved resume place:
      pagehide, tab switches and stray pause events all land here. */
   if (unplayedLink && !netPlay) return;
+  /* A track this browser cannot play has no place to save: the
+     clock still shows whatever sounded before it. */
+  if (audioFormatRefused && !netPlay) return;
   if (netPlay) {
     if (netPlay.finished) return; /* finished stays finished */
     const pos = audio.currentTime;
@@ -1927,6 +1947,7 @@ function applyDeepLink() {
   if (link.badMoment) kind = "bad-moment";
   else if (link.moment !== null && dur > 0 && link.moment >= dur) kind = "beyond";
   else if (link.moment !== null) seconds = link.moment;
+  playbackGeneration++; /* a link takes the player, paused or not */
   recordPosition();   /* keep the outgoing place (a no-op if unplayed) */
   netPlay = null;
   current = i;
@@ -1934,7 +1955,14 @@ function applyDeepLink() {
   pendingStart = null; pendingFraction = null;
   unplayedLink = true;
   clearAudioError();
-  audio.src = t.file;
+  const refused = shelfFormatRefused(t);
+  if (refused) {
+    audioFormatRefused = refused;
+    audio.pause();
+    if (audio.removeAttribute) audio.removeAttribute("src");
+  } else {
+    audio.src = t.file;
+  }
   audio.playbackRate = Number($("speed").value);
   shareState = { kind, seconds };
   updateNow();
@@ -1950,6 +1978,7 @@ function applyDeepLink() {
   setPlayingUI(false);
   renderContinue();
   renderShareMsg();
+  renderPlayerError();
 }
 
 /* Play inside this page: same <audio> element, no download, no new tab.
@@ -1958,6 +1987,8 @@ function applyDeepLink() {
 function playTrack(i, startAt) {
   const t = tracks[i];
   if (!t) return;
+  playbackGeneration++;
+  const refused = shelfFormatRefused(t);
   if (netPlay || i !== current) recordPosition(); /* keep the outgoing place */
   netPlay = null;
   if (view.type === "author" && t.composer === view.composer) {
@@ -1974,10 +2005,28 @@ function playTrack(i, startAt) {
     current = i;
     pendingStart = null; pendingFraction = null;
     clearAudioError();
-    audio.src = t.file;
+    /* A format this browser cannot play still takes the player --
+       title, cover and the download button, which is the remedy --
+       but no dead src is loaded to be misreported as a broken
+       file. */
+    if (refused) {
+      audioFormatRefused = refused; /* before the pause can save */
+      audio.pause();
+      if (audio.removeAttribute) audio.removeAttribute("src");
+    } else {
+      audio.src = t.file;
+    }
     audio.playbackRate = Number($("speed").value);
     updateNow();
     renderShelf();
+  }
+  if (refused) {
+    audioFormatRefused = refused;
+    setAudioLoading(false);
+    setPlayingUI(false);
+    renderShareMsg();
+    renderPlayerError();
+    return;
   }
   if (typeof startAt === "number" && isFinite(startAt) && startAt >= 0) {
     seekWhenReady(startAt); /* an explicit chapter tap always wins */
@@ -2014,6 +2063,7 @@ function stepQueue(delta) {
 }
 
 $("playBtn").addEventListener("click", () => {
+  if (audioFormatRefused) { renderPlayerError(); return; }
   if (netPlay && netPlay.finished) { playNetChapter(0, 0); return; }
   if (!netPlay && current < 0) { if (tracks.length) playTrack(queue[0] != null ? queue[0] : 0); return; }
   if (audio.paused) audio.play().catch(showAudioError);
@@ -2154,6 +2204,7 @@ $("sleep").addEventListener("change", (e) => armSleep(Number(e.target.value) || 
 $("seek").addEventListener("input", (e) =>
   seekToFraction(Number(e.target.value) / 1000));
 audio.addEventListener("play", () => {
+  playbackGeneration++;
   clearAudioError(); /* it plays: any older failure is history */
   clearLinkHold();   /* actually playing ends the link's protection */
   resumeDismissed = null;   /* and a dismissal: this place counts again */
@@ -2162,6 +2213,7 @@ audio.addEventListener("play", () => {
   renderContinue();
 });
 audio.addEventListener("pause", () => {
+  playbackGeneration++;
   /* Covers hand pause, lock-screen pause and the sleep timer alike. */
   recordPosition();
   setAudioLoading(false);
@@ -2219,11 +2271,31 @@ function audioErrorText() {
   }
   return d.audioErrorUnknown;
 }
+/* The shelf knows each track's codec before any tap (all Ogg today,
+   Vorbis or Opus), so a browser that cannot play it can be named
+   as the limit instead of the file being called invalid -- which
+   is what a dead src used to say. Only a plain "" from canPlayType
+   is a no; "maybe" is tried. Network and own works carry no format
+   in the status the local app sends, so nothing is guessed there:
+   their media errors keep the old, source-aware words. */
+const SHELF_AUDIO_FORMATS = {
+  "ogg-vorbis": ['audio/ogg; codecs="vorbis"', "Ogg Vorbis"],
+  "ogg-opus": ['audio/ogg; codecs="opus"', "Ogg Opus"],
+};
+function shelfFormatRefused(t) {
+  const known = t && SHELF_AUDIO_FORMATS[t.format];
+  if (!known || typeof audio.canPlayType !== "function") return null;
+  try {
+    return audio.canPlayType(known[0]) === "" ? known[1] : null;
+  } catch (e) { return null; }
+}
 function renderPlayerError() {
   const el = $("playerError");
   if (!el) return;
   const d = STR[lang];
   el.textContent = audioErrorShown ? audioErrorText()
+    : audioFormatRefused ? d.audioFormatUnsupported(audioFormatRefused)
+    : audioTapNeeded ? d.audioTapToPlay
     : chapterWaiting !== null && netPlay
       ? (netChapterPlayable(chapterWaiting)
           ? d.redeChapterArrived(chapterWaiting + 1, netPlay.chapters)
@@ -2233,8 +2305,11 @@ function renderPlayerError() {
   syncPlayerSpace(); /* the fixed bar just grew or shrank */
 }
 function clearAudioError() {
-  if (!audioErrorShown && chapterWaiting === null) return;
+  if (!audioErrorShown && !audioTapNeeded && !audioFormatRefused
+      && chapterWaiting === null) return;
   audioErrorShown = false;
+  audioTapNeeded = false;
+  audioFormatRefused = null;
   chapterWaiting = null;
   renderPlayerError();
 }
@@ -2259,6 +2334,18 @@ function showAudioError(failure) {
   /* Switching tracks quickly rejects the pending play() with
      AbortError: the person changing their mind, not a broken file. */
   if (failure && failure.name === "AbortError") return;
+  if (audioFormatRefused) { renderPlayerError(); return; }
+  if (failure && failure.name === "NotAllowedError") {
+    /* A play() long after the gesture -- a waited-on chapter
+       landing minutes later -- may be refused by the browser.
+       The audio is verified and loaded; calling it invalid was a
+       lie, and the remedy is one tap, said plainly. */
+    setAudioLoading(false);
+    setPlayingUI(false);
+    audioTapNeeded = true;
+    renderPlayerError();
+    return;
+  }
   /* Invalid/incomplete audio must fail visibly, never in silence. */
   setAudioLoading(false);
   setPlayingUI(false);
@@ -2945,6 +3032,7 @@ function netWorkById(id) {
 }
 function playNetChapter(chapter, startAt, onBeyondEnd) {
   if (!netPlay) return false;
+  playbackGeneration++;
   if (!netChapterPlayable(chapter)) {
     /* Never a partial chapter, never a silent 404: the player
        itself says what is still travelling. */
@@ -3542,6 +3630,8 @@ function listenNetWork(workId) {
   const work = netWorkById(workId);
   if (!work) return;
   const start = () => {
+    delete netCardState["obra:" + workId]; /* no stale card word */
+    renderNetwork();
     recordPosition(); /* keep the shelf place before leaving it */
     /* Fresh, not the card's copy: a download that just landed may
        have brought the transcript with it. */
@@ -3567,6 +3657,10 @@ function listenNetWork(workId) {
   if (work.local || (playableOf(work) || []).length) { start(); return; }
   if (netListenWaiting.has(workId)) return; /* already waiting */
   netListenWaiting.add(workId);
+  /* Asking is itself the newest intent: of several waits only the
+     last asked may start by itself, and anything played, paused
+     or loaded after this tap outranks it. */
+  const generation = ++playbackGeneration;
   /* The wait speaks on the card that was tapped: a remote listen
      used to be silence until the play started, and a refusal went
      to the panel screens above. */
@@ -3579,11 +3673,23 @@ function listenNetWork(workId) {
         const dl = (netStatus.downloads || {})[workId];
         if (fresh && (fresh.local || (playableOf(fresh) || []).length)) {
           /* One whole verified chapter is enough: the rest keeps
-             downloading under the listening. */
+             downloading under the listening. But the wait starts
+             the player only if nothing has touched it since the
+             tap and nothing is sounding: a chapter landing
+             minutes later used to cut off other music, undo a
+             deliberate pause and let the last of three downloads
+             win (all reproduced). Otherwise the card says it
+             arrived, in keyed state a language switch rewords,
+             and one tap on Listen hears it. */
           netListenWaiting.delete(workId);
-          delete netCardState["obra:" + workId];
-          renderNetwork();
-          start();
+          if (generation === playbackGeneration && audio.paused) {
+            delete netCardState["obra:" + workId];
+            renderNetwork();
+            start();
+          } else {
+            netCardMsg("obra:" + workId, "redeListenArrived");
+            renderNetwork();
+          }
           return;
         }
         if (!fresh) {
@@ -3629,6 +3735,7 @@ function netCardAction(id, request, done) {
    has nothing to save; the player returns to its empty state. */
 function stopNetPlayback(workId) {
   if (!netPlay || netPlay.work_id !== workId) return;
+  playbackGeneration++;
   netPlay = null;
   current = -1;
   audio.pause();
