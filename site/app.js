@@ -118,6 +118,8 @@ const STR = {
     redeSyncNow: "Sincronizar agora", redeSyncing: "Sincronizando…",
     redeSyncingNote: " · sincronizando agora (pode levar minutos numa rede lenta; o que já chegou já está na lista)",
     redeSyncNever: " · ainda não sincronizou neste aparelho",
+    redeClockBehind: " O relógio deste aparelho parece atrasado: vários aparelhos da rede estão sendo recusados só pela data e pela hora, e por isso a rede pode parecer vazia. Confira a data e a hora nas configurações do aparelho — deixe no automático, se você puder — e sincronize de novo. O VOX não aceitou nada fora do prazo por causa deste aviso.",
+    redeClockAhead: " O relógio deste aparelho parece adiantado: vários aparelhos da rede estão sendo recusados só pela data e pela hora, e por isso a rede pode parecer vazia. Confira a data e a hora nas configurações do aparelho — deixe no automático, se você puder — e sincronize de novo. O VOX não aceitou nada fora do prazo por causa deste aviso.",
     redeSyncLast: (when) => " · última sincronização " + when,
     redeSyncNone: (when) => " · última rodada " + when + ", mas nenhum aparelho respondeu",
     redeAt: (t) => "às " + t, redeYesterdayAt: (t) => "ontem às " + t,
@@ -476,6 +478,8 @@ const STR = {
     redeSyncNow: "Sync now", redeSyncing: "Syncing…",
     redeSyncingNote: " · syncing now (it can take minutes on a slow network; what already arrived is already in the list)",
     redeSyncNever: " · has not synced on this device yet",
+    redeClockBehind: " This device's clock looks behind: several network devices are being refused only because of the date and time, which can make the network look empty. Check the date and time in the device settings — leave them on automatic if you can — and sync again. VOX accepted nothing out of date because of this note.",
+    redeClockAhead: " This device's clock looks ahead: several network devices are being refused only because of the date and time, which can make the network look empty. Check the date and time in the device settings — leave them on automatic if you can — and sync again. VOX accepted nothing out of date because of this note.",
     redeSyncLast: (when) => " · last sync " + when,
     redeSyncNone: (when) => " · last round " + when + ", but no device answered",
     redeAt: (t) => "at " + t, redeYesterdayAt: (t) => "yesterday at " + t,
@@ -3402,6 +3406,17 @@ function syncLine(st) {
   }
   return words + (st.syncing === true ? d.redeSyncingNote : "");
 }
+/* A wrong device clock, named only when the local app earned the
+   verdict (several signed identities, more than one channel, one
+   agreeing moment). An older app sends no field and says nothing;
+   anything mangled says nothing either. */
+function clockLine(st) {
+  const c = st && st.clock_diagnosis;
+  if (!c || typeof c !== "object") return "";
+  if (c.direction === "behind") return STR[lang].redeClockBehind;
+  if (c.direction === "ahead") return STR[lang].redeClockAhead;
+  return "";
+}
 function renderNetwork() {
   const box = $("rede");
   if (!box || !netStatus) return;
@@ -3427,6 +3442,7 @@ function renderNetwork() {
   const last = syncLine(st);
   $("redeStatus").textContent = !st.enabled ? d.redeOff
     : d.redeOn(st.peers_online, last, st.new_works_last_sync)
+      + clockLine(st)
       + (st.seeding ? " " + d.redeSeeding : "")
       + (st.my_addresses && st.my_addresses.length
           ? " · " + st.my_addresses.join(" · ") : "");

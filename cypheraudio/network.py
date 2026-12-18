@@ -124,6 +124,30 @@ ANNOUNCEMENT_LIFETIME = 3600         # re-announced every round
 MAX_ANNOUNCEMENT_LIFETIME = 7 * 24 * 3600
 MAX_ANNOUNCEMENT_MARKS = 2000        # replay high-water marks kept
 MAX_CLOCK_SKEW = 3600
+# A wrong device clock used to empty the network in silence: 61
+# minutes off and every honest announcement was refused (from the
+# future, or already expired) with no word anywhere. The window
+# above does not move -- refusals stay refusals -- but refusals that
+# are valid in everything except time become evidence, and enough
+# agreeing evidence names the clock on screen. Hard to earn on
+# purpose: at least three distinct signed identities, through at
+# least two distinct delivery channels, agreeing on roughly one
+# moment, so one lying peer minting identities never accuses the
+# person's clock alone. Evidence decays on a monotonic clock (the
+# wall clock is the suspect) and is re-judged against the current
+# wall clock at every status, so a corrected clock stops being
+# accused. Signature checks for refused announcements are budgeted
+# (the time check used to refuse them for free), per channel and in
+# total, so a flood cannot turn the explanation into a cost.
+CLOCK_DIAGNOSIS_IDENTITIES = 3
+CLOCK_DIAGNOSIS_SOURCES = 2
+CLOCK_EVIDENCE_WINDOW_SECONDS = 1800.0   # monotonic, then forgotten
+CLOCK_EVIDENCE_MAX = 128                 # entries kept, oldest first
+CLOCK_EVIDENCE_PER_SOURCE = 8
+CLOCK_CHECK_WINDOW_SECONDS = 300.0
+CLOCK_CHECKS_PER_WINDOW = 64             # signature checks, total
+CLOCK_CHECKS_PER_SOURCE = 8
+CLOCK_MAX_OFFSET_SECONDS = 50 * 365 * 86400  # dead battery, not absurd
 MAX_ADDRESSES = 8
 MAX_KNOWN_PEERS = 200
 MAX_KNOWN_CATALOGS = 200
@@ -1582,6 +1606,11 @@ class NetworkService:
 
         self._lock = threading.RLock()
         self._sync_lock = threading.Lock()
+        # Wrong-clock evidence (see CLOCK_DIAGNOSIS_IDENTITIES):
+        # memory only, never persisted -- a restart re-earns it.
+        self._clock_lock = threading.Lock()
+        self._clock_evidence: list[dict] = []
+        self._clock_checks: list[tuple[float, str]] = []
         # Per-work materialization locks and the stat signatures of
         # chapter files whose bytes this process has already proven
         # against the manifest (see _materialize_chapters).
@@ -3383,10 +3412,125 @@ class NetworkService:
         self._relay_cache[relay] = (now, usable)
         return usable
 
+    def _note_clock_refusal(self, data: object, witness: str | None,
+                            **policy) -> None:
+        """Keep one time-only refusal as wrong-clock evidence.
+
+        Only an announcement the real validator accepts at its own
+        moment -- signature, lifetime and address policy included --
+        counts, and only through a named live channel. Checks are
+        budgeted before the signature is touched, so a flood of
+        future-dated forgeries costs the budget, never the flood.
+        """
+        if not witness or not isinstance(data, dict):
+            return
+        witness = str(witness)[:300]
+        key, created, expires = (data.get("public_key"),
+                                 data.get("created_at"),
+                                 data.get("expires_at"))
+        if not isinstance(key, str) or not _HEX64.match(key) \
+                or key == (self._identity or {}).get("public_key") \
+                or isinstance(created, bool) \
+                or isinstance(expires, bool) \
+                or not isinstance(created, int) \
+                or not isinstance(expires, int):
+            return
+        now = _now()
+        if abs(created - now) > CLOCK_MAX_OFFSET_SECONDS:
+            return
+        if created > now + MAX_CLOCK_SKEW:
+            direction = "behind"   # theirs is future: ours is slow
+        elif expires <= now:
+            direction = "ahead"    # theirs expired: ours is fast
+        else:
+            return  # refused for another reason, not the clock
+        if key in self.config["blocked_curators"]:
+            return
+        mono = time.monotonic()
+        with self._clock_lock:
+            self._clock_evidence = [
+                e for e in self._clock_evidence
+                if mono - e["seen"] <= CLOCK_EVIDENCE_WINDOW_SECONDS]
+            if any(e["key"] == key and e["witness"] == witness
+                   and e["direction"] == direction
+                   for e in self._clock_evidence) \
+                    or sum(e["witness"] == witness
+                           for e in self._clock_evidence) \
+                    >= CLOCK_EVIDENCE_PER_SOURCE:
+                return
+            self._clock_checks = [
+                c for c in self._clock_checks
+                if mono - c[0] <= CLOCK_CHECK_WINDOW_SECONDS]
+            if len(self._clock_checks) >= CLOCK_CHECKS_PER_WINDOW \
+                    or sum(c[1] == witness
+                           for c in self._clock_checks) \
+                    >= CLOCK_CHECKS_PER_SOURCE:
+                return
+            self._clock_checks.append((mono, witness))
+        # The signature check, outside the lock, by the one real
+        # validator at the announcement's own moment.
+        if validate_announcement(data, now=created, **policy) is None:
+            return
+        with self._clock_lock:
+            self._clock_evidence.append({
+                "direction": direction, "key": key,
+                "witness": witness, "created": created,
+                "expires": expires, "seen": mono})
+            self._clock_evidence.sort(key=lambda e: e["seen"])
+            del self._clock_evidence[:-CLOCK_EVIDENCE_MAX]
+
+    def _clock_diagnosis(self, *, now: int | None = None,
+                         mono: float | None = None) -> dict | None:
+        """The earned wrong-clock verdict, or None.
+
+        Per direction, a cluster of announcements created within
+        one maximum lifetime of each other (honest nodes re-sign
+        hourly; three liars at three moments are not one clock)
+        must hold enough distinct identities through enough
+        distinct channels. Evidence is re-judged against the
+        current wall clock, so fixing the clock ends the accusation
+        at the next status, and both directions at once -- which no
+        single wrong clock explains -- say nothing. Counts only:
+        no key ever rides to the interface.
+        """
+        moment = _now() if now is None else int(now)
+        mono = time.monotonic() if mono is None else mono
+        with self._clock_lock:
+            self._clock_evidence = [
+                e for e in self._clock_evidence
+                if mono - e["seen"] <= CLOCK_EVIDENCE_WINDOW_SECONDS]
+            evidence = list(self._clock_evidence)
+        verdicts = []
+        for direction in ("behind", "ahead"):
+            live = sorted(
+                (e for e in evidence if e["direction"] == direction
+                 and (e["created"] > moment + MAX_CLOCK_SKEW
+                      if direction == "behind"
+                      else e["expires"] <= moment)),
+                key=lambda e: e["created"])
+            best = None
+            for first in live:
+                cluster = [e for e in live if first["created"]
+                           <= e["created"] <= first["created"]
+                           + MAX_ANNOUNCEMENT_LIFETIME]
+                identities = {e["key"] for e in cluster}
+                sources = {e["witness"] for e in cluster}
+                if len(identities) >= CLOCK_DIAGNOSIS_IDENTITIES \
+                        and len(sources) >= CLOCK_DIAGNOSIS_SOURCES \
+                        and (best is None
+                             or len(identities) > best["identities"]):
+                    best = {"direction": direction,
+                            "identities": len(identities),
+                            "sources": len(sources)}
+            if best:
+                verdicts.append(best)
+        return verdicts[0] if len(verdicts) == 1 else None
+
     def ingest_announcement(self, data: object, *, source: str,
                             allow_private: bool = False,
                             source_ip: str | None = None,
-                            private_address: str | None = None) -> bool:
+                            private_address: str | None = None,
+                            witness: str | None = None) -> bool:
         """Ingest one signed announcement under the private policy.
 
         ``allow_private`` is only for same-network discovery, where
@@ -3397,7 +3541,11 @@ class NetworkService:
         announcement may confirm that exact address and may add
         public addresses, but it may not redirect this node to any
         other private/loopback address. Extra addresses never
-        inherit manual trust or ``allow_private``.
+        inherit manual trust or ``allow_private``. ``witness``
+        names the live channel that delivered it (the peer, meeting
+        point or same-network address asked), for wrong-clock
+        evidence only; without one -- a directory file may honestly
+        be old -- a time refusal accuses nobody.
         """
         budget = self._round_budget
         if budget is not None:
@@ -3414,6 +3562,13 @@ class NetworkService:
             allow_private_addresses=(
                 [private_address] if private_address else []))
         if announcement is None:
+            self._note_clock_refusal(
+                data, witness, allow_private=allow_private,
+                allow_private_relay=bool(
+                    relay_hint
+                    and relay_hint in self.config["meeting_points"]),
+                allow_private_addresses=(
+                    [private_address] if private_address else []))
             return False
         public_key = announcement["public_key"]
         if public_key == self.public_key:
@@ -3898,7 +4053,8 @@ class NetworkService:
                                       cap=1024 * 1024, timeout=timeout,
                                       stop=self._stop)
                 for item in (data.get("announcements") or [])[:200]:
-                    self.ingest_announcement(item, source="meeting")
+                    self.ingest_announcement(item, source="meeting",
+                                             witness=point)
             except Exception:
                 continue
 
@@ -3924,7 +4080,8 @@ class NetworkService:
                 data = _http_get_json(address, "/vox/announcement",
                                       cap=65536, timeout=timeout,
                                       stop=self._stop)
-                self.ingest_announcement(data, source="dht")
+                self.ingest_announcement(data, source="dht",
+                                         witness=address)
             except Exception:
                 continue
 
@@ -3992,7 +4149,7 @@ class NetworkService:
                 continue
             self.ingest_announcement(
                 announcement, source="lan", allow_private=True,
-                source_ip=addr[0])
+                source_ip=addr[0], witness=f"lan:{addr[0]}")
             if message.get("type") == "query":
                 reply = json.dumps({
                     "format": "cypheraudio-lan/1", "type": "announce",
@@ -4080,7 +4237,10 @@ class NetworkService:
         self.ingest_announcement(
             fresh, source=record.get("source") or "gossip",
             private_address=address
-            if record.get("allow_private") else None)
+            if record.get("allow_private") else None,
+            # The channel asked, never the identity claimed: a
+            # relay is one channel however many keys ride it.
+            witness=address or relay or None)
         catalog = fetch("/vox/catalog", MAX_CATALOG_BYTES)
         if self._stop.is_set() or not self.config["enabled"]:
             return new_works
@@ -4094,7 +4254,9 @@ class NetworkService:
         if self._stop.is_set() or not self.config["enabled"]:
             return new_works
         for item in (peers.get("announcements") or [])[:100]:
-            self.ingest_announcement(item, source="gossip")
+            self.ingest_announcement(
+                item, source="gossip",
+                witness=address or relay or None)
         return new_works
 
     def sync_now(self) -> dict:
@@ -6966,6 +7128,9 @@ class NetworkService:
             # outside it and says so on its own card, so this never
             # claims a sync that is really a download.
             "syncing": self._sync_lock.locked(),
+            # Earned wrong-clock verdict or None (counts only); the
+            # acceptance windows never moved for it.
+            "clock_diagnosis": self._clock_diagnosis(),
             "own_works": own_count,
             "network_works_count": sum(
                 1 for w in works if w["trust"] != "own"),

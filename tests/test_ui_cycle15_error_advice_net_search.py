@@ -141,7 +141,7 @@ class NetworkCardAndSearch(unittest.TestCase):
                                  "matchesNetQuery", "netQueryMatches", "netWorkCard",
                                  "sharedCuratorKeys",
                                  "renderShelfNameForm", "diskLine", "syncWhen",
-                                 "syncLine", "renderNetwork"))
+                                 "syncLine", "clockLine", "renderNetwork"))
 
     def test_card_says_chapters_and_transcript_only_when_true(self):
         run_node(self.code() + """

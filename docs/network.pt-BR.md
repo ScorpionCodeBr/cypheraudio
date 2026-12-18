@@ -53,6 +53,20 @@ escala):
   parede), e uma obra que falhou espera, dobrando, antes de o
   caminho automático pedir de novo. Um download que você pediu não
   tem nenhuma dessas paredes.
+- Um relógio errado do aparelho é nomeado, nunca obedecido. A
+  janela de uma hora dos anúncios não se move, mas um anúncio ao
+  vivo válido em tudo, menos no tempo (assinatura e política de
+  endereços incluídas, reconferido pelo validador real no momento
+  dele), é evidência: pelo menos três identidades distintas, por
+  pelo menos dois canais distintos de entrega, concordando em mais
+  ou menos um momento só, e o card diz que o relógio parece
+  atrasado ou adiantado. Um par inventando identidades nunca acusa
+  sozinho, arquivo de diretório nunca é evidência, a evidência
+  decai em meia hora num relógio monotônico e é rejulgada contra o
+  relógio atual, e as conferências de assinatura das recusas têm
+  orçamento. Limites: um canal só alcançável pode nunca merecer o
+  aviso, canais combinados podem levantar um aviso falso (ele não
+  aceita nada), e catálogos ainda não são evidência.
 
 ## Descoberta sem dono
 

@@ -47,6 +47,19 @@ This is gossip, not all-to-all (which would not scale):
   source's pause, renew that wall), and a failed work waits,
   doubling, before the automatic path asks again. A download you
   asked for has none of these walls.
+- A wrong device clock is named, never obeyed. The one-hour
+  announcement window does not move, but a live announcement valid
+  in everything except time (signature and address policy included,
+  re-checked by the real validator at its own moment) is evidence:
+  at least three distinct identities, through at least two distinct
+  delivery channels, agreeing on roughly one moment, and the card
+  says the clock looks behind or ahead. One peer minting identities
+  never accuses alone, a directory file is never evidence, evidence
+  decays in half an hour on a monotonic clock and is re-judged
+  against the current clock, and signature checks for refusals are
+  budgeted. Limits: one reachable channel may never earn the note,
+  colluding channels can raise a false one (it accepts nothing),
+  and catalogs are not evidence yet.
 
 ## Discovery without an owner
 

@@ -471,6 +471,17 @@ pessoa pode escolher as mesmas palavras, a chave continua sendo a
 identidade, e deixar vazio volta ao nome automático. Desenho
 completo e limites honestos: [`network.pt-BR.md`](network.pt-BR.md).
 
+Mantenha a data e a hora do aparelho certas — no automático, se
+você puder. Os anúncios são assinados e vivem pouco, então um
+relógio errado por mais de uma hora, mais ou menos, recusa os outros
+aparelhos e a rede pode parecer vazia. Quando vários aparelhos
+assinados, por mais de um canal, são recusados só pela hora, o card
+da rede diz que o seu relógio parece atrasado ou adiantado e o que
+conferir; nada é aceito fora do prazo por causa desse aviso, e um
+aparelho sozinho nunca o dispara. Com um canal só alcançável o
+aviso pode nunca aparecer, então uma rede vazia ainda vale uma
+olhada sua no relógio.
+
 ## Notas de segurança
 
 - **Sem conta, sem telemetria.** Se algo que diz ser o VOX pedir

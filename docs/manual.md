@@ -456,6 +456,16 @@ and leaving it empty returns to the automatic name. Full design
 and honest limits:
 [`network.md`](network.md).
 
+Keep the device's date and time right -- on automatic, if you can.
+Announcements are signed and short-lived, so a clock more than about
+an hour off refuses other devices and the network can look empty.
+When several signed devices, through more than one channel, are
+refused only because of the time, the network card says your clock
+looks behind or ahead and what to check; nothing is accepted out of
+date because of that note, and one device alone never triggers it.
+With only one channel reachable the note may never appear, so an
+empty network is still worth a look at the clock yourself.
+
 ## Safety notes
 
 - **No account, no telemetry.** If anything claiming to be VOX asks you

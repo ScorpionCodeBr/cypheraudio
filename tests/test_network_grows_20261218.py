@@ -63,8 +63,10 @@ def block(start):
 
 
 def run(script):
-    p = subprocess.run(["node", "-e", script], capture_output=True,
-                       text=True, timeout=60)
+    # Stdin, not argv: the real strings plus the real functions
+    # outgrew the kernel's single-argument ceiling.
+    p = subprocess.run(["node", "-"], input=script,
+                       capture_output=True, text=True, timeout=60)
     assert p.returncode == 0, p.stdout + p.stderr
 
 
@@ -121,7 +123,8 @@ def code(wire=False):
         "fmtBytes", "chaptersOf", "playableOf", "fold", "matchesNetQuery", "netQueryMatches",
         "splitReasonText", "netMsgText", "netCardMsgHtml", "renderNetNotices",
         "sharedCuratorKeys", "renderShelfNameForm", "netWorkCard",
-        "diskLine", "syncWhen", "syncLine", "renderNetwork")]
+        "diskLine", "syncWhen", "syncLine", "clockLine",
+        "renderNetwork")]
     parts.append(fn("wireNetworkButtons") if wire
                  else "const wireNetworkButtons = () => {};")
     return "\n".join(parts)
