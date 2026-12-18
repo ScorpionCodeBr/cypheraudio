@@ -888,6 +888,32 @@ stays off by default, and NAT limits are declared. Unsigned
 installer, SmartScreen explained on the site; Windows was not run
 here.
 
+Version 1.6.34 lets you give up the wait and keeps the arrival. The
+only door out of a remote Listen wait used to be canceling the
+download itself: "Stop waiting" now retires only the wait -- the
+poll loop by token, the remembered ask dropped, the download and
+the player untouched, focus back on Listen. The ask is remembered
+on this device only, capped at 20, corrupt or hostile storage
+dropped row by row, so closing the page mid-wait no longer forgets
+it: a landed work becomes a named, closeable notice that stands
+through polls, a language switch and a reload, never sound without
+a tap, and a work removed, no longer playable or whose download
+failed or was canceled takes the ask with it. Curator and blocked
+rows finally have the cards' ceiling: 2,000 synthetic curators in
+headless Chromium at 360 px, CPU 4x (labelled cheap phone) took
+2,186 ms and a page about 293,000 px tall a repaint, 372 ms now in
+pages of 60 with true totals, the last curator found by search in
+113 ms because the search now sees every curator and blocked work,
+no overflow at 360 px. Honest limits: there is still no live
+volunteer network, so waits, arrivals and large row lists are
+synthetic stubs, labelled; the remembered ask lives only in this
+browser's storage, capped at 20, and a search that matches only a
+curator can still show the no-works line above the rows; sync with a
+real peer was not benchmarked. No new audio; the opt-in network
+stays off by default, and NAT limits are declared. Unsigned
+installer, SmartScreen explained on the site; Windows was not run
+here.
+
 ## Version 1.1.0: opt-in network
 
 The installer now carries the opt-in mesh (`cypheraudio/network.py`

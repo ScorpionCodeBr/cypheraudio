@@ -955,6 +955,33 @@ novo; a rede opt-in continua desligada por padrão, e os limites de NAT
 estão declarados. Instalador sem assinatura, SmartScreen explicado no
 site; Windows não foi executado aqui.
 
+A versão 1.6.34 deixa você parar de esperar e guarda a chegada. A
+única porta de saída de uma espera de Ouvir remoto era cancelar o
+próprio download: "Parar de esperar" agora aposenta só a espera — o
+loop de sondagem por token, o pedido lembrado descartado, o download
+e o tocador intocados, o foco de volta no Ouvir. O pedido fica
+lembrado só neste aparelho, com teto de 20, armazenamento corrompido
+ou hostil descartado linha a linha, então fechar a página no meio da
+espera não apaga mais o pedido: a obra que chega vira um aviso
+nomeado e fechável que fica de pé por sondagens, troca de idioma e
+recarregar a página, nunca som sem um toque seu, e obra removida, que
+deixou de ser ouvível ou cujo download falhou ou foi cancelado leva o
+pedido junto. As linhas de curadores e de obras bloqueadas ganham por
+fim o teto dos cards: 2.000 curadores sintéticos em Chromium headless
+a 360 px, CPU 4x (celular barato rotulado) levavam 2.186 ms e uma
+página de uns 293.000 px por repintura, 372 ms agora em páginas de 60
+com os totais verdadeiros, o último curador achado pela busca em
+113 ms porque a busca agora vê todos os curadores e obras bloqueadas,
+sem estouro a 360 px. Limites honestos: ainda não há rede viva de
+voluntários, então esperas, chegadas e listas grandes são simulações
+rotuladas; o pedido lembrado mora só no armazenamento deste
+navegador, com teto de 20, e uma busca que acha só um curador ainda
+pode mostrar a linha de nenhuma obra acima das linhas; sincronização
+com par real não foi cronometrada. Nenhum áudio novo; a rede opt-in
+continua desligada por padrão, e os limites de NAT estão declarados.
+Instalador sem assinatura, SmartScreen explicado no site; Windows
+não foi executado aqui.
+
 ## Versão 1.1.0: rede com opt-in
 
 O instalador agora carrega a malha com opt-in
