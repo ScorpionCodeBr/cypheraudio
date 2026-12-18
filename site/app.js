@@ -95,8 +95,14 @@ const STR = {
     downloadWinT: "Para Windows",
     downloadWin: "Instalador passo a passo em português, sem precisar ser administrador e sem instalar nenhum outro programa. Ele deixa o ícone “VOX — Áudio” na sua área de trabalho e já vem com uma prateleira inicial de 8 faixas livres para ouvir sem internet. Um clique no ícone e o VOX abre na janela própria dele — sem virar aba do navegador —, já com a prateleira inicial pronta para ouvir.",
     downloadWinBtn: "Baixar o VOX para Windows · 28 MB",
-    downloadSmart: "O instalador ainda não tem assinatura digital paga, então o Windows SmartScreen pode mostrar um aviso azul na primeira vez: clique em “Mais informações” e depois em “Executar assim mesmo”. A impressão digital acima confere o arquivo byte a byte: se você quiser verificar, no PowerShell rode Get-FileHash seguido do caminho do arquivo baixado — o resultado tem que ser igual a ela; se não for, não abra, baixe de novo.",
+    downloadSmart: "O instalador ainda não tem assinatura digital paga, então o Windows SmartScreen pode mostrar um aviso azul na primeira vez: clique em “Mais informações” e depois em “Executar assim mesmo”. A impressão digital acima confere o arquivo byte a byte. Se você quiser verificar, abra o PowerShell, cole o comando abaixo e aperte Enter — ele supõe que o arquivo ficou na sua pasta Downloads; se você salvou em outro lugar, troque o caminho. O resultado tem que ser igual à impressão digital; se não for, não abra, baixe de novo.",
     downloadHowT: "Como funciona no seu computador",
+    downloadSidecarBefore: "Quem confere por automação pode usar o ",
+    downloadSidecarLink: "arquivo de conferência (.sha256)",
+    downloadSidecarAfter: ". Ele mora no mesmo site do instalador: pega arquivo corrompido ou trocado no caminho, mas não prova quem fez o VOX — se o site fosse invadido, os dois poderiam ser trocados juntos.",
+    downloadPhoneT: "No celular",
+    downloadPhone: "Você ouve aqui mesmo, nesta página, sem conta e sem instalar nada. Se quiser o VOX junto dos seus aplicativos, abra o menu do navegador e escolha adicionar à tela inicial — as palavras mudam de navegador para navegador (pode ser “Adicionar à tela inicial” ou “Instalar aplicativo”), e nem todo navegador oferece isso.",
+    downloadPhoneOffline: "Depois da primeira visita com internet, a página e o catálogo abrem sem internet neste navegador. A música em si não vem junto: ouvir uma faixa que você ainda não baixou precisa de internet. Já a faixa que você baixar é um arquivo seu, seu também sem internet. A rede VOX, com as prateleiras de outras pessoas, só existe no aplicativo instalado.",
     redeTitle: "Rede VOX: áudios de outras prateleiras",
     redeExplain: "Ao conectar, sua prateleira fica visível para outros nós da rede, seu endereço de internet (IP) fica visível para os pares e pontos de encontro, o catálogo sincroniza sozinho e os áudios colocados por outras pessoas aparecem aqui para ouvir e baixar. Seu VOX também serve os seus áudios para os outros, dentro de limites de disco e de banda. Sem conta. Dado pessoal, nenhum — a menos que você mesmo escreva um no nome opcional da prateleira, abaixo. A rede vem desligada: só liga quando você aperta o botão, e desligar para de anunciar, servir e sincronizar.",
     redeLimit: "A rede se atualiza continuamente enquanto houver nós ligados e alcançáveis: o catálogo viaja de nó em nó, mesmo que quem colocou o áudio já tenha desligado. O áudio em si baixa de quem estiver online segurando os blocos; se ninguém estiver, a obra fica no catálogo esperando um detentor voltar. Na primeira vez, o Windows pode perguntar se permite a conexão do VOX: permita em redes privadas.",
@@ -139,7 +145,7 @@ const STR = {
     redeDuration: "Duração medida do áudio que você tem aqui",
     redeDurationApprox: "Duração aproximada, medida do áudio que você tem aqui",
     redeSearchLabel: "Buscar nas obras da rede",
-    redeSearchPlaceholder: "Título, autor, curador…",
+    redeSearchPlaceholder: "Título, autor, curador, código da chave…",
     redeSearchResults: (n) => n === 1 ? "1 obra encontrada" : n + " obras encontradas",
     redeSearchNone: "Nenhuma obra da rede com esse nome por aqui. Limpe a busca para ver todas as obras.",
     redeAddTitle: "Colocar um áudio na minha prateleira",
@@ -323,8 +329,14 @@ const STR = {
     downloadWinT: "For Windows",
     downloadWin: "A step-by-step installer in Portuguese, with no administrator rights and no other program to install. It leaves a “VOX — Áudio” icon on your desktop and carries a starter shelf of 8 free tracks to hear offline. One click on the icon and VOX opens in its own app window — never as a browser tab — with the starter shelf ready to hear.",
     downloadWinBtn: "Download VOX for Windows · 28 MB",
-    downloadSmart: "The installer has no paid digital signature yet, so Windows SmartScreen may show a blue warning the first time: click “More info”, then “Run anyway”. The fingerprint above verifies the file byte for byte: to check it yourself, run Get-FileHash in PowerShell followed by the downloaded file's path — the result must match it; if it does not, do not open it, download again.",
+    downloadSmart: "The installer has no paid digital signature yet, so Windows SmartScreen may show a blue warning the first time: click “More info”, then “Run anyway”. The fingerprint above verifies the file byte for byte. To check it yourself, open PowerShell, paste the command below and press Enter — it assumes the file landed in your Downloads folder; if you saved it elsewhere, change the path. The result must match the fingerprint; if it does not, do not open it, download again.",
     downloadHowT: "How it works on your computer",
+    downloadSidecarBefore: "If you check by automation, the same code is in the ",
+    downloadSidecarLink: "checksum file (.sha256)",
+    downloadSidecarAfter: ". It lives on the same site as the installer: it catches a file corrupted or swapped on the way, but it does not prove who made VOX — if the site itself were taken over, both could be swapped together.",
+    downloadPhoneT: "On your phone",
+    downloadPhone: "You listen right here, on this page, with no account and nothing to install. If you want VOX beside your apps, open the browser menu and choose to add it to the home screen — the words change from browser to browser (it may say “Add to home screen” or “Install app”), and not every browser offers it.",
+    downloadPhoneOffline: "After the first visit with a connection, the page and the catalog open offline in this browser. The music itself does not come along: hearing a track you have not downloaded yet needs a connection. A track you download is a file of your own, yours offline too. The VOX network, with other people's shelves, exists only in the installed app.",
     redeTitle: "VOX network: audio from other shelves",
     redeExplain: "When you connect, your shelf becomes visible to other nodes, your internet address (IP) becomes visible to peers and meeting points, the catalog syncs by itself, and audio other people added appears here to listen and download. Your VOX also serves your audio to others, within disk and bandwidth limits. No account. No personal data either — unless you write some yourself into the optional shelf name below. The network starts off: it only turns on when you press the button, and turning it off stops announcing, serving, and syncing.",
     redeLimit: "The network keeps updating while nodes are on and reachable: the catalog travels node to node, even after whoever added the audio switched off. The audio itself downloads from whoever is online holding the blocks; if nobody is, the work stays in the catalog waiting for a holder to return. The first time, Windows may ask whether to allow VOX connections: allow on private networks.",
@@ -367,7 +379,7 @@ const STR = {
     redeDuration: "Duration measured from the audio you hold here",
     redeDurationApprox: "Approximate duration, measured from the audio you hold here",
     redeSearchLabel: "Search the network works",
-    redeSearchPlaceholder: "Title, author, curator…",
+    redeSearchPlaceholder: "Title, author, curator, key code…",
     redeSearchResults: (n) => n === 1 ? "1 work found" : n + " works found",
     redeSearchNone: "No network work by that name here. Clear the search to see every work.",
     redeAddTitle: "Put audio on my shelf",
@@ -506,6 +518,7 @@ function setLang(next) {
   applyLang();
 }
 let tracks = [];
+let shelfSettled = false; /* shelf answered, or failed: heights are real */
 let current = -1;
 let queue = []; /* global track indexes, in the order next/prev walks */
 let view = { type: "home" }; /* or { type: "author", composer } */
@@ -2301,14 +2314,18 @@ fetch("shelf.json")
   .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
   .then((data) => {
     tracks = Array.isArray(data) ? data : (data.tracks || []);
+    shelfSettled = true;
     applyLang();
     applyDeepLink();
+    scrollToNetworkAnchor();
   })
   .catch(() => {
     const err = $("shelfError");
     err.textContent = STR[lang].loadError;
     err.hidden = false;
+    shelfSettled = true;
     applyLang();
+    scrollToNetworkAnchor();
   });
 
 /* ---- Rede VOX (opt-in mesh) -------------------------------------------
@@ -2510,6 +2527,7 @@ function netRefresh() {
       $("rede").hidden = false;
       renderNetwork();
       renderContinue(); /* network rows gain fresh titles, or drop */
+      scrollToNetworkAnchor();
     })
     .catch(() => {
       /* Local player without the network API (old or incomplete
@@ -2521,6 +2539,7 @@ function netRefresh() {
       $("redeToggle").disabled = true;
       $("redeSync").hidden = true;
       $("redeStatus").textContent = STR[lang].redeUnavailable;
+      scrollToNetworkAnchor();
     })
     .then(() => {
       netRefreshFlight = null;
@@ -2528,23 +2547,49 @@ function netRefresh() {
     });
   return netRefreshFlight;
 }
+/* A shared #rede link: the section is born hidden, so the browser's
+   own anchor jump lands nowhere and the person starts at the top
+   with no explanation. Once the status reveals it -- and the shelf
+   above has settled, or its tracks would push the section away a
+   moment later -- land there, once. Only the exact #rede anchor:
+   #faixa= deep links keep their own path. If the person has already
+   scrolled, the page is theirs and nothing is stolen. */
+let redeAnchorDone = false;
+function scrollToNetworkAnchor() {
+  if (redeAnchorDone || !shelfSettled) return;
+  if (typeof window === "undefined" || !window.location
+      || !window.scrollTo) return;
+  if (String(window.location.hash || "") !== "#rede") return;
+  const el = $("rede");
+  if (!el || el.hidden || !el.getBoundingClientRect) return;
+  redeAnchorDone = true;
+  if ((window.scrollY || 0) > 4) return;   /* already reading: theirs */
+  window.scrollTo({ top: Math.max(0,
+    (window.scrollY || 0) + el.getBoundingClientRect().top - 12),
+    behavior: "auto" });
+}
 function fmtBytes(n) {
   if (!n) return "0 B";
   const units = ["B", "KB", "MB", "GB"];
   let i = 0;
   while (n >= 1024 && i < units.length - 1) { n /= 1024; i += 1; }
-  return (i ? n.toFixed(1) : n) + " " + units[i];
+  /* "46,9 KB" in Portuguese, "46.9 KB" in English: the card
+     printed a decimal point on a Portuguese page. */
+  const size = i ? n.toFixed(1) : String(n);
+  return (lang === "pt" ? size.replace(".", ",") : size) + " " + units[i];
 }
 /* Same accent-free, every-word search as the shelf, over what the
-   status actually sends: title, author, curator, language, license. */
+   status actually sends: title, author, curator, language, license --
+   and the curator's whole key, so the 8-character code printed on
+   the card (or the full key, any case) finds the work too. */
 function matchesNetQuery(w) {
   const q = fold(netQuery.trim());
   if (!q) return true;
   /* The curator as signed and as shown, so the words on the card
      find the work in either language. */
   const hay = fold([w.title, w.author, w.curator_name,
-                    curatorName(w.curator_name), w.language,
-                    w.license].join(" "));
+                    curatorName(w.curator_name), w.curator,
+                    w.language, w.license].join(" "));
   return q.split(/\s+/).every((word) => hay.includes(word));
 }
 function renderNetwork() {
