@@ -982,6 +982,37 @@ continua desligada por padrão, e os limites de NAT estão declarados.
 Instalador sem assinatura, SmartScreen explicado no site; Windows
 não foi executado aqui.
 
+A versão 1.6.35 faz a busca da rede dizer a verdade e põe a obra
+importada onde a palavra aponta. A busca vê obras, curadores e obras
+bloqueadas desde que as linhas ganharam teto, mas só as obras falavam:
+uma busca que achava só um curador anunciava nenhuma obra da rede com
+esse nome por cima da linha que tinha achado, a contagem nunca
+mencionava curadores nem obras bloqueadas, e com zero obras a caixa
+ficava escondida mesmo havendo linhas para buscar. As palavras de
+nada-encontrado agora ficam só quando nada foi encontrado em lugar
+nenhum, a contagem nomeia cada lista que existe, zeros incluídos, e a
+caixa aparece para qualquer linha buscável. Um pacote importado sob
+uma busca ativa, ou depois da página de 60, ficava escondido sob
+"pronta para ouvir na lista acima": o sucesso agora limpa a busca e
+abre o grupo da obra o bastante para contê-la, e um arquivo recusado
+por grande demais limpa o campo, então escolher de novo responde de
+novo. Exportar para de recomprimir áudio já comprimido — 26.214.400
+bytes sintéticos incompressíveis (rotulado, máquina carregada, melhor
+de três) levaram 3.262 ms comprimidos e 187 ms armazenados, o arquivo
+armazenado não maior, o texto continua comprimido, e o importador
+anterior leu o pacote novo idêntico em conteúdo; WAV sem compressão
+agora vira pacote do tamanho do WAV, como a interface já prometia.
+Limites honestos: ainda não há rede viva de voluntários, então listas
+grandes são simulações rotuladas; uma importação ainda não tem prévia
+nem consentimento — um pacotinho pode materializar centenas de
+megabytes dentro dos tetos declarados, e obras não fixadas removidas
+para caber ainda não são nomeadas — e remover outra obra durante uma
+importação ainda pode terminá-la com uma palavra falsa de falta de
+espaço; as duas são fatias nomeadas, não corrigidas aqui. Nenhum áudio
+novo; a rede opt-in continua desligada por padrão, e os limites de NAT
+estão declarados. Instalador sem assinatura, SmartScreen explicado no
+site; Windows não foi executado aqui.
+
 ## Versão 1.1.0: rede com opt-in
 
 O instalador agora carrega a malha com opt-in

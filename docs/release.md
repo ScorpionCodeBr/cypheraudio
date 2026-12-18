@@ -914,6 +914,36 @@ stays off by default, and NAT limits are declared. Unsigned
 installer, SmartScreen explained on the site; Windows was not run
 here.
 
+Version 1.6.35 makes the network search tell the truth and puts the
+imported work where the word points. The search has seen works,
+curators and blocked works since the rows got their ceiling, but only
+the works spoke: a search that found only a curator announced no
+network work by that name over the row it had found, the count never
+mentioned curators or blocked works, and with zero works the box
+stayed hidden even when rows were there to search. Nothing-found
+words now stand only when nothing was found anywhere, the count names
+every list there is, zeros included, and the box appears for any
+searchable row. A bundle imported under an active search, or past
+the page of 60, used to be hidden under "ready in the list above":
+success now clears the search and opens the work's group far enough
+to hold it, and a file refused as too large clears the field, so
+choosing it again answers again. Export stops re-compressing audio
+that is already compressed -- 26,214,400 synthetic incompressible
+bytes (labelled, loaded machine, best of three) took 3,262 ms
+deflated and 187 ms stored, the stored file no larger, text still
+deflated, the previous importer reading the new bundle back
+identical in content; uncompressed WAV now makes a WAV-sized bundle,
+as the interface already promised. Honest limits: there is still no
+live volunteer network, so large lists are synthetic stubs, labelled;
+an import still has no preview or consent step -- a tiny bundle can
+lawfully materialise hundreds of megabytes inside the declared caps,
+and unpinned works pruned to fit are not yet named -- and removing
+another work during an import can still end it with a false no-space
+word; both are named slices, not fixed here. No new audio; the opt-in
+network stays off by default, and NAT limits are declared. Unsigned
+installer, SmartScreen explained on the site; Windows was not run
+here.
+
 ## Version 1.1.0: opt-in network
 
 The installer now carries the opt-in mesh (`cypheraudio/network.py`
