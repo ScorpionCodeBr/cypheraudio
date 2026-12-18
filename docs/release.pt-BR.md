@@ -1013,6 +1013,42 @@ novo; a rede opt-in continua desligada por padrão, e os limites de NAT
 estão declarados. Instalador sem assinatura, SmartScreen explicado no
 site; Windows não foi executado aqui.
 
+A versão 1.6.36 faz um pacote perguntar antes de pousar. Escolher o
+arquivo só mostra uma prévia: estrutura, tetos e tamanhos provados
+pelos cabeçalhos antes de descompactar qualquer coisa — a obra medida
+por referência, então um zip pequeno repetindo um bloco aparece no
+tamanho que materializaria (um pacote sintético rotulado de 1.866
+bytes virando 394 MB foi pré-visualizado em cerca de 0,6-0,8 s numa
+máquina carregada, sem descompactar nada; um pacote normal de 26 MB,
+em cerca de 0,1 s) — capítulos, transcrição, duplicada ou parcial
+(a duplicada é re-conferida por hash, então uma cópia corrompida do
+mesmo tamanho nunca é "já completa"), o espaço pedido, e exatamente
+quais obras não fixadas sairiam para caber, ou que não cabe. Nada é
+guardado nem podado, e a prévia honestamente não promete os hashes
+dos blocos nem o áudio, que a importação continua provando. Um token
+de consentimento da sessão liga o SHA-256 do arquivo aos despejos
+nomeados: a importação despeja um subconjunto deles ou recusa inteira
+se a prateleira mudou ou o arquivo foi trocado, e uma interface
+antiga em cache, sem prévia, só guarda o que cabe sem despejar
+ninguém. A prateleira pública offline agora nomeia a conexão em vez
+de acusar o arquivo, a retomada hostil ganha teto de leitura e se
+autocura (3,1 MB / 60.000 chaves sintéticas: 282-501 ms por poll para
+menos de 1 ms), e o temporizador é monotônico, então um relógio
+corrigido não o estica. Limites honestos: ainda não há rede viva de
+voluntários, então listas grandes e prateleiras cheias são sintéticas
+rotuladas; o arquivo do pacote viaja duas vezes em loopback (prévia,
+depois importação), o temporário fica fora da conta da prateleira sob
+o teto do arquivo e é sempre apagado, uma corrida estreita ainda pode
+terminar uma importação consentida com uma palavra de sem-espaço
+depois dos despejos consentidos, remover outra obra durante uma
+importação ainda pode render um sem-espaço falso, uma obra longa
+ainda não tem lista de capítulos tocável, e o site público continua
+servindo a 1.6.34 enquanto o espelho espera uma decisão — esta versão
+está na branch main. Sem áudio novo; a rede opcional continua
+desligada por padrão, e os limites de NAT estão declarados.
+Instalador sem assinatura, SmartScreen explicado no site; o Windows
+não foi rodado aqui.
+
 ## Versão 1.1.0: rede com opt-in
 
 O instalador agora carrega a malha com opt-in

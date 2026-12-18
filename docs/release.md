@@ -944,6 +944,40 @@ network stays off by default, and NAT limits are declared. Unsigned
 installer, SmartScreen explained on the site; Windows was not run
 here.
 
+Version 1.6.36 makes a bundle ask before it lands. Choosing a bundle
+file only previews it: structure, caps and sizes proven from headers
+before anything is decompressed -- the work measured per reference,
+so a small zip repeating one chunk is shown at the size it would
+materialise (a synthetic, labelled 1,866-byte bundle becoming
+394 MB previewed in about 0.6-0.8 s on a loaded machine, nothing
+decompressed; a normal 26 MB bundle in about 0.1 s) -- chapters,
+transcript, duplicate or partial (the duplicate claim re-hashed, so
+a same-size corrupted copy is never "already complete"), the room
+wanted, and exactly which unpinned works would leave to make room,
+or that it does not fit. Nothing is stored or pruned, and the preview
+honestly does not claim the chunk hashes or the audio, which the
+import still proves. A session consent token binds the file's
+SHA-256 to the named evictions: the import evicts a subset of those
+or refuses whole when the shelf moved or the file was swapped, and
+an older interface in cache, which has no preview, may shelve only
+what fits without evicting anyone. The public shelf offline now
+names the connection instead of accusing the file, hostile resume
+storage gets a read cap and self-heals (3.1 MB / 60,000 synthetic
+keys: 282-501 ms per poll to under 1 ms), and the sleep timer is
+monotonic, so a corrected clock cannot stretch it. Honest limits:
+there is still no live volunteer network, so large lists and full
+shelves are synthetic, labelled; the bundle file travels twice over
+loopback (preview, then import), its temporary sits outside the
+shelf account under the file cap and is always deleted, a narrow
+race can still end a consented import with a no-space word after the
+consented evictions, removing another work during an import can
+still draw a false no-space word, a long work still has no tappable
+chapter list, and the public site still serves 1.6.34 while its
+mirror waits on a decision -- this version is on the main branch.
+No new audio; the opt-in network stays off by default, and NAT
+limits are declared. Unsigned installer, SmartScreen explained on
+the site; Windows was not run here.
+
 ## Version 1.1.0: opt-in network
 
 The installer now carries the opt-in mesh (`cypheraudio/network.py`
