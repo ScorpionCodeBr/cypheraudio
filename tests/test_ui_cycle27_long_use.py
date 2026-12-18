@@ -155,7 +155,7 @@ class OneStatusAtATime(unittest.TestCase):
 const NET_LOCAL=true; let netStatus=null,netPlay=null;
 let netRefreshFlight=null,netRefreshAgain=false;
 const STR={pt:{redeUnavailable:"sem rede"}};
-const syncTranscript=()=>{},renderNetwork=()=>{},renderContinue=()=>{};
+const syncTranscript=()=>{},renderNetwork=()=>{},renderContinue=()=>{},scrollToNetworkAnchor=()=>{};
 let calls=0,release=[];
 const fetch=()=>{calls++;return new Promise(r=>release.push(
   ()=>r({ok:true,json:async()=>({works:[],n:calls})})));};

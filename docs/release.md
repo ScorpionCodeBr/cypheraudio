@@ -654,6 +654,35 @@ live volunteer network, and NAT limits are declared. Unsigned
 installer, SmartScreen explained on the site; Windows was not run
 here.
 
+Version 1.6.25 tells the phone the truth. The download section
+offered only Windows, so a person arriving on a cheap phone -- the
+very reader VOX is designed for -- concluded VOX was a computer
+program, while the installable page and its offline shell already
+existed. A phone card now says, in Portuguese and English, that you
+listen right there with no account, that the browser menu may add
+VOX to the home screen (the words change from browser to browser,
+and not every browser offers it -- no install prompt and no specific
+phone system is promised), that after the first visit with a
+connection the page and catalog open offline in that browser, that
+the music itself does not come along, that a downloaded track is a
+file of your own offline too, and that the VOX network exists only
+in the installed app. The card lives only on the public page: inside
+the installed app the whole download section is replaced, so it can
+never lie or leave a dead link there. The same round fixed the small
+things hidden-client testing had queued: the shelf-name box no
+longer silently stops typing at a limit counted differently from
+the real one (the clear refusal now speaks), sizes print a decimal
+comma in Portuguese and a point in English, the network search
+finds a work by the key code printed on its card, a shared link to
+the network section lands there instead of at the top (never stealing
+a page already scrolled), the fingerprint check is a command you can
+copy whole, and the checksum file is linked with its honest limit:
+it lives on the same site, so it catches corruption on the way but
+does not prove who made VOX. No new audio; the opt-in network stays
+off by default, there is still no live volunteer network, and NAT
+limits are declared. Unsigned installer, SmartScreen explained on
+the site; Windows was not run here.
+
 ## Version 1.1.0: opt-in network
 
 The installer now carries the opt-in mesh (`cypheraudio/network.py`

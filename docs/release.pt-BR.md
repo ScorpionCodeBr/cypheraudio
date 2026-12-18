@@ -710,6 +710,36 @@ viva de voluntários, e os limites de NAT estão declarados.
 Instalador sem assinatura, SmartScreen explicado no site; o Windows
 não foi rodado aqui.
 
+A versão 1.6.25 diz a verdade para o celular. A seção de baixar só
+oferecia Windows, então quem chegava de um celular barato — justo a
+pessoa para quem o VOX é desenhado — concluía que o VOX era programa
+de computador, enquanto a página instalável e a casca offline já
+existiam. Agora um card "No celular" diz, em português e inglês, que
+você ouve ali mesmo sem conta, que o menu do navegador pode adicionar
+o VOX à tela inicial (as palavras mudam de navegador para navegador,
+e nem todo navegador oferece isso — nenhum convite de instalação nem
+sistema de celular específico é prometido), que depois da primeira
+visita com internet a página e o catálogo abrem sem internet naquele
+navegador, que a música em si não vem junto, que a faixa baixada é um
+arquivo seu, seu também sem internet, e que a rede VOX só existe no
+aplicativo instalado. O card mora só na página pública: dentro do
+aplicativo instalado a seção de baixar inteira é substituída, então
+ele nunca mente nem deixa link morto lá. A mesma rodada corrigiu as
+coisas pequenas que os clientes ocultos tinham enfileirado: a caixa
+do nome da prateleira não corta mais a digitação em silêncio num
+limite contado diferente do de verdade (a recusa clara agora fala),
+os tamanhos imprimem vírgula em português e ponto em inglês, a busca
+da rede acha uma obra pelo código da chave impresso no card dela, um
+link compartilhado para a seção da rede pousa nela em vez de no topo
+(sem nunca roubar uma página já rolada), a conferência da impressão
+digital é um comando que você copia inteiro, e o arquivo de
+conferência está linkado com o limite honesto dele: mora no mesmo
+site, então pega corrupção no caminho, mas não prova quem fez o VOX.
+Sem áudio novo; a rede opcional continua desligada por padrão, ainda
+não existe rede voluntária viva, e os limites de NAT estão declarados.
+Instalador sem assinatura, SmartScreen explicado no site; o Windows
+não foi executado aqui.
+
 ## Versão 1.1.0: rede com opt-in
 
 O instalador agora carrega a malha com opt-in
