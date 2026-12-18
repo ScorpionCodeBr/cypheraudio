@@ -38,6 +38,8 @@ __all__ = [
     "WebVTTError",
     "MAX_TRANSCRIPT_BYTES",
     "validated_webvtt_cues",
+    "checked_transcript",
+    "srt_to_webvtt",
     "parse_vtt",
     "parse_srt",
     "search",
@@ -165,11 +167,15 @@ _VTT_TIME_RE = re.compile(
     r"\.(?P<millis>\d{3})"
 )
 
-# SRT: HH:MM:SS,mmm (hours may be omitted in the wild, so they are
-# optional here too). The decimal separator is a comma, never a period.
+# SRT: HH:MM:SS,mmm, with the spellings real tools produce: hours
+# omitted or written with one digit (``0:00:01,000``), one or two
+# minute digits, and a fraction of one to three digits (``,5`` is
+# half a second, exactly as a decimal reads). The decimal separator
+# is a comma, never a period -- a period file is WebVTT or broken,
+# and guessing which is how jump targets go wrong.
 _SRT_TIME_RE = re.compile(
-    r"(?:(?P<hours>\d{2,}):)?(?P<minutes>\d{2}):(?P<seconds>\d{2})"
-    r",(?P<millis>\d{3})"
+    r"(?:(?P<hours>\d+):)?(?P<minutes>\d{1,2}):(?P<seconds>\d{2})"
+    r",(?P<millis>\d{1,3})"
 )
 
 
@@ -185,7 +191,7 @@ def _timestamp_seconds(token: str, pattern: re.Pattern, line: str) -> float:
     hours = int(hours_text) if hours_text else 0
     minutes = int(match.group("minutes"))
     seconds = int(match.group("seconds"))
-    millis = int(match.group("millis"))
+    millis = int(match.group("millis").ljust(3, "0"))
     if seconds > 59 or (hours_text and minutes > 59):
         raise ValueError(f"malformed timestamp {token!r} in line: {line!r}")
     total = hours * 3600 + minutes * 60 + seconds + millis / 1000.0
@@ -224,6 +230,7 @@ def _parse_timing_line(line: str, pattern: re.Pattern) -> tuple[float, float]:
 # the speaker name follows after whitespace.
 _VOICE_TAG_RE = re.compile(r"<v(?:\.[^\s>]+)?(?:\s+([^>]+))?>")
 _ANY_TAG_RE = re.compile(r"<[^>]+>")
+_BREAK_TAG_RE = re.compile(r"<br\s*/?>", re.IGNORECASE)
 # SRT positioning/override blocks such as {\an8}.
 _OVERRIDE_RE = re.compile(r"\{\\[^}]*\}")
 _WHITESPACE_RE = re.compile(r"\s+")
@@ -244,7 +251,7 @@ def _clean_text(lines: list[str]) -> tuple[str, str]:
         if match.group(1) and match.group(1).strip():
             speaker = match.group(1).strip()
             break
-    text = _OVERRIDE_RE.sub("", raw)
+    text = _BREAK_TAG_RE.sub(" ", _OVERRIDE_RE.sub("", raw))
     text = _ANY_TAG_RE.sub("", text)
     text = html.unescape(text)
     text = _WHITESPACE_RE.sub(" ", text).strip()
@@ -377,37 +384,187 @@ def validated_webvtt_cues(data: bytes) -> list[Cue]:
     return cues
 
 
+def _srt_timing(line: str) -> tuple[float, float] | None:
+    """The times of a real SRT timing line, or ``None``.
+
+    Used only to tell a next cue from spoken words that happen to
+    carry an arrow: a timing line that is merely *shaped* like one
+    at a cue boundary is parsed strictly (and refused) by
+    :func:`parse_srt`, never quietly treated as speech.
+    """
+    try:
+        return _parse_timing_line(line.strip(), _SRT_TIME_RE)
+    except ValueError:
+        return None
+
+
 def parse_srt(text: str) -> list[Cue]:
     """Parse an SRT transcript into cues sorted by start time.
 
-    Each block is an index line, a ``HH:MM:SS,mmm --> HH:MM:SS,mmm``
-    timing line (comma decimals; positioning coordinates after the end
-    time are ignored), then the text. The index line is tolerated as
-    missing, since some tools omit it, but a malformed timing line or
-    an end before its start raises ``ValueError``. Blank blocks are
-    skipped and an empty input yields no cues.
+    Each cue is an optional index line, a ``HH:MM:SS,mmm -->
+    HH:MM:SS,mmm`` timing line (comma decimals; positioning
+    coordinates after the end time are ignored), then the words.
+    The spellings real subtitle tools produce are read as written:
+    a BOM, CRLF or CR endings, index lines missing or numbered
+    wrong (the number identifies nothing, so it is never trusted),
+    one-digit hours, omitted hours, a one-to-three digit fraction,
+    several payload lines, simple formatting tags (``<i>``, ``<b>``,
+    ``<u>``, ``<font ...>``, ``{\\an8}``) dropped as drawing
+    instructions, and a missing blank line between cues when the
+    next index and timing are unmistakable. What is never guessed:
+    a malformed or out-of-range timing, an end before its start, or
+    words where a cue should begin raise ``ValueError`` -- a wrong
+    jump target is worse than a clear refusal. Blank input yields
+    no cues; a timed cue with no words is kept here and dropped
+    only by the converter, which says so.
     """
+    if not isinstance(text, str):
+        raise ValueError("transcript input must be a string")
+    if len(text) > MAX_TRANSCRIPT_CHARS:
+        raise ValueError("transcript input is too large")
+    lines = text.lstrip("\ufeff").replace("\r\n", "\n") \
+        .replace("\r", "\n").split("\n")
     cues: list[Cue] = []
-    for lines in _blocks(text):
-        if "-->" in lines[0]:
-            timing_index = 0
-        elif len(lines) > 1 and "-->" in lines[1]:
-            if not lines[0].strip().isdigit():
-                raise ValueError(
-                    f"malformed SRT block, expected an index line: "
-                    f"{lines[0]!r}"
-                )
-            timing_index = 1
-        else:
+    at = 0
+    while at < len(lines):
+        while at < len(lines) and not lines[at].strip():
+            at += 1
+        if at >= len(lines):
+            break
+        # An index line is a bare number directly before a timing
+        # line; its value is ignored, right or wrong.
+        if lines[at].strip().isdigit() and at + 1 < len(lines) \
+                and "-->" in lines[at + 1]:
+            at += 1
+        if "-->" not in lines[at]:
             raise ValueError(
-                f"malformed SRT block, no timestamp line: {lines[0]!r}"
-            )
-        cues.append(_cue_from_block(lines, timing_index, _SRT_TIME_RE))
+                f"malformed SRT block, no timestamp line: "
+                f"{lines[at].strip()!r}")
+        start, end = _parse_timing_line(lines[at].strip(), _SRT_TIME_RE)
+        at += 1
+        payload: list[str] = []
+        while at < len(lines) and lines[at].strip():
+            # A missing blank line: the next cue begins only when
+            # it is unmistakable -- a real timing line, or an index
+            # directly before one. Spoken words with an arrow in
+            # them stay spoken words.
+            if _srt_timing(lines[at]) is not None:
+                break
+            if lines[at].strip().isdigit() and at + 1 < len(lines) \
+                    and _srt_timing(lines[at + 1]) is not None:
+                break
+            payload.append(lines[at].rstrip())
+            at += 1
+        words, speaker = _clean_text(payload)
+        cues.append(Cue(start=start, end=end, text=words,
+                        speaker=speaker))
         if len(cues) > MAX_CUES:
             raise ValueError("transcript has too many cues")
     cues.sort(key=lambda cue: (cue.start, cue.end))
     return cues
 
+
+def _vtt_clock(seconds: float) -> str:
+    """Seconds as one deterministic WebVTT timestamp, to the
+    millisecond the source actually named (never a float tail)."""
+    total = round(seconds * 1000)
+    hours, rest = divmod(total, 3_600_000)
+    minutes, rest = divmod(rest, 60_000)
+    secs, millis = divmod(rest, 1000)
+    return f"{hours:02d}:{minutes:02d}:{secs:02d}.{millis:03d}"
+
+
+def _vtt_words(words: str) -> str:
+    """Spoken words safe inside WebVTT: ``&``, ``<`` and ``>`` are
+    escaped, so words that *say* ``<script>`` or ``-->`` stay words
+    -- never markup, never a forged timing line -- and the reader
+    that searches them later decodes them back exactly."""
+    return words.replace("&", "&amp;").replace("<", "&lt;") \
+        .replace(">", "&gt;")
+
+
+def srt_to_webvtt(text: str) -> str:
+    """One SRT transcript as deterministic WebVTT text.
+
+    The same SRT always converts to the same bytes: cues sorted by
+    time, ``HH:MM:SS.mmm`` clocks, payload lines joined, formatting
+    and positioning dropped (they draw text on video; a searchable
+    transcript has no video), a named voice kept, timed cues with
+    no words dropped, and spoken markup escaped back into words.
+    Nothing is invented: a malformed SRT raises ``ValueError``
+    exactly as :func:`parse_srt` does, and whether the words match
+    any audio is something no converter can know.
+    """
+    blocks = ["WEBVTT"]
+    for cue in parse_srt(text):
+        if not cue.text:
+            continue
+        words = _vtt_words(cue.text)
+        if cue.speaker:
+            words = f"<v {_vtt_words(cue.speaker)}>{words}"
+        blocks.append(
+            f"{_vtt_clock(cue.start)} --> {_vtt_clock(cue.end)}\n{words}")
+    return "\n\n".join(blocks) + "\n"
+
+
+def checked_transcript(data: bytes) -> tuple[bytes, str]:
+    """The WebVTT bytes a work may be born with, and what arrived.
+
+    Returns ``(bytes_to_store, "webvtt" | "srt")``. WebVTT is kept
+    byte for byte, exactly as before SRT was welcome, so no work
+    that exists -- and no identity a .vtt would have produced --
+    changes. SRT, the file a person usually actually has, is
+    converted to WebVTT here, before any hash or manifest exists:
+    the manifest then proves the converted transcript that is
+    stored and replicated, verifiable by everyone, and never
+    claims the words match the audio. The format is read from the
+    content, not a file name nobody sends. Both ways in share one
+    gate: present, at most :data:`MAX_TRANSCRIPT_BYTES` as chosen
+    *and* as stored (escaping must not smuggle a transcript past
+    the chunk ceiling), real UTF-8 -- another encoding is refused
+    plainly, never guessed at -- real timings with every end at or
+    after its start, the cue caps of the strict parsers, and at
+    least one spoken line.
+    """
+    if not isinstance(data, (bytes, bytearray)) or not data:
+        raise WebVTTError("empty", "the transcript is empty")
+    if len(data) > MAX_TRANSCRIPT_BYTES:
+        raise WebVTTError(
+            "too_large",
+            f"the transcript is {len(data)} bytes, over the "
+            f"{MAX_TRANSCRIPT_BYTES}-byte limit for one chapter")
+    try:
+        text = bytes(data).decode("utf-8")
+    except UnicodeDecodeError:
+        raise WebVTTError(
+            "not_utf8", "the transcript is not UTF-8 text") from None
+    first = next((line.strip() for line in
+                  text.lstrip("\ufeff").replace("\r\n", "\n")
+                  .replace("\r", "\n").split("\n")
+                  if line.strip()), "")
+    if first == "WEBVTT" or (first.startswith("WEBVTT")
+                             and len(first) > 6 and first[6] in " \t-"):
+        validated_webvtt_cues(data)
+        return bytes(data), "webvtt"
+    try:
+        converted = srt_to_webvtt(text)
+    except ValueError as exc:
+        raise WebVTTError(
+            "malformed",
+            f"not valid WebVTT or SRT ({exc})") from None
+    if converted == "WEBVTT\n":
+        raise WebVTTError(
+            "no_cues", "the transcript has no spoken line in it")
+    stored = converted.encode("utf-8")
+    if len(stored) > MAX_TRANSCRIPT_BYTES:
+        raise WebVTTError(
+            "too_large",
+            f"the transcript converts to {len(stored)} bytes, over "
+            f"the {MAX_TRANSCRIPT_BYTES}-byte limit for one chapter")
+    # The converted bytes pass the same gate every stored
+    # transcript passes, by the parser that searches them later.
+    validated_webvtt_cues(stored)
+    return stored, "srt"
 
 # ---------------------------------------------------------------------------
 # Search and lookup

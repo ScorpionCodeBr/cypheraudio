@@ -121,11 +121,12 @@ const STR = {
     redeAddBtn: "Colocar na minha prateleira",
     redeAddDone: "Áudio colocado na sua prateleira. Com a rede ligada, ele aparece para as outras pessoas na próxima sincronização.",
     redeAddMissing: "Escolha o arquivo e preencha título e autor.",
-    redeAddTranscript: "Transcrição em WebVTT (.vtt, opcional)",
-    redeAddTranscriptNote: "A transcrição só entra junto, na criação: uma obra que já está na prateleira não muda — para dar transcrição a ela, coloque o áudio de novo com o .vtt, e nasce uma obra nova. O VOX confere o arquivo e guarda os bytes exatos, verificáveis por quem baixar; só você sabe se o texto combina com o áudio.",
+    redeAddTranscript: "Transcrição (.vtt ou .srt, opcional)",
+    redeAddTranscriptNote: "A transcrição só entra junto, na criação: uma obra que já está na prateleira não muda — para dar transcrição a ela, coloque o áudio de novo com a transcrição, e nasce uma obra nova. De um .vtt o VOX guarda os bytes exatos; um .srt ele converte para WebVTT ao criar a obra, e o hash prova a transcrição convertida guardada, verificável por quem baixar — nunca que o texto combina com o áudio. Só você sabe se o texto combina com o áudio.",
     redeAddDoneTranscript: "Áudio e transcrição colocados na sua prateleira. Ao ouvir, você pode abrir a transcrição, buscar uma palavra e pular para a fala. Com a rede ligada, os dois aparecem para as outras pessoas na próxima sincronização.",
-    redeAddTranscriptInvalid: "Esse arquivo não é uma transcrição WebVTT válida (.vtt em UTF-8, começando com WEBVTT, com os tempos e o texto de cada fala). Um .srt ou um texto comum não serve aqui. Nada foi enviado: corrija, escolha outro .vtt ou retire a transcrição — o áudio escolhido continua aqui.",
-    redeAddTranscriptLarge: "A transcrição é grande demais para um capítulo (o limite é de 4 MB de texto, dias de fala). Nada foi enviado: escolha um .vtt menor ou retire a transcrição — o áudio escolhido continua aqui.",
+    redeAddDoneTranscriptSrt: "Áudio colocado na sua prateleira, com o .srt convertido para WebVTT na criação — é a transcrição convertida que o hash prova. Ao ouvir, você pode abrir a transcrição, buscar uma palavra e pular para a fala.",
+    redeAddTranscriptInvalid: "Esse arquivo não é uma transcrição válida: aceito WebVTT (.vtt começando com WEBVTT) ou SRT (.srt), em UTF-8, com os tempos e o texto de cada fala e o fim nunca antes do começo. Um texto comum, sem tempos, não serve aqui. Nada foi enviado: corrija, escolha outra transcrição ou retire-a — o áudio escolhido continua aqui.",
+    redeAddTranscriptLarge: "A transcrição é grande demais para um capítulo (o limite é de 4 MB de texto, dias de fala). Nada foi enviado: escolha uma transcrição menor ou retire a transcrição — o áudio escolhido continua aqui.",
     redeManualTitle: "Encontrar alguém manualmente",
     redeManualText: "A descoberta automática já procura pares na sua rede de casa e na rede distribuída pública. Se quiser, adicione o endereço de um par ou de um ponto de encontro que alguém te passou, ou importe um arquivo de diretório.",
     redePeerLabel: "Endereço de um par", redePeerBtn: "Adicionar par",
@@ -303,11 +304,12 @@ const STR = {
     redeAddBtn: "Put it on my shelf",
     redeAddDone: "Audio added to your shelf. With the network on, it appears for other people at the next sync.",
     redeAddMissing: "Choose the file and fill in title and author.",
-    redeAddTranscript: "WebVTT transcript (.vtt, optional)",
-    redeAddTranscriptNote: "A transcript only joins at creation: a work already on the shelf never changes — to give it a transcript, add the audio again with the .vtt and a new work is born. VOX checks the file and keeps its exact bytes, verifiable by whoever downloads it; only you know whether the text matches the audio.",
+    redeAddTranscript: "Transcript (.vtt or .srt, optional)",
+    redeAddTranscriptNote: "A transcript only joins at creation: a work already on the shelf never changes — to give it a transcript, add the audio again with the transcript and a new work is born. From a .vtt VOX keeps its exact bytes; an .srt it converts to WebVTT as the work is created, and the hash proves the converted transcript stored, verifiable by whoever downloads it — never that the text matches the audio. Only you know whether the text matches the audio.",
     redeAddDoneTranscript: "Audio and transcript added to your shelf. While listening, you can open the transcript, search a word and jump to the passage. With the network on, both appear for other people at the next sync.",
-    redeAddTranscriptInvalid: "That file is not a valid WebVTT transcript (.vtt in UTF-8, starting with WEBVTT, with each line's times and words). An .srt or plain text will not do here. Nothing was sent: fix it, choose another .vtt, or remove the transcript — the audio you chose is still here.",
-    redeAddTranscriptLarge: "The transcript is too large for one chapter (the limit is 4 MB of text, days of speech). Nothing was sent: choose a smaller .vtt or remove the transcript — the audio you chose is still here.",
+    redeAddDoneTranscriptSrt: "Audio added to your shelf, with the .srt converted to WebVTT at creation — the converted transcript is what the hash proves. While listening, you can open the transcript, search a word and jump to the passage.",
+    redeAddTranscriptInvalid: "That file is not a valid transcript: WebVTT (.vtt starting with WEBVTT) or SRT (.srt) will do, in UTF-8, with each line's times and words and no end before its start. Plain text, with no times, will not. Nothing was sent: fix it, choose another transcript, or remove it — the audio you chose is still here.",
+    redeAddTranscriptLarge: "The transcript is too large for one chapter (the limit is 4 MB of text, days of speech). Nothing was sent: choose a smaller transcript or remove the transcript — the audio you chose is still here.",
     redeManualTitle: "Find someone manually",
     redeManualText: "Automatic discovery already looks for peers on your home network and on the public distributed network. If you like, add a peer or meeting-point address someone gave you, or import a directory file.",
     redePeerLabel: "Peer address", redePeerBtn: "Add peer",
@@ -2326,16 +2328,18 @@ function parseTranscriptVtt(text) {
   return cues.sort((a, b) => a.start - b.start || a.end - b.end);
 }
 /* The add-audio transcript, checked HERE before a byte is sent, so
-   the common mistakes -- an .srt, a plain text, a header with no
-   speech, a broken timing, a file too large -- cost a plain word
-   beside the form, never a whole audio upload. This only mirrors
-   the app's own gate; the app checks again and its word is the one
-   that counts. The bytes go on exactly as chosen (BOM, line
-   endings and all), because the manifest hash must prove the file
-   the person picked -- never that the text matches the audio. */
+   the common mistakes -- a plain text, a header with no speech, a
+   broken or backwards timing, a file too large -- cost a plain
+   word beside the form, never a whole audio upload. WebVTT and
+   SRT are both welcome, read from the content: this only mirrors
+   the app's own gate (which keeps a .vtt byte for byte and
+   converts a .srt to WebVTT before any hash exists); the app
+   checks again and its word is the one that counts. The chosen
+   bytes go on exactly as chosen, and no hash ever proves the text
+   matches the audio. */
 const TRANSCRIPT_MAX_BYTES = 4 * 1024 * 1024;
 let netTranscriptChecking = false;
-function transcriptTextOk(text) {
+function transcriptVttOk(text) {
   let cues;
   try { cues = parseTranscriptVtt(text); } catch (e) { return false; }
   if (!cues.length) return false;
@@ -2364,6 +2368,64 @@ function transcriptTextOk(text) {
     return start !== null && end !== null && end >= start;
   });
 }
+function srtSeconds(token) {
+  const m = /^(?:(\d+):)?(\d{1,2}):([0-5]\d),(\d{1,3})$/.exec(token);
+  if (!m || (m[1] && (m[1].length > 6 || Number(m[2]) > 59))) return null;
+  const total = Number(m[1] || 0) * 3600 + Number(m[2]) * 60
+    + Number(m[3]) + Number((m[4] + "000").slice(0, 3)) / 1000;
+  return total <= 30 * 24 * 60 * 60 ? total : null;
+}
+function srtTiming(line) {
+  const parts = String(line).trim().split("-->");
+  if (parts.length !== 2 || parts[0].trim().split(/\s+/).length !== 1) {
+    return null;
+  }
+  const start = srtSeconds(parts[0].trim());
+  const end = srtSeconds((parts[1].trim().split(/\s+/)[0]) || "");
+  return start !== null && end !== null && end >= start
+    ? [start, end] : null;
+}
+/* SRT as the app reads it: index lines optional or numbered wrong,
+   one-digit or omitted hours, positioning after the end time
+   ignored, formatting tags dropped, a missing blank line forgiven
+   only when the next cue is unmistakable. A malformed or backwards
+   timing, or words where a cue should begin, refuse -- never a
+   guessed jump target. At least one cue must carry words. */
+function transcriptSrtOk(text) {
+  const lines = String(text).replace(/^\uFEFF/, "")
+    .replace(/\r\n?/g, "\n").split("\n");
+  let at = 0, spoken = 0, cues = 0;
+  while (at < lines.length) {
+    while (at < lines.length && !lines[at].trim()) at++;
+    if (at >= lines.length) break;
+    if (/^\p{Nd}+$/u.test(lines[at].trim()) && at + 1 < lines.length
+        && lines[at + 1].includes("-->")) at++;
+    if (!lines[at].includes("-->") || !srtTiming(lines[at])) return false;
+    at++; cues++;
+    if (cues > 500000) return false;
+    const payload = [];
+    while (at < lines.length && lines[at].trim()) {
+      if (srtTiming(lines[at])) break;
+      if (/^\p{Nd}+$/u.test(lines[at].trim()) && at + 1 < lines.length
+          && srtTiming(lines[at + 1])) break;
+      payload.push(lines[at]); at++;
+    }
+    const words = vttWords(payload.map((l) => l
+      .replace(/\{\\[^}]*\}/g, "").replace(/<br\s*\/?>/gi, " "))).text;
+    if (words.length > 10000) return false;
+    if (words) spoken++;
+  }
+  return spoken > 0;
+}
+function transcriptKindOk(text) {
+  const first = String(text).replace(/^\uFEFF/, "")
+    .replace(/\r\n?/g, "\n").split("\n")
+    .map((l) => l.trim()).find((l) => l) || "";
+  if (/^WEBVTT($|[ \t-])/.test(first)) {
+    return transcriptVttOk(text) ? "webvtt" : null;
+  }
+  return transcriptSrtOk(text) ? "srt" : null;
+}
 function readCheckedTranscript(file) {
   if (!file.size) return Promise.reject("redeAddTranscriptInvalid");
   if (file.size > TRANSCRIPT_MAX_BYTES) {
@@ -2374,8 +2436,9 @@ function readCheckedTranscript(file) {
     try {
       text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
     } catch (e) { throw "redeAddTranscriptInvalid"; }
-    if (!transcriptTextOk(text)) throw "redeAddTranscriptInvalid";
-    return bytes;
+    const kind = transcriptKindOk(text);
+    if (!kind) throw "redeAddTranscriptInvalid";
+    return { bytes, kind };
   }, () => { throw "redeAddTranscriptInvalid"; });
 }
 $("transcriptBtn").addEventListener("click", () => {
@@ -2778,17 +2841,18 @@ function initNetwork() {
         });
     };
     if (!transcriptFile) { send(file, query, "redeAddDone"); return; }
-    /* Checked before anything is sent: a bad .vtt is a plain word
+    /* Checked before anything is sent: a bad transcript is a plain word
        here, with every choice still in the form. A good one rides
        first in the same request, its byte count declared, so the
        real sent percentage still covers the whole thing. */
     netTranscriptChecking = true;
     $("redeAddBtn").disabled = true;
-    readCheckedTranscript(transcriptFile).then((bytes) => {
+    readCheckedTranscript(transcriptFile).then((checked) => {
       netTranscriptChecking = false;
-      send(new Blob([bytes, file]),
-           query + "&transcricao_bytes=" + bytes.byteLength,
-           "redeAddDoneTranscript");
+      send(new Blob([checked.bytes, file]),
+           query + "&transcricao_bytes=" + checked.bytes.byteLength,
+           checked.kind === "srt" ? "redeAddDoneTranscriptSrt"
+                                  : "redeAddDoneTranscript");
     }, (key) => {
       netTranscriptChecking = false;
       $("redeAddBtn").disabled = false;

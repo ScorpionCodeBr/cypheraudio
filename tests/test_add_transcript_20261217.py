@@ -137,8 +137,10 @@ class AddAudioTranscriptTest(unittest.TestCase):
     def test_a_bad_vtt_stores_nothing_and_says_what_to_do(self):
         cases = [
             (b"", "vazia"),
-            ("1\n00:00:00,000 --> 00:00:02,000\nLegenda SRT.\n"
-             .encode(), "WebVTT"),
+            # A backwards .srt (a good one is welcome now; see
+            # test_srt_transcript_20261217.py).
+            ("1\n00:00:05,000 --> 00:00:02,000\nLegenda SRT.\n"
+             .encode(), "SRT"),
             (b"isto e um texto comum, sem tempos\n", "WebVTT"),
             (b"WEBVTT\n", "nenhuma fala"),
             (b"WEBVTT\n\n00:00.000 --> 00:01.000\n", "nenhuma fala"),
@@ -307,7 +309,7 @@ class AddAudioHttpTest(unittest.TestCase):
         self.assertEqual((status, body), (200, self.audio))
 
     def test_a_bad_vtt_over_http_is_a_plain_400_and_stores_nothing(self):
-        bad = b"1\n00:00:00,000 --> 00:00:02,000\nLegenda SRT.\n"
+        bad = b"1\n00:00:05,000 --> 00:00:02,000\nLegenda SRT.\n"
         status, _headers, body = self.post(
             bad + self.audio, f"&transcricao_bytes={len(bad)}")
         self.assertEqual(status, 400)
@@ -406,7 +408,7 @@ class CliIngestTranscriptTest(unittest.TestCase):
             audio = write_tone(root / "aula.wav")
             bad = root / "aula.srt"
             bad.write_text(
-                "1\n00:00:00,000 --> 00:00:02,000\nLegenda SRT.\n",
+                "1\n00:00:05,000 --> 00:00:02,000\nLegenda SRT.\n",
                 encoding="utf-8")
             node = root / "node"
             code, _out, err = self.run_cli([

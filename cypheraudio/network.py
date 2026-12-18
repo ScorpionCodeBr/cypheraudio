@@ -99,7 +99,7 @@ from .node import (MAX_CHUNK_BYTES, BoundedThreadingHTTPServer,
                    fetch_chunk, fetch_manifest)
 from .signing import generate_keypair, public_from_private, sign, verify
 from .transcript import (MAX_TRANSCRIPT_BYTES, WebVTTError,
-                         validated_webvtt_cues)
+                         checked_transcript)
 
 __all__ = [
     "NetworkService",
@@ -1545,13 +1545,17 @@ class NetworkService:
 
     @staticmethod
     def _checked_transcript(data: bytes) -> bytes:
-        """Transcript bytes a work may be born with, or a refusal a
-        person can act on. The interface checks the common mistakes
-        before sending anything; this is the gate that counts, and
-        it runs before a single byte is stored, so a bad .vtt never
-        leaves a half-added work behind."""
+        """The WebVTT bytes a work may be born with, or a refusal a
+        person can act on. A .vtt is kept byte for byte; a .srt --
+        the file a person usually actually has -- is converted to
+        WebVTT here, before any hash exists, so the manifest proves
+        the converted transcript that is stored. The interface
+        checks the common mistakes before sending anything; this is
+        the gate that counts, and it runs before a single byte is
+        stored, so a bad transcript never leaves a half-added work
+        behind."""
         try:
-            validated_webvtt_cues(data)
+            stored, _kind = checked_transcript(data)
         except WebVTTError as exc:
             words = {
                 "empty": "A transcrição escolhida está vazia.",
@@ -1559,14 +1563,14 @@ class NetworkService:
                              "capítulo (o limite é de 4 MB de texto, "
                              "dias de fala).",
                 "not_utf8": "A transcrição não é texto em UTF-8. "
-                            "Salve o arquivo .vtt em UTF-8 e tente "
-                            "de novo.",
+                            "Salve o arquivo .vtt ou .srt em UTF-8 "
+                            "e tente de novo.",
                 "malformed": "Esse arquivo não é uma transcrição "
-                             "WebVTT válida (.vtt, começando com "
-                             "WEBVTT e com os tempos de cada fala). "
-                             "Um .srt ou um texto comum não serve "
-                             "aqui; converta para .vtt e tente de "
-                             "novo.",
+                             "válida: aceito WebVTT (.vtt, começando "
+                             "com WEBVTT) ou SRT (.srt, com os tempos "
+                             "de cada fala, o fim nunca antes do "
+                             "começo). Um texto comum, sem tempos, "
+                             "não serve aqui.",
                 "no_cues": "A transcrição não tem nenhuma fala com "
                            "texto dentro dela.",
             }[exc.reason]
@@ -1574,7 +1578,7 @@ class NetworkService:
                 words + " Nada foi guardado: corrija a transcrição "
                 "ou retire-a e tente de novo — o áudio escolhido "
                 "continua o mesmo.") from None
-        return bytes(data)
+        return stored
 
     def _ingest_audio_file(self, path: Path, *, title: str, author: str,
                            license_text: str, language: str,
@@ -1741,11 +1745,13 @@ class NetworkService:
         """Add the user's own audio to their shelf (announced when
         the network is on; stored locally either way).
 
-        ``transcript`` is optional WebVTT bytes for the one chapter
-        created here, checked before the audio is even hashed: a
-        bad .vtt refuses plainly and stores nothing. The hash then
-        proves those exact bytes forever -- never that the text
-        matches the audio, which only the person adding both knows.
+        ``transcript`` is optional WebVTT or SRT bytes for the one
+        chapter created here, checked before the audio is even
+        hashed: a bad transcript refuses plainly and stores
+        nothing, and an SRT is converted to WebVTT before the hash
+        exists. The hash then proves the stored WebVTT bytes
+        forever -- never that the text matches the audio, which
+        only the person adding both knows.
         """
         if not title.strip() or not author.strip() or \
                 not license_text.strip():

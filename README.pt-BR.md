@@ -180,12 +180,17 @@ desenhado para essa realidade primeiro:
   no seu aparelho: busca sem se importar com acentos, toque num trecho
   para ouvi-lo. Desde a 1.6.7 um áudio seu também pode nascer com uma: o formulário
   de colocar áudio (e o `ingest --transcript`) aceita um arquivo
-  WebVTT (.vtt) opcional, conferido antes de qualquer coisa ser
-  guardada, com o hash no manifesto e os bytes exatos replicando junto
-  com o áudio. A transcrição só entra na criação — uma obra existente
+  WebVTT (.vtt) ou SRT (.srt) opcional, conferido antes de qualquer
+  coisa ser guardada. De um .vtt ficam os bytes exatos; um .srt — o
+  arquivo que você geralmente tem de verdade — é convertido para
+  WebVTT ao criar a obra (índices, tags de formatação e posicionamento
+  descartados, tempos nunca adivinhados), e o hash no manifesto prova
+  a transcrição convertida guardada, replicando junto com o áudio. Só
+  UTF-8: outra codificação é recusada com palavras claras, nunca
+  adivinhada. A transcrição só entra na criação — uma obra existente
   nunca muda de identidade, então colocar o áudio de novo com o texto
-  é uma obra nova — e o hash prova os bytes escolhidos, nunca que o
-  texto combina com o áudio. As faixas da prateleira inicial não têm
+  é uma obra nova — e nenhum hash prova que o texto combina com o
+  áudio. As faixas da prateleira inicial não têm
   transcrição, então não prometem nenhuma.
 - **Download que você pode parar.** Desde a 1.6.6, o card de uma obra
   baixando oferece Cancelar download: para entre os blocos
