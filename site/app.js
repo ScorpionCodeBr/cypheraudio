@@ -121,6 +121,11 @@ const STR = {
     redeAddBtn: "Colocar na minha prateleira",
     redeAddDone: "Áudio colocado na sua prateleira. Com a rede ligada, ele aparece para as outras pessoas na próxima sincronização.",
     redeAddMissing: "Escolha o arquivo e preencha título e autor.",
+    redeAddTranscript: "Transcrição em WebVTT (.vtt, opcional)",
+    redeAddTranscriptNote: "A transcrição só entra junto, na criação: uma obra que já está na prateleira não muda — para dar transcrição a ela, coloque o áudio de novo com o .vtt, e nasce uma obra nova. O VOX confere o arquivo e guarda os bytes exatos, verificáveis por quem baixar; só você sabe se o texto combina com o áudio.",
+    redeAddDoneTranscript: "Áudio e transcrição colocados na sua prateleira. Ao ouvir, você pode abrir a transcrição, buscar uma palavra e pular para a fala. Com a rede ligada, os dois aparecem para as outras pessoas na próxima sincronização.",
+    redeAddTranscriptInvalid: "Esse arquivo não é uma transcrição WebVTT válida (.vtt em UTF-8, começando com WEBVTT, com os tempos e o texto de cada fala). Um .srt ou um texto comum não serve aqui. Nada foi enviado: corrija, escolha outro .vtt ou retire a transcrição — o áudio escolhido continua aqui.",
+    redeAddTranscriptLarge: "A transcrição é grande demais para um capítulo (o limite é de 4 MB de texto, dias de fala). Nada foi enviado: escolha um .vtt menor ou retire a transcrição — o áudio escolhido continua aqui.",
     redeManualTitle: "Encontrar alguém manualmente",
     redeManualText: "A descoberta automática já procura pares na sua rede de casa e na rede distribuída pública. Se quiser, adicione o endereço de um par ou de um ponto de encontro que alguém te passou, ou importe um arquivo de diretório.",
     redePeerLabel: "Endereço de um par", redePeerBtn: "Adicionar par",
@@ -294,6 +299,11 @@ const STR = {
     redeAddBtn: "Put it on my shelf",
     redeAddDone: "Audio added to your shelf. With the network on, it appears for other people at the next sync.",
     redeAddMissing: "Choose the file and fill in title and author.",
+    redeAddTranscript: "WebVTT transcript (.vtt, optional)",
+    redeAddTranscriptNote: "A transcript only joins at creation: a work already on the shelf never changes — to give it a transcript, add the audio again with the .vtt and a new work is born. VOX checks the file and keeps its exact bytes, verifiable by whoever downloads it; only you know whether the text matches the audio.",
+    redeAddDoneTranscript: "Audio and transcript added to your shelf. While listening, you can open the transcript, search a word and jump to the passage. With the network on, both appear for other people at the next sync.",
+    redeAddTranscriptInvalid: "That file is not a valid WebVTT transcript (.vtt in UTF-8, starting with WEBVTT, with each line's times and words). An .srt or plain text will not do here. Nothing was sent: fix it, choose another .vtt, or remove the transcript — the audio you chose is still here.",
+    redeAddTranscriptLarge: "The transcript is too large for one chapter (the limit is 4 MB of text, days of speech). Nothing was sent: choose a smaller .vtt or remove the transcript — the audio you chose is still here.",
     redeManualTitle: "Find someone manually",
     redeManualText: "Automatic discovery already looks for peers on your home network and on the public distributed network. If you like, add a peer or meeting-point address someone gave you, or import a directory file.",
     redePeerLabel: "Peer address", redePeerBtn: "Add peer",
@@ -2307,6 +2317,59 @@ function parseTranscriptVtt(text) {
   });
   return cues.sort((a, b) => a.start - b.start || a.end - b.end);
 }
+/* The add-audio transcript, checked HERE before a byte is sent, so
+   the common mistakes -- an .srt, a plain text, a header with no
+   speech, a broken timing, a file too large -- cost a plain word
+   beside the form, never a whole audio upload. This only mirrors
+   the app's own gate; the app checks again and its word is the one
+   that counts. The bytes go on exactly as chosen (BOM, line
+   endings and all), because the manifest hash must prove the file
+   the person picked -- never that the text matches the audio. */
+const TRANSCRIPT_MAX_BYTES = 4 * 1024 * 1024;
+let netTranscriptChecking = false;
+function transcriptTextOk(text) {
+  let cues;
+  try { cues = parseTranscriptVtt(text); } catch (e) { return false; }
+  if (!cues.length) return false;
+  /* The player skips a block it cannot parse; a work being born
+     must not quietly carry one, so every block after the header
+     is a comment or a cue with a real timing line. */
+  const blocks = [];
+  let block = [];
+  String(text).replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n")
+    .split("\n").forEach((line) => {
+      if (line.trim()) block.push(line);
+      else if (block.length) { blocks.push(block); block = []; }
+    });
+  if (block.length) blocks.push(block);
+  return blocks.slice(1).every((b) => {
+    const head = b[0].trim();
+    if (head === "NOTE" || /^NOTE[ \t]/.test(head)
+        || head === "STYLE" || head === "REGION") return true;
+    const at = b[0].includes("-->") ? 0
+      : b.length > 1 && b[1].includes("-->") ? 1 : -1;
+    if (at < 0) return false;
+    const parts = b[at].split("-->");
+    if (parts.length !== 2) return false;
+    const start = vttSeconds(parts[0].trim());
+    const end = vttSeconds((parts[1].trim().split(/\s+/)[0]) || "");
+    return start !== null && end !== null && end >= start;
+  });
+}
+function readCheckedTranscript(file) {
+  if (!file.size) return Promise.reject("redeAddTranscriptInvalid");
+  if (file.size > TRANSCRIPT_MAX_BYTES) {
+    return Promise.reject("redeAddTranscriptLarge");
+  }
+  return file.arrayBuffer().then((bytes) => {
+    let text;
+    try {
+      text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    } catch (e) { throw "redeAddTranscriptInvalid"; }
+    if (!transcriptTextOk(text)) throw "redeAddTranscriptInvalid";
+    return bytes;
+  }, () => { throw "redeAddTranscriptInvalid"; });
+}
 $("transcriptBtn").addEventListener("click", () => {
   const st = transcriptState;
   if (!st) return;
@@ -2633,22 +2696,43 @@ function initNetwork() {
     const author = $("redeAddAuthorInput").value.trim();
     if (!file || !title || !author) { netFormMsg("add", "redeAddMissing"); return; }
     if (netUploadState) return; /* one file at a time */
+    if (netTranscriptChecking) return;
+    const transcriptFile = $("redeAddTranscriptFile").files[0];
     const query = "?titulo=" + encodeURIComponent(title)
       + "&autor=" + encodeURIComponent(author)
       + "&licenca=" + encodeURIComponent($("redeAddLicenseInput").value)
       + "&idioma=" + encodeURIComponent(lang === "pt" ? "pt-BR" : "en");
+    const send = (body, fullQuery, done) => {
+      $("redeAddBtn").disabled = true;
+      sendAudioFile(body, fullQuery)
+        .then(() => {
+          netFormMsg("add", done);
+          return netRefresh();
+        })
+        .catch((err) => netFormError("add", err))
+        .then(() => {
+          netUploadState = null;
+          renderNetUpload();
+          $("redeAddBtn").disabled = false;
+        });
+    };
+    if (!transcriptFile) { send(file, query, "redeAddDone"); return; }
+    /* Checked before anything is sent: a bad .vtt is a plain word
+       here, with every choice still in the form. A good one rides
+       first in the same request, its byte count declared, so the
+       real sent percentage still covers the whole thing. */
+    netTranscriptChecking = true;
     $("redeAddBtn").disabled = true;
-    sendAudioFile(file, query)
-      .then(() => {
-        netFormMsg("add", "redeAddDone");
-        return netRefresh();
-      })
-      .catch((err) => netFormError("add", err))
-      .then(() => {
-        netUploadState = null;
-        renderNetUpload();
-        $("redeAddBtn").disabled = false;
-      });
+    readCheckedTranscript(transcriptFile).then((bytes) => {
+      netTranscriptChecking = false;
+      send(new Blob([bytes, file]),
+           query + "&transcricao_bytes=" + bytes.byteLength,
+           "redeAddDoneTranscript");
+    }, (key) => {
+      netTranscriptChecking = false;
+      $("redeAddBtn").disabled = false;
+      netFormMsg("add", key);
+    });
   });
   netRefresh();
   window.setInterval(() => {

@@ -224,6 +224,22 @@ mostra a identidade da obra; quem receber o áudio depois pode conferir,
 a partir dessa identidade, que os bytes são exatamente os que você
 ingeriu.
 
+**Com transcrição, se você tiver uma.** Acrescente `--transcript
+minha-aula.vtt` ao mesmo comando (no aplicativo instalado, o
+formulário de colocar áudio tem um campo WebVTT opcional). O arquivo
+precisa ser WebVTT de verdade — UTF-8, começando com `WEBVTT`, cada
+fala com os seus tempos, no máximo 4 MB de texto para o capítulo; um
+`.srt` ou um texto comum é recusado com palavras claras, antes de
+qualquer coisa ser guardada, então um arquivo ruim nunca deixa uma
+obra pela metade. Um bom nasce com a obra: o hash entra no manifesto e
+os bytes exatos replicam junto com o áudio, então quem baixar a obra
+pode buscar no texto e pular para a fala, com a mesma prova de hash do
+áudio. Dois limites honestos: a transcrição só entra na criação — uma
+obra existente nunca muda de identidade, então dar transcrição a ela é
+ingerir o áudio de novo com o texto, uma obra nova ao lado da antiga —
+e o hash prova os bytes que você escolheu, nunca que o texto combina
+com o áudio. Só você sabe disso.
+
 **Compartilhe só o que você tem o direito de compartilhar.** Uma
 gravação pode ser protegida por direitos autorais mesmo quando as
 palavras lidas são de domínio público. Na dúvida, pergunte a quem fez a

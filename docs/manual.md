@@ -216,6 +216,21 @@ prints the work's identity; anyone who later receives the audio can
 check, from that identity, that the bytes are exactly the ones you
 ingested.
 
+**With a transcript, if you have one.** Add `--transcript
+my-lesson.vtt` to the same command (in the installed app, the
+add-audio form has an optional WebVTT field). The file must be real
+WebVTT — UTF-8, starting with `WEBVTT`, each spoken line timed, at
+most 4 MB of text for the chapter; an `.srt` or plain text is refused
+plainly, before anything is stored, so a bad file never leaves a
+half-added work. A good one is born with the work: its hash goes into
+the manifest and its exact bytes replicate with the audio, so whoever
+downloads the work can search the text and jump to the passage, with
+the same hash proof as the audio. Two honest limits: a transcript
+only joins at creation — an existing work never changes identity, so
+giving it a transcript means ingesting the audio again with the text,
+a new work beside the old one — and the hash proves the bytes you
+chose, never that the text matches the audio. Only you know that.
+
 **Share only what you have the right to share.** A recording can be
 protected by copyright even when the words being read are public
 domain. When in doubt, ask the person who made the recording, or record

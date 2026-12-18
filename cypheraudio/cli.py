@@ -744,6 +744,37 @@ def cmd_ingest(args: argparse.Namespace) -> int:
             "audio you have the right to share"
         )
 
+    # An optional transcript is born with the work or not at all:
+    # checked before anything is stored, its hash in the manifest,
+    # its exact bytes as a chunk (and the loose .vtt a person can
+    # open). An existing work never gains one here -- that would
+    # change its identity under everyone holding it; ingesting the
+    # audio again with the text is a new work. The hash proves the
+    # bytes chosen, never that the text matches the audio.
+    transcript = None
+    if getattr(args, "transcript", None):
+        from .transcript import (MAX_TRANSCRIPT_BYTES, WebVTTError,
+                                 validated_webvtt_cues)
+
+        vtt_path = Path(args.transcript)
+        if not vtt_path.is_file():
+            raise ValueError(f"transcript file not found: {vtt_path}")
+        if vtt_path.stat().st_size > MAX_TRANSCRIPT_BYTES:
+            raise ValueError(
+                f"transcript {vtt_path} is over the "
+                f"{MAX_TRANSCRIPT_BYTES}-byte limit for one chapter. "
+                "Nothing was stored"
+            )
+        transcript = vtt_path.read_bytes()
+        try:
+            validated_webvtt_cues(transcript)
+        except WebVTTError as exc:
+            raise ValueError(
+                f"transcript {vtt_path}: {exc}. Nothing was stored; "
+                "fix the WebVTT (.vtt, UTF-8, at least one spoken "
+                "line) or drop --transcript and try again"
+            ) from None
+
     source = Path(args.file)
     if not source.is_file():
         raise ValueError(f"audio file not found: {source}")
@@ -802,6 +833,8 @@ def cmd_ingest(args: argparse.Namespace) -> int:
         chunk_hashes=hashes,
         size_bytes=len(data),
         language=args.language,
+        transcript_hash=sha256_hex(transcript)
+        if transcript is not None else None,
     )
     manifest = WorkManifest(
         title=args.title,
@@ -813,7 +846,17 @@ def cmd_ingest(args: argparse.Namespace) -> int:
         created_at=args.created_at or "",
     )
     manifest.validate()
-    manifest_path = store_work(manifest, dict(zip(hashes, pieces)), args.out)
+    chunks = dict(zip(hashes, pieces))
+    if transcript is not None:
+        # A planted symlink where the loose .vtt would land refuses
+        # the ingest before a single chunk is stored.
+        _check_transcript_targets({chapter.id: ""}, Path(args.out))
+        chunks[chapter.transcript_hash] = transcript
+    manifest_path = store_work(manifest, chunks, args.out)
+    if transcript is not None:
+        _sync_transcripts(
+            manifest, {chapter.id: transcript.decode("utf-8")},
+            Path(args.out))
 
     print(f"Added: {clean_terminal(manifest.title)} "
           f"by {clean_terminal(manifest.author)}")
@@ -821,6 +864,10 @@ def cmd_ingest(args: argparse.Namespace) -> int:
     print(f"  size:     {format_bytes(len(data))} in {len(pieces)} chunk(s)")
     print(f"  duration: {format_duration(float(duration))}")
     print(f"  format:   {detected}")
+    if transcript is not None:
+        print("  transcript: WebVTT checked and born with the work "
+              f"({quoted_path(args.out)}/transcripts/{chapter.id}.vtt, "
+              "and a chunk that replicates with it)")
     print(f"  manifest: {quoted_path(manifest_path)}")
     print(f"  stored in: {quoted_path(args.out)} (serve it with: "
           f"python3 -m cypheraudio serve --root {quoted_path(args.out)})")
@@ -1753,6 +1800,11 @@ def build_parser() -> argparse.ArgumentParser:
                    help="length in seconds, if it cannot be detected")
     p.add_argument("--created-at", default=None,
                    help="creation timestamp text recorded in the manifest")
+    p.add_argument("--transcript", default=None,
+                   help="optional WebVTT (.vtt) transcript for this "
+                        "chapter, born with the work: its hash goes "
+                        "in the manifest and its bytes replicate "
+                        "with the audio")
     p.set_defaults(func=cmd_ingest)
 
     p = sub.add_parser("verify", help="check a manifest file and recompute its work id")
