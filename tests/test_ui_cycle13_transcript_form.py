@@ -92,7 +92,7 @@ const STR = { pt: { transcriptBeyondEnd: (at, dur) =>
   "alem " + at + " de " + dur } };
 const els = {};
 const $ = (id) => (els[id] ||= { hidden: true, textContent: "",
-  value: "", selectedIndex: 2 });
+  value: "", selectedIndex: 2, files: [], checked: false, disabled: false });
 let pendingStart = null, pendingBeyondEnd = null;
 const audio = { readyState: 1, duration: 3600, currentTime: 100,
   paused: true, listeners: {},
@@ -186,9 +186,10 @@ must($("transcriptError").textContent === "alem 2:05:30 de 30:00",
 @NODE
 class AddFormBetweenWorks(unittest.TestCase):
     def test_suggestion_typed_words_and_clear(self):
-        code = STUBS + 'let addTitleSuggested = "";\n' + "\n".join(
+        code = STUBS + 'let addTitleSuggested = "";\n'
+        code += "const SPLIT_MIN_BYTES = 16 * 1024 * 1024;\n" + "\n".join(
             fn(APP, n) for n in ("titleFromFileName", "suggestAddTitle",
-                                 "clearAddForm"))
+                                 "renderAddSplit", "clearAddForm"))
         run_node(code + """
 suggestAddTitle({ name: "Dom_Casmurro__capitulo_1.mp3" });
 must($("redeAddTitleInput").value === "Dom Casmurro capitulo 1",
@@ -210,6 +211,8 @@ for (const id of ["redeAddFile","redeAddTranscriptFile",
                   "redeAddTitleInput","redeAddAuthorInput"]) {
   must($(id).value === "", id + " kept the old work");
 }
+must($("redeAddSplit").checked === true && $("redeAddSplitRow").hidden,
+     "next file starts ticked, no box without a file");
 must($("redeAddLicenseInput").selectedIndex === 0,
      "next file inherited a public-domain claim");
 suggestAddTitle({ name: "Novo_audio.wav" });

@@ -89,7 +89,7 @@ class CardSaysOnlyNews(unittest.TestCase):
     def test_chapters_from_two_and_curator_named_honestly(self):
         run(CODE("esc", "fmt", "initials", "licenseWord", "curatorName",
                  "fmtBytes", "playableOf", "fold", "matchesNetQuery",
-                 "netMsgText", "netWorkCard") + """
+                 "splitReasonText", "netMsgText", "netWorkCard") + """
 const base={work_id:"a".repeat(64),title:"Aula",author:"Maria Alves",
   license:"CC0",total_size_bytes:2048,trust:"followed",local:true,
   chapter_count:1,transcript_chapters:[],playable_chapters:[0],
@@ -100,6 +100,9 @@ must(html.includes("Curadoria de Prateleira VOX abcd1234"),
      "curation said as curation: "+html);
 html=netWorkCard({...base,chapter_count:2},STR.pt).innerHTML;
 must(html.includes("2 capítulos"), "two is news");
+    html=netWorkCard({...base,chapter_count:6,split_parts:true},STR.pt).innerHTML;
+    must(html.includes("6 partes") && !/capítulos/.test(html),
+         "a split file says parts: "+html);
 html=netWorkCard({...base,trust:"own"},STR.pt).innerHTML;
 must(!html.includes("abcd1234") && !html.includes("Curadoria"),
      "your own work shows no key fragment: "+html);
