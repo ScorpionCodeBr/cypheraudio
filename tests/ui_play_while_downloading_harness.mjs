@@ -596,6 +596,28 @@ if (scenario === "play_while") {
            .includes("inválido ou incompleto"),
          "a real media error keeps its words: "
          + page.$("playerError").textContent);
+} else if (scenario === "waiting_chapter_outranks_stale_tap_line") {
+  // Integrator review: a NotAllowedError line ("tap play") used to
+  // outrank the chapter-waiting line forever -- stepping to a chapter
+  // still travelling kept saying one tap would play it.
+  const { page, land, tap } = await waitPage(["r-livro"], {
+    audio: (audio) => {
+      audio.play = () => { const e = new Error("no gesture");
+        e.name = "NotAllowedError"; return Promise.reject(e); };
+    },
+  });
+  tap("data-net-listen", "r-livro");
+  await settle();
+  land("r-livro");
+  await settle(); await settle();
+  const line = () => page.$("playerError").textContent;
+  assert(line().includes("Toque no play para ouvir"),
+         "tap line first: " + line());
+  page.$("nextBtn").click();
+  await settle();
+  assert(line().includes("ainda não baixou por completo")
+         && !line().includes("Toque no play"),
+         "the travelling chapter speaks, not the stale tap: " + line());
 } else {
   console.error("unknown scenario", scenario);
   process.exit(2);

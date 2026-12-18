@@ -43,6 +43,7 @@ const els={}; const $=(id)=>(els[id] ||= new El());
 let paused=0, saved=0, forgot=0;
 const audio={currentTime:40,duration:125,pause(){paused++;},removeAttribute(){this.src="";}};
 const fmt=(s)=>"0:00", syncTranscript=()=>{}, updateNow=()=>{}, setPlayingUI=()=>{};
+const clearAudioError=()=>{audioTapNeeded=false; audioFormatRefused=null;};
 const netResumeKey=(id)=>"net:"+id, trackKey=(t)=>t.sha256||t.id, saveNetPlace=()=>{saved++;}, forgetResume=()=>{forgot++;};
 const RESUME_END_SECONDS=5;
 """
@@ -83,11 +84,12 @@ must(saved===1, "stepping back in saves again");
 """)
     def test_stop_only_the_work_being_played(self):
         run(STUBS + fn("stopNetPlayback") + """
-netPlay={work_id:"w",chapter:0,chapters:1}; current=3;
+netPlay={work_id:"w",chapter:0,chapters:1}; current=3; audioTapNeeded=true;
 stopNetPlayback("other");
 must(netPlay && paused===0, "another work does not stop this one");
 stopNetPlayback("w");
 must(netPlay===null && current===-1 && paused===1, "removed work stops");
+must(audioTapNeeded===false, "no stale ready line over an empty player");
 must($("curTime").textContent==="0:00" && $("seek").value==="0", "clock cleared");
 """)
     def test_wiring(self):

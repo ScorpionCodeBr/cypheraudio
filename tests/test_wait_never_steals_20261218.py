@@ -74,6 +74,9 @@ class WaitNeverStealsTest(unittest.TestCase):
     def test_maybe_is_tried_and_a_real_error_keeps_its_words(self):
         self._run("maybe_plays_real_error_truthful")
 
+    def test_a_travelling_chapter_outranks_a_stale_tap_line(self):
+        self._run("waiting_chapter_outranks_stale_tap_line")
+
 
 class ShelfFormatsAreKnownTest(unittest.TestCase):
     def test_every_shelf_codec_can_be_asked_about(self):

@@ -3038,6 +3038,12 @@ function playNetChapter(chapter, startAt, onBeyondEnd) {
        itself says what is still travelling. */
     chapterWaiting = chapter;
     audioErrorShown = false;
+    /* The travelling chapter is the truth now: a stale "tap play"
+       or format line from whatever held the player before must not
+       outrank it (reproduced: stepping past a NotAllowedError kept
+       promising one tap would play a chapter not here yet). */
+    audioTapNeeded = false;
+    audioFormatRefused = null;
     renderPlayerError();
     return false;
   }
@@ -3744,6 +3750,7 @@ function stopNetPlayback(workId) {
   $("totTime").textContent = fmt(0);
   $("seek").value = "0";
   syncTranscript(false);
+  clearAudioError(); /* nothing is ready, refused or waiting now */
   updateNow();
   setPlayingUI(false);
 }
