@@ -378,6 +378,31 @@ audio; the opt-in network stays off by default, there is still no
 live volunteer network, and NAT limits are declared in the network
 docs.
 
+Version 1.6.13 probes AAC and M4A for real and shows a measured
+clock on the network card. A bare `ftyp` or two ADTS sync bytes used
+to be enough for junk, a HEIC photo, or a DRM file to be born a
+catalogued work that never plays, while a real M4A or AAC got no
+measured duration. AAC must now walk its ADTS frame chain like MP3
+(a window cut only inside a validated frame or its possible header,
+bitrate measured), and M4A its ISO-BMFF boxes: a coherent `ftyp`,
+non-audio brands refused, every box fitting the real file, a head
+needing `mdat` or `moov` in sight because a recorder's `moov` sits
+at the end, duration from `mvhd` when it is in hand. The shallow
+shortcuts in the gates are gone, and the CLI and manuals stop
+claiming AAC/M4A are unreadable. The status also measures the audio
+actually held here -- never the manifest's declared length -- once
+per chapter, cached, a few new chapters per poll so a big shelf
+never freezes the first answer: exact from sample counts or `mvhd`,
+estimated and marked with ≈ for a longer MP3, Ogg, or AAC, unknown
+stays unknown (catalog-only, partial, corrupted, or a `moov` past
+the window), and the card shows the clock, hours once there are
+hours, no badge at all for an unknown. Honest limits: container and
+chain sanity is never a decoding promise, a video brand or ALAC can
+pass at head level, and a sanity window never proves the tail (the
+hash proves the bytes). No new audio; the opt-in network stays off
+by default, there is still no live volunteer network, and NAT
+limits are declared in the network docs.
+
 ## Version 1.1.0: opt-in network
 
 The installer now carries the opt-in mesh (`cypheraudio/network.py`

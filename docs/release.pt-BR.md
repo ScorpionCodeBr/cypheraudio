@@ -404,6 +404,35 @@ janela, é recusado. Sem áudio novo; a rede opcional continua
 desligada por padrão, ainda não existe rede voluntária viva, e os
 limites de NAT estão declarados nos documentos da rede.
 
+A versão 1.6.13 sonda AAC e M4A de verdade e mostra um relógio
+medido no cartão da rede. Um `ftyp` pelado ou dois bytes de
+sincronia ADTS bastavam para lixo, uma foto HEIC ou um arquivo com
+DRM nascer obra catalogada que nunca toca, enquanto um M4A ou AAC
+de verdade ficava sem duração medida. Agora o AAC precisa andar a
+cadeia de quadros ADTS como o MP3 (janela cortada só dentro de um
+quadro validado ou do cabeçalho possível dele, taxa de bits
+medida), e o M4A as caixas ISO-BMFF dele: `ftyp` coerente, marcas
+que não são áudio recusadas, cada caixa cabendo no arquivo de
+verdade, uma cabeça precisando de `mdat` ou `moov` à vista porque
+o `moov` de um gravador fica no fim, duração do `mvhd` quando ele
+está na mão. Os atalhos rasos dos portões acabaram, e a linha de
+comando e os manuais param de dizer que AAC/M4A não são lidos. O
+estado também mede o áudio que está de fato aqui — nunca o tamanho
+declarado no manifesto —, uma vez por capítulo, com cache, poucos
+capítulos novos por consulta para uma prateleira grande nunca
+congelar a primeira resposta: exato das contagens de amostras ou do
+`mvhd`, estimado e marcado com ≈ para MP3, Ogg ou AAC mais longo,
+desconhecido continua desconhecido (só no catálogo, parcial,
+corrompido ou um `moov` depois da janela), e o cartão mostra o
+relógio, horas quando há horas, nenhum selo para um desconhecido.
+Limites honestos: sanidade de contêiner e de cadeia nunca é
+promessa de decodificação, uma marca de vídeo ou ALAC pode passar
+no nível da cabeça, e uma janela de sanidade nunca prova a cauda
+(quem prova os bytes é a impressão digital). Sem áudio novo; a rede
+opcional continua desligada por padrão, ainda não existe rede
+voluntária viva, e os limites de NAT estão declarados nos
+documentos da rede.
+
 ## Versão 1.1.0: rede com opt-in
 
 O instalador agora carrega a malha com opt-in
