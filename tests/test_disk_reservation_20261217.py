@@ -454,8 +454,12 @@ class ReleaseTest(unittest.TestCase):
                                               seconds=10)
             audio = write_tone(Path(files) / "a.wav", seconds=8,
                                freq=660)
+            # Cycle 47: a download claims blocks plus the playable
+            # copy before the first block, so the cap must hold both
+            # sides for it to start at all; the add below still fits
+            # only if the cancelled room really came back.
             cap = (service._disk_used_bytes()
-                   + 2 * audio.stat().st_size + 30000)
+                   + 2 * manifest.total_size_bytes + 5000)
             calls = []
 
             def fetcher(chunk_hash, work_id, records):

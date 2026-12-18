@@ -112,7 +112,13 @@ prometer hoje: a malha vive dos nós que as pessoas ligarem.
   um capítulo refeito e o temporário do envio enquanto ele
   existe) reserva o espaço antes de escrever, então escritas ao
   mesmo tempo que caberiam sozinhas nunca estouram o teto juntas,
-  e um cancelamento ou uma falha devolve o espaço. Downloads não
+  e um cancelamento ou uma falha devolve o espaço. Um download
+  reserva os blocos que faltam e a cópia que toca juntos, antes
+  do primeiro bloco: uma obra que não cabe inteira é recusada com
+  zero bytes baixados, com os tamanhos nomeados, sem remover
+  ninguém — nunca baixada inteira para falhar no fim — e um
+  capítulo que você ouve no meio do download usa esse mesmo
+  espaço reservado. Downloads não
   fixados são removidos antes de ele apertar; catálogos, estado e
   provas ao lado dos capítulos são metadados com tetos próprios,
   fora deste, e a conta vale dentro do programa aberto — um

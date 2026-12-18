@@ -379,6 +379,20 @@ class _DiskReservation:
             self._service._disk_reserved -= self.remaining
             self.remaining = 0
 
+    def trim(self, amount: int) -> None:
+        """Hand back whatever this reservation holds past ``amount``.
+
+        A download claims blocks plus the playable copy up front;
+        blocks shared between chapters leave slack once the audio
+        is in, and that slack belongs to the shelf (the words
+        sweep, another writer) before materialization, not after.
+        """
+        with self._service._disk_lock:
+            excess = self.remaining - max(0, int(amount))
+            if excess > 0:
+                self._service._disk_reserved -= excess
+                self.remaining -= excess
+
 
 # ---------------------------------------------------------------------------
 # small helpers
@@ -386,6 +400,24 @@ class _DiskReservation:
 
 def _now() -> int:
     return int(time.time())
+
+
+def _bytes_words_pt(count: int) -> str:
+    """A shelf size a person can act on, in Portuguese words.
+
+    The interface rewords coded refusals with its own formatter;
+    this is for the Portuguese message that always rides along,
+    so an older interface still names the sizes instead of a
+    bare "no room".
+    """
+    size = float(max(0, int(count)))
+    for unit in ("B", "KB", "MB", "GB"):
+        if size < 1024 or unit == "GB":
+            text = str(int(size)) if unit == "B" \
+                else f"{size:.1f}".replace(".", ",")
+            return f"{text} {unit}"
+        size /= 1024
+    return f"{size:.1f} GB".replace(".", ",")
 
 
 def _iso_now() -> str:
@@ -1468,6 +1500,12 @@ class NetworkService:
         # download registers and dropped when it ends, so a stale
         # signal can never cancel a later attempt at the same work.
         self._download_cancel: dict[str, threading.Event] = {}
+        # The room each download in flight holds -- missing blocks
+        # plus the playable copy, claimed before the first block.
+        # A chapter asked for mid-download materializes inside
+        # this same room: asking the account again would refuse
+        # the early chapter for bytes its own download is holding.
+        self._download_room: dict[str, _DiskReservation] = {}
         # Source memory per attempt, the cancel signal's lifetime.
         self._attempt_sources: dict[str, dict] = {}
         # Works the user cancelled by hand this session. A followed
@@ -4728,6 +4766,27 @@ class NetworkService:
                     "reserved_bytes": self._disk_reserved,
                     "limit_bytes": MAX_STORE_BYTES}
 
+    def _playable_copy_room(self, manifest) -> int:
+        """Net shelf bytes materializing this work can still need.
+
+        Per chapter, never the total minus everything held: a
+        stale oversize file beside one chapter must not pay for
+        another chapter that is missing whole. A chapter already
+        here at its true size asks nothing; one a rebuild replaces
+        asks only its growth, exactly as materialization bills it.
+        """
+        room = 0
+        for index, chapter in enumerate(manifest.chapters):
+            held = 0
+            for ext in self._AUDIO_EXTENSIONS:
+                try:
+                    held += (self.audio_dir / manifest.work_id
+                             / f"{index}{ext}").stat().st_size
+                except OSError:
+                    pass
+            room += max(0, chapter.size_bytes - held)
+        return room
+
     def _disk_forget_cache(self) -> None:
         """Drop the cached disk total after bytes were deleted."""
         with self._disk_lock:
@@ -4877,7 +4936,6 @@ class NetworkService:
                     raise NetworkError(
                         "O tamanho anunciado desta obra não confere "
                         "com os blocos dela; o download foi recusado.")
-            self._prune_unpinned(needed=manifest.total_size_bytes)
             wanted = list(dict.fromkeys(
                 chunk for chapter in manifest.chapters
                 for chunk in chapter.chunk_hashes))
@@ -4898,35 +4956,79 @@ class NetworkService:
                     audio_seen += existing_sizes[chunk_hash]
                 except OSError:
                     pass
+            # Two different endings, never one sentence blaming
+            # both: a manifest whose blocks outgrow its declared
+            # size is refused as untrue, and a shelf without room
+            # is refused as full, with the sizes named.
             space_error = NetworkError(
-                "Não há espaço reservado para esta obra na "
-                "prateleira da rede (o limite é de 2 GB e o "
-                "tamanho anunciado não confere com os blocos "
-                "recebidos, ou a prateleira está cheia). Remova "
-                "obras baixadas que você não quer guardar e tente "
-                "de novo.")
+                "O tamanho anunciado desta obra não confere com "
+                "os blocos recebidos, então o download foi "
+                "recusado. A obra continua no catálogo.")
             if audio_seen > manifest.total_size_bytes:
                 self._cleanup_fetched(
                     work_id, [c for c in wanted
                               if c in existing_sizes])
                 raise space_error
-            # The missing chunks' room, claimed in the shared
-            # account before the first one is asked for: the real
-            # bytes below can never pass the declared size, so this
-            # bound holds, and an add or another download in flight
-            # can no longer take the room this one is filling (or
-            # be overflowed by it). Released in the finally,
-            # whatever ends the download -- cancel included.
-            reservation = self._reserve_disk(
-                manifest.total_size_bytes - audio_seen)
+            # Everything this download will ever hold, claimed in
+            # the shared account before the first block is asked
+            # for: the missing blocks (the real bytes below can
+            # never pass the declared size, so the bound holds)
+            # AND the playable copy not yet here. Reserving the
+            # blocks alone was the old ending -- a work that fitted
+            # by blocks downloaded whole, on somebody's weak
+            # connection, and died materializing, accusing a size
+            # that was true. The manifest is already stored (and
+            # billed) by the fetch above; transcripts are optional
+            # words of unknown size and still claim their own room
+            # when they arrive, so they can never be the reason the
+            # audio fails. A resume asks only for what is missing,
+            # plus the copy. If it cannot fit even after the
+            # unpinned works that may leave, nothing is evicted and
+            # not one byte is downloaded: the refusal comes first,
+            # naming the sizes. Released in the finally, whatever
+            # ends the download -- cancel included.
+            needed = manifest.total_size_bytes - audio_seen \
+                + self._playable_copy_room(manifest)
+
+            def no_room() -> NetworkError:
+                free = max(0, MAX_STORE_BYTES
+                           - self._disk_effective_bytes())
+                return NetworkError(
+                    "Esta obra não cabe na prateleira da rede "
+                    "agora: ela precisa de "
+                    f"{_bytes_words_pt(needed)} livres, contando "
+                    "os blocos e a cópia que toca, e há "
+                    f"{_bytes_words_pt(free)} livres (o limite é "
+                    "de 2 GB). Nada foi baixado. Remova obras "
+                    "baixadas que você não quer guardar e tente "
+                    "de novo.",
+                    code="download_no_space",
+                    params=(needed, free))
+
+            ids, fits, _after = self._plan_unpinned(
+                needed, keep=work_id)
+            if not fits:
+                raise no_room()
+            for other in ids:
+                self.remove_work(other, _tombstone=False,
+                                 _unless_protected=True)
+            reservation = self._reserve_disk(needed)
             if reservation is None:
-                raise space_error
+                # The plan fitted, but a work protected mid-prune
+                # or a writer that landed first took the room:
+                # still refused before the first block, never
+                # after the last one.
+                raise no_room()
+            with self._lock:
+                self._download_room[work_id] = reservation
             # A chapter's words arrive when that chapter closes,
             # not after the whole work: whoever can already listen
             # can already search. Transcripts ride as chunks,
             # verified by hash, each claiming its real room in the
             # same account when it arrives -- never the room the
-            # audio reserved, so one that does not fit, or that
+            # blocks and the playable copy reserved, so words can
+            # never be why the audio fails; one that does not fit,
+            # or that
             # nobody serves yet, is left for the closing sweep
             # below, which asks again. A corrupted local copy is
             # healed like a corrupted audio chunk, never trusted
@@ -5025,9 +5127,12 @@ class NetworkService:
                 with self._lock:
                     self._downloads[work_id]["done"] = done
                 chunk_here(chunk_hash)
-            # The audio is in; room it did not need (chunks shared
-            # between chapters) goes back before anything else asks.
-            reservation.release()
+            # The audio is in; slack it did not need (chunks shared
+            # between chapters) goes back before anything else
+            # asks, but the playable copy's room stays held --
+            # that holding is the promise that materialization
+            # below cannot fail for shelf space.
+            reservation.trim(self._playable_copy_room(manifest))
             # The closing sweep asks once more for any words that
             # did not fit beside the audio reservation or that
             # nobody served when their chapter closed -- a peer
@@ -5045,7 +5150,7 @@ class NetworkService:
             # Last gate: a cancel that landed with the final chunk
             # still wins over materializing and pinning the work.
             self._raise_if_cancelled(work_id)
-            paths = self.materialize(work_id)
+            paths = self.materialize(work_id, _reservation=reservation)
             # Invalid audio must fail visibly here, not silently in
             # the player later.
             for path in paths:
@@ -5073,8 +5178,13 @@ class NetworkService:
                 cancelled = True
             else:
                 with self._lock:
+                    # The code and its numbers ride beside the
+                    # Portuguese words, so the card can say this
+                    # refusal in the person's own language.
                     self._downloads[work_id].update(
-                        {"error": str(exc), "finished": True})
+                        {"error": str(exc), "finished": True,
+                         "error_code": exc.code,
+                         "error_params": list(exc.params)})
                 raise
         except OSError:
             message = (
@@ -5098,6 +5208,7 @@ class NetworkService:
                 reservation.release()
             with self._lock:
                 self._downloading.discard(work_id)
+                self._download_room.pop(work_id, None)
                 self._download_cancel.pop(work_id, None)
                 self._attempt_sources.pop(work_id, None)
                 if cancelled:
@@ -5511,7 +5622,12 @@ class NetworkService:
                 # repair a chapter it already holds: the room claimed
                 # is the net growth, before a byte is written.
                 net_bytes = chapter.size_bytes - stale_bytes
-                room = _reservation
+                # A chapter asked for while its work downloads
+                # lands in the room that download already holds
+                # for the playable copy; asking the account again
+                # would refuse the early chapter on a tight shelf
+                # for bytes reserved in its own name.
+                room = _reservation or self._download_room.get(work_id)
                 own_room = room is None
                 if own_room:
                     room = self._reserve_disk(net_bytes)
@@ -5519,11 +5635,10 @@ class NetworkService:
                     room = None
                 if room is None:
                     raise NetworkError(
-                        "Não há espaço reservado para esta obra na "
-                        "prateleira da rede, ou o tamanho anunciado "
-                        "não confere com os blocos recebidos. Remova "
-                        "obras baixadas que você não quer guardar e "
-                        "tente de novo.")
+                        "Não há espaço na prateleira da rede para a "
+                        "cópia que toca desta obra (o limite é de "
+                        "2 GB). Remova obras baixadas que você não "
+                        "quer guardar e tente de novo.")
                 tmp = out_dir / f".{index}.{secrets.token_hex(6)}.tmp"
                 written = 0
                 head = b""
@@ -5543,12 +5658,9 @@ class NetworkService:
                             if written + len(data) > \
                                     chapter.size_bytes:
                                 raise NetworkError(
-                                    "Não há espaço reservado para esta "
-                                    "obra na prateleira da rede, ou o "
-                                    "tamanho anunciado não confere com "
-                                    "os blocos recebidos. Remova obras "
-                                    "baixadas que você não quer guardar "
-                                    "e tente de novo.")
+                                    "O tamanho anunciado desta obra "
+                                    "não confere com os blocos dela; "
+                                    "ele foi recusado.")
                             handle.write(data)
                             whole.update(data)
                             written += len(data)

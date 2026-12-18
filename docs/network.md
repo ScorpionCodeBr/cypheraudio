@@ -104,7 +104,12 @@ promise today: the mesh is as alive as the nodes people switch on.
   the upload temporary while it exists) reserves its room before
   writing, so concurrent writers that each fit alone can never
   overflow it together, and a cancel or a failure gives its room
-  back. Unpinned downloads are evicted before it bites; catalogs,
+  back. A download claims its missing blocks and the playable
+  copy together, before the first block: a work that cannot fit
+  whole is refused at zero bytes, with the sizes named, evicting
+  nobody -- never downloaded entire and failed at the end -- and
+  a chapter you play mid-download lands inside that same room.
+  Unpinned downloads are evicted before it bites; catalogs,
   state and proof sidecars are bounded metadata outside this cap,
   and the account is in-process, so a second process on the same
   data folder is outside it. Peers cannot

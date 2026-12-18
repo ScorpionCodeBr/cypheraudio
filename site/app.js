@@ -129,6 +129,7 @@ const STR = {
     redeChapterArrived: (i, n) => "O capítulo " + i + " de " + n + " já chegou e foi verificado: ele já pode tocar.",
     redeCancelDownload: "Cancelar download",
     redeCancelling: "Cancelando o download… pode levar um instante até o bloco em andamento parar.",
+    redeDownloadErrNoSpace: (n, f) => "Esta obra não cabe na prateleira da rede agora: ela precisa de " + fmtBytes(n) + " livres, contando os blocos e a cópia que toca, e há " + fmtBytes(f) + " livres (o limite é de 2 GB). Nada foi baixado. Remova obras baixadas que você não quer guardar e tente de novo.",
     redeDownloadCancelled: (d, t) => t ? "Download cancelado. Os blocos já verificados (" + d + "/" + t + ") ficaram guardados: baixe de novo quando você quiser e ele continua de onde parou." : "Download cancelado. Você pode baixar de novo quando quiser.",
     redePin: "Fixar (guardar e servir)", redeUnpin: "Desfixar",
     redeRemove: "Remover deste aparelho", redeBlockWork: "Bloquear obra",
@@ -474,6 +475,7 @@ const STR = {
     redeChapterArrived: (i, n) => "Chapter " + i + " of " + n + " has arrived and been verified: it can play now.",
     redeCancelDownload: "Cancel download",
     redeCancelling: "Canceling the download… it can take a moment for the block in flight to stop.",
+    redeDownloadErrNoSpace: (n, f) => "This work does not fit on the network shelf right now: it needs " + fmtBytes(n) + " free, counting the blocks and the copy that plays, and " + fmtBytes(f) + " are free (the limit is 2 GB). Nothing was downloaded. Remove downloaded works you do not want to keep and try again.",
     redeDownloadCancelled: (d, t) => t ? "Download canceled. The blocks already verified (" + d + "/" + t + ") stay stored: download again whenever you like and it resumes where it stopped." : "Download canceled. You can download again whenever you like.",
     redePin: "Pin (keep and serve)", redeUnpin: "Unpin",
     redeRemove: "Remove from this device", redeBlockWork: "Block work",
@@ -3062,7 +3064,21 @@ const NET_ERROR_KEYS = {
   details_refused: "redeDetailsErrRefused",
   details_blocked: "redeDetailsErrBlocked",
   details_busy: "redeDetailsErrBusy",
+  download_no_space: "redeDownloadErrNoSpace",
 };
+/* A download's ending, in the person's language when the backend
+   coded it (the sizes ride as numbers, so a language switch
+   rewords them too); an uncoded or unknown ending keeps the
+   backend's own Portuguese words exactly as before. */
+function netDownloadErrorText(dl) {
+  const key = dl && Object.prototype.hasOwnProperty
+    .call(NET_ERROR_KEYS, dl.error_code)
+    ? NET_ERROR_KEYS[dl.error_code] : null;
+  if (key) return netMsgText({ key,
+    args: Array.isArray(dl.error_params)
+      ? dl.error_params.filter((a) => typeof a === "number") : [] });
+  return String((dl && dl.error) || "");
+}
 function netErrorState(err) {
   const key = err && Object.prototype.hasOwnProperty
     .call(NET_ERROR_KEYS, err.codigo) ? NET_ERROR_KEYS[err.codigo] : null;
@@ -3609,7 +3625,7 @@ function netWorkCard(w, d) {
           + esc(w.work_id) + '">'
         + esc(d.redeDownloadCancelled(dl.done, dl.total)) + "</p>" : "")
     + (dl && dl.error ? '<p class="meta" role="alert">'
-        + esc(dl.error) + "</p>" : "")
+        + esc(netDownloadErrorText(dl)) + "</p>" : "")
     + (playable.length ? '<p class="meta" role="status">'
         + esc((w.split_parts ? d.redePlayableNowParts : d.redePlayableNow)(playable.map((i) => i + 1),
                                 chaptersOf(w) || playable.length,

@@ -62,6 +62,7 @@ import tempfile
 import unicodedata
 import zipfile
 import zlib
+from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional, Union
@@ -837,17 +838,25 @@ def _open_and_validate(
 
         names = [info.filename for info in infos]
         folded_names = [_fold_name(name) for name in names]
-        if len(set(folded_names)) != len(folded_names):
-            duplicates = sorted(
-                {
-                    name
-                    for name, folded in zip(names, folded_names)
-                    if folded_names.count(folded) > 1
-                }
-            )
+        counts = Counter(folded_names)
+        if len(counts) != len(folded_names):
+            # Same refusal, same duplicate names, in one linear
+            # pass: counting each folded name against the whole
+            # list was quadratic -- a 893 KB zip at the entry cap
+            # cost seconds and built a refusal of some 150,000
+            # characters, paid again on every attempt. The words
+            # name the first few and count the rest, each name cut
+            # short, so the error is bounded whatever arrived.
+            duplicates = sorted({
+                name for name, folded in zip(names, folded_names)
+                if counts[folded] > 1})
+            shown = ", ".join(
+                name if len(name) <= 80 else name[:77] + "..."
+                for name in duplicates[:8])
+            rest = len(duplicates) - 8
             raise ValueError(
-                "bundle has duplicate entries: " + ", ".join(duplicates)
-            )
+                "bundle has duplicate entries: " + shown
+                + (f", and {rest} more" if rest > 0 else ""))
 
         declared_total = 0
         for info in infos:
