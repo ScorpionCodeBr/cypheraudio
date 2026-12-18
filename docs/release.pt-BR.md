@@ -868,6 +868,35 @@ por padrão, ainda não existe rede viva de voluntários, e os limites
 de NAT estão declarados. Instalador sem assinatura, SmartScreen
 explicado no site; o Windows não foi executado aqui.
 
+A versão 1.6.31 trata rapidez de resposta como qualidade, medida.
+Cada caminho principal e cada dado de terceiro foram cronometrados,
+e o defeito era a marcação de transcrição: uma fala repetindo uma
+abertura sem fecho -- dentro de todos os tetos de tamanho -- fazia os
+padrões de voz, tag e override revarrerem a fala a partir de cada
+repetição. Medido numa máquina de build carregada: 80.000 "<" numa
+fala levavam mais de 10 s no aplicativo e mais de 20 s no tocador,
+20.002 bytes de tags de voz encalhadas mais de 8 s, e no teto de
+4 MiB da transcrição isso são horas -- uma transcrição armada numa
+obra baixada congelaria o aplicativo que só tentou conferi-la, e o
+tocador que só tentou mostrá-la. As varreduras são lineares agora, no
+aplicativo, no tocador, no tocador offline (cuja versão de cache
+andou junto com a correção) e nas conferências de proveniência do
+acervo inicial: a mesma fala de 4 MiB fecha em cerca de um décimo de
+segundo, com a mesma voz, as mesmas palavras e os mesmos vereditos,
+provado contra os padrões originais como oráculo independente em
+dezenas de milhares de textos adversariais. Limites honestos,
+registrados em vez de vestidos de rápido: a sonda de áudio ainda não
+tem teto de tamanho próprio (linear, ilimitada), a lista da rede
+ainda não tem teto de cards (2.000 obras sintéticas mediram cerca de
+6 s para desenhar com CPU limitada a 4x -- ninguém encontra isso
+hoje, porque ainda não existe rede viva de voluntários, e é a próxima
+fila), a busca de transcrição no backend refaz a dobra a cada
+consulta, e sincronizar com um par real e a vazão de Range HTTP não
+foram cronometrados nesta rodada. Nenhum áudio novo; a rede opt-in
+segue desligada por padrão, e os limites de NAT são declarados.
+Instalador sem assinatura, SmartScreen explicado no site; o Windows
+não foi executado aqui.
+
 ## Versão 1.1.0: rede com opt-in
 
 O instalador agora carrega a malha com opt-in

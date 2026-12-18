@@ -805,6 +805,33 @@ the opt-in network stays off by default, there is still no live
 volunteer network, and NAT limits are declared. Unsigned installer,
 SmartScreen explained on the site; Windows was not run here.
 
+Version 1.6.31 treats response speed as quality, measured. Every
+main path and every third-party input was timed, and transcript
+markup was the defect: a cue repeating an opener with no closer --
+inside every size cap -- made the voice, tag and override patterns
+rescan the cue from every repetition. Measured on a loaded build
+machine: 80,000 "<" in one cue took past 10 s in the app and past
+20 s in the player, 20,002 bytes of stranded voice tags past 8 s,
+and at the 4 MiB transcript cap that is hours -- one crafted
+transcript in a downloaded work would freeze the app that only
+tried to check it, and the player that only tried to show it. The
+scans are linear now, in the app, the player, the offline player
+(whose cache version moved with the fix) and the starter provenance
+checks: the same 4 MiB cue closes in about a tenth of a second, with
+the same speaker, the same words and the same verdicts, proven
+against the original patterns as an independent oracle over tens of
+thousands of adversarial strings. Honest limits, recorded rather
+than dressed as fast: the audio probe still has no size cap of its
+own (linear, unbounded), the network list has no card cap yet
+(2,000 synthetic works measured about 6 s to draw under 4x CPU
+throttling -- nobody meets it today, because there is still no live
+volunteer network, and it is the next queue), backend transcript
+search refolds per query, and sync with a real peer and HTTP range
+throughput were not benchmarked this round. No new audio; the opt-in
+network stays off by default, and NAT limits are declared. Unsigned
+installer, SmartScreen explained on the site; Windows was not run
+here.
+
 ## Version 1.1.0: opt-in network
 
 The installer now carries the opt-in mesh (`cypheraudio/network.py`
