@@ -862,6 +862,32 @@ not benchmarked. No new audio; the opt-in network stays off by
 default, and NAT limits are declared. Unsigned installer,
 SmartScreen explained on the site; Windows was not run here.
 
+Version 1.6.33 says its limits and its waits out loud. The offline
+player drew a whole transcript at once: 5,000 synthetic passages in
+headless Chromium at 360 px, CPU 4x (labelled cheap phone) took
+1,757 ms and stood about 1,009 phone screens tall, seconds a
+keystroke. It now draws 250 passages, the shelf player's ceiling,
+with the true total said and the search still seeing every passage
+(132 ms; the last passage still found by its rare word); typing gets
+the same 150 ms pause. A local work past the bundle ceiling the app
+itself sends gets no button that would only refuse after the tap: the
+card says both sizes, that the work stays listenable, and the real
+roads left, promising no split bundle; an older or insane backend
+keeps the old card. Importing a bundle was one frozen sentence while
+checking 64 MiB alone measured 1.0-2.0 s on a loaded machine: the
+bar now numbers only the real bytes sent, checking and storing is
+indeterminate because the app exposes no inner phase, and cancelling
+is worded by phase -- an interrupted body discarded, a sent bundle
+may still land. A download with no total yet says it is looking for
+whoever holds the work, not 0/0. Honest limits: there is still no
+live volunteer network, so the search phase and large catalogs are
+synthetic and labelled; a bundle is still held whole in memory under
+its declared 512 MB cap; the curator list still has no page cap; sync
+with a real peer was not benchmarked. No new audio; the opt-in network
+stays off by default, and NAT limits are declared. Unsigned
+installer, SmartScreen explained on the site; Windows was not run
+here.
+
 ## Version 1.1.0: opt-in network
 
 The installer now carries the opt-in mesh (`cypheraudio/network.py`

@@ -929,6 +929,32 @@ de página; sincronizar com par real não foi cronometrado. Nenhum
 de NAT estão declarados. Instalador sem assinatura, SmartScreen
 explicado no site; o Windows não foi executado aqui.
 
+A versão 1.6.33 diz os limites e as esperas em voz alta. O tocador
+offline desenhava a transcrição inteira de uma vez: 5.000 trechos
+sintéticos em Chromium headless a 360 px, CPU 4x (celular barato
+rotulado) levavam 1.757 ms e cerca de 1.009 telas de celular, segundos
+por tecla. Agora ele desenha 250 trechos, o teto do tocador da
+prateleira, com o total verdadeiro dito e a busca vendo todos os
+trechos (132 ms; o último trecho ainda achado pela palavra rara);
+digitar ganha a mesma pausa de 150 ms. Obra local acima do teto de
+pacote que o próprio aplicativo manda não ganha botão que só recusaria
+depois do toque: o card diz os dois tamanhos, que a obra continua
+ouvível, e os caminhos reais que restam, sem prometer pacote fatiado;
+backend antigo ou sem sentido mantém o card antigo. Importar um pacote
+era uma frase parada, e só conferir 64 MiB mediu 1,0-2,0 s em máquina
+carregada: a barra agora numera só os bytes reais enviados, conferir e
+guardar fica indeterminado porque o aplicativo não expõe essa fase, e
+cancelar tem palavras por fase — corpo interrompido descartado, pacote
+já enviado ainda pode entrar. Download ainda sem total diz que está
+procurando quem guarda a obra, não 0/0. Limites honestos: ainda não há
+rede viva de voluntários, então a fase de procura e catálogos grandes
+são sintéticos e rotulados; um pacote ainda fica inteiro na memória sob
+o teto declarado de 512 MB; a lista de curadores ainda não tem teto de
+página; sincronização com par real não foi cronometrada. Nenhum áudio
+novo; a rede opt-in continua desligada por padrão, e os limites de NAT
+estão declarados. Instalador sem assinatura, SmartScreen explicado no
+site; Windows não foi executado aqui.
+
 ## Versão 1.1.0: rede com opt-in
 
 O instalador agora carrega a malha com opt-in
