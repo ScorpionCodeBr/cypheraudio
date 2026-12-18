@@ -134,17 +134,22 @@ const STR = {
     redeNew: "Novos na rede (aguardando sua confiança)",
     redeNewNote: "Curadores novos aparecem aqui primeiro: nada baixa sozinho deles. Ouça, baixe se quiser e, se confiar, siga o curador para as próximas obras chegarem direto.",
     redeLocal: "neste aparelho", redeAvailable: "disponível na rede",
-    redeListen: "Ouvir", redeDownloadWork: "Baixar", redeDownloading: (d, t) => t > 0 ? "Baixando blocos verificados: " + d + "/" + t : "Procurando quem guarda esta obra… pode levar um pouco se ninguém estiver ligado.",
-    redePlayableNow: (list, n, busy) => "Já dá para ouvir " + (list.length === 1 ? "o capítulo " : "os capítulos ") + list.join(", ") + " de " + n + " — " + (busy ? "o resto continua baixando enquanto você ouve." : "o resto ainda não baixou por completo."),
+    redeListen: "Ouvir", redeDownloadWork: "Baixar", redeDownloading: (d, t) => t > 0 ? "Baixando blocos verificados: " + d + "/" + t + " · " + (d >= t ? 100 : Math.max(0, Math.floor(100 * d / t))) + "%" : "Procurando quem guarda esta obra… pode levar um pouco se ninguém estiver ligado.",
+    redePlayableNow: (text, count, n, busy) => "Já dá para ouvir " + (count === 1 ? "o capítulo " : "os capítulos ") + text + " de " + n + " — " + (busy ? "o resto continua baixando enquanto você ouve." : "o resto ainda não baixou por completo."),
     redeChapterWaiting: (i, n) => "O capítulo " + i + " de " + n + " ainda não baixou por completo e verificado, então não toquei nada dele. Você pode continuar daqui quando ele chegar.",
     redeChapterArrived: (i, n) => "O capítulo " + i + " de " + n + " já chegou e foi verificado: ele já pode tocar.",
     redeCancelDownload: "Cancelar download",
     redeCancelling: "Cancelando o download… pode levar um instante até o bloco em andamento parar.",
     redeDownloadErrNoSpace: (n, f) => "Esta obra não cabe na prateleira da rede agora: ela precisa de " + fmtBytes(n) + " livres, contando os blocos e a cópia que toca, e há " + fmtBytes(f) + " livres (o limite é de 2 GB). Nada foi baixado. Remova obras baixadas que você não quer guardar e tente de novo.",
-    redeSourceWaiting: (d, t) => "O aparelho que tem esta obra pediu uma pausa curta, para não sobrecarregar a conexão dele — continuo sozinho quando ele liberar, sem você fazer nada." + (t > 0 ? " Blocos verificados: " + d + "/" + t + "." : "") + " Você pode cancelar quando quiser.",
+    redeSourceWaiting: (d, t) => "O aparelho que tem esta obra pediu uma pausa curta, para não sobrecarregar a conexão dele — continuo sozinho quando ele liberar, sem você fazer nada." + (t > 0 ? " Blocos verificados: " + d + "/" + t + " · " + (d >= t ? 100 : Math.max(0, Math.floor(100 * d / t))) + "%" + "." : "") + " Você pode cancelar quando quiser.",
     redeDownloadErrBusy: "O aparelho que tem esta obra pediu para esperar um pouco e continuou ocupado, então parei por agora. O que já baixou ficou guardado; tente de novo mais tarde e continua de onde parou.",
-    redeDownloadCancelled: (d, t) => t ? "Download cancelado. Os blocos já verificados (" + d + "/" + t + ") ficaram guardados: baixe de novo quando você quiser e ele continua de onde parou." : "Download cancelado. Você pode baixar de novo quando quiser.",
-    redeDownloadDeferred: (d, t) => "Quem guarda esta obra não respondeu a tempo, então parei por agora para a sincronização não ficar presa nela. " + (t ? "Os blocos já verificados (" + d + "/" + t + ") ficaram guardados e " : "") + "eu tento de novo sozinho mais tarde — você também pode baixar agora, se quiser.",
+    redeDownloadCancelled: (d, t) => t ? "Download cancelado. Os blocos já verificados (" + d + "/" + t + " · " + (d >= t ? 100 : Math.max(0, Math.floor(100 * d / t))) + "%" + ") ficaram guardados: baixe de novo quando você quiser e ele continua de onde parou." : "Download cancelado. Você pode baixar de novo quando quiser.",
+    redeDownloadDeferred: (d, t) => "Quem guarda esta obra não respondeu a tempo, então parei por agora para a sincronização não ficar presa nela. " + (t ? "Os blocos já verificados (" + d + "/" + t + " · " + (d >= t ? 100 : Math.max(0, Math.floor(100 * d / t))) + "%" + ") ficaram guardados e " : "") + "eu tento de novo sozinho mais tarde — você também pode baixar agora, se quiser.",
+    redePartialHeld: (x, y) => "Você já tem " + x + " de " + y + " blocos (" + Math.max(0, Math.floor(100 * x / y)) + "%) neste aparelho — nada se perdeu. Continue o download quando quiser, ou remova esses blocos para liberar espaço.",
+    redeResumeDownload: "Continuar o download",
+    redeRange: (a, b) => a + " a " + b,
+    redeRangesMore: (n) => "e mais " + n,
+    redeRemovePartialConfirm: (t, x, y) => "Remover o que já baixou de “" + t + "”? Isso apaga os " + x + " de " + y + " blocos guardados neste aparelho (blocos que outra obra usa ficam) e libera o espaço. Para ouvir depois, você baixaria de novo do começo.",
     redePin: "Fixar (guardar e servir)", redeUnpin: "Desfixar",
     redeRemove: "Remover deste aparelho", redeBlockWork: "Bloquear obra",
     redeCurators: "Curadores", redeFollow: "Seguir", redeBlock: "Bloquear",
@@ -158,7 +163,7 @@ const STR = {
     redePartsWord: (n) => n + (n === 1 ? " parte" : " partes"),
     redePart: (i, n) => "Parte " + i + " de " + n,
     redeResumePart: (i, n) => "parte " + i + " de " + n,
-    redePlayableNowParts: (list, n, busy) => "Já dá para ouvir " + (list.length === 1 ? "a parte " : "as partes ") + list.join(", ") + " de " + n + " — " + (busy ? "o resto continua baixando enquanto você ouve." : "o resto ainda não baixou por completo."),
+    redePlayableNowParts: (text, count, n, busy) => "Já dá para ouvir " + (count === 1 ? "a parte " : "as partes ") + text + " de " + n + " — " + (busy ? "o resto continua baixando enquanto você ouve." : "o resto ainda não baixou por completo."),
     redeWithTranscript: "com transcrição",
     redeCuratedBy: (n) => "Curadoria de " + n,
     redeShelfName: (id) => "Prateleira VOX " + id,
@@ -494,17 +499,22 @@ const STR = {
     redeNew: "New on the network (waiting for your trust)",
     redeNewNote: "New curators appear here first: nothing downloads from them by itself. Listen, download if you like, and follow the curator if you trust them.",
     redeLocal: "on this device", redeAvailable: "available on the network",
-    redeListen: "Listen", redeDownloadWork: "Download", redeDownloading: (d, t) => t > 0 ? "Downloading verified blocks: " + d + "/" + t : "Looking for whoever holds this work… it can take a while if nobody is on.",
-    redePlayableNow: (list, n, busy) => "You can already hear " + (list.length === 1 ? "chapter " : "chapters ") + list.join(", ") + " of " + n + " — " + (busy ? "the rest keeps downloading while you listen." : "the rest has not downloaded in full yet."),
+    redeListen: "Listen", redeDownloadWork: "Download", redeDownloading: (d, t) => t > 0 ? "Downloading verified blocks: " + d + "/" + t + " · " + (d >= t ? 100 : Math.max(0, Math.floor(100 * d / t))) + "%" : "Looking for whoever holds this work… it can take a while if nobody is on.",
+    redePlayableNow: (text, count, n, busy) => "You can already hear " + (count === 1 ? "chapter " : "chapters ") + text + " of " + n + " — " + (busy ? "the rest keeps downloading while you listen." : "the rest has not downloaded in full yet."),
     redeChapterWaiting: (i, n) => "Chapter " + i + " of " + n + " has not downloaded complete and verified yet, so I played none of it. You can carry on from here when it arrives.",
     redeChapterArrived: (i, n) => "Chapter " + i + " of " + n + " has arrived and been verified: it can play now.",
     redeCancelDownload: "Cancel download",
     redeCancelling: "Canceling the download… it can take a moment for the block in flight to stop.",
     redeDownloadErrNoSpace: (n, f) => "This work does not fit on the network shelf right now: it needs " + fmtBytes(n) + " free, counting the blocks and the copy that plays, and " + fmtBytes(f) + " are free (the limit is 2 GB). Nothing was downloaded. Remove downloaded works you do not want to keep and try again.",
-    redeSourceWaiting: (d, t) => "The device that has this work asked for a short pause, so its connection is not overloaded — I will carry on by myself when it frees up, with nothing for you to do." + (t > 0 ? " Verified blocks: " + d + "/" + t + "." : "") + " You can cancel whenever you like.",
+    redeSourceWaiting: (d, t) => "The device that has this work asked for a short pause, so its connection is not overloaded — I will carry on by myself when it frees up, with nothing for you to do." + (t > 0 ? " Verified blocks: " + d + "/" + t + " · " + (d >= t ? 100 : Math.max(0, Math.floor(100 * d / t))) + "%" + "." : "") + " You can cancel whenever you like.",
     redeDownloadErrBusy: "The device that has this work asked us to wait a little and stayed busy, so I stopped for now. What already downloaded stays stored; try again later and it resumes where it stopped.",
-    redeDownloadCancelled: (d, t) => t ? "Download canceled. The blocks already verified (" + d + "/" + t + ") stay stored: download again whenever you like and it resumes where it stopped." : "Download canceled. You can download again whenever you like.",
-    redeDownloadDeferred: (d, t) => "Whoever holds this work did not answer in time, so I stopped for now rather than let sync stay stuck on it. " + (t ? "The blocks already verified (" + d + "/" + t + ") stay stored, and " : "") + "I will try again by myself later — you can also download now, if you like.",
+    redeDownloadCancelled: (d, t) => t ? "Download canceled. The blocks already verified (" + d + "/" + t + " · " + (d >= t ? 100 : Math.max(0, Math.floor(100 * d / t))) + "%" + ") stay stored: download again whenever you like and it resumes where it stopped." : "Download canceled. You can download again whenever you like.",
+    redeDownloadDeferred: (d, t) => "Whoever holds this work did not answer in time, so I stopped for now rather than let sync stay stuck on it. " + (t ? "The blocks already verified (" + d + "/" + t + " · " + (d >= t ? 100 : Math.max(0, Math.floor(100 * d / t))) + "%" + ") stay stored, and " : "") + "I will try again by myself later — you can also download now, if you like.",
+    redePartialHeld: (x, y) => "You already have " + x + " of " + y + " blocks (" + Math.max(0, Math.floor(100 * x / y)) + "%) on this device — nothing was lost. Continue the download whenever you like, or remove those blocks to free space.",
+    redeResumeDownload: "Continue the download",
+    redeRange: (a, b) => a + " to " + b,
+    redeRangesMore: (n) => "and " + n + " more",
+    redeRemovePartialConfirm: (t, x, y) => "Remove what already downloaded of “" + t + "”? This deletes the " + x + " of " + y + " blocks stored on this device (blocks another work uses stay) and frees the space. To listen later, you would download again from the start.",
     redePin: "Pin (keep and serve)", redeUnpin: "Unpin",
     redeRemove: "Remove from this device", redeBlockWork: "Block work",
     redeCurators: "Curators", redeFollow: "Follow", redeBlock: "Block",
@@ -518,7 +528,7 @@ const STR = {
     redePartsWord: (n) => n + (n === 1 ? " part" : " parts"),
     redePart: (i, n) => "Part " + i + " of " + n,
     redeResumePart: (i, n) => "part " + i + " of " + n,
-    redePlayableNowParts: (list, n, busy) => "You can already hear " + (list.length === 1 ? "part " : "parts ") + list.join(", ") + " of " + n + " — " + (busy ? "the rest keeps downloading while you listen." : "the rest has not downloaded in full yet."),
+    redePlayableNowParts: (text, count, n, busy) => "You can already hear " + (count === 1 ? "part " : "parts ") + text + " of " + n + " — " + (busy ? "the rest keeps downloading while you listen." : "the rest has not downloaded in full yet."),
     redeWithTranscript: "with transcript",
     redeCuratedBy: (n) => "Curated by " + n,
     redeShelfName: (id) => "VOX shelf " + id,
@@ -3656,6 +3666,34 @@ function renderNetwork() {
   wireNetworkButtons();
   restoreFocus(box, savedFocus);
 }
+/* Playable chapters as ranges, never a wall of numbers: 179 of 180
+   parts stood 785 characters tall on one card, read out number by
+   number by a screen reader on every repaint. Consecutive runs
+   collapse, at most six ranges are spelled, and the rest is a count
+   -- nothing hidden, the player still lists every chapter. A single
+   chapter, and holes like 1, 3, read exactly as before. */
+function chapterRanges(list, d) {
+  const runs = [];
+  for (const n of list) {
+    const last = runs[runs.length - 1];
+    if (last && n === last[1] + 1) last[1] = n;
+    else runs.push([n, n]);
+  }
+  const shown = runs.slice(0, 6).map(([a, b]) =>
+    a === b ? String(a) : d.redeRange(a, b));
+  const rest = runs.slice(6).reduce((sum, [a, b]) => sum + b - a + 1, 0);
+  return shown.join(", ") + (rest ? ", " + d.redeRangesMore(rest) : "");
+}
+/* Blocks of an unfinished work already on this device, only when
+   the local app sent sane numbers and the work is not whole: an
+   older app sends no fields and its card keeps the old shape, and
+   anything mangled says nothing. The backend sends null while a
+   download runs, so this never fights the moving progress line. */
+function partialHeldOf(w) {
+  const x = w && w.chunks_held, y = w && w.chunks_total;
+  return !w.local && Number.isInteger(x) && Number.isInteger(y)
+      && x > 0 && y > x && y <= 10000000 ? [x, y] : null;
+}
 function netWorkCard(w, d) {
   const card = document.createElement("article");
   card.className = "card rede-card";
@@ -3666,6 +3704,7 @@ function netWorkCard(w, d) {
      the old shape instead of a button that would only meet a 404. */
   const canCancel = downloading && "cancelled" in dl && !dl.cancelling;
   const playable = w.local ? [] : (playableOf(w) || []);
+  const partial = downloading ? null : partialHeldOf(w);
   /* A bundle this app would refuse is said on the card, not sold
      as a button that only fails after the tap. Both numbers are
      the local app's own: the ceiling it sent in the status
@@ -3829,8 +3868,16 @@ function netWorkCard(w, d) {
         + esc(d.redeDownloadDeferred(dl.done, dl.total)) + "</p>" : "")
     + (dl && dl.error ? '<p class="meta" role="alert">'
         + esc(netDownloadErrorText(dl)) + "</p>" : "")
+    /* What a bad connection already brought, still here after
+       closing the app -- unless a cancel or a deferral line above
+       already counts the same blocks. An error keeps this line:
+       it says what failed, this says what survived. */
+    + (partial && !(dl && (dl.cancelled || dl.deferred))
+        ? '<p class="meta" role="status">'
+          + esc(d.redePartialHeld(partial[0], partial[1])) + "</p>"
+        : "")
     + (playable.length ? '<p class="meta" role="status">'
-        + esc((w.split_parts ? d.redePlayableNowParts : d.redePlayableNow)(playable.map((i) => i + 1),
+        + esc((w.split_parts ? d.redePlayableNowParts : d.redePlayableNow)(chapterRanges(playable.map((i) => i + 1), d), playable.length,
                                 chaptersOf(w) || playable.length,
                                 !!downloading && !dl.cancelling))
         + "</p>" : "")
@@ -3858,7 +3905,9 @@ function netWorkCard(w, d) {
           + esc(w.work_id) + '">' + esc(d.redeCancelDownload) + "</button>"
         : downloading && dl.cancelling ? ""
         : '<button type="button" class="btn-dl" data-net-download="'
-          + esc(w.work_id) + '">' + esc(d.redeDownloadWork) + "</button>")
+          + esc(w.work_id) + '">'
+          + esc(partial ? d.redeResumeDownload : d.redeDownloadWork)
+          + "</button>")
     /* Before the audio, for kilobytes: what the work itself
        declares. Gone once the titles are here, absent on an app
        that cannot serve it, held while the tap is in flight. */
@@ -3873,7 +3922,10 @@ function netWorkCard(w, d) {
           + esc(w.work_id) + '" data-pinned="' + (w.pinned ? "1" : "0") + '">'
           + esc(w.pinned ? d.redeUnpin : d.redePin) + "</button>"
         : "")
-    + (w.local
+    /* A partial is removable too: abandoned blocks on a bad
+       connection used to lock the shelf with no door at all. The
+       tap asks first, naming the blocks (see the handler). */
+    + (w.local || partial
         ? '<button type="button" class="btn-dl" data-net-remove="'
           + esc(w.work_id) + '">' + esc(d.redeRemove) + "</button>"
         : "")
@@ -5359,7 +5411,18 @@ function wireNetworkButtons() {
       const workId = b.getAttribute("data-net-remove");
       const work = netWorkById(workId);
       const kind = removalKind(work);
-      if (work && kind !== "catalog" && typeof window !== "undefined"
+      const held = work && !work.local
+        && Number.isInteger(work.chunks_held)
+        && Number.isInteger(work.chunks_total)
+        && work.chunks_held > 0 && work.chunks_total > work.chunks_held
+        ? work : null;
+      if (held && typeof window !== "undefined"
+          && typeof window.confirm === "function"
+          && !window.confirm(STR[lang].redeRemovePartialConfirm(
+              work.title, held.chunks_held, held.chunks_total))) {
+        return;
+      }
+      if (work && !held && kind !== "catalog" && typeof window !== "undefined"
           && typeof window.confirm === "function"
           && !window.confirm(STR[lang][kind === "own"
               ? "redeRemoveOwnConfirm" : "redeRemoveLocalConfirm"](work.title))) {

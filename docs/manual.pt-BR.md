@@ -471,6 +471,14 @@ pessoa pode escolher as mesmas palavras, a chave continua sendo a
 identidade, e deixar vazio volta ao nome automático. Desenho
 completo e limites honestos: [`network.pt-BR.md`](network.pt-BR.md).
 
+Se você fechar o aplicativo no meio de um download, os blocos que
+já chegaram ficam neste aparelho. O card da obra diz quantos de
+quantos você tem, com a porcentagem, e o botão vira "Continuar o
+download": nada começa sozinho, e continuar retoma de onde parou.
+Você também pode remover esses blocos no mesmo card para liberar
+espaço — ele pergunta antes, nomeando os blocos, e blocos que
+outra obra usa ficam.
+
 Mantenha a data e a hora do aparelho certas — no automático, se
 você puder. Os anúncios são assinados e vivem pouco, então um
 relógio errado por mais de uma hora, mais ou menos, recusa os outros

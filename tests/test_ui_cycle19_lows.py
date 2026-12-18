@@ -89,7 +89,7 @@ class CardSaysOnlyNews(unittest.TestCase):
     def test_chapters_from_two_and_curator_named_honestly(self):
         run(CODE("esc", "fmt", "initials", "licenseWord", "curatorName",
                  "fmtBytes", "chaptersOf", "playableOf", "fold", "matchesNetQuery", "netQueryMatches",
-                 "splitReasonText", "netMsgText", "netWorkCard") + """
+                 "splitReasonText", "netMsgText", "chapterRanges", "partialHeldOf", "netWorkCard") + """
 const base={work_id:"a".repeat(64),title:"Aula",author:"Maria Alves",
   license:"CC0",total_size_bytes:2048,trust:"followed",local:true,
   chapter_count:1,transcript_chapters:[],playable_chapters:[0],

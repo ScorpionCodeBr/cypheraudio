@@ -242,7 +242,7 @@ const netListenWaiting=new Set(); const netCardMsgHtml=()=>"";
         code = stubs + strings + "\n".join(fn(n) for n in (
             "esc", "fmt", "initials", "licenseWord", "curatorName",
             "fmtBytes", "chaptersOf", "playableOf", "fold", "sharedCuratorKeys",
-            "renderShelfNameForm", "netWorkCard")) + r"""
+            "renderShelfNameForm", "chapterRanges", "partialHeldOf", "netWorkCard")) + r"""
 /* The warning, in both languages: peers see it, it proves nothing,
    the key identifies, empty returns to the automatic name. */
 must(/outras pessoas o veem/.test(STR.pt.redeShelfNote)

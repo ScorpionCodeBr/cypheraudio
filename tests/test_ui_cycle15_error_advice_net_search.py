@@ -138,7 +138,7 @@ class NetworkCardAndSearch(unittest.TestCase):
         return STUBS + strings() + "\n".join(
             fn(APP, n) for n in ("esc", "initials", "licenseWord", "curatorName",
                                  "fmtBytes", "chaptersOf", "playableOf", "fold",
-                                 "matchesNetQuery", "netQueryMatches", "netWorkCard",
+                                 "matchesNetQuery", "netQueryMatches", "chapterRanges", "partialHeldOf", "netWorkCard",
                                  "sharedCuratorKeys",
                                  "renderShelfNameForm", "diskLine", "syncWhen",
                                  "syncLine", "clockLine", "renderNetwork"))

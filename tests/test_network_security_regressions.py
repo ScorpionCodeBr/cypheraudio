@@ -258,9 +258,10 @@ class BlockCuratorTest(unittest.TestCase):
             self.assertIn("data-net-remove", app_js)
             card = app_js.split("function netWorkCard")[1].split(
                 "function netWorkById")[0]
-            # Remove is offered for any local work, own included;
-            # only pinning is limited to other curators' works.
-            self.assertIn("+ (w.local\n", card)
+            # Remove is offered for any local work, own included,
+            # and for a partial download (cycle 50); only pinning
+            # is limited to other curators' works.
+            self.assertIn("+ (w.local || partial\n", card)
             remove_at = card.index("data-net-remove")
             self.assertIn("+ (w.local", card[:remove_at])
 

@@ -293,7 +293,7 @@ if (scenario === "cancel_card") {
   status.downloads["a-baixando"] = stopped(2, 8);
   await poll();
   assert(obras().includes("Download cancelado. Os blocos já "
-         + "verificados (2/8) ficaram guardados"),
+         + "verificados (2/8 · 25%) ficaram guardados"),
          "cancelled with the kept blocks: " + obras());
   assert(obras().includes("continua de onde parou"),
          "resume promised only because it is real");
@@ -318,11 +318,11 @@ if (scenario === "cancel_card") {
   // 5. Listen tapped, then the download cancelled under it: the
   // wait ends instead of polling forever for a stopped download.
   tap("data-net-listen", "e-ouvir");
-  for (let i = 0; i < 40 && !obras().includes("(1/6)"); i++) {
+  for (let i = 0; i < 40 && !obras().includes("(1/6 · 16%)"); i++) {
     await settle(); /* the wait polls on timers; meet it, do not race it */
   }
   assert(obras().includes("Download cancelado. Os blocos já "
-         + "verificados (1/6)"), "listen card shows the cancel: " + obras() + " calls=" + statusCalls);
+         + "verificados (1/6 · 16%)"), "listen card shows the cancel: " + obras() + " calls=" + statusCalls);
   assert(!obras().includes("Baixando para tocar"),
          "waiting word stepped aside");
   const settledCalls = statusCalls;
@@ -359,7 +359,7 @@ if (scenario === "cancel_card") {
   status.downloads["a-baixando"] = stopped(2, 8);
   await poll();
   assert(obras().includes("Download canceled. The blocks already "
-         + "verified (2/8) stay stored"), "EN cancelled: " + obras());
+         + "verified (2/8 · 25%) stay stored"), "EN cancelled: " + obras());
   assert(!!button("data-net-download", "a-baixando"),
          "EN Download back");
   assert(!obras().includes("Cancelar"), "no PT left in the EN card");

@@ -144,8 +144,8 @@ must(splitReasonText({requested:true,parts:1,reason:"unsafe",transcript_parts:1}
         self.run_js("""
 must(STR.pt.redePartsWord(6)==="6 partes" && STR.en.redePartsWord(6)==="6 parts","parts word");
 must(STR.pt.redePart(2,6)==="Parte 2 de 6" && STR.en.redePart(2,6)==="Part 2 of 6","player unit");
-must(/a parte 1 de 6/.test(STR.pt.redePlayableNowParts([1],6,true)),"playable parts pt");
-must(/part 1 of 6/.test(STR.en.redePlayableNowParts([1],6,true)),"playable parts en");
+must(/a parte 1 de 6/.test(STR.pt.redePlayableNowParts("1",1,6,true)),"playable parts pt");
+must(/part 1 of 6/.test(STR.en.redePlayableNowParts("1",1,6,true)),"playable parts en");
 """)
         # Only the backend flag turns chapters into parts, on the
         # card badge, the playable line, the player and continue.

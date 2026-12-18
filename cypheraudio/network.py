@@ -4530,6 +4530,7 @@ class NetworkService:
         pinned = set(self.config["pinned"])
         with self._lock:
             own_ids = set(self.own_work_ids)
+            downloading_ids = set(self._downloading)
             downloaded_ids = list(self.downloaded_at)
             first_seen = dict(self.first_seen)
         catalogs = self._catalogs_snapshot()
@@ -4585,6 +4586,29 @@ class NetworkService:
             return [index for index, chapter
                     in enumerate(manifest.chapters)
                     if self._chapter_playable(chapter, local_chunks)]
+
+        def blocks_held(work_id: str) -> dict:
+            # A partial download, counted only while it stands
+            # still. Closing the app used to erase every trace of
+            # hours on a bad connection: the blocks stayed on disk
+            # but the card said "available on the network", and no
+            # door removed them, so abandoned partials could lock
+            # the shelf for good. Same count the download itself
+            # keeps (distinct audio blocks of the hash-proven
+            # manifest here, presence in this poll's one snapshot
+            # -- no new enumeration, no rehash). Never a number
+            # while downloading: the works list is in the interface
+            # repaint key, and the moving count already rides the
+            # download line updated in place.
+            manifest = (local_manifest(work_id)
+                        if work_id in local_manifests
+                        and work_id not in downloading_ids else None)
+            if manifest is None:
+                return {"chunks_held": None, "chunks_total": None}
+            wanted = {chunk for chapter in manifest.chapters
+                      for chunk in chapter.chunk_hashes}
+            return {"chunks_held": len(wanted & local_chunks),
+                    "chunks_total": len(wanted)}
 
         def split_parts(work_id: str) -> bool:
             # Derived, never a manifest field: sequential parte-N
@@ -4644,6 +4668,7 @@ class NetworkService:
                 "transcript_chapters": transcript_chapters(work_id),
                 "playable_chapters": playable_chapters(work_id),
                     "split_parts": split_parts(work_id),
+                **blocks_held(work_id),
                 **durations(work_id), **declared(work_id),
                 "pinned": work_id in pinned or True,
                 "first_seen": first_seen.get(work_id),
@@ -4689,6 +4714,7 @@ class NetworkService:
                     "playable_chapters":
                         playable_chapters(entry.work_id),
                     "split_parts": split_parts(entry.work_id),
+                    **blocks_held(entry.work_id),
                     **durations(entry.work_id),
                     **declared(entry.work_id),
                     "pinned": entry.work_id in pinned,
@@ -4717,6 +4743,7 @@ class NetworkService:
                         transcript_chapters(work_id),
                     "playable_chapters": playable_chapters(work_id),
                     "split_parts": split_parts(work_id),
+                    **blocks_held(work_id),
                     **durations(work_id), **declared(work_id),
                     "pinned": work_id in pinned,
                     "first_seen": first_seen.get(work_id),

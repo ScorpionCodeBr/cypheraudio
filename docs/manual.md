@@ -456,6 +456,14 @@ and leaving it empty returns to the automatic name. Full design
 and honest limits:
 [`network.md`](network.md).
 
+If you close the app in the middle of a download, the blocks that
+already arrived stay on this device. The work's card says how many
+of how many you have, with a percent, and the button reads
+"Continue the download": nothing starts by itself, and continuing
+resumes where it stopped. You can also remove those blocks from
+the same card to free space -- it asks first, naming them, and
+blocks another work uses stay.
+
 Keep the device's date and time right -- on automatic, if you can.
 Announcements are signed and short-lived, so a clock more than about
 an hour off refuses other devices and the network can look empty.

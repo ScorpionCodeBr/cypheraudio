@@ -122,7 +122,7 @@ def code(wire=False):
         "esc", "fmt", "initials", "licenseWord", "curatorName",
         "fmtBytes", "chaptersOf", "playableOf", "fold", "matchesNetQuery", "netQueryMatches",
         "splitReasonText", "netMsgText", "netCardMsgHtml", "renderNetNotices",
-        "sharedCuratorKeys", "renderShelfNameForm", "netWorkCard",
+        "sharedCuratorKeys", "renderShelfNameForm", "chapterRanges", "partialHeldOf", "netWorkCard",
         "diskLine", "syncWhen", "syncLine", "clockLine",
         "renderNetwork")]
     parts.append(fn("wireNetworkButtons") if wire
