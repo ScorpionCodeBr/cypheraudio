@@ -54,6 +54,7 @@ def run_node(script):
 STUBS = """
 let lang = "pt";
 let netPlay = null, netStatus = null, netQuery = "", netRenderKey = "";
+let netShelfNameDirty = false;
 let netCardState = {};
 const netListenWaiting = new Set();
 const must = (c, m) => { if (!c) { console.error(m); process.exit(1); } };
@@ -133,6 +134,8 @@ class NetworkCardAndSearch(unittest.TestCase):
             fn(APP, n) for n in ("esc", "initials", "licenseWord", "curatorName",
                                  "fmtBytes", "playableOf", "fold",
                                  "matchesNetQuery", "netWorkCard",
+                                 "sharedCuratorKeys",
+                                 "renderShelfNameForm",
                                  "renderNetwork"))
 
     def test_card_says_chapters_and_transcript_only_when_true(self):

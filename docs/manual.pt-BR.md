@@ -408,8 +408,13 @@ prateleira". Siga um curador para receber as próximas obras dele
 automaticamente; bloqueie curadores ou obras que você não quer. Se a
 descoberta automática não alcançar alguém (roteador ou NAT de
 operadora), adicione o endereço do par ou um ponto de encontro
-compartilhado manualmente, na mesma seção. Desenho completo e
-limites honestos: [`network.pt-BR.md`](network.pt-BR.md).
+compartilhado manualmente, na mesma seção. "Nome da minha
+prateleira", também ali, deixa você dar um nome à prateleira em vez
+de mostrar um código de chave: opcional, visto pelos pares no seu
+catálogo assinado com a rede ligada, e só um rótulo — qualquer
+pessoa pode escolher as mesmas palavras, a chave continua sendo a
+identidade, e deixar vazio volta ao nome automático. Desenho
+completo e limites honestos: [`network.pt-BR.md`](network.pt-BR.md).
 
 ## Notas de segurança
 

@@ -127,6 +127,20 @@ promise today: the mesh is as alive as the nodes people switch on.
   dialed only if it is publicly addressed or a meeting point you
   configured.
 
+- **A shelf name is a label, never an identity.** You may name your
+  shelf (optional, up to 64 visible characters; empty returns to
+  the generated key-code name). It rides only your signed catalog
+  -- announcements carry no name -- so with the network on, peers
+  see it when they sync, and whoever holds an older catalog may
+  see the old name until they sync again. Anyone may choose the
+  same words, with no account or registry, and the generated
+  shapes cannot be typed by hand to wear another key's code. The
+  key identifies the shelf: follow and block work by key, the
+  curator list always shows its fragment, and a card whose name
+  another key also wears says which key it is. Look-alike letters
+  from other alphabets can still resemble a name; the fragment,
+  not the words, is the check.
+
 ## Trying it with another person
 
 1. Both install VOX and open it.

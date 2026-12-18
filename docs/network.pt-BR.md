@@ -138,6 +138,21 @@ prometer hoje: a malha vive dos nós que as pessoas ligarem.
   retransmissor só é discado se tiver endereço público ou for um
   ponto de encontro que você configurou.
 
+- **Nome de prateleira é rótulo, nunca identidade.** Você pode dar
+  um nome à sua prateleira (opcional, até 64 caracteres visíveis;
+  vazio volta ao nome automático, com o código da chave). Ele vai
+  só no seu catálogo assinado — anúncios não carregam nome —, então,
+  com a rede ligada, os pares o veem ao sincronizar, e quem já
+  tinha um catálogo antigo pode ver o nome velho até sincronizar de
+  novo. Qualquer pessoa pode escolher as mesmas palavras, sem conta
+  e sem registro, e os formatos automáticos não podem ser digitados
+  à mão para vestir o código de outra chave. Quem identifica a
+  prateleira é a chave: seguir e bloquear funcionam por ela, a
+  lista de curadores sempre mostra o código dela, e um card cujo
+  nome outra chave também usa diz de qual chave é. Letras parecidas
+  de outros alfabetos ainda podem imitar um nome; a conferência é o
+  código, não as palavras.
+
 ## Testar com outra pessoa
 
 1. Os dois instalam o VOX e abrem o aplicativo.

@@ -395,7 +395,12 @@ block is hash-verified. Put your own audio on your shelf with
 their future works automatically; block curators or works you do not
 want. If automatic discovery cannot reach someone (router or
 carrier NAT), add their peer address or a shared meeting point
-manually in the same section. Full design and honest limits:
+manually in the same section. "My shelf's name", also there, lets
+you name your shelf instead of showing a key code: optional, seen
+by peers in your signed catalog when the network is on, and a label
+only -- anyone may pick the same words, the key stays the identity,
+and leaving it empty returns to the automatic name. Full design
+and honest limits:
 [`network.md`](network.md).
 
 ## Safety notes
