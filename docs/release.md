@@ -471,6 +471,28 @@ opt-in network stays off by default, there is still no live
 volunteer network, and NAT limits are declared in the network
 docs.
 
+Version 1.6.17 lets a long file be born in parts, and keeps the
+phone inside VOX. A single file you add yourself that is over
+25 minutes and over 16 MiB is offered, ticked in the form, split
+without re-encoding -- MP3, AAC-ADTS and WAV cut on frame or sample
+boundaries into parts of about 10 minutes, each playable alone, a
+fresh Xing header per MP3 part -- so whoever downloads it hears the
+first part while the rest arrives. The price is in the same
+sentence: the work keeps the parts, not the single original file;
+untick to keep it whole, byte for byte. Ogg, FLAC, M4A and WebM
+cannot be split here yet, a file with a transcript goes in whole
+for now, and too short, too light or unsafe to cut is said plainly
+beside the success word, in your language. An MP3 seam is not
+gapless, and cards say parts, never invented chapters. On a cheap
+phone the back button now stays in VOX (an author page is a history
+entry and the shelf place is restored), a slow connection says it
+is loading the audio instead of sitting silent, English is not cut
+off at 360px, and the empty player's dead controls are disabled.
+No new audio; the opt-in network stays off by default, there is
+still no live volunteer network, and NAT limits are declared in
+the network docs. Unsigned installer, SmartScreen explained on the
+site; Windows was not run here.
+
 ## Version 1.1.0: opt-in network
 
 The installer now carries the opt-in mesh (`cypheraudio/network.py`

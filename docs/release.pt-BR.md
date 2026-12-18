@@ -509,6 +509,30 @@ aqui, e uma obra longa de capítulo único ainda espera inteira. Sem
 não existe rede voluntária viva, e os limites de NAT estão
 declarados nos documentos da rede.
 
+A versão 1.6.17 deixa um arquivo longo nascer em partes e mantém o
+celular dentro do VOX. Um arquivo único que você mesmo coloca, com
+mais de 25 minutos e mais de 16 MiB, é oferecido já marcado no
+formulário para ser dividido sem recodificar — MP3, AAC-ADTS e WAV
+cortados na fronteira de quadro ou de amostra em partes de uns 10
+minutos, cada uma tocável sozinha, um cabeçalho Xing novo por parte
+de MP3 — para quem baixar ouvir a primeira parte enquanto o resto
+chega. O preço vem na mesma frase: a obra guarda as partes, não o
+arquivo único original; desmarque para guardar o arquivo inteiro,
+byte a byte. Ogg, FLAC, M4A e WebM ainda não dá para dividir aqui,
+arquivo com transcrição entra inteiro por enquanto, e curto, leve
+ou inseguro de cortar é dito com clareza ao lado da palavra de
+sucesso, no seu idioma. A emenda de MP3 não é gapless, e os cards
+dizem partes, nunca capítulos inventados. No celular barato, o
+voltar agora fica dentro do VOX (a página de um autor é uma entrada
+de histórico e o lugar da prateleira é restaurado), uma conexão
+lenta diz que está carregando o áudio em vez de ficar muda, o inglês
+não é cortado a 360px e os controles mortos do tocador vazio ficam
+desabilitados. Sem áudio novo; a rede opcional continua desligada
+por padrão, ainda não existe rede viva de voluntários, e os limites
+de NAT estão declarados nos documentos da rede. Instalador sem
+assinatura, SmartScreen explicado no site; Windows não foi executado
+aqui.
+
 ## Versão 1.1.0: rede com opt-in
 
 O instalador agora carrega a malha com opt-in
