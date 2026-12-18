@@ -518,6 +518,16 @@ caminho. Blocos deixados por versões antigas, sem pedido lembrado,
 nunca começam sozinhos: o card diz quantos você tem e oferece
 "Continuar o download".
 
+Nenhum pedido seu fica invisível. Se a obra que você pediu sair dos
+catálogos que este aparelho conhece — uma edição nova do catálogo sem
+ela, um curador que você bloqueou depois — o pedido aparece em
+"Pedidos seus esperando", com o nome que a obra tinha quando você
+pediu, o motivo dito em palavras simples, e os mesmos botões de
+pausar, continuar e cancelar. Um pedido antigo sem nome guardado
+também aparece, dizendo isso. Esperar não é promessa de chegada:
+depende de alguém que guarda a obra estar na rede. O nome guardado
+fica só neste aparelho; nunca sai em catálogo, pacote ou anúncio.
+
 Mantenha a data e a hora do aparelho certas — no automático, se
 você puder. Os anúncios são assinados e vivem pouco, então um
 relógio errado por mais de uma hora, mais ou menos, recusa os outros

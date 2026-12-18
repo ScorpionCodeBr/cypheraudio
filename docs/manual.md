@@ -501,6 +501,16 @@ the way on. Blocks left by older versions, with no remembered ask,
 never start by themselves: their card says how many you have and
 offers "Continue the download".
 
+No ask of yours stays invisible. If a work you asked for leaves the
+catalogs this device knows -- a new catalog edition without it, a
+curator you blocked afterwards -- the ask appears under "Your waiting
+asks", with the name the work had when you asked, the reason in plain
+words, and the same pause, continue and cancel buttons. An old ask
+with no name kept appears too, saying so. Waiting is no promise of
+arrival: it depends on someone who holds the work being on the
+network. The kept name stays on this device only; it never leaves in
+a catalog, a bundle or an announcement.
+
 Keep the device's date and time right -- on automatic, if you can.
 Announcements are signed and short-lived, so a clock more than about
 an hour off refuses other devices and the network can look empty.

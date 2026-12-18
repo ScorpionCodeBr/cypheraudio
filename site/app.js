@@ -170,6 +170,14 @@ const STR = {
     redeIntentDate: (day, month) => day + "/" + month,
     redeIntentSoon: "já já",
     redePauseDownload: "Pausar", redeContinueDownload: "Continuar",
+    redeWaiting: "Pedidos seus esperando",
+    redeWaitingNotInCatalogs: "Você pediu esta obra, mas ela não está mais nos catálogos que este aparelho conhece. Eu guardo o seu pedido e tento de novo quando alguém que a guarda aparecer — sem promessa de quando, porque isso depende de quem estiver na rede.",
+    redeWaitingCuratorBlocked: "Você bloqueou o curador desta obra, então ela saiu da lista e este pedido não vai baixar. Cancele o pedido, ou desbloqueie o curador se mudou de ideia.",
+    redeWaitingUnknown: "Este aparelho guarda um pedido antigo sem o nome da obra. Você pode deixar esperando ou cancelar.",
+    redeWaitingSavedName: "Nome como estava no catálogo quando você pediu.",
+    redeWaitingUnblockCurator: "Desbloquear o curador",
+    redeWaitingWord: (n) => n + (n === 1 ? " pedido esperando" : " pedidos esperando"),
+    redeShowMoreWaiting: (shown, total) => "Mostrar mais — você está vendo " + shown + " de " + total + " pedidos esperando",
     redeRange: (a, b) => a + " a " + b,
     redeRangesMore: (n) => "e mais " + n,
     redeRemovePartialConfirm: (t, x, y) => "Remover o que já baixou de “" + t + "”? Isso apaga os " + x + " de " + y + " blocos guardados neste aparelho (blocos que outra obra usa ficam) e libera o espaço. Para ouvir depois, você baixaria de novo do começo.",
@@ -562,6 +570,14 @@ const STR = {
     redeIntentDate: (day, month) => month + "/" + day,
     redeIntentSoon: "shortly",
     redePauseDownload: "Pause", redeContinueDownload: "Continue",
+    redeWaiting: "Your waiting asks",
+    redeWaitingNotInCatalogs: "You asked for this work, but it is no longer in the catalogs this device knows. I keep your ask and try again when someone who holds it shows up — no promise of when, because that depends on who is on the network.",
+    redeWaitingCuratorBlocked: "You blocked this work's curator, so it left the list and this ask will not download. Cancel the ask, or unblock the curator if you changed your mind.",
+    redeWaitingUnknown: "This device holds an old ask without the work's name. You can leave it waiting or cancel it.",
+    redeWaitingSavedName: "Name as the catalog had it when you asked.",
+    redeWaitingUnblockCurator: "Unblock the curator",
+    redeWaitingWord: (n) => n + (n === 1 ? " waiting ask" : " waiting asks"),
+    redeShowMoreWaiting: (shown, total) => "Show more — you are seeing " + shown + " of " + total + " waiting asks",
     redeRange: (a, b) => a + " to " + b,
     redeRangesMore: (n) => "and " + n + " more",
     redeRemovePartialConfirm: (t, x, y) => "Remove what already downloaded of “" + t + "”? This deletes the " + x + " of " + y + " blocks stored on this device (blocks another work uses stay) and frees the space. To listen later, you would download again from the start.",
@@ -3991,6 +4007,22 @@ function clockLine(st) {
   if (c.direction === "ahead") return STR[lang].redeClockAhead;
   return "";
 }
+/* Asks whose work is in no list this status carries (a catalog
+   was replaced, its curator was blocked, an old ask kept no name):
+   identity and reason only, in the queue's own order, the state
+   still coming from download_intents. An older app sends no field
+   and the screen stays today's; anything mangled says nothing, and
+   an id the works list does carry is never drawn twice. */
+function waitingAsksOf(st) {
+  if (!Array.isArray(st.waiting_asks)) return [];
+  const listed = new Set((st.works || []).map((w) => w && w.work_id));
+  return st.waiting_asks.filter((a) => a && typeof a === "object"
+    && typeof a.work_id === "string" && a.work_id
+    && !listed.has(a.work_id)
+    && (a.why_hidden === "curator_blocked"
+        || a.why_hidden === "not_in_catalogs"
+        || a.why_hidden === "unknown"));
+}
 function renderNetwork() {
   const box = $("rede");
   if (!box || !netStatus) return;
@@ -4065,6 +4097,11 @@ function renderNetwork() {
                 || it.last_error_code === "blocked"
                 ? it.last_error_code : null];
     }),
+    /* A waiting ask repaints on what its card shows (id, reason,
+       resolved name and where that name came from); its state is
+       already in the key through the intents above. */
+    waitingAsksOf(st).map((a) => [a.work_id, a.why_hidden, a.title,
+      a.author, a.name_from, a.saved_kind, a.curator]),
     netCardState, netQuery, netCardCaps, netSortRecent,
     new Date().toDateString(), tracks.length,
     st.bundles, st.bundle_max_bytes, st.work_details,
@@ -4093,6 +4130,9 @@ function renderNetwork() {
     ["own", d.redeOwn, ""],
     ["bundle", d.redeBundleGroup, ""],
     ["followed", d.redeFollowed, ""],
+    /* The person's own asks before discovery: a waiting ask is
+       theirs, not something the network is offering. */
+    ["waiting", d.redeWaiting, ""],
     ["new", d.redeNew, d.redeNewNote],
   ];
   const obras = $("redeObras");
@@ -4111,9 +4151,15 @@ function renderNetwork() {
     [c.name, curatorName(c.name), c.public_key].join(" ")));
   const blockedWorks = blockedAll.filter((w) =>
     netQueryMatches([w.title, w.author, w.work_id].join(" ")));
+  /* Waiting asks are searched and counted too, or the search would
+     say "nothing by that name" over an ask standing on screen. */
+  const waitingAll = waitingAsksOf(st);
+  const waitingAsks = waitingAll.filter((a) =>
+    netQueryMatches([a.title, a.author, a.work_id].join(" ")));
   const searchBox = $("redeSearchBox");
   if (searchBox) searchBox.hidden = !((st.works || []).length
-    || curators.length || blockedAll.length || searching);
+    || curators.length || blockedAll.length || waitingAll.length
+    || searching);
   const sortRow = $("redeSortRow");
   if (sortRow) {
     sortRow.hidden = !(st.works || []).some((w) => firstSeenWhen(w));
@@ -4123,6 +4169,34 @@ function renderNetwork() {
   let anyWork = false;
   const drawn = [];
   groups.forEach(([trust, heading, note]) => {
+    if (trust === "waiting") {
+      if (!waitingAsks.length) return;
+      anyWork = true;
+      const section = document.createElement("section");
+      section.className = "category";
+      section.innerHTML = '<div class="category-head"><h3>' + esc(heading)
+        + '</h3><p class="category-meta">'
+        + esc(d.redeWaitingWord(waitingAsks.length)) + "</p></div>";
+      const list = document.createElement("div");
+      list.className = "shelf";
+      /* Queue order, as the backend sent it, in the same page of 60
+         with the true total as every other group. */
+      const page = waitingAsks.slice(0, netCardCaps.waiting || 60);
+      page.forEach((a) => { drawn.push(a);
+        list.appendChild(waitingAskCard(a, d)); });
+      section.appendChild(list);
+      if (waitingAsks.length > page.length) {
+        const more = document.createElement("button");
+        more.type = "button";
+        more.className = "btn-dl rede-more";
+        more.setAttribute("data-net-more", "waiting");
+        more.textContent = d.redeShowMoreWaiting(page.length,
+                                                 waitingAsks.length);
+        section.appendChild(more);
+      }
+      obras.appendChild(section);
+      return;
+    }
     const matched = (st.works || []).filter(
       (w) => w.trust === trust && matchesNetQuery(w));
     /* Ordered before the page of 60 is cut, or yesterday's arrival
@@ -4181,6 +4255,7 @@ function renderNetwork() {
   if (searchStatus) {
     const parts = [];
     if ((st.works || []).length) parts.push(d.redeWorksWord(shown));
+    if (waitingAll.length) parts.push(d.redeWaitingWord(waitingAsks.length));
     if (curators.length) parts.push(d.redeCuratorsWord(shownCurators.length));
     if (blockedAll.length) parts.push(d.redeBlockedWord(blockedWorks.length));
     setText(searchStatus, searching && parts.length
@@ -4348,6 +4423,87 @@ function intentLineOf(it, partial, d) {
     : reason === "paused" ? d.redeIntentPaused
     : d.redeIntentWanted;
   return line + (partial ? d.redeIntentHeld(partial[0], partial[1]) : "");
+}
+/* A waiting ask with no work to stand on: the name the backend
+   resolved (a saved catalog name says so; a fallback name is shown
+   as it came, never invented here), why it is hidden in closed
+   words, the ask's own state line, and only the doors that can
+   really work -- no Listen, Details, bundle or pin, because there
+   is no work here for them. The doors mirror netWorkCard's intent
+   logic and reuse its data-net-* routes entire. A blocked curator
+   gets no Continue (the download would be refused) and no state
+   line inviting a retry the card cannot offer: the reason already
+   says cancel, or unblock -- with that unblock, the curator row's
+   own door, when the status lists that curator as blocked. */
+function waitingAskCard(a, d) {
+  const card = document.createElement("article");
+  card.className = "card rede-card";
+  const title = String(a.title || "") || a.work_id;
+  const author = String(a.author || "");
+  const blocked = a.why_hidden === "curator_blocked";
+  const dl = (netStatus.downloads || {})[a.work_id];
+  const downloading = !blocked && dl && !dl.finished && !dl.error;
+  const canCancel = downloading && "cancelled" in dl && !dl.cancelling;
+  const raw = (netStatus.download_intents || {})[a.work_id];
+  const intent = raw && (raw.state === "wanted" || raw.state === "paused")
+    ? raw : null;
+  const intentStill = intent && !downloading ? intent : null;
+  const curator = blocked && typeof a.curator === "string" && a.curator
+    ? (netStatus.curators || []).find((c) => c.public_key === a.curator
+                                             && c.trust === "blocked")
+    : null;
+  const cancel = '<button type="button" class="btn-dl" data-net-cancel="'
+    + esc(a.work_id) + '"' + named(d.redeCancelDownload, title) + '>'
+    + esc(d.redeCancelDownload) + "</button>";
+  card.innerHTML =
+    '<div class="card-top"><div class="cover" aria-hidden="true">'
+    + esc(initials(author || title)) + '</div><div class="card-head"><h4 title="'
+    + esc(title) + '">' + esc(title) + "</h4>"
+    + (author ? '<p class="performer" title="' + esc(author) + '">'
+        + esc(author) + "</p>" : "")
+    + "</div></div>"
+    + '<p class="meta" role="status">' + esc(blocked
+        ? d.redeWaitingCuratorBlocked
+        : a.why_hidden === "unknown" ? d.redeWaitingUnknown
+        : d.redeWaitingNotInCatalogs) + "</p>"
+    + (a.name_from === "saved" && a.saved_kind === "catalog"
+        ? '<p class="meta">' + esc(d.redeWaitingSavedName) + "</p>" : "")
+    + (downloading ? '<p class="meta" data-net-progress="'
+        + esc(a.work_id) + '">'
+        + esc(dl.cancelling ? d.redeCancelling
+              : dl.source_waiting ? d.redeSourceWaiting(dl.done, dl.total)
+              : d.redeDownloading(dl.done, dl.total)) + "</p>" : "")
+    + (!blocked && intentStill
+        ? '<p class="meta" role="status">'
+          + esc(intentLineOf(intentStill, null, d)) + "</p>" : "")
+    + '<div class="card-actions">'
+    + (blocked
+        ? cancel
+          + (curator ? '<button type="button" class="btn-dl" data-curator="'
+              + esc(a.curator) + '" data-acao="desbloquear"'
+              + named(d.redeWaitingUnblockCurator,
+                      curatorName(curator.name || a.curator_name)) + '>'
+              + esc(d.redeWaitingUnblockCurator) + "</button>" : "")
+        : downloading && dl.cancelling ? ""
+        : intent
+        ? (intentStill && (intent.state === "paused"
+              || intent.waiting_reason === "no_space"
+              || intent.last_error_code === "invalid"
+              || intent.last_error_code === "blocked")
+            ? '<button type="button" class="btn-dl" data-net-download="'
+              + esc(a.work_id) + '"' + named(d.redeContinueDownload, title)
+              + '>' + esc(d.redeContinueDownload) + "</button>" : "")
+          + (intent.state === "wanted"
+            ? '<button type="button" class="btn-dl" data-net-pause="'
+              + esc(a.work_id) + '"' + named(d.redePauseDownload, title)
+              + '>' + esc(d.redePauseDownload) + "</button>" : "")
+          + (!downloading || canCancel ? cancel : "")
+        /* No sane intent beside the ask: cancelling, the door that
+           forgets it, is the one thing still surely offered. */
+        : cancel)
+    + "</div>"
+    + netCardMsgHtml("obra:" + a.work_id);
+  return card;
 }
 function netWorkCard(w, d) {
   const card = document.createElement("article");
