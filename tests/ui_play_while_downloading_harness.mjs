@@ -169,7 +169,7 @@ async function loadSite(options) {
       // The bundle import rides XHR now (cycle 41 progress); its
       // scenario answers through the same api stub fetch used.
       // Add-audio scenarios keep driving their xhr by hand.
-      if (this.url === "/api/rede/importar-pacote" && options.api) {
+      if (this.url.startsWith("/api/rede/importar-pacote") && options.api) {
         options.api(this.url, { method: this.method,
           headers: this.headers, body }).then(async (r) => {
           this.status = r.status;
@@ -806,7 +806,7 @@ if (scenario === "play_while") {
   // too, and a work taken away takes the button with it.
   const status = {
     enabled: false, peers_online: 0, last_error: "", downloads: {},
-    bundles: true,
+    bundles: true, bundle_preview: true,
     works: [work("b-outra", { trust: "own", local: true,
       chapter_count: 1, playable_chapters: [0],
       chapter_formats: ["mp3"] })],
@@ -817,7 +817,15 @@ if (scenario === "play_while") {
     if (url === "/api/rede/status") {
       return reply(true, JSON.parse(JSON.stringify(status)));
     }
-    if (url === "/api/rede/importar-pacote") {
+    if (url === "/api/rede/previa-pacote") {
+      /* Cycle 44: choosing only previews; consent carries a token. */
+      return reply(true, { preview: { token: "tok44",
+        work_id: "b-pacote", title: "Obra b-pacote", author: "Autora",
+        chapters: 1, total_size_bytes: 1048576, file_bytes: 1234,
+        needed_bytes: 2097152, transcripts: 0, missing_transcripts: 0,
+        state: imports ? "already" : "new", fits: true, evictions: [] } });
+    }
+    if (url === "/api/rede/importar-pacote?previa=tok44") {
       imports++;
       if (!status.works.some((w) => w.work_id === "b-pacote")) {
         status.works.push(work("b-pacote", { trust: "bundle",
@@ -837,6 +845,12 @@ if (scenario === "play_while") {
     const input = page.$("redeBundleFile");
     input.files = [{ size: 1234, name: "pacote.zip" }];
     input.fire("change", { target: input });
+    await settle(); await settle();
+    assert(page.$("redeBundlePreview").hidden === false
+           && page.$("redeBundlePreviewText").textContent
+                .includes("Obra b-pacote"),
+           "the preview names the work before anything lands");
+    page.$("redeBundleImport").click();   /* the person's consent */
     await settle(); await settle();
   };
   assert(btn().hidden === true, "no offer before any import");

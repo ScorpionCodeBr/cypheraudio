@@ -58,6 +58,7 @@ const STR = {
     loadError: "Não consegui carregar a prateleira agora. Confira a conexão e recarregue a página.",
     audioError: "Não consegui tocar este áudio: o arquivo pode estar inválido ou incompleto. Se outra pessoa da rede ainda tiver esta obra, remover deste aparelho e baixar de novo pode ajudar; ou escolha outra obra.",
     audioErrorShelf: "Não consegui tocar esta faixa: o arquivo pode estar inválido ou incompleto. Recarregue a página ou escolha outra faixa da prateleira.",
+    audioErrorOffline: "Você está sem conexão (ou ela caiu no meio): a prateleira abre offline, mas a música em si precisa de conexão, de um arquivo que você tenha baixado ou do VOX instalado. O arquivo não está inválido — tente de novo quando a conexão voltar.",
     audioErrorOwn: "Não consegui tocar esta obra sua: o arquivo original pode estar inválido ou num formato que este tocador não abre (por exemplo, vídeo ou ALAC). Ela continua guardada neste aparelho — não remova esperando baixar de novo, porque pode ser a sua única cópia. Confira o original e, se for o caso, coloque uma versão em MP3, OGG, M4A comum ou WebM de áudio.",
     audioErrorUnknown: "Não consegui tocar este áudio: o arquivo pode estar inválido ou incompleto. A obra continua neste aparelho; escolha outra ou tente de novo depois.",
     audioTapToPlay: "Está pronto no tocador: o navegador só deixa começar com o seu toque. Toque no play para ouvir.",
@@ -245,6 +246,7 @@ const STR = {
     redeBundleErrBusy: "Esta obra está baixando agora. Aguarde terminar e tente de novo.",
     redeBundleErrDisk: "Não consegui guardar isso neste aparelho. Confira se há espaço livre no disco e tente de novo.",
     redeBundleErrChanged: "A prateleira mudou desde a prévia (ou o arquivo não é o mesmo), então nada foi guardado nem removido. Escolha o pacote de novo para ver uma prévia nova antes de importar.",
+    redeBundleErrNeedsPreview: "Esta obra só cabe se obras que você não fixou saírem, e o VOX não remove nada sem você ver os nomes antes. Nada foi guardado nem removido. Recarregue a página (ou atualize o aplicativo), escolha o pacote de novo e decida na prévia.",
     redeBundlePreviewing: "Lendo a prévia do pacote — nada é guardado ainda…",
     redeBundlePreviewOld: "O VOX neste aparelho é antigo e não sabe mostrar a prévia do pacote, então nada foi importado às cegas. Atualize o aplicativo e escolha o pacote de novo.",
     redeBundlePreviewCancelled: "Prévia cancelada. Nada foi guardado nem removido.",
@@ -387,6 +389,7 @@ const STR = {
     loadError: "I could not load the shelf right now. Check your connection and reload the page.",
     audioError: "I could not play this audio: the file may be invalid or incomplete. If someone on the network still holds this work, removing it from this device and downloading it again may help; or choose another work.",
     audioErrorShelf: "I could not play this track: the file may be invalid or incomplete. Reload the page or choose another track from the shelf.",
+    audioErrorOffline: "You are offline (or the connection dropped): the shelf opens offline, but the music itself needs a connection, a file you downloaded, or VOX installed. The file is not invalid — try again when the connection is back.",
     audioErrorOwn: "I could not play this work of yours: the original file may be invalid or in a format this player cannot open (video or ALAC, for example). It stays stored on this device — do not remove it expecting to download it again, because it may be your only copy. Check the original and, if needed, add a version in MP3, OGG, ordinary M4A, or audio WebM.",
     audioErrorUnknown: "I could not play this audio: the file may be invalid or incomplete. The work stays on this device; choose another or try again later.",
     audioTapToPlay: "It is ready in the player: the browser only lets it start with your tap. Tap play to listen.",
@@ -574,6 +577,7 @@ const STR = {
     redeBundleErrBusy: "This work is downloading right now. Wait for it to finish and try again.",
     redeBundleErrDisk: "I could not store that on this device. Check there is free disk space and try again.",
     redeBundleErrChanged: "The shelf changed since the preview (or the file is not the same), so nothing was stored or removed. Choose the bundle again to see a fresh preview before importing.",
+    redeBundleErrNeedsPreview: "This work only fits if works you did not pin leave, and VOX removes nothing without showing you the names first. Nothing was stored or removed. Reload the page (or update the app), choose the bundle again, and decide in the preview.",
     redeBundlePreviewing: "Reading the bundle preview — nothing is stored yet…",
     redeBundlePreviewOld: "VOX on this device is older and cannot show a bundle preview, so nothing was imported blind. Update the app and choose the bundle again.",
     redeBundlePreviewCancelled: "Preview canceled. Nothing was stored or removed.",
@@ -1502,6 +1506,15 @@ function loadResume() {
   let raw;
   try { raw = store.getItem(RESUME_KEY); } catch (e) { return {}; }
   if (!raw) return {};
+  /* A read cap, not only a write cap (hidden clients, cycle 44:
+     5.14 MB / 60,000 hostile keys on a shared origin cost 1.4-2.4 s
+     on every 5 s poll, and nothing self-healed while idle). A
+     hundred legitimate places are well under 256 KiB, so more is
+     corruption: drop it once instead of parsing it forever. */
+  if (raw.length > 262144) {
+    try { store.setItem(RESUME_KEY, "{}"); } catch (e) { /* blocked */ }
+    return {};
+  }
   let data;
   try { data = JSON.parse(raw); } catch (e) { return {}; }
   if (!data || typeof data !== "object" || Array.isArray(data)) return {};
@@ -1907,7 +1920,9 @@ function disarmSleep() {
   renderSleep();
 }
 function sleepTick() {
-  const now = Date.now();
+  /* Monotonic, never the wall clock: a phone clock corrected an
+     hour back turned 15 minutes into 4,500 s (cycle 44, executed). */
+  const now = performance.now();
   if (!audio.paused && sleepRemaining !== null) {
     sleepRemaining -= (now - sleepLastTick) / 1000;
   }
@@ -1930,7 +1945,7 @@ function armSleep(minutes) {
     return;
   }
   sleepRemaining = minutes * 60;
-  sleepLastTick = Date.now();
+  sleepLastTick = performance.now();
   if (!sleepTimerId) sleepTimerId = window.setInterval(sleepTick, 500);
   renderSleep();
   $("sleepMsg").textContent = STR[lang].sleepSet + fmt(sleepRemaining) + ".";
@@ -2425,7 +2440,18 @@ function setAudioLoading(wanted) {
 }
 function audioErrorText() {
   const d = STR[lang];
-  if (!netPlay) return d.audioErrorShelf;
+  if (!netPlay) {
+    /* The public shelf opens offline on purpose and the music does
+       not come along, so a dead connection must not accuse the
+       file (cycle 44). Installed or file: the audio is local and
+       the old word stands. Code 2 is the browser's network error. */
+    const local = typeof IS_LOCAL_PAGE !== "undefined" && IS_LOCAL_PAGE;
+    const code = typeof audio !== "undefined" && audio.error
+      ? audio.error.code : 0;
+    if (!local && (code === 2 || (typeof navigator !== "undefined"
+        && navigator.onLine === false))) return d.audioErrorOffline;
+    return d.audioErrorShelf;
+  }
   if (netPlay.trust === "own") return d.audioErrorOwn;
   if (netPlay.trust === "followed" || netPlay.trust === "new") {
     return d.audioError;
@@ -2993,6 +3019,7 @@ const NET_ERROR_KEYS = {
   bundle_busy: "redeBundleErrBusy",
   bundle_disk: "redeBundleErrDisk",
   bundle_changed: "redeBundleErrChanged",
+  bundle_needs_preview: "redeBundleErrNeedsPreview",
   details_off: "redeDetailsErrOff",
   details_unavailable: "redeDetailsErrUnavailable",
   details_refused: "redeDetailsErrRefused",

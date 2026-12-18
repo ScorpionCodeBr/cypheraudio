@@ -115,6 +115,8 @@ PACKAGE_MODULE_CAP = 32
 # shared room measure and eviction plan, the token binding file to
 # named evictions, the route; measured 863,940 bytes on 851,507,
 # 461 to spare before it; no quality cut to fit).
+# Integrator, same cycle: tokenless door refusing unnamed evictions
+# and the re-hashed duplicate, 865,100 measured, cap unchanged.
 PACKAGE_SOURCE_CAP_BYTES = 864 * 1024
 PACKAGE_IMPORT_CAP_SECONDS = 5.0
 

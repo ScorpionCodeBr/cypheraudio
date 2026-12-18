@@ -432,5 +432,59 @@ class Interface(unittest.TestCase):
         self.assertIn('bundle_changed: "redeBundleErrChanged"', APP)
 
 
+class IntegratorSkeptic(Preview):
+    """Cycle 44 integrator: the tokenless door and the duplicate."""
+
+    def test_tokenless_http_never_evicts_unnamed_works(self):
+        old = self.shelve("Antiga nao fixada", downloaded=1000)
+        pinned = self.shelve("Fixada", seconds=4, freq=3, downloaded=500)
+        self.s.config["pinned"] = [pinned]
+        manifest = bundle(self.base / "new.zip", reps=10)
+        body = (self.base / "new.zip").read_bytes()
+        with mock.patch.object(net, "MAX_STORE_BYTES", 3_600_000):
+            before = snapshot(self.s)
+            with served(self.s) as url:
+                status, raw = post(url + "/api/rede/importar-pacote", body)
+            self.assertEqual(status, 400, raw[:300])
+            answer = json.loads(raw)
+            self.assertEqual(answer["codigo"], "bundle_needs_preview")
+            self.assertIn("prévia", answer["erro"])
+            # Nothing stored, nothing evicted, no temporary left.
+            self.assertEqual(snapshot(self.s), before)
+            self.assertIsNotNone(self.s._manifest_of(old))
+            self.assertIsNone(self.s._manifest_of(manifest.work_id))
+        # Room as the shelf stands: the older interface still works.
+        with served(self.s) as url:
+            status, raw = post(url + "/api/rede/importar-pacote", body)
+        self.assertEqual(status, 200, raw[:300])
+        self.assertIsNotNone(self.s._manifest_of(manifest.work_id))
+        self.assertIsNotNone(self.s._manifest_of(old))
+
+    def test_tokenless_that_cannot_fit_at_all_says_no_space(self):
+        bundle(self.base / "new.zip", reps=10)
+        body = (self.base / "new.zip").read_bytes()
+        with mock.patch.object(net, "MAX_STORE_BYTES", 1000):
+            with served(self.s) as url:
+                status, raw = post(url + "/api/rede/importar-pacote", body)
+        self.assertEqual(status, 400, raw[:300])
+        self.assertEqual(json.loads(raw)["codigo"], "bundle_no_space")
+        self.assertEqual(self.s.store.chunk_hashes(), [])
+
+    def test_same_size_corruption_is_not_already_complete(self):
+        manifest = bundle(self.base / "w.zip", reps=2)
+        self.s.import_bundle_file(self.base / "w.zip")
+        chunk = self.s.root / "node" / "chunks" / HASH
+        data = bytearray(chunk.read_bytes()); data[-1] ^= 1
+        chunk.write_bytes(bytes(data))          # same size, wrong hash
+        p = self.s.preview_bundle_file(self.base / "w.zip",
+                                       sha(self.base / "w.zip"))
+        self.assertEqual(p["state"], "partial")  # never "already"
+        result = self.s.import_bundle_file(
+            self.base / "w.zip",
+            _preview=(p["token"], sha(self.base / "w.zip")))
+        self.assertEqual(result["work_id"], manifest.work_id)
+        self.assertEqual(self.s.store.get_chunk(HASH), CHUNK)  # repaired
+
+
 if __name__ == "__main__":
     unittest.main()

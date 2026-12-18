@@ -2786,6 +2786,12 @@ class NetworkService:
             "bundle_disk":
                 "Não consegui guardar isso neste aparelho. Confira "
                 "se há espaço livre no disco e tente de novo.",
+            "bundle_needs_preview":
+                "Esta obra só cabe se obras que você não fixou "
+                "saírem, e o VOX não remove nada sem você ver os "
+                "nomes antes. Nada foi guardado nem removido. "
+                "Recarregue a página (ou atualize o aplicativo), "
+                "escolha o pacote de novo e decida na prévia.",
         }
         return NetworkError(words[code], code=code)
 
@@ -2941,7 +2947,17 @@ class NetworkService:
                                     / chunk_hash).stat().st_size
             except OSError:
                 held[chunk_hash] = 0
+        # Sizes alone called a same-size corrupted copy "already
+        # complete", and its consent (no evictions) could then
+        # refuse forever on a full shelf; the duplicate claim is
+        # re-hashed, like the import's own. Only this branch pays.
         whole = existed and all(held[h] == n for h, n in sizes.items())
+        if whole:
+            try:
+                whole = all(self.store.get_chunk(h) is not None
+                            for h in sizes)
+            except (ValueError, OSError):
+                whole = False
         state = "already" if whole else (
             "partial" if existed or any(held.values()) else "new")
         if whole:
@@ -2980,7 +2996,8 @@ class NetworkService:
 
     def import_bundle_file(self, path, *,
                            _reservation: _DiskReservation | None = None,
-                           _preview: tuple | None = None
+                           _preview: tuple | None = None,
+                           _refuse_eviction: bool = False
                            ) -> dict:
         """Verify a received bundle whole, then shelve its work.
 
@@ -3085,6 +3102,15 @@ class NetworkService:
             # counting as held; ask for the room as it stands now.
             needed, deltas, manifest_delta = self._bundle_room(
                 manifest, sizes)
+        elif _refuse_eviction:
+            # The HTTP door without a consent token (an older
+            # interface in cache): it may shelve what fits as the
+            # shelf stands, never evict unnamed works to do it.
+            ids, fits, _after = self._plan_unpinned(needed, keep=work_id)
+            if ids:
+                raise self._bundle_error("bundle_needs_preview")
+            if not fits:
+                raise self._bundle_error("bundle_no_space")
         else:
             self._prune_unpinned(
                 needed - (_reservation.remaining if _reservation else 0),
@@ -6581,10 +6607,12 @@ def handle_local_api(service: NetworkService, handler) -> bool:
             # the consented import may evict only what was named, so
             # the temporary (bounded by the file cap, deleted either
             # way) sits outside the shelf account until the import
-            # itself asks for the work's room. A tokenless import is
-            # the older interface: streamed to a temporary counted
-            # against the cap like an audio upload, unpinned downloads
-            # making room first. The file cap is the format's contents
+            # itself asks for the work's room. A tokenless import --
+            # an older interface in cache -- gets the same temporary
+            # and a hard limit: it shelves only what fits without
+            # evicting anyone, and otherwise refuses asking for the
+            # preview, so no interface removes unnamed works. The
+            # file cap is the format's contents
             # cap plus its zip coat; what is inside is bundle.py's to
             # prove, before a byte is shelved.
             length = int(handler.headers.get("Content-Length") or 0)
@@ -6595,12 +6623,6 @@ def handle_local_api(service: NetworkService, handler) -> bool:
             token = (urllib.parse.parse_qs(parsed.query)
                      .get("previa") or [""])[0][:64]
             previewing = path.endswith("previa-pacote")
-            room = None
-            if not previewing and not token:
-                service._prune_unpinned(needed=length)
-                room = service._reserve_disk(length)
-                if room is None:
-                    raise service._bundle_error("bundle_no_space")
             tmp = service.root / f".pacote-{secrets.token_hex(6)}.tmp"
             try:
                 remaining, digest = length, hashlib.sha256()
@@ -6620,13 +6642,12 @@ def handle_local_api(service: NetworkService, handler) -> bool:
                             tmp, digest.hexdigest())})
                     return True
                 result = service.import_bundle_file(
-                    tmp, _reservation=room,
+                    tmp,
                     _preview=(token, digest.hexdigest())
-                    if token else None)
+                    if token else None,
+                    _refuse_eviction=not token)
             finally:
                 tmp.unlink(missing_ok=True)
-                if room is not None:
-                    room.release()
             _api_send(handler, 200, {"ok": True, "result": result,
                                      "status": service.status()})
             return True

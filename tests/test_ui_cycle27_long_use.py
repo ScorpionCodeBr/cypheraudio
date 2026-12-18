@@ -94,7 +94,7 @@ const window={clearInterval:()=>{},setInterval:()=>1};
 const audio={paused:false,pause(){this.paused=true;}};
 """ + fn("renderSleep") + fn("disarmSleep") + fn("sleepTick")
             + fn("armSleep") + """
-armSleep(5); sleepRemaining=0.1; sleepLastTick=Date.now()-1000;
+armSleep(5); sleepRemaining=0.1; sleepLastTick=performance.now()-1000;  /* monotonic since cycle 44 */
 sleepTick();
 must(audio.paused, "stopped");
 renderSleep();  /* the async pause handler, the old eraser */

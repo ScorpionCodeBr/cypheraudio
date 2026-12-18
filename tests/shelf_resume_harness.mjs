@@ -153,6 +153,7 @@ async function loadPage(storage, clock, shelfData, netStatus, options) {
   const ctx = {
     document, window, navigator: options.navigator || {}, console,
     Date: { now: () => clock.now },
+    performance: { now: () => clock.now }, /* monotonic timer, cycle 44; the fake clock only moves forward here */
     fetch: (url) => {
       if (netStatus && String(url) === "/api/rede/status") {
         return Promise.resolve({ ok: true,
