@@ -154,7 +154,11 @@ forgets any entry. In the installed app, works heard from the
 network are remembered the same way, chapter included: close VOX
 in chapter 12 and "Continue listening" returns you to chapter 12,
 where you stopped. Previous/next walk that work's chapters, and
-the play button always resumes what you were hearing. Blocking a
+"Chapters" in the player opens the whole list -- titles when the
+work has them, the chapter you are in marked, one tap to any chapter
+already complete and verified on this device; one still travelling
+says so instead of pretending. The play button always resumes what
+you were hearing. Blocking a
 curator or a work can also be undone in the same network section.
 
 To show someone an exact moment, press "Copy link" in the player

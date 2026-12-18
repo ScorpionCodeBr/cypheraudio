@@ -158,8 +158,11 @@ esquece qualquer entrada. No aplicativo instalado, as obras
 ouvidas da rede são lembradas do mesmo jeito, capítulo incluído:
 feche o VOX no capítulo 12 e "Continuar ouvindo" devolve você ao
 capítulo 12, onde parou. Anterior/próximo andam pelos capítulos
-daquela obra, e o botão de tocar sempre retoma o que você estava
-ouvindo. Bloquear um curador ou uma obra também pode ser desfeito
+daquela obra, e "Capítulos" no tocador abre a lista inteira — os
+títulos quando a obra os tem, o capítulo em que você está marcado,
+um toque para qualquer capítulo já completo e verificado neste
+aparelho; o que ainda está a caminho diz isso, em vez de fingir. O
+botão de tocar sempre retoma o que você estava ouvindo. Bloquear um curador ou uma obra também pode ser desfeito
 na mesma seção da rede.
 
 Para mostrar a alguém um momento exato, aperte "Copiar link" no

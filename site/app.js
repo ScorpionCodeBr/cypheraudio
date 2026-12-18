@@ -321,6 +321,15 @@ const STR = {
     redeAddCancelling: "Cancelando o envio…",
     redeAddCancelledSending: "Envio cancelado. Um envio interrompido não entra na sua prateleira; ele só entraria se o arquivo já tivesse chegado inteiro no instante do toque, então confira a lista antes de enviar de novo.",
     redeAddCancelledSaving: "Você parou de esperar, mas o arquivo já tinha sido enviado: o VOX pode terminar de conferir e colocar o áudio na sua prateleira, ou recusá-lo na conferência; confira a lista — ela se atualiza sozinha — antes de enviar de novo.",
+    chapterList: (parts) => parts ? "Partes" : "Capítulos",
+    chapterListLabel: (parts) => (parts ? "Partes" : "Capítulos") + ": ir direto à que você quer ouvir",
+    chapterListSub: (i, n, parts) => "Você está " + (parts ? "na parte " : "no capítulo ") + i + " de " + n + " · toque " + (parts ? "numa parte" : "num capítulo") + " para ouvir dali",
+    chapterHere: "você está aqui",
+    chapterMissing: "ainda não está neste aparelho",
+    chapterRefusedHere: "este navegador não toca este formato; tocar aqui mostra o arquivo para baixar",
+    chapterShowMore: (a, b, n, parts) => "Mostrar mais — você está vendo " + a + " a " + b + " de " + n + (parts ? " partes" : " capítulos"),
+    chapterShowEarlier: (a, b, n, parts) => "Mostrar os anteriores — você está vendo " + a + " a " + b + " de " + n + (parts ? " partes" : " capítulos"),
+    chapterTitlesBounded: (n) => "Os títulos vêm só dos primeiros " + n + "; o resto aparece pelo número.",
     transcript: "Transcrição",
     transcriptOpenLabel: "Transcrição: buscar uma palavra e pular ao trecho",
     transcriptClose: "Fechar",
@@ -652,6 +661,15 @@ const STR = {
     redeAddCancelling: "Canceling the upload…",
     redeAddCancelledSending: "Upload canceled. An interrupted upload does not join your shelf; it would only join if the file had already arrived whole at the instant you tapped, so check the list before sending again.",
     redeAddCancelledSaving: "You stopped waiting, but the file had already been sent: VOX may finish checking it and put the audio on your shelf, or refuse it in the check; check the list — it updates by itself — before sending again.",
+    chapterList: (parts) => parts ? "Parts" : "Chapters",
+    chapterListLabel: (parts) => (parts ? "Parts" : "Chapters") + ": go straight to the one you want to hear",
+    chapterListSub: (i, n, parts) => "You are in " + (parts ? "part " : "chapter ") + i + " of " + n + " · tap a " + (parts ? "part" : "chapter") + " to hear it from there",
+    chapterHere: "you are here",
+    chapterMissing: "not on this device yet",
+    chapterRefusedHere: "this browser cannot play this format; tapping here shows the file to download",
+    chapterShowMore: (a, b, n, parts) => "Show more — you are seeing " + a + " to " + b + " of " + n + (parts ? " parts" : " chapters"),
+    chapterShowEarlier: (a, b, n, parts) => "Show the earlier ones — you are seeing " + a + " to " + b + " of " + n + (parts ? " parts" : " chapters"),
+    chapterTitlesBounded: (n) => "Titles come only for the first " + n + "; the rest show by number.",
     transcript: "Transcript",
     transcriptOpenLabel: "Transcript: search a word and jump to the passage",
     transcriptClose: "Close",
@@ -878,6 +896,7 @@ function applyLang() {
   renderNetwork();
   updateNow();
   renderTranscript(); /* the open sheet follows the page language */
+  renderChapterList(true);
   setPlayingUI(!audio.paused && (current >= 0 || !!netPlay));
   syncPlayerSpace();
 }
@@ -979,7 +998,8 @@ function syncPlayerSpace() {
   const body = $("page");
   if (!player || !body || !body.style || !player.offsetHeight) return;
   body.style.paddingBottom = (player.offsetHeight + 28) + "px";
-  const sheet = $("transcriptPanel");
+  ["transcriptPanel", "chapterPanel"].forEach((id) => {
+  const sheet = $(id);
   if (sheet && sheet.style) {
     sheet.style.bottom = (player.offsetHeight + 20) + "px";
     /* A short phone with a tall player must not cut the sheet's top
@@ -990,6 +1010,7 @@ function syncPlayerSpace() {
         window.innerHeight - player.offsetHeight - 36)) + "px";
     }
   }
+  });
 }
 
 /* Accent-insensitive matching so "nazare" finds "Nazareth" and
@@ -1338,6 +1359,7 @@ function updateNow() {
   const d = STR[lang];
   renderStepControls();
   syncTranscript(false);
+  syncChapterList();
   if (netPlay) {
     $("nowTitle").textContent = netPlay.title;
     $("nowSub").textContent = netPlay.author
@@ -3083,6 +3105,7 @@ function netRefresh() {
         }
       }
       syncTranscript(false);
+      syncChapterList(); /* a chapter may just have landed */
       $("rede").hidden = false;
       if ($("heroRede")) $("heroRede").hidden = false;
       renderNetwork();
@@ -3680,6 +3703,7 @@ function playNetChapter(chapter, startAt, onBeyondEnd) {
     renderNetDownload();
     updateMediaMetadata();
     syncTranscript(true);
+    syncChapterList();
     setAudioLoading(false);
     setPlayingUI(false);
     renderPlayerError();
@@ -3693,9 +3717,212 @@ function playNetChapter(chapter, startAt, onBeyondEnd) {
     seekWhenReady(startAt, onBeyondEnd);
   }
   syncTranscript(true);
+  syncChapterList();
   audio.play().catch(showAudioError);
   return true;
 }
+
+/* ---- The chapter list of a long work, in the player -----------------
+   The shelf card always had tappable chapters; the forty-chapter
+   work, where they matter, had only previous/next, one loaded
+   chapter at a time, and inert titles in Details (hidden clients,
+   cycle 44, the top flaw). The door is where the person listens: a
+   sheet like the transcript's, opened from the player. Titles come
+   from the details route that already exists -- and only when the
+   status proves the manifest is on this device (the work is local
+   or a chapter is playable), so opening the list never dials a peer
+   or downloads anything in silence; an older local app, a refused
+   answer or no answer at all simply leaves the numbers, which are
+   always true. Only a chapter the backend named complete, hash-
+   proven and real audio ("playable_chapters") is a button; one
+   still travelling is a plain row saying so, never a dead button
+   and never a silent download. An older app sends no field, and
+   then the old behaviour stands, exactly as stepping does. Sixty
+   rows are drawn at once, in a window around the chapter being
+   heard -- a work may legally hold 10,000 -- and the buttons that
+   widen it say the true totals. Titles are untrusted: textContent
+   only, and a legal 1,024-character title is shown bounded, with
+   the whole of it one hover away, so sixty hostile titles cannot
+   bury a phone. Tapping a chapter writes no place of its own: the
+   saved place moves only when listening really records it, so a
+   tap that fails, or a format this browser refuses, leaves the old
+   place standing (recovering the place before an accidental step
+   is its own named slice; this does not make it worse). */
+const CHAPTER_PAGE = 60;
+const CHAPTER_TITLE_SHOWN = 240;
+let chapterListState = null;
+let chapterListKey = "";
+
+function chapterWindow(current, total) {
+  const from = Math.max(0, Math.min(
+    Math.floor(Math.max(0, current) / CHAPTER_PAGE) * CHAPTER_PAGE,
+    Math.max(0, total - 1)));
+  return { from, to: Math.min(total, from + CHAPTER_PAGE) };
+}
+function chapterRows(work, details, from, to, playable) {
+  if (playable === undefined) playable = playableOf(work);
+  /* null: an older app, as before */
+  const here = playable ? new Set(playable) : null;
+  const titles = details && Array.isArray(details.chapters)
+    ? details.chapters : [];
+  const rows = [];
+  for (let i = from; i < to; i++) {
+    const raw = titles[i] && typeof titles[i].title === "string"
+      ? titles[i].title.trim() : "";
+    rows.push({ chapter: i, title: raw,
+      shown: raw.length > CHAPTER_TITLE_SHOWN
+        ? raw.slice(0, CHAPTER_TITLE_SHOWN) + "…" : raw,
+      current: i === work.chapter,
+      here: !here || here.has(i),
+      refused: !!refusedFormat(Array.isArray(work.chapter_formats)
+        ? work.chapter_formats[i] : null) });
+  }
+  return rows;
+}
+function syncChapterList() {
+  const btn = $("chapterBtn"), panel = $("chapterPanel");
+  if (!btn || !panel) return;
+  if (!netPlay || !(netPlay.chapters > 1)) {
+    chapterListState = null; chapterListKey = "";
+    btn.hidden = true; panel.hidden = true;
+    btn.setAttribute("aria-expanded", "false");
+    return;
+  }
+  const d = STR[lang];
+  btn.hidden = false;
+  btn.textContent = d.chapterList(!!netPlay.split_parts);
+  btn.setAttribute("aria-label", d.chapterListLabel(!!netPlay.split_parts));
+  if (!chapterListState || chapterListState.work_id !== netPlay.work_id) {
+    chapterListState = { work_id: netPlay.work_id, open: false,
+      tried: false, ...chapterWindow(netPlay.chapter, netPlay.chapters) };
+    chapterListKey = "";
+  }
+  const st = chapterListState;
+  st.to = Math.min(st.to, netPlay.chapters);
+  if (st.open && (netPlay.chapter < st.from || netPlay.chapter >= st.to)) {
+    /* The audio walked out of the window (auto-advance, a step):
+       the list follows the listening instead of marking nothing. */
+    Object.assign(st, chapterWindow(netPlay.chapter, netPlay.chapters));
+  }
+  if (st.open) fetchChapterTitles(st);
+  renderChapterList();
+}
+function fetchChapterTitles(st) {
+  if (st.tried || netDetailsCache[st.work_id] || netDetailsBusy.has(st.work_id)
+      || !netStatus || !netStatus.work_details) return;
+  const work = netWorkById(st.work_id);
+  /* Local manifest only: a work with a playable chapter has its
+     manifest here, and the route answers offline. Anything else
+     keeps its numbers rather than dialing anyone unasked. */
+  if (!work || !(work.local || (playableOf(work) || []).length)) return;
+  st.tried = true;
+  netDetailsBusy.add(st.work_id);
+  netApi("/api/rede/detalhes", { work_id: st.work_id })
+    .then((data) => { if (data && data.details) {
+      netDetailsCache[st.work_id] = data.details; } })
+    .catch(() => { /* numbers are always true; nothing to announce */ })
+    .then(() => { netDetailsBusy.delete(st.work_id); renderChapterList(true); });
+}
+function renderChapterList(force) {
+  const panel = $("chapterPanel"), st = chapterListState;
+  if (!panel) return;
+  const btn = $("chapterBtn");
+  if (btn) btn.setAttribute("aria-expanded", String(!!(st && st.open)));
+  panel.hidden = !(st && st.open && netPlay);
+  if (!st || !st.open || !netPlay) return;
+  const details = netDetailsCache[st.work_id] || null;
+  const playable = playableOf(netPlay);
+  const key = [lang, st.work_id, st.from, st.to, netPlay.chapter,
+    netPlay.chapters, !!netPlay.split_parts,
+    /* Count and a cheap fold, never 10,000 numbers joined per poll. */
+    playable ? playable.length + ":" + playable.reduce(
+      (a, i) => (a * 31 + i + 1) >>> 0, 0) : "old",
+    details ? (details.chapters || []).length : "-",
+    Array.isArray(netPlay.chapter_formats)
+      ? netPlay.chapter_formats.slice(st.from, st.to).join(",") : "-",
+  ].join("|");
+  if (!force && key === chapterListKey) return; /* the poll rebuilds nothing */
+  chapterListKey = key;
+  const d = STR[lang], parts = !!netPlay.split_parts;
+  $("chapterTitle").textContent = d.chapterList(parts);
+  $("chapterSub").textContent = d.chapterListSub(
+    netPlay.chapter + 1, netPlay.chapters, parts)
+    + (details && details.chapters_truncated
+        ? " · " + d.chapterTitlesBounded((details.chapters || []).length) : "");
+  $("chapterClose").textContent = d.transcriptClose;
+  const list = $("chapterList");
+  list.innerHTML = "";
+  const widen = (label, act) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "btn-dl chapter-more";
+    b.textContent = label;
+    b.addEventListener("click", () => { act(); renderChapterList(true); });
+    return b;
+  };
+  if (st.from > 0) list.appendChild(widen(
+    d.chapterShowEarlier(st.from + 1, st.to, netPlay.chapters, parts),
+    () => { st.from = Math.max(0, st.from - CHAPTER_PAGE); }));
+  chapterRows(netPlay, details, st.from, st.to, playable).forEach((row) => {
+    const tappable = row.here && !row.current;
+    const el = document.createElement(tappable ? "button" : "div");
+    if (tappable) el.type = "button";
+    el.className = "chapter-row" + (row.current ? " is-active" : "")
+      + (row.here ? "" : " is-missing");
+    if (row.current) el.setAttribute("aria-current", "true");
+    const num = document.createElement("span");
+    num.className = "chapter-num";
+    num.textContent = String(row.chapter + 1);
+    const words = document.createElement("span");
+    words.className = "chapter-words";
+    words.textContent = row.shown
+      || (parts ? d.partN : d.chapterN)(row.chapter + 1);
+    if (row.title && row.title !== row.shown) el.title = row.title;
+    el.appendChild(num); el.appendChild(words);
+    const note = row.current ? d.chapterHere
+      : !row.here ? d.chapterMissing
+      : row.refused ? d.chapterRefusedHere : "";
+    if (note) {
+      const tag = document.createElement("span");
+      tag.className = "chapter-note"; tag.textContent = note;
+      el.appendChild(tag);
+    }
+    if (tappable) el.addEventListener("click", () => {
+      if (!netPlay || netPlay.work_id !== st.work_id) return;
+      /* No place written here (see above); a chapter that left the
+         device since the poll answers in the player, as a step does. */
+      playNetChapter(row.chapter, 0);
+      renderChapterList(true);
+    });
+    list.appendChild(el);
+  });
+  if (st.to < netPlay.chapters) list.appendChild(widen(
+    d.chapterShowMore(st.from + 1, st.to, netPlay.chapters, parts),
+    () => { st.to = Math.min(netPlay.chapters, st.to + CHAPTER_PAGE); }));
+  syncPlayerSpace();
+}
+function closeChapterList() {
+  if (!chapterListState || !chapterListState.open) return;
+  chapterListState.open = false;
+  renderChapterList();
+  const btn = $("chapterBtn");
+  if (btn && !btn.hidden && typeof btn.focus === "function") btn.focus();
+}
+$("chapterBtn").addEventListener("click", () => {
+  if (!chapterListState || !netPlay) return;
+  const st = chapterListState;
+  st.open = !st.open;
+  if (st.open) {
+    /* One sheet at a time over the player, and the window opens
+       around the chapter being heard, not where it was left. */
+    if (transcriptState && transcriptState.open) {
+      transcriptState.open = false; renderTranscript();
+    }
+    Object.assign(st, chapterWindow(netPlay.chapter, netPlay.chapters));
+    fetchChapterTitles(st);
+  }
+  renderChapterList(true);
+});
+$("chapterClose").addEventListener("click", closeChapterList);
 /* ---- Searchable transcript of a network work -------------------------
    The transcripts always replicated and verified with the work, but
    the person listening had no way to reach one: no words, no search,
@@ -4262,7 +4489,9 @@ function readCheckedTranscript(file) {
 $("transcriptBtn").addEventListener("click", () => {
   const st = transcriptState;
   if (!st) return;
+  if (!st.open && chapterListState) chapterListState.open = false;
   st.open = !st.open;
+  renderChapterList();
   if (st.open && !st.cues && !st.loading) { loadTranscript(st.chapter); return; }
   renderTranscript();
   if (st.open) scrollTranscriptToActive();
@@ -4298,7 +4527,7 @@ $("transcriptSearch").addEventListener("input", (e) => {
   else transcriptSearchTimer = setTimeout(apply, 150);
 });
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") closeTranscript();
+  if (e.key === "Escape") { closeTranscript(); closeChapterList(); }
 });
 
 /* The saved place of a network work, clamped to the work as it is
