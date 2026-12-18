@@ -102,6 +102,9 @@ const STR = {
     redeNewNote: "Curadores novos aparecem aqui primeiro: nada baixa sozinho deles. Ouça, baixe se quiser e, se confiar, siga o curador para as próximas obras chegarem direto.",
     redeLocal: "neste aparelho", redeAvailable: "disponível na rede",
     redeListen: "Ouvir", redeDownloadWork: "Baixar", redeDownloading: (d, t) => "Baixando blocos verificados: " + d + "/" + t,
+    redePlayableNow: (list, n, busy) => "Já dá para ouvir " + (list.length === 1 ? "o capítulo " : "os capítulos ") + list.join(", ") + " de " + n + " — " + (busy ? "o resto continua baixando enquanto você ouve." : "o resto ainda não baixou por completo."),
+    redeChapterWaiting: (i, n) => "O capítulo " + i + " de " + n + " ainda não baixou por completo e verificado, então não toquei nada dele. Você pode continuar daqui quando ele chegar.",
+    redeChapterArrived: (i, n) => "O capítulo " + i + " de " + n + " já chegou e foi verificado: ele já pode tocar.",
     redeCancelDownload: "Cancelar download",
     redeCancelling: "Cancelando o download… pode levar um instante até o bloco em andamento parar.",
     redeDownloadCancelled: (d, t) => t ? "Download cancelado. Os blocos já verificados (" + d + "/" + t + ") ficaram guardados: baixe de novo quando você quiser e ele continua de onde parou." : "Download cancelado. Você pode baixar de novo quando quiser.",
@@ -157,7 +160,7 @@ const STR = {
     redeUnpinned: "Desfixada. Ela continua neste aparelho, mas pode ser apagada se faltar espaço.",
     redeDownloadAsked: "Download pedido. O andamento aparece aqui no card.",
     redeDownloadHere: "Já está neste aparelho, pronta para ouvir.",
-    redeListenWaiting: "Baixando para tocar: o play começa quando os blocos chegarem.",
+    redeListenWaiting: "Baixando para tocar: o play começa assim que um capítulo inteiro estiver verificado, sem esperar a obra toda.",
     redeRemoved: (t) => "“" + t + "” saiu deste aparelho. Ela continua no catálogo, para baixar de novo se você quiser.",
     redeRemovedOwn: (t) => "“" + t + "” saiu da sua prateleira e você deixou de servi-la na rede.",
     redeBlockedDone: (t) => "“" + t + "” foi bloqueada e saiu do catálogo. Para desfazer, use Desbloquear aqui.",
@@ -285,6 +288,9 @@ const STR = {
     redeNewNote: "New curators appear here first: nothing downloads from them by itself. Listen, download if you like, and follow the curator if you trust them.",
     redeLocal: "on this device", redeAvailable: "available on the network",
     redeListen: "Listen", redeDownloadWork: "Download", redeDownloading: (d, t) => "Downloading verified blocks: " + d + "/" + t,
+    redePlayableNow: (list, n, busy) => "You can already hear " + (list.length === 1 ? "chapter " : "chapters ") + list.join(", ") + " of " + n + " — " + (busy ? "the rest keeps downloading while you listen." : "the rest has not downloaded in full yet."),
+    redeChapterWaiting: (i, n) => "Chapter " + i + " of " + n + " has not downloaded complete and verified yet, so I played none of it. You can carry on from here when it arrives.",
+    redeChapterArrived: (i, n) => "Chapter " + i + " of " + n + " has arrived and been verified: it can play now.",
     redeCancelDownload: "Cancel download",
     redeCancelling: "Canceling the download… it can take a moment for the block in flight to stop.",
     redeDownloadCancelled: (d, t) => t ? "Download canceled. The blocks already verified (" + d + "/" + t + ") stay stored: download again whenever you like and it resumes where it stopped." : "Download canceled. You can download again whenever you like.",
@@ -340,7 +346,7 @@ const STR = {
     redeUnpinned: "Unpinned. It stays on this device, but may be erased if space runs short.",
     redeDownloadAsked: "Download requested. Progress shows here on the card.",
     redeDownloadHere: "Already on this device, ready to hear.",
-    redeListenWaiting: "Downloading to play: playback starts when the blocks arrive.",
+    redeListenWaiting: "Downloading to play: playback starts as soon as one whole chapter is verified, without waiting for the whole work.",
     redeRemoved: (t) => "“" + t + "” left this device. It stays in the catalog, to download again if you like.",
     redeRemovedOwn: (t) => "“" + t + "” left your shelf and you stopped serving it on the network.",
     redeBlockedDone: (t) => "“" + t + "” was blocked and left the catalog. To undo it, use Unblock here.",
@@ -422,6 +428,7 @@ let view = { type: "home" }; /* or { type: "author", composer } */
 let query = ""; /* shelf search text (in memory only, never stored) */
 let catFilter = "all"; /* "all" or a CATEGORIES id */
 let audioErrorShown = false; /* the player's own error line is up */
+let chapterWaiting = null; /* chapter asked for before it arrived */
 const audio = document.getElementById("audio");
 const $ = (id) => document.getElementById(id);
 
@@ -1499,8 +1506,7 @@ function stepQueue(delta) {
     }
     const target = netPlay.chapter + delta;
     if (target < 0 || target >= netPlay.chapters) return;
-    playNetChapter(target, 0);
-    saveNetPlace(target, 0, 0);
+    if (playNetChapter(target, 0)) saveNetPlace(target, 0, 0);
     return;
   }
   if (!tracks.length) return;
@@ -1592,14 +1598,38 @@ audio.addEventListener("pause", () => {
 function renderPlayerError() {
   const el = $("playerError");
   if (!el) return;
-  el.textContent = audioErrorShown ? STR[lang].audioError : "";
-  el.hidden = !audioErrorShown;
+  const d = STR[lang];
+  el.textContent = audioErrorShown ? d.audioError
+    : chapterWaiting !== null && netPlay
+      ? (netChapterPlayable(chapterWaiting)
+          ? d.redeChapterArrived(chapterWaiting + 1, netPlay.chapters)
+          : d.redeChapterWaiting(chapterWaiting + 1, netPlay.chapters))
+      : "";
+  el.hidden = !el.textContent;
   syncPlayerSpace(); /* the fixed bar just grew or shrank */
 }
 function clearAudioError() {
-  if (!audioErrorShown) return;
+  if (!audioErrorShown && chapterWaiting === null) return;
   audioErrorShown = false;
+  chapterWaiting = null;
   renderPlayerError();
+}
+/* Play-while-downloading, chapter by verified chapter. The backend
+   names the chapters that are complete, hash-proven and real audio
+   ("playable_chapters"); an older local app sends no field, and then
+   nothing here promises or blocks anything new -- the old behaviour
+   stands. A partial chapter is never played: verified blocks alone
+   do not make an honest duration, seek or ending. */
+function playableOf(work) {
+  if (!work || !Array.isArray(work.playable_chapters)) return null;
+  const n = work.chapter_count || work.chapters || 0;
+  return [...new Set(work.playable_chapters.filter(
+    (i) => Number.isInteger(i) && i >= 0 && (!n || i < n)))]
+    .sort((a, b) => a - b);
+}
+function netChapterPlayable(chapter) {
+  if (!netPlay || !Array.isArray(netPlay.playable_chapters)) return true;
+  return playableOf(netPlay).includes(chapter);
 }
 function showAudioError(failure) {
   /* Switching tracks quickly rejects the pending play() with
@@ -1619,8 +1649,12 @@ audio.addEventListener("ended", () => {
   }
   if (netPlay) {
     if (netPlay.chapter + 1 < netPlay.chapters) {
-      playNetChapter(netPlay.chapter + 1, 0);
-      saveNetPlace(netPlay.chapter, 0, 0);
+      const next = netPlay.chapter + 1;
+      /* The place moves on either way; if that chapter is still
+         travelling, playNetChapter says so in the player and plays
+         none of it, instead of a 404 dressed as broken audio. */
+      saveNetPlace(next, 0, 0);
+      if (!playNetChapter(next, 0)) setPlayingUI(false);
       return;
     }
     forgetResume(netResumeKey(netPlay.work_id)); /* work finished */
@@ -1793,7 +1827,14 @@ function netRefresh() {
            the control appears by itself, the reading is untouched. */
         const fresh = (data.works || [])
           .find((w) => w.work_id === netPlay.work_id);
-        if (fresh) netPlay.transcript_chapters = fresh.transcript_chapters;
+        if (fresh) {
+          netPlay.transcript_chapters = fresh.transcript_chapters;
+          netPlay.playable_chapters = fresh.playable_chapters;
+          /* A chapter waited on may just have landed: the player
+             line turns from waiting to arrived by itself, without
+             sound starting unasked. */
+          if (chapterWaiting !== null) renderPlayerError();
+        }
       }
       syncTranscript(false);
       $("rede").hidden = false;
@@ -1939,6 +1980,7 @@ function netWorkCard(w, d) {
      cancel. An older local app never sends it, so its card keeps
      the old shape instead of a button that would only meet a 404. */
   const canCancel = downloading && "cancelled" in dl && !dl.cancelling;
+  const playable = w.local ? [] : (playableOf(w) || []);
   card.innerHTML =
     '<div class="card-top"><div class="cover" aria-hidden="true">'
     + esc(initials(w.author)) + '</div><div class="card-head"><h4>' + esc(w.title) + "</h4>"
@@ -1960,6 +2002,11 @@ function netWorkCard(w, d) {
         + esc(d.redeDownloadCancelled(dl.done, dl.total)) + "</p>" : "")
     + (dl && dl.error ? '<p class="meta" role="alert">'
         + esc(dl.error) + "</p>" : "")
+    + (playable.length ? '<p class="meta" role="status">'
+        + esc(d.redePlayableNow(playable.map((i) => i + 1),
+                                w.chapter_count || playable.length,
+                                !!downloading && !dl.cancelling))
+        + "</p>" : "")
     + '<div class="card-actions">'
     + '<button type="button" class="btn-play" data-net-listen="'
     + esc(w.work_id) + '"><span>' + esc(d.redeListen) + "</span></button>"
@@ -1994,7 +2041,15 @@ function netWorkById(id) {
   return (netStatus.works || []).find((w) => w.work_id === id);
 }
 function playNetChapter(chapter, startAt) {
-  if (!netPlay) return;
+  if (!netPlay) return false;
+  if (!netChapterPlayable(chapter)) {
+    /* Never a partial chapter, never a silent 404: the player
+       itself says what is still travelling. */
+    chapterWaiting = chapter;
+    audioErrorShown = false;
+    renderPlayerError();
+    return false;
+  }
   netPlay.chapter = chapter;
   const d = STR[lang];
   $("nowTitle").textContent = netPlay.title;
@@ -2017,6 +2072,7 @@ function playNetChapter(chapter, startAt) {
   }
   syncTranscript(true);
   audio.play().catch(showAudioError);
+  return true;
 }
 /* ---- Searchable transcript of a network work -------------------------
    The transcripts always replicated and verified with the work, but
@@ -2485,7 +2541,8 @@ function resumeNetEntry(workId, entry) {
   const known = netStatus ? netWorkById(workId) : null;
   netPlay = { work_id: workId, title: entry.title, author: entry.author,
               chapters: entry.chapters, chapter: entry.chapter,
-              transcript_chapters: known && known.transcript_chapters };
+              transcript_chapters: known && known.transcript_chapters,
+              playable_chapters: known && known.playable_chapters };
   playNetChapter(entry.chapter, entry.pos);
 }
 function listenNetWork(workId) {
@@ -2498,12 +2555,21 @@ function listenNetWork(workId) {
     const fresh = netWorkById(workId) || work;
     const chapters = fresh.chapter_count || 1;
     const place = netSavedPlace(workId, chapters);
+    const playable = playableOf(fresh);
+    /* The saved place when that chapter is really here, else the
+       first chapter that is -- never a chapter still travelling. */
+    const chapter = !playable || playable.includes(place.chapter)
+      ? place.chapter : playable[0];
     netPlay = { work_id: workId, title: fresh.title, author: fresh.author,
-                chapters, chapter: place.chapter,
-                transcript_chapters: fresh.transcript_chapters };
-    playNetChapter(place.chapter, place.pos);
+                chapters, chapter,
+                transcript_chapters: fresh.transcript_chapters,
+                playable_chapters: fresh.playable_chapters };
+    playNetChapter(chapter, chapter === place.chapter ? place.pos : 0);
   };
-  if (work.local) { start(); return; }
+  /* A verified chapter already here plays now, download running or
+     not: tapping Listen never restarts a download the person
+     cancelled -- the Download button beside it is that choice. */
+  if (work.local || (playableOf(work) || []).length) { start(); return; }
   /* The wait speaks on the card that was tapped: a remote listen
      used to be silence until the play started, and a refusal went
      to the panel screens above. */
@@ -2514,7 +2580,9 @@ function listenNetWork(workId) {
       const wait = () => netRefresh().then(() => {
         const fresh = netWorkById(workId);
         const dl = (netStatus.downloads || {})[workId];
-        if (fresh && fresh.local) {
+        if (fresh && (fresh.local || (playableOf(fresh) || []).length)) {
+          /* One whole verified chapter is enough: the rest keeps
+             downloading under the listening. */
           delete netCardState["obra:" + workId];
           renderNetwork();
           start();

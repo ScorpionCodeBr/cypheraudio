@@ -115,9 +115,14 @@ desenhado para essa realidade primeiro:
   como pacote e importada em outro aparelho — por cabo, cartão de
   memória, rede local ou qualquer transferência de arquivo — totalmente
   verificada por hash na chegada, sem precisar de servidor.
-- **Tocar enquanto baixa.** A reprodução pode começar pelos capítulos e
-  blocos que já estão presentes enquanto o resto chega, com downloads
-  retomáveis que priorizam o que você está prestes a ouvir.
+- **Tocar enquanto baixa.** No aplicativo instalado, uma obra da rede
+  começa a tocar assim que um capítulo inteiro está aqui, verificado
+  por hash e áudio de verdade, enquanto o resto continua baixando; o
+  card diz quais capítulos você já pode ouvir, e um capítulo ainda a
+  caminho nunca toca pela metade. Uma obra de capítulo único, por
+  isso, espera esse capítulo — blocos verificados sozinhos não fazem
+  uma duração nem um avanço honestos. Os downloads vão na ordem dos
+  capítulos e retomam de onde pararam.
 - **Capítulos, retomada, velocidade, marcadores.** O núcleo do tocador
   acompanha capítulos e marcadores, lembra a sua posição e oferece
   controle de velocidade e marcadores, para ouvir caber na vida real.
