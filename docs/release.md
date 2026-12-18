@@ -554,6 +554,27 @@ live volunteer network, and NAT limits are declared in the network
 docs. Unsigned installer, SmartScreen explained on the site;
 Windows was not run here.
 
+Version 1.6.21 makes one download attempt remember its sources.
+Before, a fast "I do not hold those words" could demote the peer
+that had just served verified audio, so the next chapter paid hung
+peers first; a relay that was serving everything still came after
+every direct timeout, chunk after chunk; and a transcript nobody
+serves repaid every hung peer and relay once per chapter and again
+at the close. Now sources that served hash-verified bytes in this
+attempt are asked first, fresh peers and relays next, and sources
+that failed slowly last -- optional words skip the slow ones, while
+required audio never does, because a slow source may be the only
+holder. A fast refusal cools nobody. When the download closes,
+slowness is forgotten once, so a peer that came online during a
+long download still counts, and each hung source is repaid at most
+once in that sweep. Honest limits: the first hung failure of each
+source still costs its whole timeout, and a live peer on a very
+slow link can be cooled for the words until the close. No new
+audio; the opt-in network stays off by default, there is still no
+live volunteer network, and NAT limits are declared in the network
+docs. Unsigned installer, SmartScreen explained on the site;
+Windows was not run here.
+
 ## Version 1.1.0: opt-in network
 
 The installer now carries the opt-in mesh (`cypheraudio/network.py`

@@ -599,6 +599,29 @@ rede viva de voluntários, e os limites de NAT estão declarados na
 documentação da rede. Instalador sem assinatura, SmartScreen
 explicado no site; Windows não rodou aqui.
 
+A versão 1.6.21 faz uma tentativa de download lembrar das fontes
+dela. Antes, um "não guardo essas palavras" rápido podia rebaixar o
+aparelho que tinha acabado de servir o áudio verificado, e o
+capítulo seguinte pagava primeiro os aparelhos pendurados; um
+ponto de encontro que estava servindo tudo continuava depois de
+todos os tempos de espera diretos, bloco após bloco; e uma
+transcrição que ninguém serve repagava cada aparelho pendurado uma
+vez por capítulo e de novo no fechamento. Agora, quem serviu bytes
+verificados por hash nesta tentativa é pedido primeiro, depois os
+novos, e por último quem falhou devagar — as palavras opcionais
+pulam os lentos, mas o áudio obrigatório nunca pula, porque uma
+fonte lenta pode ser a única que guarda a obra. Recusa rápida não
+esfria ninguém. No fechamento, a lentidão é esquecida uma vez: um
+aparelho que ligou durante um download longo continua contando, e
+cada fonte pendurada é repaga no máximo uma vez nessa varredura.
+Limites honestos: a primeira falha pendurada de cada fonte ainda
+custa o tempo de espera inteiro, e um aparelho vivo numa conexão
+muito lenta pode ficar esfriado para as palavras até o fechamento.
+Sem áudio novo; a rede continua desligada por padrão, ainda não há
+rede viva de voluntários, e os limites de NAT estão declarados nos
+documentos da rede. Instalador sem assinatura, SmartScreen
+explicado no site; o Windows não foi executado aqui.
+
 ## Versão 1.1.0: rede com opt-in
 
 O instalador agora carrega a malha com opt-in
