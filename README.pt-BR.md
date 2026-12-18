@@ -123,6 +123,16 @@ desenhado para essa realidade primeiro:
   isso, espera esse capítulo — blocos verificados sozinhos não fazem
   uma duração nem um avanço honestos. Os downloads vão na ordem dos
   capítulos e retomam de onde pararam.
+- **Prateleira da rede encontrável, e erros honestos.** As obras da
+  rede têm busca própria, sem depender de acento (título, autor,
+  curador), ao lado da busca da prateleira, e cada card diz quantos
+  capítulos a obra tem e se uma transcrição provada está aqui; o
+  estado local ainda não manda a duração de uma obra da rede, então
+  nenhuma é inventada. Quando um áudio não toca, o conselho segue a
+  origem dele: a sua própria obra — talvez a única cópia — nunca é
+  mandada baixar de novo, uma faixa da prateleira não é tratada como
+  obra baixável, e baixar de novo a obra de outra pessoa só é
+  oferecido se ainda houver quem a segure.
 - **Capítulos, retomada, velocidade, marcadores.** O núcleo do tocador
   acompanha capítulos e marcadores, lembra a sua posição e oferece
   controle de velocidade e marcadores, para ouvir caber na vida real.
