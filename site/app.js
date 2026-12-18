@@ -43,7 +43,7 @@ const STR = {
     how2: "Baixe a faixa que quiser guardar. O arquivo é seu, livre, e o código de verificação (hash) está em cada card.",
     how3t: "Passe de aparelho em aparelho",
     how3: "Com o VOX instalado, você pode conectar à rede (só se quiser: vem desligada) e os áudios de outras prateleiras aparecem no seu catálogo, sincronizando de nó em nó sem servidor central. Pacotes verificados também viajam de aparelho para aparelho, mesmo sem internet.",
-    choose: "Escolha uma música na prateleira",
+    choose: "Escolha o que você quer ouvir",
     speed: "Velocidade",
     download: "Baixar",
     listen: "Ouvir aqui",
@@ -124,6 +124,10 @@ const STR = {
     redeTrustNew: "novo", redeWorksWord: (n) => n + (n === 1 ? " obra" : " obras"),
     redeChaptersWord: (n) => n + (n === 1 ? " capítulo" : " capítulos"),
     redeWithTranscript: "com transcrição",
+    redeCuratedBy: (n) => "Curadoria de " + n,
+    redeShelfName: (id) => "Prateleira VOX " + id,
+    redeShelfLocal: "Prateleira VOX local",
+    redeCuratorFallback: (id) => "Curador " + id + "…",
     redeDuration: "Duração medida do áudio que você tem aqui",
     redeDurationApprox: "Duração aproximada, medida do áudio que você tem aqui",
     redeSearchLabel: "Buscar nas obras da rede",
@@ -243,7 +247,7 @@ const STR = {
     how2: "Download any track you want to keep. The file is yours, free, and its verification code (hash) is on every card.",
     how3t: "Pass it device to device",
     how3: "With VOX installed, you can connect to the network (only if you want: it starts off) and audio from other shelves appears in your catalog, syncing node to node with no central server. Verified bundles also travel device to device, even offline.",
-    choose: "Choose a track from the shelf",
+    choose: "Choose what you want to hear",
     speed: "Speed",
     download: "Download",
     listen: "Listen here",
@@ -324,6 +328,10 @@ const STR = {
     redeTrustNew: "new", redeWorksWord: (n) => n + (n === 1 ? " work" : " works"),
     redeChaptersWord: (n) => n + (n === 1 ? " chapter" : " chapters"),
     redeWithTranscript: "with transcript",
+    redeCuratedBy: (n) => "Curated by " + n,
+    redeShelfName: (id) => "VOX shelf " + id,
+    redeShelfLocal: "local VOX shelf",
+    redeCuratorFallback: (id) => "Curator " + id + "…",
     redeDuration: "Duration measured from the audio you hold here",
     redeDurationApprox: "Approximate duration, measured from the audio you hold here",
     redeSearchLabel: "Search the network works",
@@ -501,6 +509,23 @@ function licenseWord(license) {
   }
   if (/^(minha obra, compartilho livremente|my own work, shared freely)$/i
       .test(s.trim())) return STR[lang].redeAddLicenseOwn;
+  return s;
+}
+/* A node names its own shelf in Portuguese and signs that name
+   into its catalog ("Prateleira VOX " + the first 8 hex of its
+   key, or "local" before a key exists; a blocked curator whose
+   catalog is gone falls back to "Curador " + 12 hex + an ellipsis
+   -- both in network.py). That is our wording, not a person's, so
+   an English page must not show it in Portuguese. Only those exact
+   generated shapes are reworded: a name somebody chose -- even one
+   starting with the same words -- passes through untouched. */
+function curatorName(name) {
+  const s = String(name == null ? "" : name);
+  let m = s.match(/^Prateleira VOX ([0-9a-f]{8})$/);
+  if (m) return STR[lang].redeShelfName(m[1]);
+  if (s === "Prateleira VOX local") return STR[lang].redeShelfLocal;
+  m = s.match(/^Curador ([0-9a-f]{12})…$/);
+  if (m) return STR[lang].redeCuratorFallback(m[1]);
   return s;
 }
 function esc(s) {
@@ -955,9 +980,16 @@ function updateNow() {
     return;
   }
   if (current < 0 || !tracks[current]) {
+    /* Empty means empty. Removing the work being heard returned
+       the words to "choose" but left the removed author's initials
+       in the cover (and the work on the lock screen), a ghost of
+       something no longer on the device. */
     $("nowTitle").textContent = d.choose;
     $("nowSub").textContent = "";
+    $("playerInitials").textContent = "♪";
+    $("downloadNow").hidden = true;
     updateShareControl();
+    updateMediaMetadata();
     return;
   }
   const t = tracks[current];
@@ -988,7 +1020,10 @@ function updateMediaMetadata() {
   const ms = mediaSession();
   if (!ms) return;
   const t = netPlay ? null : tracks[current];
-  if (!netPlay && !t) return;
+  if (!netPlay && !t) {
+    try { ms.metadata = null; ms.playbackState = "none"; } catch (e) {}
+    return;
+  }
   try {
     ms.metadata = new MediaMetadata({
       title: netPlay ? netPlay.title : title(t),
@@ -1896,8 +1931,13 @@ function netMsgText(msg) {
   if (!msg) return "";
   if (msg.text != null) return msg.text;
   const value = STR[lang][msg.key];
+  /* Args stay raw in state, so a language switch rewords a
+     generated curator name too; curatorName only touches the
+     exact shapes our own backend generates. */
   return typeof value === "function"
-    ? value(...(msg.args || [])) : (value || "");
+    ? value(...(msg.args || []).map(
+        (a) => typeof a === "string" ? curatorName(a) : a))
+    : (value || "");
 }
 function renderNetFormMsgs() {
   Object.keys(NET_FORM_MSGS).forEach((form) => {
@@ -2014,7 +2054,10 @@ function fmtBytes(n) {
 function matchesNetQuery(w) {
   const q = fold(netQuery.trim());
   if (!q) return true;
-  const hay = fold([w.title, w.author, w.curator_name, w.language,
+  /* The curator as signed and as shown, so the words on the card
+     find the work in either language. */
+  const hay = fold([w.title, w.author, w.curator_name,
+                    curatorName(w.curator_name), w.language,
                     w.license].join(" "));
   return q.split(/\s+/).every((word) => hay.includes(word));
 }
@@ -2115,7 +2158,7 @@ function renderNetwork() {
     (curators.length
       ? '<div class="category-head"><h3>' + esc(d.redeCurators) + "</h3></div>"
         + '<ul class="curator-list">' + curators.map((c) =>
-            '<li class="curator-row"><span class="curator-who"><strong>' + esc(c.name) + "</strong> · "
+            '<li class="curator-row"><span class="curator-who"><strong>' + esc(curatorName(c.name)) + "</strong> · "
             + esc(d.redeWorksWord(c.works)) + " · " + esc(trustWord(c))
             + '</span><span class="curator-actions">' + curatorButtons(c)
             + "</span>" + netCardMsgHtml("curador:" + c.public_key)
@@ -2163,7 +2206,12 @@ function netWorkCard(w, d) {
      so an absent or absurd one simply shows no badge -- never a
      number invented from the size. Estimated wears its ≈. */
   const chapterCount = Math.floor(Number(w.chapter_count));
-  const chaptersBadge = chapterCount >= 1 && chapterCount <= 10000
+  /* One chapter is not chapters -- the same rule the shelf card,
+     the player and the offline player already keep. Nearly every
+     work added through the interface is one file, so "1 chapter"
+     was a badge on almost every card saying nothing, crowding the
+     row on a cheap phone. Chapters are news from two on. */
+  const chaptersBadge = chapterCount >= 2 && chapterCount <= 10000
     ? '<span class="badge">' + esc(d.redeChaptersWord(chapterCount))
       + "</span>" : "";
   const duration = Number(w.duration_seconds);
@@ -2186,8 +2234,13 @@ function netWorkCard(w, d) {
     + '<span class="badge">' + fmtBytes(w.total_size_bytes) + "</span>"
     + '<span class="badge">' + esc(licenseWord(w.license)) + "</span>"
     + durationBadge + chaptersBadge + transcriptBadge + "</p>"
-    + (w.curator_name
-        ? '<p class="meta">' + esc(w.curator_name) + "</p>" : "")
+    /* Whose curation brought it, said as such -- a bare name under
+       the badges read as a second author. Your own work needs no
+       line at all: the badge already says it is here, and the name
+       was your node's own generated key fragment. */
+    + (w.curator_name && w.trust !== "own"
+        ? '<p class="meta">' + esc(d.redeCuratedBy(curatorName(w.curator_name)))
+          + "</p>" : "")
     + (downloading ? '<p class="meta" role="status">'
         + esc(dl.cancelling ? d.redeCancelling
               : d.redeDownloading(dl.done, dl.total)) + "</p>" : "")

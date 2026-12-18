@@ -129,7 +129,7 @@ console.log("ok");
 class NetworkCardAndSearch(unittest.TestCase):
     def code(self):
         return STUBS + strings() + "\n".join(
-            fn(APP, n) for n in ("esc", "initials", "licenseWord",
+            fn(APP, n) for n in ("esc", "initials", "licenseWord", "curatorName",
                                  "fmtBytes", "playableOf", "fold",
                                  "matchesNetQuery", "netWorkCard",
                                  "renderNetwork"))
@@ -146,8 +146,8 @@ must(html.includes("3 capítulos"), "chapters badge: " + html);
 must(html.includes("com transcrição"), "transcript badge");
 html = netWorkCard({ ...base, chapter_count: 1,
   transcript_chapters: [] }, STR.pt).innerHTML;
-must(html.includes("1 capítulo") && !html.includes("1 capítulos"),
-     "singular");
+must(!/capítulo/.test(html),
+     "one chapter is not chapters (cycle 19): " + html);
 must(!html.includes("transcrição"), "no transcript promised");
 for (const bad of [0, -2, NaN, "x", undefined, 99999]) {
   html = netWorkCard({ ...base, chapter_count: bad,
