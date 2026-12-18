@@ -107,7 +107,7 @@ const STR = {
     downloadSidecarAfter: ". Ele mora no mesmo site do instalador: pega arquivo corrompido ou trocado no caminho, mas não prova quem fez o VOX — se o site fosse invadido, os dois poderiam ser trocados juntos.",
     downloadPhoneT: "No celular",
     downloadPhone: "Você ouve aqui mesmo, nesta página, sem conta e sem instalar nada. Se quiser o VOX junto dos seus aplicativos, abra o menu do navegador e escolha adicionar à tela inicial — as palavras mudam de navegador para navegador (pode ser “Adicionar à tela inicial” ou “Instalar aplicativo”), e nem todo navegador oferece isso.",
-    downloadPhoneOffline: "Depois da primeira visita com internet, a página e o catálogo abrem sem internet neste navegador. A música em si não vem junto: ouvir uma faixa que você ainda não baixou precisa de internet. Já a faixa que você baixar é um arquivo seu, seu também sem internet. A rede VOX, com as prateleiras de outras pessoas, só existe no aplicativo instalado.",
+    downloadPhoneOffline: "Depois da primeira visita com internet, a página e o catálogo abrem sem internet neste navegador. A música em si não vem junto: ouvir uma faixa que você ainda não baixou precisa de internet. Já a faixa que você baixar é um arquivo seu, seu também sem internet. A rede VOX, com as prateleiras de outras pessoas, só existe no aplicativo instalado. Pacote também: se você receber um arquivo .zip do VOX por mensagem, o celular ainda não abre — guarde o arquivo e abra no VOX do computador, em “Importar um pacote”, sem descompactar.",
     redeTitle: "Rede VOX: áudios de outras prateleiras",
     redeExplain: "Ao conectar, sua prateleira fica visível para outros nós da rede, seu endereço de internet (IP) fica visível para os pares e pontos de encontro, o catálogo sincroniza sozinho e os áudios colocados por outras pessoas aparecem aqui para ouvir e baixar. Seu VOX também serve os seus áudios para os outros, dentro de limites de disco e de banda. Sem conta. Dado pessoal, nenhum — a menos que você mesmo escreva um no nome opcional da prateleira, abaixo. A rede vem desligada: só liga quando você aperta o botão, e desligar para de anunciar, servir e sincronizar.",
     redeLimit: "A rede se atualiza continuamente enquanto houver nós ligados e alcançáveis: o catálogo viaja de nó em nó, mesmo que quem colocou o áudio já tenha desligado. O áudio em si baixa de quem estiver online segurando os blocos; se ninguém estiver, a obra fica no catálogo esperando um detentor voltar. Na primeira vez, o Windows pode perguntar se permite a conexão do VOX: permita em redes privadas.",
@@ -202,6 +202,7 @@ const STR = {
     redeDirLabel: "Arquivo de diretório", redeDirExport: "Exportar meu diretório",
     redeDirDone: (a, c) => "Diretório importado: " + (a === 1 ? "1 anúncio" : a + " anúncios") + ", " + (c === 1 ? "1 catálogo" : c + " catálogos") + ".",
     redeDirQueued: "Importando o diretório em segundo plano; as obras aparecem aqui em instantes.",
+    redeDirTooLarge: (n, cap) => "Esse arquivo tem " + fmtBytes(n) + ", e um diretório do VOX leva até " + fmtBytes(cap) + " — nada foi enviado. Confira se você escolheu o arquivo de diretório certo (um .json pequeno, exportado de um VOX); pacote de obra é na caixa de pacotes, áudio é na caixa de adicionar.",
     redePeerDone: "Par adicionado e guardado. Com a rede ligada, a sincronização já começou; desligada, ele espera você conectar.",
     redePointDone: "Ponto de encontro adicionado e guardado. Com a rede ligada, a sincronização já começou; desligada, ele espera você conectar.",
     redeShelfTitle: "Nome da minha prateleira",
@@ -451,7 +452,7 @@ const STR = {
     downloadSidecarAfter: ". It lives on the same site as the installer: it catches a file corrupted or swapped on the way, but it does not prove who made VOX — if the site itself were taken over, both could be swapped together.",
     downloadPhoneT: "On your phone",
     downloadPhone: "You listen right here, on this page, with no account and nothing to install. If you want VOX beside your apps, open the browser menu and choose to add it to the home screen — the words change from browser to browser (it may say “Add to home screen” or “Install app”), and not every browser offers it.",
-    downloadPhoneOffline: "After the first visit with a connection, the page and the catalog open offline in this browser. The music itself does not come along: hearing a track you have not downloaded yet needs a connection. A track you download is a file of your own, yours offline too. The VOX network, with other people's shelves, exists only in the installed app.",
+    downloadPhoneOffline: "After the first visit with a connection, the page and the catalog open offline in this browser. The music itself does not come along: hearing a track you have not downloaded yet needs a connection. A track you download is a file of your own, yours offline too. The VOX network, with other people's shelves, exists only in the installed app. Bundles too: if a VOX .zip reaches you by message, the phone cannot open it yet — keep the file and open it in VOX on the computer, under “Import a bundle”, without unzipping.",
     redeTitle: "VOX network: audio from other shelves",
     redeExplain: "When you connect, your shelf becomes visible to other nodes, your internet address (IP) becomes visible to peers and meeting points, the catalog syncs by itself, and audio other people added appears here to listen and download. Your VOX also serves your audio to others, within disk and bandwidth limits. No account. No personal data either — unless you write some yourself into the optional shelf name below. The network starts off: it only turns on when you press the button, and turning it off stops announcing, serving, and syncing.",
     redeLimit: "The network keeps updating while nodes are on and reachable: the catalog travels node to node, even after whoever added the audio switched off. The audio itself downloads from whoever is online holding the blocks; if nobody is, the work stays in the catalog waiting for a holder to return. The first time, Windows may ask whether to allow VOX connections: allow on private networks.",
@@ -546,6 +547,7 @@ const STR = {
     redeDirLabel: "Directory file", redeDirExport: "Export my directory",
     redeDirDone: (a, c) => "Directory imported: " + (a === 1 ? "1 announcement" : a + " announcements") + ", " + (c === 1 ? "1 catalog" : c + " catalogs") + ".",
     redeDirQueued: "Importing the directory in the background; works will appear here shortly.",
+    redeDirTooLarge: (n, cap) => "That file is " + fmtBytes(n) + ", and a VOX directory carries up to " + fmtBytes(cap) + " — nothing was sent. Check that you picked the right directory file (a small .json, exported from a VOX); a work bundle goes in the bundle box, audio in the add box.",
     redePeerDone: "Peer added and kept. With the network on, sync has already started; off, it waits until you connect.",
     redePointDone: "Meeting point added and kept. With the network on, sync has already started; off, it waits until you connect.",
     redeShelfTitle: "My shelf's name",
@@ -1213,6 +1215,11 @@ function trackCard(t, i, d) {
     + (performer(t) ? " · " + esc(performer(t)) : "") + "</p></div></div>" +
     '<p class="badge-row"><span class="badge badge-cat">' + esc(d[categoryOf(t).title]) + "</span>" +
     '<span class="badge">' + fmt(t.duration_seconds) + "</span>" +
+    /* What the tap costs, before the tap: the installer said its
+       size and a 9.6 MB track did not -- on a prepaid plan that is
+       money. Only honest numbers from the catalog speak. */
+    (typeof t.bytes === "number" && isFinite(t.bytes) && t.bytes > 0
+      ? '<span class="badge">' + fmtBytes(t.bytes) + "</span>" : "") +
     '<span class="badge">' + esc(licenseWord(t.license)) + "</span></p>" +
     (notes(t) ? '<p class="notes">' + esc(notes(t)) + "</p>" : "") +
     (chapters.length
@@ -4773,6 +4780,7 @@ function stopNetPlayback(workId) {
    here so a huge wrong file is refused before it travels, and the
    backend still has the last word. */
 const BUNDLE_FILE_MAX_BYTES = 512000000 + 4 * 1024 * 1024;
+const DIR_FILE_MAX_BYTES = 3 * 1024 * 1024;
 function bundleRefusal(data, status) {
   const err = new Error((data && data.erro) || status);
   if (data) { err.codigo = data.codigo; err.parametros = data.parametros; }
@@ -5502,8 +5510,23 @@ function initNetwork() {
       .then(() => { $("redeShelfBtn").disabled = false; });
   });
   $("redeDirFile").addEventListener("change", (e) => {
-    const file = e.target.files[0];
+    const input = e.target;
+    const file = input.files[0];
+    /* Cleared in every path, like the bundle box: choosing the same
+       file again used to fire no change at all -- a tap into
+       silence. */
+    input.value = "";
     if (!file) return;
+    /* The cap before the read: a wrong file of hundreds of MB used
+       to become text plus escaped JSON in a cheap machine's memory,
+       and the server's refusal (a 4 MiB body it never reads) never
+       arrived as words. 3 MiB of file leaves room for the escaping
+       inside that body. */
+    if (file.size > DIR_FILE_MAX_BYTES) {
+      netFormMsg("dir", "redeDirTooLarge",
+                 [file.size, DIR_FILE_MAX_BYTES]);
+      return;
+    }
     file.text().then((text) =>
       netApi("/api/rede/diretorio", { texto: text }))
       .then((data) => {

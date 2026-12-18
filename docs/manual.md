@@ -251,7 +251,15 @@ protected by copyright even when the words being read are public
 domain. When in doubt, ask the person who made the recording, or record
 your own reading.
 
-## 5. Share a work phone to phone (bundles)
+## 5. Share a work between computers (bundles)
+
+The truth first, because this manual used to promise more: today a
+phone can neither make nor open a bundle. Bundles are made and received
+only in the app installed on a computer (or the command line). If a VOX
+.zip reaches you by message on your phone, keep the file and open it in
+VOX on the computer, under "Import a bundle" -- do not unzip it. On a
+phone this page plays the shelf and downloads tracks; a file door in the
+browser does not exist yet, and nothing here promises when it comes.
 
 A bundle is a single file containing a work, made to travel without a
 server — by cable, memory card, local network, or any way you can move

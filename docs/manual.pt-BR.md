@@ -260,7 +260,16 @@ gravação pode ser protegida por direitos autorais mesmo quando as
 palavras lidas são de domínio público. Na dúvida, pergunte a quem fez a
 gravação, ou grave a sua própria leitura.
 
-## 5. Compartilhe uma obra de celular para celular (pacotes)
+## 5. Compartilhe uma obra entre computadores (pacotes)
+
+A verdade primeiro, porque este manual já prometeu demais: hoje o
+celular não faz nem abre pacote nenhum. Pacote só nasce e entra no
+aplicativo instalado no computador (ou na linha de comando). Se você
+receber um arquivo .zip do VOX por mensagem no celular, guarde o
+arquivo e abra no VOX do computador, em "Importar um pacote" — não
+descompacte. No celular, esta página toca a prateleira e baixa faixas;
+uma porta de arquivo no navegador ainda não existe, e nada aqui promete
+quando ela vem.
 
 Um pacote (bundle) é um arquivo único contendo uma obra, feito para
 viajar sem servidor — por cabo, cartão de memória, rede local ou

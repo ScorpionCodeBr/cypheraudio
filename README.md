@@ -70,8 +70,10 @@ designed for that reality first:
   never means starting over.
 - **Portuguese audio is first-class**, not an afterthought: listening
   in your own language, while doing something else, is a primary path.
-- **Phone to phone.** Works can move device to device in bundles,
-  without depending on a server being up — or allowed.
+- **Computer to computer.** Works can move device to device in
+  bundles, without depending on a server being up — or allowed. A
+  phone cannot make or open a bundle yet: a .zip that reaches one
+  opens in the installed app.
 
 ## How it works
 
@@ -101,7 +103,7 @@ designed for that reality first:
   distributed hash table bootstrap, replaceable meeting points anyone
   can run, and manual peer/directory reserve paths. See
   [`docs/network.md`](docs/network.md).
-- **Bundles, phone to phone.** In the installed app, any work wholly on
+- **Bundles, computer to computer** (a phone cannot make or open one yet; a .zip that reaches a phone opens in the installed app)**.** In the installed app, any work wholly on
   the device has a "Bundle for another device" button on its card, and
   "Import a bundle" receives one — by cable, USB stick, message, or any
   file transfer. Choosing a file only previews it — the work, its real size, and which unpinned works would leave to make room — and you decide; a shelf that moved refuses instead of removing more than was said. Everything is proven before a byte is stored (hashes,

@@ -5602,14 +5602,23 @@ class NetworkService:
             # for an hour. The last work asked for, only; playing
             # another hands the shelter over, and no pin is faked
             # in the person's name (an unpin stays an unpin).
+            before = self._playing_work
             self._playing_work = work_id
         try:
             # Only the chapter being played: a seek must not verify
             # or rebuild a whole audiobook first.
             paths = self._materialize_chapters(work_id, (index,))
         except (NetworkError, ValueError, OSError):
+            paths = []
+        if not paths:
+            # A chapter that did not play -- still travelling,
+            # damaged, no room -- hands the shelter back: a failed
+            # tap must not leave the work actually playing evictable.
+            with self._lock:
+                if self._playing_work == work_id:
+                    self._playing_work = before
             return None
-        return paths[0] if paths else None
+        return paths[0]
 
     def _verified_chunk_size(self, chunk_hash: str) -> int | None:
         """Size of a stored chunk proven against its hash, or None.

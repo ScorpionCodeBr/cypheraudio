@@ -75,9 +75,10 @@ desenhado para essa realidade primeiro:
 - **Áudio em português é caminho de primeira classe**, não um remendo:
   ouvir na sua própria língua, enquanto faz outra coisa, é um caminho
   principal.
-- **De celular para celular.** As obras podem passar de aparelho para
-  aparelho em pacotes (bundles), sem depender de um servidor estar no
-  ar — ou permitido.
+- **De computador para computador.** As obras podem passar de aparelho
+  para aparelho em pacotes (bundles), sem depender de um servidor estar
+  no ar — ou permitido. O celular ainda não faz nem abre pacote: um
+  .zip que chega nele abre no VOX instalado no computador.
 
 ## Como funciona
 
@@ -111,7 +112,7 @@ desenhado para essa realidade primeiro:
   rede distribuída pública, pontos de encontro substituíveis que
   qualquer pessoa pode rodar e reserva manual de par/diretório. Veja
   [`docs/network.pt-BR.md`](docs/network.pt-BR.md).
-- **Pacotes, de celular para celular.** No aplicativo instalado, cada
+- **Pacotes, de computador para computador.** No aplicativo instalado, cada
   obra que está inteira no aparelho tem “Pacote para outro aparelho” no
   card, e “Importar um pacote” recebe um — por cabo, pen drive,
   mensagem ou qualquer transferência de arquivo. Escolher um arquivo só mostra uma prévia — obra, tamanho real, e quais obras não fixadas sairiam para caber — e você decide; uma prateleira que mudou recusa em vez de remover mais do que foi dito. Tudo é provado antes

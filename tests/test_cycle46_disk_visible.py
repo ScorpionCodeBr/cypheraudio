@@ -222,6 +222,23 @@ class AutoDownloadDoesNotTrap(unittest.TestCase):
                 service._prune_unpinned(needed=10 ** 6)
             self.assertTrue(service.work_complete(manifest.work_id))
 
+    def test_a_failed_tap_hands_the_shelter_back(self):
+        # Integrator review: the shelter was taken before the
+        # chapter proved playable, so tapping a work still
+        # travelling (404) left the work actually playing evictable.
+        with tempfile.TemporaryDirectory() as data:
+            service, works = self._shelf(data, freqs=(440, 660))
+            playing = works[0][0]
+            self.assertEqual(service._auto_download_followed(), 2)
+            service.downloaded_at[playing.work_id] = 1
+            self.assertIsNotNone(service.chapter_file(playing.work_id, 0))
+            absent = "ab" * 32
+            self.assertIsNone(service.chapter_file(absent, 0))
+            self.assertIsNone(service.chapter_file(playing.work_id, 99))
+            with mock.patch.object(net, "MAX_STORE_BYTES", 1):
+                service._prune_unpinned(needed=10 ** 6)
+            self.assertTrue(service.work_complete(playing.work_id))
+
 
 APP = (ROOT / "site/app.js").read_text(encoding="utf-8")
 NODE = unittest.skipUnless(shutil.which("node"), "node not available")
