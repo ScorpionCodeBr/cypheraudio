@@ -90,6 +90,16 @@ def payloads(with_audio):
     files = collect(with_audio)
     data = {name: p.read_bytes() for name, p in files.items()}
     data["packaging/VOX.html"] = single_file_player()
+    # The archive's shelf page is served locally by the launcher and
+    # carries no download/ either: same honest installed section as
+    # the Windows payload (version plus official site), never pins
+    # that name a file this copy does not hold. Generated, like
+    # VOX.html above, so it can never drift from site/.
+    sys.path.insert(0, str(ROOT))
+    from cypheraudio.winpackage import installed_index
+    data["site/index.html"] = installed_index(
+        data["site/index.html"].decode("utf-8"),
+        version()).encode("utf-8")
     manifest = {
         "name": "cypheraudio-vox",
         "version": version(),

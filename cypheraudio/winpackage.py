@@ -41,6 +41,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import shutil
 import urllib.request
 import zipfile
@@ -269,6 +270,53 @@ def read_version(source: Path) -> str:
     raise WindowsPackageError("version not found in pyproject.toml")
 
 
+# The page inside the installer can never print that installer's own
+# size or SHA-256: both exist only after the .exe is built around the
+# page, so a copied download section always carried the PREVIOUS
+# release's numbers under the new name (measured in the shipped
+# 1.6.21 .exe: 1.6.20's bytes and hash), shown until the script ran,
+# and for good if it never did, beside a download/ link that does not
+# travel inside. The payload therefore gets an honest installed
+# section -- the version being built and the official site, the one
+# place the exact size and fingerprint can live. site/app.js paints
+# the full section from data-vox-version; this static text is the
+# no-script fallback, Portuguese first. A page whose download section
+# is not found exactly once refuses to build, never ships stale pins.
+_OFFICIAL_SITE = "https://scorpioncodebr.github.io/cypheraudio/"
+_DOWNLOAD_SECTION = re.compile(
+    r'<section class="how" id="baixar".*?</section>', re.DOTALL)
+
+
+def installed_index(html: str, version: str) -> str:
+    if not re.fullmatch(r"[0-9][0-9A-Za-z.+-]*", version):
+        raise WindowsPackageError(f"unsafe version {version!r}")
+    section = (
+        '<section class="how" id="baixar" '
+        f'data-vox-version="{version}" '
+        'aria-labelledby="downloadTitle">\n'
+        f'    <h2 id="downloadTitle">Você já tem o VOX {version}</h2>\n'
+        "    <p>Este é o VOX instalado no seu computador — não "
+        "precisa baixar nada de novo. O tamanho e a impressão "
+        "digital (SHA-256) de cada instalador ficam no site "
+        "oficial, onde conferem o arquivo exato: dentro do próprio "
+        "instalador eles nunca poderiam estar certos, porque só "
+        "existem depois que ele fica pronto. É no site também que "
+        "sai cada atualização e fica a prateleira completa.</p>\n"
+        '    <p class="download-action"><a class="btn-play" '
+        f'href="{_OFFICIAL_SITE}" target="_blank" rel="noopener">'
+        "Abrir o site oficial do VOX</a></p>\n"
+        f'    <p class="meta">You already have VOX {version}. Each '
+        "installer's exact size and SHA-256 fingerprint live on the "
+        "official site, where they match the file itself.</p>\n"
+        "  </section>")
+    out, count = _DOWNLOAD_SECTION.subn(lambda _m: section, html)
+    if count != 1:
+        raise WindowsPackageError(
+            f"site download section found {count} times; refusing "
+            "to ship an installer page with stale pins")
+    return out
+
+
 def _sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
@@ -391,9 +439,13 @@ def build_payload(source: str | Path, out: str | Path,
     files += _copy_tree(source / "web", app / "web")
     site_target = app / "site"
     site_target.mkdir(parents=True)
-    for name in ("index.html", "app.js", "style.css", "icon.svg"):
+    for name in ("app.js", "style.css", "icon.svg"):
         shutil.copyfile(source / "site" / name, site_target / name)
         files += 1
+    (site_target / "index.html").write_text(installed_index(
+        (source / "site" / "index.html").read_text(encoding="utf-8"),
+        version), encoding="utf-8")
+    files += 1
     starter_tracks, starter_bytes = _starter_shelf(source, site_target)
     files += starter_tracks + 1  # audio files + subset shelf.json
 

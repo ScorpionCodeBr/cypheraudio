@@ -98,9 +98,14 @@ PACKAGE_MODULE_CAP = 32
 # the gate wiring, past 720,896 with no quality cut to fit, and from
 # 736 KiB in one 32 KiB step when real WebM probing landed (the EBML
 # walk, codec headers, recorder clocks and gate wiring, +15,912
-# bytes on 739,628 -- 755,540 measured, past 753,664). The cap still
-# bites on accidental bloat; it is a guardrail, not a target.
-PACKAGE_SOURCE_CAP_BYTES = 768 * 1024
+# bytes on 739,628 -- 755,540 measured, past 753,664), and from
+# 768 KiB in one 32 KiB step when the installer page stopped carrying
+# its own impossible pins (the payload builder swaps the download
+# section for the version being built plus the official site, +2,692
+# bytes on 786,220 -- 788,912 measured, past 786,432 with 212 to
+# spare before it; no quality cut to fit). The cap still bites on
+# accidental bloat; it is a guardrail, not a target.
+PACKAGE_SOURCE_CAP_BYTES = 800 * 1024
 PACKAGE_IMPORT_CAP_SECONDS = 5.0
 
 

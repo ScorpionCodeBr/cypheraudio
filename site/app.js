@@ -95,7 +95,7 @@ const STR = {
     downloadWinT: "Para Windows",
     downloadWin: "Instalador passo a passo em português, sem precisar ser administrador e sem instalar nenhum outro programa. Ele deixa o ícone “VOX — Áudio” na sua área de trabalho e já vem com uma prateleira inicial de 8 faixas livres para ouvir sem internet. Um clique no ícone e o VOX abre na janela própria dele — sem virar aba do navegador —, já com a prateleira inicial pronta para ouvir.",
     downloadWinBtn: "Baixar o VOX para Windows · 28 MB",
-    downloadSmart: "O instalador ainda não tem assinatura digital paga, então o Windows SmartScreen pode mostrar um aviso azul na primeira vez: clique em “Mais informações” e depois em “Executar assim mesmo”. A impressão digital acima confere o arquivo byte a byte.",
+    downloadSmart: "O instalador ainda não tem assinatura digital paga, então o Windows SmartScreen pode mostrar um aviso azul na primeira vez: clique em “Mais informações” e depois em “Executar assim mesmo”. A impressão digital acima confere o arquivo byte a byte: se você quiser verificar, no PowerShell rode Get-FileHash seguido do caminho do arquivo baixado — o resultado tem que ser igual a ela; se não for, não abra, baixe de novo.",
     downloadHowT: "Como funciona no seu computador",
     redeTitle: "Rede VOX: áudios de outras prateleiras",
     redeExplain: "Ao conectar, sua prateleira fica visível para outros nós da rede, seu endereço de internet (IP) fica visível para os pares e pontos de encontro, o catálogo sincroniza sozinho e os áudios colocados por outras pessoas aparecem aqui para ouvir e baixar. Seu VOX também serve os seus áudios para os outros, dentro de limites de disco e de banda. Sem conta e sem dado pessoal. A rede vem desligada: só liga quando você aperta o botão, e desligar para de anunciar, servir e sincronizar.",
@@ -182,7 +182,7 @@ const STR = {
     licensePublicDomain: "Domínio público",
     installedTitle: (v) => "Você já tem o VOX" + (v ? " " + v : ""),
     installedSiteT: "O site oficial",
-    installedText: "Este é o VOX instalado no seu computador — não precisa baixar nada de novo. No site oficial fica a prateleira completa, com as 30 faixas para ouvir e baixar faixa a faixa, e é lá que sai cada atualização do VOX.",
+    installedText: "Este é o VOX instalado no seu computador — não precisa baixar nada de novo. No site oficial fica a prateleira completa, com as 30 faixas para ouvir e baixar faixa a faixa, e é lá que sai cada atualização do VOX — com o tamanho e a impressão digital (SHA-256) exatos de cada instalador, para você conferir o arquivo antes de abrir.",
     installedSiteBtn: "Abrir o site oficial do VOX",
     installedHow: "O tocador abre só na sua máquina, sem conta e sem servidor de uma grande empresa no meio. A rede vem desligada e só liga quando você aperta o botão. Desinstalar um dia remove o programa e os atalhos, mas preserva os seus dados.",
     exitBtn: "Sair do VOX",
@@ -316,7 +316,7 @@ const STR = {
     downloadWinT: "For Windows",
     downloadWin: "A step-by-step installer in Portuguese, with no administrator rights and no other program to install. It leaves a “VOX — Áudio” icon on your desktop and carries a starter shelf of 8 free tracks to hear offline. One click on the icon and VOX opens in its own app window — never as a browser tab — with the starter shelf ready to hear.",
     downloadWinBtn: "Download VOX for Windows · 28 MB",
-    downloadSmart: "The installer has no paid digital signature yet, so Windows SmartScreen may show a blue warning the first time: click “More info”, then “Run anyway”. The fingerprint above verifies the file byte for byte.",
+    downloadSmart: "The installer has no paid digital signature yet, so Windows SmartScreen may show a blue warning the first time: click “More info”, then “Run anyway”. The fingerprint above verifies the file byte for byte: to check it yourself, run Get-FileHash in PowerShell followed by the downloaded file's path — the result must match it; if it does not, do not open it, download again.",
     downloadHowT: "How it works on your computer",
     redeTitle: "VOX network: audio from other shelves",
     redeExplain: "When you connect, your shelf becomes visible to other nodes, your internet address (IP) becomes visible to peers and meeting points, the catalog syncs by itself, and audio other people added appears here to listen and download. Your VOX also serves your audio to others, within disk and bandwidth limits. No account, no personal data. The network starts off: it only turns on when you press the button, and turning it off stops announcing, serving, and syncing.",
@@ -403,7 +403,7 @@ const STR = {
     licensePublicDomain: "Public domain",
     installedTitle: (v) => "You already have VOX" + (v ? " " + v : ""),
     installedSiteT: "The official site",
-    installedText: "This is VOX installed on your computer — there is nothing to download again. The official site holds the full shelf, all 30 tracks to hear and download track by track, and every VOX update comes out there.",
+    installedText: "This is VOX installed on your computer — there is nothing to download again. The official site holds the full shelf, all 30 tracks to hear and download track by track, and every VOX update comes out there — with each installer's exact size and SHA-256 fingerprint, so you can check the file before opening it.",
     installedSiteBtn: "Open the official VOX site",
     installedHow: "The player opens only on your machine, with no account and no big-company server in between. The network starts off and only turns on when you press the button. Uninstalling one day removes the program and shortcuts but preserves your data.",
     exitBtn: "Quit VOX",
@@ -654,12 +654,24 @@ function applyLang() {
    "Baixar o VOX" inside the app was a 404 dead end with no site
    address anywhere and no version shown. Locally the section says
    what the person has and where the full shelf and the updates
-   live; on the public site nothing changes. The version is read
-   from the installer link already on the page, so a release bump
-   there is the only edit a new version ever needs. */
+   live; on the public site nothing changes. The installed page
+   itself carries no installer size or SHA-256 at all: inside the
+   .exe those numbers can never be exact (they exist only after it
+   is built), so the payload builder swaps the download section
+   for an honest one stamped data-vox-version, and the exact pins
+   live only on the site. A local file or archive copy has no
+   stamp; there the version still comes from the installer link
+   already on the page, whose pins name that file, not this copy. */
 let pageVersion = null;
 function installedVersion() {
   if (pageVersion !== null) return pageVersion;
+  const section = $("baixar");
+  const stamped = section && section.getAttribute
+    ? (section.getAttribute("data-vox-version") || "") : "";
+  if (/^[0-9][0-9A-Za-z.+-]*$/.test(stamped)) {
+    pageVersion = stamped;
+    return pageVersion;
+  }
   const link = $("downloadExe");
   const href = link && link.getAttribute ? (link.getAttribute("href") || "") : "";
   const m = /Setup-([0-9][0-9A-Za-z.+-]*)\.exe/.exec(href);
