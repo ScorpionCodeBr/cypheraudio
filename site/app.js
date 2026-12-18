@@ -115,10 +115,17 @@ const STR = {
     redeLimit: "A rede se atualiza continuamente enquanto houver nós ligados e alcançáveis: o catálogo viaja de nó em nó, mesmo que quem colocou o áudio já tenha desligado. O áudio em si baixa de quem estiver online segurando os blocos; se ninguém estiver, a obra fica no catálogo esperando um detentor voltar. Na primeira vez, o Windows pode perguntar se permite a conexão do VOX: permita em redes privadas.",
     redeConsent: "Ao conectar, sua prateleira e seu endereço de internet (IP) ficam visíveis para os pares — detalhes logo abaixo. A rede vem desligada.",
     redeConnect: "Conectar à rede", redeDisconnect: "Desconectar da rede",
-    redeSyncNow: "Sincronizar agora",
+    redeSyncNow: "Sincronizar agora", redeSyncing: "Sincronizando…",
+    redeSyncingNote: " · sincronizando agora (pode levar minutos numa rede lenta; o que já chegou já está na lista)",
+    redeSyncNever: " · ainda não sincronizou neste aparelho",
+    redeSyncLast: (when) => " · última sincronização " + when,
+    redeSyncNone: (when) => " · última rodada " + when + ", mas nenhum aparelho respondeu",
+    redeAt: (t) => "às " + t, redeYesterdayAt: (t) => "ontem às " + t,
+    redeOnDateAt: (d, t) => "em " + d + " às " + t,
+    redeStale: "O aplicativo local não respondeu agora; continuo tentando sozinho — o que você vê pode estar alguns segundos velho.",
     redeOff: "Rede desligada. Nada é anunciado, servido ou sincronizado.",
     redeUnavailable: "A rede do VOX não está disponível nesta instalação: o tocador local não respondeu à parte da rede. Feche e abra o VOX pelo lançador dele (no Linux/macOS, VOX-Linux-mac.sh); se continuar assim, esta cópia está incompleta ou antiga. A prateleira local continua funcionando.",
-    redeOn: (peers, last, news) => "Conectado à rede · " + (peers === 1 ? "1 par conhecido online" : peers + " pares conhecidos online") + (last ? " · última sincronização às " + last : " · sincronizando…") + (news ? " · " + (news === 1 ? "1 obra nova" : news + " obras novas") + " da rede na última sincronização" : ""),
+    redeOn: (peers, last, news) => "Conectado à rede · " + (peers === 1 ? "1 par conhecido online" : peers + " pares conhecidos online") + last + (news ? " · " + (news === 1 ? "1 obra nova" : news + " obras novas") + " da rede na última sincronização" : ""),
     redeSeeding: "Preparando sua prateleira inicial para servir…",
     redeDisk: (used, limit, held) => "Espaço da prateleira neste aparelho: você usa " + used + " de " + limit + (held ? " (mais " + held + " reservados para o que está chegando)" : "") + ". A conta inclui os blocos guardados e a cópia que toca, por isso uma obra pode ocupar cerca do dobro do áudio. Obras que baixam sozinhas de curadores que você segue não ficam fixadas: se faltar espaço, as mais antigas podem sair primeiro — fixe as que você quer guardar. Com o VOX aberto, a obra que você está ouvindo não sai para abrir espaço.",
     redeOwn: "Na minha prateleira", redeFollowed: "De curadores que você segue",
@@ -465,10 +472,17 @@ const STR = {
     redeLimit: "The network keeps updating while nodes are on and reachable: the catalog travels node to node, even after whoever added the audio switched off. The audio itself downloads from whoever is online holding the blocks; if nobody is, the work stays in the catalog waiting for a holder to return. The first time, Windows may ask whether to allow VOX connections: allow on private networks.",
     redeConsent: "When you connect, your shelf and your internet address (IP) become visible to peers — details just below. The network starts off.",
     redeConnect: "Connect to the network", redeDisconnect: "Disconnect from the network",
-    redeSyncNow: "Sync now",
+    redeSyncNow: "Sync now", redeSyncing: "Syncing…",
+    redeSyncingNote: " · syncing now (it can take minutes on a slow network; what already arrived is already in the list)",
+    redeSyncNever: " · has not synced on this device yet",
+    redeSyncLast: (when) => " · last sync " + when,
+    redeSyncNone: (when) => " · last round " + when + ", but no device answered",
+    redeAt: (t) => "at " + t, redeYesterdayAt: (t) => "yesterday at " + t,
+    redeOnDateAt: (d, t) => "on " + d + " at " + t,
+    redeStale: "The local app did not answer just now; I keep trying by myself — what you see may be a few seconds old.",
     redeOff: "Network off. Nothing is announced, served, or synced.",
     redeUnavailable: "The VOX network is not available in this install: the local player did not answer the network part. Close VOX and reopen it through its launcher (on Linux/macOS, VOX-Linux-mac.sh); if it stays this way, this copy is incomplete or old. The local shelf keeps working.",
-    redeOn: (peers, last, news) => "Connected · " + (peers === 1 ? "1 known peer online" : peers + " known peers online") + (last ? " · last sync at " + last : " · syncing…") + (news ? " · " + (news === 1 ? "1 new work" : news + " new works") + " from the network at last sync" : ""),
+    redeOn: (peers, last, news) => "Connected · " + (peers === 1 ? "1 known peer online" : peers + " known peers online") + last + (news ? " · " + (news === 1 ? "1 new work" : news + " new works") + " from the network at last sync" : ""),
     redeSeeding: "Preparing your starter shelf to serve…",
     redeDisk: (used, limit, held) => "Shelf space on this device: you use " + used + " of " + limit + (held ? " (plus " + held + " reserved for what is arriving)" : "") + ". The count includes the stored blocks and the copy that plays, so a work can take about twice its audio. Works that download by themselves from curators you follow are not pinned: if space runs short, the oldest can leave first — pin the ones you want to keep. While VOX is open, the work you are listening to never leaves to make room.",
     redeOwn: "On my shelf", redeFollowed: "From curators you follow",
@@ -3168,6 +3182,14 @@ function netApi(path, payload) {
 }
 let netRefreshFlight = null;
 let netRefreshAgain = false;
+let netStaleMsg = false;
+/* Generous, not impatient: a full shelf's status measured ~0.2-0.9 s
+   on a loaded VM, and a cheap device deserves room. The point is
+   only that a status that never answers cannot freeze this tab's
+   poll forever -- one hung fetch held the flight, and every later
+   poll, visibility return and "refresh after my action" queued
+   behind it for the life of the tab. */
+const NET_STATUS_DEADLINE_MS = 15000;
 function netRefresh() {
   if (!NET_LOCAL) return Promise.resolve();
   /* One status at a time: on a slow local server the 5-second poll
@@ -3176,10 +3198,25 @@ function netRefresh() {
      exactly one rerun, and its promise resolves after that rerun,
      so "refresh after my action" still means fresh. */
   if (netRefreshFlight) { netRefreshAgain = true; return netRefreshFlight; }
-  netRefreshFlight = fetch("/api/rede/status")
+  let controller = null, deadline = null;
+  if (typeof AbortController !== "undefined") {
+    controller = new AbortController();
+    deadline = setTimeout(() => controller.abort(),
+                          NET_STATUS_DEADLINE_MS);
+  }
+  netRefreshFlight = fetch("/api/rede/status",
+      controller ? { signal: controller.signal } : undefined)
     .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
     .then((data) => {
       netStatus = data;
+      if (netStaleMsg) {
+        netStaleMsg = false;
+        /* Only our own transient line leaves; a sync or form word
+           written since is not ours to erase. */
+        const el = $("redeMsg");
+        if (el && (el.textContent === STR.pt.redeStale
+                   || el.textContent === STR.en.redeStale)) netMsg("");
+      }
       if (netPlay) {
         /* A transcript can arrive on this sync while the work plays;
            the control appears by itself, the reading is untouched. */
@@ -3206,6 +3243,14 @@ function netRefresh() {
       scrollToNetworkAnchor();
     })
     .catch(() => {
+      if (netStatus) {
+        /* This tab already saw the network work: one unanswered
+           poll is a hiccup, not an incomplete install. Keep the
+           last screen, name its age, and let the poll retry. */
+        netStaleMsg = true;
+        netMsg(STR[lang].redeStale);
+        return;
+      }
       /* Local player without the network API (old or incomplete
          install): say so visibly, in Portuguese by default --
          never hide the section in silence. The public site never
@@ -3219,6 +3264,7 @@ function netRefresh() {
       scrollToNetworkAnchor();
     })
     .then(() => {
+      if (deadline !== null) clearTimeout(deadline);
       netRefreshFlight = null;
       if (netRefreshAgain) { netRefreshAgain = false; return netRefresh(); }
     });
@@ -3288,6 +3334,39 @@ function diskLine(st) {
   return STR[lang].redeDisk(fmtBytes(disk.used_bytes),
                             fmtBytes(disk.limit_bytes), held);
 }
+/* The round, in sight and honest. A stamp only proves a round
+   ended: with nobody answering it used to read as success, at a
+   bare HH:MM that made yesterday look like today, and before the
+   first stamp the line claimed "syncing" even when the round had
+   already failed. An older app sends neither field and keeps the
+   old words, plus the date. New works are only ever said when
+   there were some, so a zero-answer round cannot borrow them. */
+function syncWhen(seconds) {
+  const d = STR[lang];
+  const at = new Date(seconds * 1000), now = new Date();
+  const locale = lang === "pt" ? "pt-BR" : "en";
+  const time = at.toLocaleTimeString(
+    locale, { hour: "2-digit", minute: "2-digit" });
+  const day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate());
+  const days = Math.round((day(now) - day(at)) / 86400000);
+  if (days === 0) return d.redeAt(time);
+  if (days === 1) return d.redeYesterdayAt(time);
+  return d.redeOnDateAt(at.toLocaleDateString(locale), time);
+}
+function syncLine(st) {
+  const d = STR[lang];
+  let words;
+  if (typeof st.last_sync_at === "number" && st.last_sync_at > 0) {
+    const when = syncWhen(st.last_sync_at);
+    words = st.last_sync_peers === 0 ? d.redeSyncNone(when)
+                                     : d.redeSyncLast(when);
+  } else if ("syncing" in st) {
+    words = d.redeSyncNever;
+  } else {
+    words = lang === "pt" ? " · sincronizando…" : " · syncing…";
+  }
+  return words + (st.syncing === true ? d.redeSyncingNote : "");
+}
 function renderNetwork() {
   const box = $("rede");
   if (!box || !netStatus) return;
@@ -3302,12 +3381,15 @@ function renderNetwork() {
     statePill.setAttribute("data-state", st.enabled ? "on" : "off");
     $("redeStateText").textContent = st.enabled ? d.redeStateOn : d.redeStateOff;
   }
-  $("redeSync").hidden = !st.enabled;
-  const last = st.last_sync_at
-    ? new Date(st.last_sync_at * 1000).toLocaleTimeString(
-        lang === "pt" ? "pt-BR" : "en",
-        { hour: "2-digit", minute: "2-digit" })
-    : "";
+  const syncBtn = $("redeSync");
+  syncBtn.hidden = !st.enabled;
+  /* Written every render, like the toggle: the data-i18n pass on a
+     language switch would otherwise resurrect "Sync now" mid-round.
+     An older app knows no round, so its button is never disabled. */
+  syncBtn.disabled = st.syncing === true;
+  syncBtn.textContent = st.syncing === true ? d.redeSyncing
+                                             : d.redeSyncNow;
+  const last = syncLine(st);
   $("redeStatus").textContent = !st.enabled ? d.redeOff
     : d.redeOn(st.peers_online, last, st.new_works_last_sync)
       + (st.seeding ? " " + d.redeSeeding : "")

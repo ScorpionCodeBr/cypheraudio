@@ -1714,6 +1714,12 @@ class NetworkService:
         self.last_sync_at = _clean_int(state.get("last_sync_at"))
         self.new_works_last_sync = _clean_int(
             state.get("new_works_last_sync"), high=10 ** 6) or 0
+        # How many devices actually answered the last round: the
+        # stamp alone only proves a round ended, and a person behind
+        # a closed NAT read "last sync at 16:12" as success. None in
+        # state written before this field -- unknown, never zero.
+        self.last_sync_peers = _clean_int(
+            state.get("last_sync_peers"), high=10 ** 6)
         self.first_seen = _clean_time_map(state.get("first_seen"))
         self.downloaded_at = _clean_time_map(state.get("downloaded_at"))
         # Works the user removed on purpose. Automatic paths -- the
@@ -1802,6 +1808,7 @@ class NetworkService:
             _atomic_write_json(self.root / "state.json", {
                 "last_sync_at": self.last_sync_at,
                 "new_works_last_sync": self.new_works_last_sync,
+                "last_sync_peers": self.last_sync_peers,
                 "first_seen": self.first_seen,
                 "downloaded_at": self.downloaded_at,
                 "removed_works": sorted(self.removed_works),
@@ -4056,6 +4063,7 @@ class NetworkService:
                 with self._lock:
                     self.last_sync_at = _now()
                     self.new_works_last_sync = new_works
+                    self.last_sync_peers = synced
                     self.last_error = None
                     self._save_state()
                 return {"enabled": True, "peers": synced,
@@ -6712,6 +6720,10 @@ class NetworkService:
             "peers_known": len(peers),
             "last_sync_at": self.last_sync_at,
             "new_works_last_sync": self.new_works_last_sync,
+            "last_sync_peers": self.last_sync_peers,
+            # The round lock is the truth, automatic downloads inside
+            # it included: no second state to drift from it.
+            "syncing": self._sync_lock.locked(),
             "own_works": own_count,
             "network_works_count": sum(
                 1 for w in works if w["trust"] != "own"),
