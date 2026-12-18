@@ -151,7 +151,20 @@ async function loadSite(options) {
     }
     open(method, url) { this.method = method; this.url = url; }
     setRequestHeader(k, v) { this.headers[k] = v; }
-    send(body) { this.body = body; }
+    send(body) { this.body = body;
+      // The bundle import rides XHR now (cycle 41 progress); its
+      // scenario answers through the same api stub fetch used.
+      // Add-audio scenarios keep driving their xhr by hand.
+      if (this.url === "/api/rede/importar-pacote" && options.api) {
+        options.api(this.url, { method: this.method,
+          headers: this.headers, body }).then(async (r) => {
+          this.status = r.status;
+          this.responseText = JSON.stringify(await r.json());
+          if (this.upload.onload) this.upload.onload();
+          this.onload();
+        });
+      } }
+    abort() { if (this.onabort) this.onabort(); }
   }
   const ctx = {
     document, window, navigator: {}, console,
