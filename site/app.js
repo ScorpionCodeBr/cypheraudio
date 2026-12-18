@@ -122,6 +122,8 @@ const STR = {
     redeTrustNew: "novo", redeWorksWord: (n) => n + (n === 1 ? " obra" : " obras"),
     redeChaptersWord: (n) => n + (n === 1 ? " capítulo" : " capítulos"),
     redeWithTranscript: "com transcrição",
+    redeDuration: "Duração medida do áudio que você tem aqui",
+    redeDurationApprox: "Duração aproximada, medida do áudio que você tem aqui",
     redeSearchLabel: "Buscar nas obras da rede",
     redeSearchPlaceholder: "Título, autor, curador…",
     redeSearchResults: (n) => n === 1 ? "1 obra encontrada" : n + " obras encontradas",
@@ -318,6 +320,8 @@ const STR = {
     redeTrustNew: "new", redeWorksWord: (n) => n + (n === 1 ? " work" : " works"),
     redeChaptersWord: (n) => n + (n === 1 ? " chapter" : " chapters"),
     redeWithTranscript: "with transcript",
+    redeDuration: "Duration measured from the audio you hold here",
+    redeDurationApprox: "Approximate duration, measured from the audio you hold here",
     redeSearchLabel: "Search the network works",
     redeSearchPlaceholder: "Title, author, curator…",
     redeSearchResults: (n) => n === 1 ? "1 work found" : n + " works found",
@@ -2116,12 +2120,22 @@ function netWorkCard(w, d) {
      the old shape instead of a button that would only meet a 404. */
   const canCancel = downloading && "cancelled" in dl && !dl.cancelling;
   const playable = w.local ? [] : (playableOf(w) || []);
-  /* Only what the status sends and only when sane: it carries the
-     chapter count and which transcripts are proven here, but no
-     duration for a network work, so no duration is invented. */
+  /* Only what the status sends and only when sane. The duration
+     is measured by the backend from the audio held here (null
+     for a work known only from a catalog, or not here whole),
+     so an absent or absurd one simply shows no badge -- never a
+     number invented from the size. Estimated wears its ≈. */
   const chapterCount = Math.floor(Number(w.chapter_count));
   const chaptersBadge = chapterCount >= 1 && chapterCount <= 10000
     ? '<span class="badge">' + esc(d.redeChaptersWord(chapterCount))
+      + "</span>" : "";
+  const duration = Number(w.duration_seconds);
+  const durationBadge = isFinite(duration) && duration > 0
+      && duration < 1e8
+    ? '<span class="badge" title="'
+      + esc(w.duration_estimated ? d.redeDurationApprox
+            : d.redeDuration) + '">'
+      + (w.duration_estimated ? "≈ " : "") + fmt(duration)
       + "</span>" : "";
   const transcriptBadge = Array.isArray(w.transcript_chapters)
       && w.transcript_chapters.length
@@ -2134,7 +2148,7 @@ function netWorkCard(w, d) {
     + esc(w.local ? d.redeLocal : d.redeAvailable) + "</span>"
     + '<span class="badge">' + fmtBytes(w.total_size_bytes) + "</span>"
     + '<span class="badge">' + esc(licenseWord(w.license)) + "</span>"
-    + chaptersBadge + transcriptBadge + "</p>"
+    + durationBadge + chaptersBadge + transcriptBadge + "</p>"
     + (w.curator_name
         ? '<p class="meta">' + esc(w.curator_name) + "</p>" : "")
     + (downloading ? '<p class="meta" role="status">'
