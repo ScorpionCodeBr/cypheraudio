@@ -11,13 +11,17 @@ const SITE_URL = "https://scorpioncodebr.github.io/cypheraudio/";
 const STR = {
   pt: {
     skip: "Ir direto à prateleira",
+    heroDownload: "Baixar o VOX · no celular",
+    heroRede: "Rede e pacotes",
     badgeFree: "Domínio público e CC0", badgeNoAccount: "Sem conta",
     badgeHere: "Toca nesta página", badgeOffline: "Baixe e ouça sem internet",
     searchLabel: "Buscar na prateleira",
     searchPlaceholder: "Autor, obra, choro, orquestra…",
     catAll: "Tudo", categoriesLabel: "Categorias",
     searchResults: (n) => (n === 1 ? "1 música encontrada" : n + " músicas encontradas"),
-    searchNone: "Nenhuma música com esse nome por aqui. Tente outro autor ou limpe a busca para ver a prateleira inteira.",
+    searchNone: "Nenhuma música com esse nome por aqui. Pode ser a categoria escolhida também — tente outro autor, ou volte à prateleira inteira com um toque.",
+    clearSearch: "Limpar a busca",
+    showWholeShelf: "Ver a prateleira inteira",
     shelfEmpty: "A prateleira ainda está vazia neste aparelho. Quando houver músicas, elas aparecem aqui para ouvir com um toque.",
     back15: "Voltar 15 segundos", forward30: "Avançar 30 segundos",
     redeEyebrow: "Opcional · vem desligada",
@@ -38,34 +42,40 @@ const STR = {
     howTitle: "Guardar e passar adiante, sem servidor",
     how1t: "Ouça aqui",
     how1: "O play toca dentro desta página, com pausa, progresso e velocidade no tocador abaixo. Se uma faixa da prateleira tiver capítulos, eles aparecem no card dela para você pular direto ao trecho.",
-    chaptersLabel: "Capítulos", chapterN: (n) => "Capítulo " + n,
+    chaptersLabel: "Capítulos", chapterN: (n) => "Capítulo " + n, partN: (n) => "Parte " + n,
     how2t: "Guarde no aparelho",
     how2: "Baixe a faixa que quiser guardar. O arquivo é seu, livre, e o código de verificação (hash) está em cada card.",
     how3t: "Passe de aparelho em aparelho",
-    how3: "Com o VOX instalado, você pode conectar à rede (só se quiser: vem desligada) e os áudios de outras prateleiras aparecem no seu catálogo, sincronizando de nó em nó sem servidor central. Pacotes verificados também viajam de aparelho para aparelho, mesmo sem internet.",
-    choose: "Escolha uma música na prateleira",
+    how3: "Com o VOX instalado, você pode conectar à rede (só se quiser: vem desligada) e os áudios de outras prateleiras aparecem no seu catálogo, sincronizando de nó em nó sem servidor central. E, também no aplicativo instalado, cada obra que você já tem vira um pacote verificado para levar a outro aparelho — pen drive, mensagem, sem internet — e quem recebe importa conferindo tudo antes de guardar.",
+    choose: "Escolha o que você quer ouvir",
     speed: "Velocidade",
     download: "Baixar",
     listen: "Ouvir aqui",
     pause: "Pausar",
     play: "Tocar",
     count: (n, mins) => (n === 1 ? "1 música livre" : n + " músicas livres") + " · " + mins + " min no total",
+    loadingAudio: "Carregando o áudio… numa conexão lenta, pode levar alguns segundos.",
     loadError: "Não consegui carregar a prateleira agora. Confira a conexão e recarregue a página.",
     audioError: "Não consegui tocar este áudio: o arquivo pode estar inválido ou incompleto. Se outra pessoa da rede ainda tiver esta obra, remover deste aparelho e baixar de novo pode ajudar; ou escolha outra obra.",
     audioErrorShelf: "Não consegui tocar esta faixa: o arquivo pode estar inválido ou incompleto. Recarregue a página ou escolha outra faixa da prateleira.",
-    audioErrorOwn: "Não consegui tocar esta obra sua: o arquivo original pode estar inválido ou num formato que este tocador não abre (por exemplo, vídeo ou ALAC). Ela continua guardada neste aparelho — não remova esperando baixar de novo, porque pode ser a sua única cópia. Confira o original e, se for o caso, coloque uma versão em MP3, OGG ou M4A comum.",
+    audioErrorOwn: "Não consegui tocar esta obra sua: o arquivo original pode estar inválido ou num formato que este tocador não abre (por exemplo, vídeo ou ALAC). Ela continua guardada neste aparelho — não remova esperando baixar de novo, porque pode ser a sua única cópia. Confira o original e, se for o caso, coloque uma versão em MP3, OGG, M4A comum ou WebM de áudio.",
     audioErrorUnknown: "Não consegui tocar este áudio: o arquivo pode estar inválido ou incompleto. A obra continua neste aparelho; escolha outra ou tente de novo depois.",
+    audioTapToPlay: "Está pronto no tocador: o navegador só deixa começar com o seu toque. Toque no play para ouvir.",
+    audioFormatUnsupported: (f) => "Este navegador não toca " + f + " — o arquivo está inteiro, é o navegador que não abre este formato. Baixe o arquivo para ouvir em outro tocador, ou use outro navegador.",
     license: "Licença da gravação",
     source: "fonte",
     hash: "verificação",
     prev: "Faixa anterior",
     next: "Próxima faixa",
-    seek: "Posição na música",
+    prevChapter: "Capítulo anterior (ou recomeçar este)",
+    nextChapter: "Próximo capítulo",
+    seek: "Posição no áudio",
     sleep: "Temporizador", sleepOff: "Desligado",
     sleepLabel: "Temporizador para dormir: pausa sozinho depois do tempo escolhido",
     sleepSet: "Temporizador ligado: vou pausar em ",
     sleepCancelled: "Temporizador desligado.",
     sleepLeft: "pausa em ",
+    sleepPaused: (left) => "temporizador pausado · faltam " + left + " de escuta",
     sleepDone: "Temporizador: pausei para você descansar.",
     continueTitle: "Continuar ouvindo",
     continueNote: "Onde você parou, para retomar com um toque. Essa posição fica só neste aparelho — nada é enviado para lugar nenhum.",
@@ -89,11 +99,18 @@ const STR = {
     downloadWinT: "Para Windows",
     downloadWin: "Instalador passo a passo em português, sem precisar ser administrador e sem instalar nenhum outro programa. Ele deixa o ícone “VOX — Áudio” na sua área de trabalho e já vem com uma prateleira inicial de 8 faixas livres para ouvir sem internet. Um clique no ícone e o VOX abre na janela própria dele — sem virar aba do navegador —, já com a prateleira inicial pronta para ouvir.",
     downloadWinBtn: "Baixar o VOX para Windows · 28 MB",
-    downloadSmart: "O instalador ainda não tem assinatura digital paga, então o Windows SmartScreen pode mostrar um aviso azul na primeira vez: clique em “Mais informações” e depois em “Executar assim mesmo”. A impressão digital acima confere o arquivo byte a byte.",
+    downloadSmart: "O instalador ainda não tem assinatura digital paga, então o Windows SmartScreen pode mostrar um aviso azul na primeira vez: clique em “Mais informações” e depois em “Executar assim mesmo”. A impressão digital acima confere o arquivo byte a byte. Se você quiser verificar, abra o PowerShell, cole o comando abaixo e aperte Enter — ele supõe que o arquivo ficou na sua pasta Downloads; se você salvou em outro lugar, troque o caminho. O resultado tem que ser igual à impressão digital; se não for, não abra, baixe de novo.",
     downloadHowT: "Como funciona no seu computador",
+    downloadSidecarBefore: "Quem confere por automação pode usar o ",
+    downloadSidecarLink: "arquivo de conferência (.sha256)",
+    downloadSidecarAfter: ". Ele mora no mesmo site do instalador: pega arquivo corrompido ou trocado no caminho, mas não prova quem fez o VOX — se o site fosse invadido, os dois poderiam ser trocados juntos.",
+    downloadPhoneT: "No celular",
+    downloadPhone: "Você ouve aqui mesmo, nesta página, sem conta e sem instalar nada. Se quiser o VOX junto dos seus aplicativos, abra o menu do navegador e escolha adicionar à tela inicial — as palavras mudam de navegador para navegador (pode ser “Adicionar à tela inicial” ou “Instalar aplicativo”), e nem todo navegador oferece isso.",
+    downloadPhoneOffline: "Depois da primeira visita com internet, a página e o catálogo abrem sem internet neste navegador. A música em si não vem junto: ouvir uma faixa que você ainda não baixou precisa de internet. Já a faixa que você baixar é um arquivo seu, seu também sem internet. A rede VOX, com as prateleiras de outras pessoas, só existe no aplicativo instalado.",
     redeTitle: "Rede VOX: áudios de outras prateleiras",
-    redeExplain: "Ao conectar, sua prateleira fica visível para outros nós da rede, seu endereço de internet (IP) fica visível para os pares e pontos de encontro, o catálogo sincroniza sozinho e os áudios colocados por outras pessoas aparecem aqui para ouvir e baixar. Seu VOX também serve os seus áudios para os outros, dentro de limites de disco e de banda. Sem conta e sem dado pessoal. A rede vem desligada: só liga quando você aperta o botão, e desligar para de anunciar, servir e sincronizar.",
+    redeExplain: "Ao conectar, sua prateleira fica visível para outros nós da rede, seu endereço de internet (IP) fica visível para os pares e pontos de encontro, o catálogo sincroniza sozinho e os áudios colocados por outras pessoas aparecem aqui para ouvir e baixar. Seu VOX também serve os seus áudios para os outros, dentro de limites de disco e de banda. Sem conta. Dado pessoal, nenhum — a menos que você mesmo escreva um no nome opcional da prateleira, abaixo. A rede vem desligada: só liga quando você aperta o botão, e desligar para de anunciar, servir e sincronizar.",
     redeLimit: "A rede se atualiza continuamente enquanto houver nós ligados e alcançáveis: o catálogo viaja de nó em nó, mesmo que quem colocou o áudio já tenha desligado. O áudio em si baixa de quem estiver online segurando os blocos; se ninguém estiver, a obra fica no catálogo esperando um detentor voltar. Na primeira vez, o Windows pode perguntar se permite a conexão do VOX: permita em redes privadas.",
+    redeConsent: "Ao conectar, sua prateleira e seu endereço de internet (IP) ficam visíveis para os pares — detalhes logo abaixo. A rede vem desligada.",
     redeConnect: "Conectar à rede", redeDisconnect: "Desconectar da rede",
     redeSyncNow: "Sincronizar agora",
     redeOff: "Rede desligada. Nada é anunciado, servido ou sincronizado.",
@@ -121,11 +138,31 @@ const STR = {
     redeUnblock: "Desbloquear", redeTrustOwn: "você", redeTrustFollowed: "seguido",
     redeTrustNew: "novo", redeWorksWord: (n) => n + (n === 1 ? " obra" : " obras"),
     redeChaptersWord: (n) => n + (n === 1 ? " capítulo" : " capítulos"),
+    redePartsWord: (n) => n + (n === 1 ? " parte" : " partes"),
+    redePart: (i, n) => "Parte " + i + " de " + n,
+    redeResumePart: (i, n) => "parte " + i + " de " + n,
+    redePlayableNowParts: (list, n, busy) => "Já dá para ouvir " + (list.length === 1 ? "a parte " : "as partes ") + list.join(", ") + " de " + n + " — " + (busy ? "o resto continua baixando enquanto você ouve." : "o resto ainda não baixou por completo."),
     redeWithTranscript: "com transcrição",
+    redeCuratedBy: (n) => "Curadoria de " + n,
+    redeShelfName: (id) => "Prateleira VOX " + id,
+    redeShelfLocal: "Prateleira VOX local",
+    redeCuratorFallback: (id) => "Curador " + id + "…",
     redeDuration: "Duração medida do áudio que você tem aqui",
     redeDurationApprox: "Duração aproximada, medida do áudio que você tem aqui",
+    redeDetails: "Detalhes", redeDetailsBusy: "Buscando detalhes…",
+    redeDeclaredDuration: "Duração declarada na própria obra, conferida pelo código dela; a medida do áudio vem quando ele chegar",
+    redeDeclaredTranscript: (x, n, parts) => "Transcrição declarada em " + x + " de " + n + (parts ? (n === 1 ? " parte" : " partes") : (n === 1 ? " capítulo" : " capítulos")) + " — baixa junto com a obra, se quem a guarda servir as palavras também.",
+    redeDeclaredMismatch: "A duração declarada desta obra não confere com o tamanho dela, então o VOX não repete esse número.",
+    redeChapterTranscript: "transcrição declarada",
+    redeDetailsMore: (n) => "… e mais " + n + (n === 1 ? " capítulo." : " capítulos."),
+    redeDetailsSession: "Detalhes só nesta sessão: a prateleira da rede está cheia, e nada seu foi apagado para caber isto.",
+    redeDetailsErrOff: "A rede está desligada. Ligue “Conectar à rede” para buscar os detalhes desta obra.",
+    redeDetailsErrUnavailable: "Ninguém que guarda esta obra respondeu agora — o download também esperaria. Tente de novo mais tarde ou peça para a pessoa ligar o VOX dela.",
+    redeDetailsErrRefused: "Quem respondeu mandou detalhes que não conferem com o código desta obra, então nada foi guardado. Tente de novo mais tarde.",
+    redeDetailsErrBlocked: "Esta obra está bloqueada por você.",
+    redeDetailsErrBusy: "Os detalhes desta obra já estão sendo buscados; aguarde um instante.",
     redeSearchLabel: "Buscar nas obras da rede",
-    redeSearchPlaceholder: "Título, autor, curador…",
+    redeSearchPlaceholder: "Título, autor, curador, código da chave…",
     redeSearchResults: (n) => n === 1 ? "1 obra encontrada" : n + " obras encontradas",
     redeSearchNone: "Nenhuma obra da rede com esse nome por aqui. Limpe a busca para ver todas as obras.",
     redeAddTitle: "Colocar um áudio na minha prateleira",
@@ -136,11 +173,19 @@ const STR = {
     redeAddDone: "Áudio colocado na sua prateleira. Com a rede ligada, ele aparece para as outras pessoas na próxima sincronização.",
     redeAddMissing: "Escolha o arquivo e preencha título e autor.",
     redeAddTranscript: "Transcrição (.vtt ou .srt, opcional)",
-    redeAddTranscriptNote: "A transcrição só entra junto, na criação: uma obra que já está na prateleira não muda — para dar transcrição a ela, coloque o áudio de novo com a transcrição, e nasce uma obra nova. De um .vtt o VOX guarda os bytes exatos; um .srt ele converte para WebVTT ao criar a obra, e o hash prova a transcrição convertida guardada, verificável por quem baixar — nunca que o texto combina com o áudio. Só você sabe se o texto combina com o áudio.",
+    redeAddTranscriptNote: "A transcrição só entra junto, na criação: uma obra que já está na prateleira não muda — para dar transcrição a ela, coloque o áudio de novo com a transcrição, e nasce uma obra nova. De um .vtt em UTF-8 o VOX guarda os bytes exatos; um arquivo em Windows-1252 ele guarda como UTF-8 das mesmas palavras; um .srt ele converte para WebVTT ao criar a obra, e o hash prova a transcrição convertida guardada, verificável por quem baixar — nunca que o texto combina com o áudio. Só você sabe se o texto combina com o áudio.",
     redeAddDoneTranscript: "Áudio e transcrição colocados na sua prateleira. Ao ouvir, você pode abrir a transcrição, buscar uma palavra e pular para a fala. Com a rede ligada, os dois aparecem para as outras pessoas na próxima sincronização.",
     redeAddDoneTranscriptSrt: "Áudio colocado na sua prateleira, com o .srt convertido para WebVTT na criação — é a transcrição convertida que o hash prova. Ao ouvir, você pode abrir a transcrição, buscar uma palavra e pular para a fala.",
-    redeAddTranscriptInvalid: "Esse arquivo não é uma transcrição válida: aceito WebVTT (.vtt começando com WEBVTT) ou SRT (.srt), em UTF-8, com os tempos e o texto de cada fala e o fim nunca antes do começo. Um texto comum, sem tempos, não serve aqui. Nada foi enviado: corrija, escolha outra transcrição ou retire-a — o áudio escolhido continua aqui.",
+    redeAddTranscriptInvalid: "Esse arquivo não é uma transcrição válida: aceito WebVTT (.vtt começando com WEBVTT) ou SRT (.srt), em UTF-8 ou Windows-1252, com os tempos e o texto de cada fala e o fim nunca antes do começo. Um texto comum, sem tempos, não serve aqui. Nada foi enviado: corrija, escolha outra transcrição ou retire-a — o áudio escolhido continua aqui.",
     redeAddTranscriptLarge: "A transcrição é grande demais para um capítulo (o limite é de 4 MB de texto, dias de fala). Nada foi enviado: escolha uma transcrição menor ou retire a transcrição — o áudio escolhido continua aqui.",
+    redeAddSplit: "Dividir em partes (áudios com mais de 25 minutos) para começar a ouvir antes de baixar tudo (recomendado). A obra guarda as partes, não o arquivo único original; desmarque para guardar o arquivo inteiro, byte a byte.",
+    redeAddSplitTranscript: "Não deu para dividir esta transcrição com segurança; a obra entrou inteira.",
+    redeAddSplitTranscriptNote: "A transcrição é cortada junto, cada parte com as palavras dela no relógio da parte; palavras, quem fala e tempos sobrevivem, comentários e formatação não. Desmarque para guardar áudio e transcrição inteiros, byte a byte.",
+    redeSplitTranscriptDone: (n) => n === 1 ? "A transcrição foi cortada junto e ficou em 1 parte." : "A transcrição foi cortada junto, em " + n + " partes.",
+    redeSplitDone: (n) => "Dividido em " + n + " partes: quem baixar começa a ouvir a primeira enquanto o resto chega.",
+    redeSplitUnsupported: "Este formato (FLAC, M4A ou WebM) ainda não dá para dividir aqui; entrou inteiro, e quem baixar espera o download todo para ouvir.",
+    redeSplitUnsafe: "Não deu para dividir este arquivo com segurança; entrou inteiro.",
+    redeSplitTooShort: "Curto ou leve demais para valer a divisão; entrou inteiro.",
     redeManualTitle: "Encontrar alguém manualmente",
     redeManualText: "A descoberta automática já procura pares na sua rede de casa e na rede distribuída pública. Se quiser, adicione o endereço de um par ou de um ponto de encontro que alguém te passou, ou importe um arquivo de diretório.",
     redePeerLabel: "Endereço de um par", redePeerBtn: "Adicionar par",
@@ -151,7 +196,43 @@ const STR = {
     redeDirQueued: "Importando o diretório em segundo plano; as obras aparecem aqui em instantes.",
     redePeerDone: "Par adicionado e guardado. Com a rede ligada, a sincronização já começou; desligada, ele espera você conectar.",
     redePointDone: "Ponto de encontro adicionado e guardado. Com a rede ligada, a sincronização já começou; desligada, ele espera você conectar.",
-    redeEmpty: "Nenhuma obra da rede ainda. Conecte-se e aguarde a sincronização — ou adicione um par manualmente.",
+    redeShelfTitle: "Nome da minha prateleira",
+    redeShelfText: "Se quiser, dê um nome à sua prateleira — por exemplo, “Aulas de história”. Sem nome escolhido, ela aparece com o código da sua chave.",
+    redeShelfLabel: "Nome (opcional, até 64 caracteres)", redeShelfBtn: "Salvar nome",
+    redeShelfNote: "Com a rede ligada, esse nome vai no seu catálogo assinado e as outras pessoas o veem ao sincronizar — escreva só o que você quer mostrar. O nome não prova quem você é: qualquer pessoa pode escolher as mesmas palavras, sem conta e sem registro. Quem identifica a prateleira é a chave, e é por ela que seguir e bloquear funcionam. Deixe vazio e salve para voltar ao nome automático.",
+    redeShelfDone: (n) => "A prateleira agora se chama “" + n + "”. Com a rede ligada, as outras pessoas veem o nome quando sincronizarem com o seu catálogo; desligada, ele espera você conectar. Quem já tinha um catálogo antigo pode ver o nome velho até sincronizar de novo.",
+    redeShelfCleared: "Nome escolhido apagado: a prateleira voltou ao nome automático, com o código da chave. Quem já tinha o catálogo antigo pode ver o nome velho até sincronizar de novo.",
+    redeShelfErrNotText: "O nome da prateleira precisa ser um texto. Nada foi mudado.",
+    redeShelfErrTooLong: (n) => "Esse nome é longo demais: o limite é de " + (n || 64) + " caracteres, para caber no card de qualquer celular. Nada foi mudado.",
+    redeShelfErrInvisible: "Esse nome tem caracteres invisíveis ou de controle, que podem disfarçar o que as outras pessoas leem. Escreva o nome só com letras, números e sinais visíveis. Nada foi mudado.",
+    redeShelfErrGenerated: "Esse é o formato do nome automático de uma prateleira (o código da chave), então ele não pode ser escolhido à mão — pareceria a prateleira de outra chave. Escolha um nome seu. Nada foi mudado.",
+    redeShelfErrDisk: "Não consegui guardar o nome no disco (talvez ele esteja cheio). O nome de antes continua valendo; tente de novo.",
+    redeErrInvalidRequest: "Pedido inválido. Nada foi mudado.",
+    redeBundleGroup: "De pacotes que você importou",
+    redeBundleBtn: (n) => "Pacote para outro aparelho · ≈ " + fmtBytes(n),
+    redeBundleMaking: "Preparando o pacote verificado… em obra grande, pode levar um pouco.",
+    redeBundleDone: (n) => "Pacote pronto (" + fmtBytes(n) + "), baixado neste aparelho. Leve o arquivo como você quiser — pen drive, mensagem, cabo — e, no outro VOX, use “Importar um pacote”. Sem internet, sem conta, e a rede continua como estava; o pacote não leva seu nome nem a sua chave.",
+    redeBundleTitle: "Importar um pacote de outro aparelho",
+    redeBundleText: "Alguém passou um pacote do VOX (.zip) para você? Escolha o arquivo: o VOX confere cada bloco do áudio, a transcrição e o manifesto antes de guardar qualquer coisa — pacote danificado ou adulterado não entra. Funciona sem internet, não liga a rede e não anuncia nada. Um pacote leva uma obra, até cerca de 512 MB. Para fazer um, use “Pacote para outro aparelho” no card de uma obra que já está aqui.",
+    redeBundleFile: "Arquivo do pacote (.zip)",
+    redeBundleChecking: (n) => "Recebendo e conferindo o pacote (" + fmtBytes(n) + ")… nada entra antes de tudo conferir.",
+    redeBundleImported: (t, n) => "“" + t + "” entrou neste aparelho, verificada e pronta para ouvir na lista acima. A rede continua como estava." + (n ? " Só a transcrição de " + (n === 1 ? "1 capítulo" : n + " capítulos") + " não veio no pacote." : ""),
+    redeBundleCompleted: (t, n) => "“" + t + "” ficou completa e verificada neste aparelho, pronta para ouvir na lista acima." + (n ? " Só a transcrição de " + (n === 1 ? "1 capítulo" : n + " capítulos") + " não veio no pacote." : ""),
+    redeBundleAlready: (t, n) => "Você já tinha “" + t + "” completa e verificada aqui; nada foi duplicado." + (n ? " A transcrição de " + (n === 1 ? "1 capítulo" : n + " capítulos") + " continua faltando: ela não veio no pacote." : ""),
+    redeBundleSendFail: "Não consegui falar com o VOX neste aparelho. Tente de novo.",
+    redeBundleErrInvalid: "Esse arquivo não passou na conferência de pacote do VOX: ele pode estar danificado, adulterado, incompleto ou nem ser um pacote do VOX. Nada foi guardado.",
+    redeBundleErrTooLarge: "Grande demais para um pacote: um pacote do VOX leva até cerca de 512 MB por obra. Nada foi mudado.",
+    redeBundleErrBlocked: "Esta obra está bloqueada por você neste aparelho. Desbloqueie primeiro, se quiser mesmo ficar com ela.",
+    redeBundleErrNoSpace: "Não há espaço reservado para esta obra na prateleira da rede (o limite é de 2 GB, contando os blocos e a cópia que toca). Nada foi guardado. Remova obras baixadas que você não quer guardar e tente de novo.",
+    redeBundleErrNotAudio: "O áudio dentro do pacote não parece um áudio válido, então nada foi guardado.",
+    redeBundleErrIncomplete: "Não deu para fazer o pacote desta obra: ela não está completa e verificada neste aparelho (falta áudio ou transcrição, ou algo não conferiu), ou não cabe no formato de pacote. Nenhum arquivo foi criado.",
+    redeBundleErrUnknown: "Obra desconhecida neste aparelho.",
+    redeBundleErrBusy: "Esta obra está baixando agora. Aguarde terminar e tente de novo.",
+    redeBundleErrDisk: "Não consegui guardar isso neste aparelho. Confira se há espaço livre no disco e tente de novo.",
+    redeCuratorKey: (id) => "chave " + id,
+    redeEmpty: "Nenhuma obra da rede ainda. Conecte-se e aguarde a sincronização — ou adicione um par manualmente. Sem rede, pacotes de outro aparelho também entram, abaixo.",
+    redeEmptyNoPeers: "Conectado, mas nenhum par respondeu por enquanto — a rede pode estar vazia neste momento, e isso não é defeito do seu VOX. Ele funciona inteiro sem ela: ouça a prateleira, coloque um áudio seu ou importe um pacote de outro aparelho, abaixo. Quando alguém estiver online, as obras aparecem aqui sozinhas.",
+    redeEmptyNoWorks: "Conectado e sincronizando, mas nenhuma obra da rede chegou ainda. A rede pode estar vazia por enquanto — o VOX funciona inteiro sem ela, e pacotes viajam sem rede, abaixo.",
     redeChapter: (i, n) => "Capítulo " + i + " de " + n,
     downloadHow: "O VOX instalado mora na sua máquina: o tocador abre só nela, sem conta e sem servidor de uma grande empresa no meio. Desinstalar um dia remove o programa e os atalhos, mas preserva os seus dados. A prateleira completa, com 30 faixas, continua aqui no site para ouvir e baixar faixa a faixa.",
     playShelf: "Tocar a prateleira",
@@ -160,7 +241,7 @@ const STR = {
     licensePublicDomain: "Domínio público",
     installedTitle: (v) => "Você já tem o VOX" + (v ? " " + v : ""),
     installedSiteT: "O site oficial",
-    installedText: "Este é o VOX instalado no seu computador — não precisa baixar nada de novo. No site oficial fica a prateleira completa, com as 30 faixas para ouvir e baixar faixa a faixa, e é lá que sai cada atualização do VOX.",
+    installedText: "Este é o VOX instalado no seu computador — não precisa baixar nada de novo. No site oficial fica a prateleira completa, com as 30 faixas para ouvir e baixar faixa a faixa, e é lá que sai cada atualização do VOX — com o tamanho e a impressão digital (SHA-256) exatos de cada instalador, para você conferir o arquivo antes de abrir.",
     installedSiteBtn: "Abrir o site oficial do VOX",
     installedHow: "O tocador abre só na sua máquina, sem conta e sem servidor de uma grande empresa no meio. A rede vem desligada e só liga quando você aperta o botão. Desinstalar um dia remove o programa e os atalhos, mas preserva os seus dados.",
     exitBtn: "Sair do VOX",
@@ -171,7 +252,8 @@ const STR = {
     redeUnpinned: "Desfixada. Ela continua neste aparelho, mas pode ser apagada se faltar espaço.",
     redeDownloadAsked: "Download pedido. O andamento aparece aqui no card.",
     redeDownloadHere: "Já está neste aparelho, pronta para ouvir.",
-    redeListenWaiting: "Baixando para tocar: o play começa assim que um capítulo inteiro estiver verificado, sem esperar a obra toda.",
+    redeListenWaiting: "Baixando para tocar: assim que um capítulo inteiro estiver verificado, sem esperar a obra toda, o play começa — se você não tiver posto outra coisa; senão eu aviso aqui, sem interromper você.",
+    redeListenArrived: "Já chegou e foi verificada, e eu não interrompi o seu tocador. Toque em Ouvir para ouvir.",
     redeRemoved: (t) => "“" + t + "” saiu deste aparelho. Ela continua no catálogo, para baixar de novo se você quiser.",
     redeRemovedOwn: (t) => "“" + t + "” saiu da sua prateleira e você deixou de servi-la na rede.",
     redeBlockedDone: (t) => "“" + t + "” foi bloqueada e saiu do catálogo. Para desfazer, use Desbloquear aqui.",
@@ -192,7 +274,7 @@ const STR = {
     transcript: "Transcrição",
     transcriptOpenLabel: "Transcrição: buscar uma palavra e pular ao trecho",
     transcriptClose: "Fechar",
-    transcriptChaptersLabel: "Capítulos com transcrição neste aparelho",
+    transcriptChaptersLabel: "Capítulos com transcrição neste aparelho", transcriptPartsLabel: "Partes com transcrição neste aparelho",
     transcriptSearchLabel: "Buscar na transcrição",
     transcriptSearchPlaceholder: "Uma palavra que você ouviu…",
     transcriptLoading: "Carregando a transcrição verificada deste aparelho…",
@@ -205,17 +287,22 @@ const STR = {
     transcriptFound: (n) => (n === 1 ? "1 trecho encontrado" : n + " trechos encontrados") + " · toque num trecho para ouvir dali",
     transcriptBounded: (shown, total) => "Mostrando os primeiros " + shown + " de " + total + " trechos — busque uma palavra para chegar ao resto.",
     transcriptPlayingOther: (i) => "você está ouvindo o capítulo " + i + "; tocar num trecho muda para este capítulo",
+    transcriptPlayingOtherPart: (i) => "você está ouvindo a parte " + i + "; tocar num trecho muda para esta parte",
     transcriptBeyondEnd: (at, dur) => "Esse trecho está em " + at + ", depois do fim deste áudio (" + dur + "): não há áudio ali para tocar. A transcrição pode não combinar com este áudio — o VOX não inventa o pedaço que falta.",
   },
   en: {
     skip: "Skip to the shelf",
+    heroDownload: "Download VOX · on your phone",
+    heroRede: "Network and bundles",
     badgeFree: "Public domain and CC0", badgeNoAccount: "No account",
     badgeHere: "Plays on this page", badgeOffline: "Download and listen offline",
     searchLabel: "Search the shelf",
     searchPlaceholder: "Composer, work, choro, orchestra…",
     catAll: "All", categoriesLabel: "Categories",
     searchResults: (n) => (n === 1 ? "1 track found" : n + " tracks found"),
-    searchNone: "No track by that name here. Try another composer, or clear the search to see the whole shelf.",
+    searchNone: "No track by that name here. The chosen category may be hiding it too — try another composer, or go back to the whole shelf with one tap.",
+    clearSearch: "Clear the search",
+    showWholeShelf: "See the whole shelf",
     shelfEmpty: "The shelf is still empty on this device. When there are tracks, they will appear here to hear with one tap.",
     back15: "Back 15 seconds", forward30: "Forward 30 seconds",
     redeEyebrow: "Optional · starts off",
@@ -236,34 +323,40 @@ const STR = {
     howTitle: "Keep it and pass it on, with no server",
     how1t: "Listen here",
     how1: "Play happens inside this page, with pause, progress, and speed in the player below. If a shelf track has chapters, they appear on its own card so you can jump straight to the passage.",
-    chaptersLabel: "Chapters", chapterN: (n) => "Chapter " + n,
+    chaptersLabel: "Chapters", chapterN: (n) => "Chapter " + n, partN: (n) => "Part " + n,
     how2t: "Keep it on your device",
     how2: "Download any track you want to keep. The file is yours, free, and its verification code (hash) is on every card.",
     how3t: "Pass it device to device",
-    how3: "With VOX installed, you can connect to the network (only if you want: it starts off) and audio from other shelves appears in your catalog, syncing node to node with no central server. Verified bundles also travel device to device, even offline.",
-    choose: "Choose a track from the shelf",
+    how3: "With VOX installed, you can connect to the network (only if you want: it starts off) and audio from other shelves appears in your catalog, syncing node to node with no central server. And, also in the installed app, any work you already hold becomes a verified bundle to carry to another device — USB stick, message, no internet — and whoever receives it imports it with everything checked before anything is stored.",
+    choose: "Choose what you want to hear",
     speed: "Speed",
     download: "Download",
     listen: "Listen here",
     pause: "Pause",
     play: "Play",
     count: (n, mins) => (n === 1 ? "1 free track" : n + " free tracks") + " · " + mins + " min in total",
+    loadingAudio: "Loading the audio… on a slow connection this can take a few seconds.",
     loadError: "I could not load the shelf right now. Check your connection and reload the page.",
     audioError: "I could not play this audio: the file may be invalid or incomplete. If someone on the network still holds this work, removing it from this device and downloading it again may help; or choose another work.",
     audioErrorShelf: "I could not play this track: the file may be invalid or incomplete. Reload the page or choose another track from the shelf.",
-    audioErrorOwn: "I could not play this work of yours: the original file may be invalid or in a format this player cannot open (video or ALAC, for example). It stays stored on this device — do not remove it expecting to download it again, because it may be your only copy. Check the original and, if needed, add a version in MP3, OGG, or ordinary M4A.",
+    audioErrorOwn: "I could not play this work of yours: the original file may be invalid or in a format this player cannot open (video or ALAC, for example). It stays stored on this device — do not remove it expecting to download it again, because it may be your only copy. Check the original and, if needed, add a version in MP3, OGG, ordinary M4A, or audio WebM.",
     audioErrorUnknown: "I could not play this audio: the file may be invalid or incomplete. The work stays on this device; choose another or try again later.",
+    audioTapToPlay: "It is ready in the player: the browser only lets it start with your tap. Tap play to listen.",
+    audioFormatUnsupported: (f) => "This browser does not play " + f + " — the file is whole; it is the browser that cannot open this format. Download the file to listen in another player, or use another browser.",
     license: "Recording license",
     source: "source",
     hash: "verification",
     prev: "Previous track",
     next: "Next track",
-    seek: "Position in the track",
+    prevChapter: "Previous chapter (or restart this one)",
+    nextChapter: "Next chapter",
+    seek: "Position in the audio",
     sleep: "Sleep timer", sleepOff: "Off",
     sleepLabel: "Sleep timer: pauses by itself after the time you choose",
     sleepSet: "Sleep timer on: I will pause in ",
     sleepCancelled: "Sleep timer off.",
     sleepLeft: "pauses in ",
+    sleepPaused: (left) => "timer paused · " + left + " of listening left",
     sleepDone: "Sleep timer: I paused so you can rest.",
     continueTitle: "Continue listening",
     continueNote: "Where you left off, one tap to resume. That position stays on this device only — nothing is sent anywhere.",
@@ -287,11 +380,18 @@ const STR = {
     downloadWinT: "For Windows",
     downloadWin: "A step-by-step installer in Portuguese, with no administrator rights and no other program to install. It leaves a “VOX — Áudio” icon on your desktop and carries a starter shelf of 8 free tracks to hear offline. One click on the icon and VOX opens in its own app window — never as a browser tab — with the starter shelf ready to hear.",
     downloadWinBtn: "Download VOX for Windows · 28 MB",
-    downloadSmart: "The installer has no paid digital signature yet, so Windows SmartScreen may show a blue warning the first time: click “More info”, then “Run anyway”. The fingerprint above verifies the file byte for byte.",
+    downloadSmart: "The installer has no paid digital signature yet, so Windows SmartScreen may show a blue warning the first time: click “More info”, then “Run anyway”. The fingerprint above verifies the file byte for byte. To check it yourself, open PowerShell, paste the command below and press Enter — it assumes the file landed in your Downloads folder; if you saved it elsewhere, change the path. The result must match the fingerprint; if it does not, do not open it, download again.",
     downloadHowT: "How it works on your computer",
+    downloadSidecarBefore: "If you check by automation, the same code is in the ",
+    downloadSidecarLink: "checksum file (.sha256)",
+    downloadSidecarAfter: ". It lives on the same site as the installer: it catches a file corrupted or swapped on the way, but it does not prove who made VOX — if the site itself were taken over, both could be swapped together.",
+    downloadPhoneT: "On your phone",
+    downloadPhone: "You listen right here, on this page, with no account and nothing to install. If you want VOX beside your apps, open the browser menu and choose to add it to the home screen — the words change from browser to browser (it may say “Add to home screen” or “Install app”), and not every browser offers it.",
+    downloadPhoneOffline: "After the first visit with a connection, the page and the catalog open offline in this browser. The music itself does not come along: hearing a track you have not downloaded yet needs a connection. A track you download is a file of your own, yours offline too. The VOX network, with other people's shelves, exists only in the installed app.",
     redeTitle: "VOX network: audio from other shelves",
-    redeExplain: "When you connect, your shelf becomes visible to other nodes, your internet address (IP) becomes visible to peers and meeting points, the catalog syncs by itself, and audio other people added appears here to listen and download. Your VOX also serves your audio to others, within disk and bandwidth limits. No account, no personal data. The network starts off: it only turns on when you press the button, and turning it off stops announcing, serving, and syncing.",
+    redeExplain: "When you connect, your shelf becomes visible to other nodes, your internet address (IP) becomes visible to peers and meeting points, the catalog syncs by itself, and audio other people added appears here to listen and download. Your VOX also serves your audio to others, within disk and bandwidth limits. No account. No personal data either — unless you write some yourself into the optional shelf name below. The network starts off: it only turns on when you press the button, and turning it off stops announcing, serving, and syncing.",
     redeLimit: "The network keeps updating while nodes are on and reachable: the catalog travels node to node, even after whoever added the audio switched off. The audio itself downloads from whoever is online holding the blocks; if nobody is, the work stays in the catalog waiting for a holder to return. The first time, Windows may ask whether to allow VOX connections: allow on private networks.",
+    redeConsent: "When you connect, your shelf and your internet address (IP) become visible to peers — details just below. The network starts off.",
     redeConnect: "Connect to the network", redeDisconnect: "Disconnect from the network",
     redeSyncNow: "Sync now",
     redeOff: "Network off. Nothing is announced, served, or synced.",
@@ -319,11 +419,31 @@ const STR = {
     redeUnblock: "Unblock", redeTrustOwn: "you", redeTrustFollowed: "followed",
     redeTrustNew: "new", redeWorksWord: (n) => n + (n === 1 ? " work" : " works"),
     redeChaptersWord: (n) => n + (n === 1 ? " chapter" : " chapters"),
+    redePartsWord: (n) => n + (n === 1 ? " part" : " parts"),
+    redePart: (i, n) => "Part " + i + " of " + n,
+    redeResumePart: (i, n) => "part " + i + " of " + n,
+    redePlayableNowParts: (list, n, busy) => "You can already hear " + (list.length === 1 ? "part " : "parts ") + list.join(", ") + " of " + n + " — " + (busy ? "the rest keeps downloading while you listen." : "the rest has not downloaded in full yet."),
     redeWithTranscript: "with transcript",
+    redeCuratedBy: (n) => "Curated by " + n,
+    redeShelfName: (id) => "VOX shelf " + id,
+    redeShelfLocal: "local VOX shelf",
+    redeCuratorFallback: (id) => "Curator " + id + "…",
     redeDuration: "Duration measured from the audio you hold here",
     redeDurationApprox: "Approximate duration, measured from the audio you hold here",
+    redeDetails: "Details", redeDetailsBusy: "Fetching details…",
+    redeDeclaredDuration: "Duration declared in the work itself, checked against its code; the measured one comes with the audio",
+    redeDeclaredTranscript: (x, n, parts) => "Transcript declared in " + x + " of " + n + (parts ? (n === 1 ? " part" : " parts") : (n === 1 ? " chapter" : " chapters")) + " — it downloads with the work, if whoever holds it serves the words too.",
+    redeDeclaredMismatch: "This work's declared duration does not match its size, so VOX does not repeat that number.",
+    redeChapterTranscript: "transcript declared",
+    redeDetailsMore: (n) => "… and " + n + (n === 1 ? " more chapter." : " more chapters."),
+    redeDetailsSession: "Details for this session only: the network shelf is full, and nothing of yours was deleted to fit this.",
+    redeDetailsErrOff: "The network is off. Switch on “Connect to the network” to fetch this work's details.",
+    redeDetailsErrUnavailable: "Nobody holding this work answered just now — the download would wait too. Try again later, or ask the person to switch their VOX on.",
+    redeDetailsErrRefused: "Whoever answered sent details that do not match this work's code, so nothing was kept. Try again later.",
+    redeDetailsErrBlocked: "You have blocked this work.",
+    redeDetailsErrBusy: "This work's details are already being fetched; wait a moment.",
     redeSearchLabel: "Search the network works",
-    redeSearchPlaceholder: "Title, author, curator…",
+    redeSearchPlaceholder: "Title, author, curator, key code…",
     redeSearchResults: (n) => n === 1 ? "1 work found" : n + " works found",
     redeSearchNone: "No network work by that name here. Clear the search to see every work.",
     redeAddTitle: "Put audio on my shelf",
@@ -334,11 +454,19 @@ const STR = {
     redeAddDone: "Audio added to your shelf. With the network on, it appears for other people at the next sync.",
     redeAddMissing: "Choose the file and fill in title and author.",
     redeAddTranscript: "Transcript (.vtt or .srt, optional)",
-    redeAddTranscriptNote: "A transcript only joins at creation: a work already on the shelf never changes — to give it a transcript, add the audio again with the transcript and a new work is born. From a .vtt VOX keeps its exact bytes; an .srt it converts to WebVTT as the work is created, and the hash proves the converted transcript stored, verifiable by whoever downloads it — never that the text matches the audio. Only you know whether the text matches the audio.",
+    redeAddTranscriptNote: "A transcript only joins at creation: a work already on the shelf never changes — to give it a transcript, add the audio again with the transcript and a new work is born. From a UTF-8 .vtt VOX keeps its exact bytes; a Windows-1252 file it stores as the UTF-8 of the same words; an .srt it converts to WebVTT as the work is created, and the hash proves the converted transcript stored, verifiable by whoever downloads it — never that the text matches the audio. Only you know whether the text matches the audio.",
     redeAddDoneTranscript: "Audio and transcript added to your shelf. While listening, you can open the transcript, search a word and jump to the passage. With the network on, both appear for other people at the next sync.",
     redeAddDoneTranscriptSrt: "Audio added to your shelf, with the .srt converted to WebVTT at creation — the converted transcript is what the hash proves. While listening, you can open the transcript, search a word and jump to the passage.",
-    redeAddTranscriptInvalid: "That file is not a valid transcript: WebVTT (.vtt starting with WEBVTT) or SRT (.srt) will do, in UTF-8, with each line's times and words and no end before its start. Plain text, with no times, will not. Nothing was sent: fix it, choose another transcript, or remove it — the audio you chose is still here.",
+    redeAddTranscriptInvalid: "That file is not a valid transcript: WebVTT (.vtt starting with WEBVTT) or SRT (.srt) will do, in UTF-8 or Windows-1252, with each line's times and words and no end before its start. Plain text, with no times, will not. Nothing was sent: fix it, choose another transcript, or remove it — the audio you chose is still here.",
     redeAddTranscriptLarge: "The transcript is too large for one chapter (the limit is 4 MB of text, days of speech). Nothing was sent: choose a smaller transcript or remove the transcript — the audio you chose is still here.",
+    redeAddSplit: "Split it into parts (audio over 25 minutes) so listening can start before the whole download lands (recommended). The work keeps the parts, not the single original file; untick to keep the whole file, byte for byte.",
+    redeAddSplitTranscript: "This transcript could not be split safely; the work went in whole.",
+    redeAddSplitTranscriptNote: "The transcript is cut along, each part with its own words on that part's clock; words, speaker and times survive, comments and formatting do not. Untick to keep audio and transcript whole, byte for byte.",
+    redeSplitTranscriptDone: (n) => n === 1 ? "The transcript was cut along and landed in 1 part." : "The transcript was cut along, into " + n + " parts.",
+    redeSplitDone: (n) => "Split into " + n + " parts: whoever downloads it starts hearing the first while the rest arrives.",
+    redeSplitUnsupported: "This format (FLAC, M4A or WebM) cannot be split here yet; it went in whole, and whoever downloads it waits for the full download to listen.",
+    redeSplitUnsafe: "This file could not be split safely; it went in whole.",
+    redeSplitTooShort: "Too short or too light to be worth splitting; it went in whole.",
     redeManualTitle: "Find someone manually",
     redeManualText: "Automatic discovery already looks for peers on your home network and on the public distributed network. If you like, add a peer or meeting-point address someone gave you, or import a directory file.",
     redePeerLabel: "Peer address", redePeerBtn: "Add peer",
@@ -349,7 +477,43 @@ const STR = {
     redeDirQueued: "Importing the directory in the background; works will appear here shortly.",
     redePeerDone: "Peer added and kept. With the network on, sync has already started; off, it waits until you connect.",
     redePointDone: "Meeting point added and kept. With the network on, sync has already started; off, it waits until you connect.",
-    redeEmpty: "No network works yet. Connect and wait for sync — or add a peer manually.",
+    redeShelfTitle: "My shelf's name",
+    redeShelfText: "If you like, name your shelf — “History lessons”, say. With no name chosen, it shows with your key's code.",
+    redeShelfLabel: "Name (optional, up to 64 characters)", redeShelfBtn: "Save name",
+    redeShelfNote: "With the network on, this name rides your signed catalog and other people see it when they sync — write only what you want to show. The name proves nothing about who you are: anyone may choose the same words, with no account and no registry. The key is what identifies the shelf, and following and blocking work by it. Leave it empty and save to return to the automatic name.",
+    redeShelfDone: (n) => "The shelf is now called “" + n + "”. With the network on, other people see the name when they sync with your catalog; off, it waits until you connect. Whoever already held an older catalog may see the old name until they sync again.",
+    redeShelfCleared: "Chosen name erased: the shelf is back to its automatic name, with the key's code. Whoever already held the older catalog may see the old name until they sync again.",
+    redeShelfErrNotText: "The shelf name needs to be text. Nothing was changed.",
+    redeShelfErrTooLong: (n) => "That name is too long: the limit is " + (n || 64) + " characters, so it fits on any phone's card. Nothing was changed.",
+    redeShelfErrInvisible: "That name has invisible or control characters, which can disguise what other people read. Write the name only with visible letters, numbers and signs. Nothing was changed.",
+    redeShelfErrGenerated: "That is the shape of a shelf's automatic name (the key's code), so it cannot be chosen by hand — it would look like another key's shelf. Choose a name of your own. Nothing was changed.",
+    redeShelfErrDisk: "I could not save the name to disk (it may be full). The name from before still stands; please try again.",
+    redeErrInvalidRequest: "Invalid request. Nothing was changed.",
+    redeBundleGroup: "From bundles you imported",
+    redeBundleBtn: (n) => "Bundle for another device · ≈ " + fmtBytes(n),
+    redeBundleMaking: "Preparing the verified bundle… a large work can take a little while.",
+    redeBundleDone: (n) => "Bundle ready (" + fmtBytes(n) + "), downloaded on this device. Carry the file however you like — USB stick, message, cable — and, in the other VOX, use “Import a bundle”. No internet, no account, and the network stays as it was; the bundle carries neither your name nor your key.",
+    redeBundleTitle: "Import a bundle from another device",
+    redeBundleText: "Did someone hand you a VOX bundle (.zip)? Choose the file: VOX checks every audio block, the transcript, and the manifest before storing anything — a damaged or tampered bundle does not get in. It works offline, does not switch the network on, and announces nothing. One bundle carries one work, up to about 512 MB. To make one, use “Bundle for another device” on the card of a work already here.",
+    redeBundleFile: "Bundle file (.zip)",
+    redeBundleChecking: (n) => "Receiving and checking the bundle (" + fmtBytes(n) + ")… nothing gets in before everything checks out.",
+    redeBundleImported: (t, n) => "“" + t + "” is on this device now, verified and ready to hear in the list above. The network stays as it was." + (n ? " Only the transcript of " + (n === 1 ? "1 chapter" : n + " chapters") + " did not come in the bundle." : ""),
+    redeBundleCompleted: (t, n) => "“" + t + "” is complete and verified on this device now, ready to hear in the list above." + (n ? " Only the transcript of " + (n === 1 ? "1 chapter" : n + " chapters") + " did not come in the bundle." : ""),
+    redeBundleAlready: (t, n) => "You already had “" + t + "” complete and verified here; nothing was duplicated." + (n ? " The transcript of " + (n === 1 ? "1 chapter" : n + " chapters") + " is still missing: it did not come in the bundle." : ""),
+    redeBundleSendFail: "I could not talk to VOX on this device. Please try again.",
+    redeBundleErrInvalid: "That file did not pass the VOX bundle check: it may be damaged, tampered with, incomplete, or not a VOX bundle at all. Nothing was stored.",
+    redeBundleErrTooLarge: "Too large for a bundle: a VOX bundle carries up to about 512 MB per work. Nothing was changed.",
+    redeBundleErrBlocked: "This work is blocked by you on this device. Unblock it first if you really want to keep it.",
+    redeBundleErrNoSpace: "There is no room reserved for this work on the network shelf (the limit is 2 GB, counting the blocks and the playable copy). Nothing was stored. Remove downloaded works you do not want to keep and try again.",
+    redeBundleErrNotAudio: "The audio inside the bundle does not look like valid audio, so nothing was stored.",
+    redeBundleErrIncomplete: "I could not make this work's bundle: it is not complete and verified on this device (audio or a transcript is missing, or something did not check out), or it does not fit the bundle format. No file was created.",
+    redeBundleErrUnknown: "Work unknown on this device.",
+    redeBundleErrBusy: "This work is downloading right now. Wait for it to finish and try again.",
+    redeBundleErrDisk: "I could not store that on this device. Check there is free disk space and try again.",
+    redeCuratorKey: (id) => "key " + id,
+    redeEmpty: "No network works yet. Connect and wait for sync — or add a peer manually. With no network, bundles from another device also come in, below.",
+    redeEmptyNoPeers: "Connected, but no peer has answered yet — the network may simply be empty right now, and that is not a fault in your VOX. It works in full without it: hear the shelf, add audio of your own, or import a bundle from another device, below. When someone is online, works appear here by themselves.",
+    redeEmptyNoWorks: "Connected and syncing, but no network work has arrived yet. The network may be empty for now — VOX works in full without it, and bundles travel with no network, below.",
     redeChapter: (i, n) => "Chapter " + i + " of " + n,
     downloadHow: "Installed VOX lives on your machine: the player opens only there, with no account and no big-company server in between. Uninstalling one day removes the program and shortcuts but preserves your data. The full 30-track shelf stays here on the site to hear and download track by track.",
     playShelf: "Play the shelf",
@@ -358,7 +522,7 @@ const STR = {
     licensePublicDomain: "Public domain",
     installedTitle: (v) => "You already have VOX" + (v ? " " + v : ""),
     installedSiteT: "The official site",
-    installedText: "This is VOX installed on your computer — there is nothing to download again. The official site holds the full shelf, all 30 tracks to hear and download track by track, and every VOX update comes out there.",
+    installedText: "This is VOX installed on your computer — there is nothing to download again. The official site holds the full shelf, all 30 tracks to hear and download track by track, and every VOX update comes out there — with each installer's exact size and SHA-256 fingerprint, so you can check the file before opening it.",
     installedSiteBtn: "Open the official VOX site",
     installedHow: "The player opens only on your machine, with no account and no big-company server in between. The network starts off and only turns on when you press the button. Uninstalling one day removes the program and shortcuts but preserves your data.",
     exitBtn: "Quit VOX",
@@ -369,7 +533,8 @@ const STR = {
     redeUnpinned: "Unpinned. It stays on this device, but may be erased if space runs short.",
     redeDownloadAsked: "Download requested. Progress shows here on the card.",
     redeDownloadHere: "Already on this device, ready to hear.",
-    redeListenWaiting: "Downloading to play: playback starts as soon as one whole chapter is verified, without waiting for the whole work.",
+    redeListenWaiting: "Downloading to play: as soon as one whole chapter is verified, without waiting for the whole work, playback starts — if you have not put something else on; otherwise I say so here, without interrupting you.",
+    redeListenArrived: "It has arrived and been verified, and I did not interrupt your player. Tap Listen to hear it.",
     redeRemoved: (t) => "“" + t + "” left this device. It stays in the catalog, to download again if you like.",
     redeRemovedOwn: (t) => "“" + t + "” left your shelf and you stopped serving it on the network.",
     redeBlockedDone: (t) => "“" + t + "” was blocked and left the catalog. To undo it, use Unblock here.",
@@ -390,7 +555,7 @@ const STR = {
     transcript: "Transcript",
     transcriptOpenLabel: "Transcript: search a word and jump to the passage",
     transcriptClose: "Close",
-    transcriptChaptersLabel: "Chapters with a transcript on this device",
+    transcriptChaptersLabel: "Chapters with a transcript on this device", transcriptPartsLabel: "Parts with a transcript on this device",
     transcriptSearchLabel: "Search the transcript",
     transcriptSearchPlaceholder: "A word you heard…",
     transcriptLoading: "Loading the verified transcript from this device…",
@@ -403,6 +568,7 @@ const STR = {
     transcriptFound: (n) => (n === 1 ? "1 passage found" : n + " passages found") + " · tap a passage to hear it from there",
     transcriptBounded: (shown, total) => "Showing the first " + shown + " of " + total + " passages — search a word to reach the rest.",
     transcriptPlayingOther: (i) => "you are hearing chapter " + i + "; tapping a passage switches to this chapter",
+    transcriptPlayingOtherPart: (i) => "you are hearing part " + i + "; tapping a passage switches to this part",
     transcriptBeyondEnd: (at, dur) => "That passage is at " + at + ", past the end of this audio (" + dur + "): there is no audio there to play. The transcript may not match this audio — VOX does not invent the missing piece.",
   },
 };
@@ -446,6 +612,7 @@ function setLang(next) {
   applyLang();
 }
 let tracks = [];
+let shelfSettled = false; /* shelf answered, or failed: heights are real */
 let current = -1;
 let queue = []; /* global track indexes, in the order next/prev walks */
 let view = { type: "home" }; /* or { type: "author", composer } */
@@ -453,7 +620,20 @@ let query = ""; /* shelf search text (in memory only, never stored) */
 let netQuery = ""; /* network search, same terms */
 let catFilter = "all"; /* "all" or a CATEGORIES id */
 let audioErrorShown = false; /* the player's own error line is up */
+let audioTapNeeded = false; /* ready, but the browser wants a tap */
+let audioFormatRefused = null; /* format name this browser cannot play */
+/* Bumped whenever what is -- or is not -- playing changes: a track
+   or chapter started, a play, a pause by any hand, a link loaded,
+   a work taken out of the player, a remote listen asked for. A
+   download waited on may start by itself only while the generation
+   it was asked in still stands, so a chapter landing minutes later
+   never steals the player from other music, a deliberate pause or
+   a newer request (reproduced: it did all three). */
+let playbackGeneration = 0;
 let chapterWaiting = null; /* chapter asked for before it arrived */
+let audioLoading = false; /* asked to play, no sound yet: say so */
+let audioLoadingTimer = null;
+let homeScrollY = null; /* where the shelf was, before an author */
 const audio = document.getElementById("audio");
 const $ = (id) => document.getElementById(id);
 
@@ -497,6 +677,23 @@ function licenseWord(license) {
   }
   if (/^(minha obra, compartilho livremente|my own work, shared freely)$/i
       .test(s.trim())) return STR[lang].redeAddLicenseOwn;
+  return s;
+}
+/* A node names its own shelf in Portuguese and signs that name
+   into its catalog ("Prateleira VOX " + the first 8 hex of its
+   key, or "local" before a key exists; a blocked curator whose
+   catalog is gone falls back to "Curador " + 12 hex + an ellipsis
+   -- both in network.py). That is our wording, not a person's, so
+   an English page must not show it in Portuguese. Only those exact
+   generated shapes are reworded: a name somebody chose -- even one
+   starting with the same words -- passes through untouched. */
+function curatorName(name) {
+  const s = String(name == null ? "" : name);
+  let m = s.match(/^Prateleira VOX ([0-9a-f]{8})$/);
+  if (m) return STR[lang].redeShelfName(m[1]);
+  if (s === "Prateleira VOX local") return STR[lang].redeShelfLocal;
+  m = s.match(/^Curador ([0-9a-f]{12})…$/);
+  if (m) return STR[lang].redeCuratorFallback(m[1]);
   return s;
 }
 function esc(s) {
@@ -555,13 +752,13 @@ function applyLang() {
   $("langEn").classList.toggle("is-active", lang === "en");
   $("langPt").setAttribute("aria-pressed", String(lang === "pt"));
   $("langEn").setAttribute("aria-pressed", String(lang === "en"));
-  $("prevBtn").setAttribute("aria-label", d.prev);
-  $("nextBtn").setAttribute("aria-label", d.next);
+  renderStepControls();
   $("backBtn").setAttribute("aria-label", d.back15);
   $("forwardBtn").setAttribute("aria-label", d.forward30);
   $("shelfSearch").setAttribute("placeholder", d.searchPlaceholder);
   if ($("redeSearch")) $("redeSearch").setAttribute("placeholder", d.redeSearchPlaceholder);
   $("categoryChips").setAttribute("aria-label", d.categoriesLabel);
+  renderSearchClears();
   $("seek").setAttribute("aria-label", d.seek);
   $("sleep").setAttribute("aria-label", d.sleepLabel);
   Array.prototype.forEach.call($("sleep").options || [], (opt) => {
@@ -572,6 +769,7 @@ function applyLang() {
   renderMore();
   renderContinue();
   renderPlayerError();
+  renderPlayerLoading();
   renderNetFormMsgs();
   renderNetUpload();
   renderShelf();
@@ -587,12 +785,24 @@ function applyLang() {
    "Baixar o VOX" inside the app was a 404 dead end with no site
    address anywhere and no version shown. Locally the section says
    what the person has and where the full shelf and the updates
-   live; on the public site nothing changes. The version is read
-   from the installer link already on the page, so a release bump
-   there is the only edit a new version ever needs. */
+   live; on the public site nothing changes. The installed page
+   itself carries no installer size or SHA-256 at all: inside the
+   .exe those numbers can never be exact (they exist only after it
+   is built), so the payload builder swaps the download section
+   for an honest one stamped data-vox-version, and the exact pins
+   live only on the site. Only a raw repository file copy has no
+   stamp (archives get the same generated section); there the version still comes from the installer link
+   already on the page, whose pins name that file, not this copy. */
 let pageVersion = null;
 function installedVersion() {
   if (pageVersion !== null) return pageVersion;
+  const section = $("baixar");
+  const stamped = section && section.getAttribute
+    ? (section.getAttribute("data-vox-version") || "") : "";
+  if (/^[0-9][0-9A-Za-z.+-]*$/.test(stamped)) {
+    pageVersion = stamped;
+    return pageVersion;
+  }
   const link = $("downloadExe");
   const href = link && link.getAttribute ? (link.getAttribute("href") || "") : "";
   const m = /Setup-([0-9][0-9A-Za-z.+-]*)\.exe/.exec(href);
@@ -736,8 +946,16 @@ function renderSearch(box, d) {
     .filter((i) => i >= 0);
   $("searchStatus").textContent = indexes.length ? d.searchResults(indexes.length) : "";
   if (!indexes.length) {
+    /* A dead end with a door: "Bach" under the Brazilian chip said
+       only "clear the search", and clearing it still hid Bach --
+       the chip was half the cause, unnamed (reproduced). One tap
+       here drops the words and the category together. */
     box.innerHTML = '<div class="empty-state"><p class="empty-mark" aria-hidden="true">♪</p><p>'
-      + esc(d.searchNone) + "</p></div>";
+      + esc(d.searchNone) + '</p><p class="empty-action">'
+      + '<button type="button" class="btn-play" data-whole-shelf="1">'
+      + esc(d.showWholeShelf) + "</button></p></div>";
+    box.querySelectorAll("[data-whole-shelf]").forEach((b) =>
+      b.addEventListener("click", showWholeShelf));
     return;
   }
   const list = document.createElement("div");
@@ -800,7 +1018,7 @@ function renderAuthor(box, d) {
     '<button type="button" class="back-btn" data-back="1">' +
     '<span aria-hidden="true">←</span> ' + esc(d.back) + "</button>" +
     '<p class="author-crumb">' + esc(d[cat.title]) + "</p>" +
-    "<h3>" + esc(view.composer) + "</h3>" +
+    '<h3 tabindex="-1" data-author-title="1">' + esc(view.composer) + "</h3>" +
     '<p class="category-meta">' + esc(d.tracksWord(indexes.length)) +
     " · " + fmtLong(seconds) + "</p>";
   box.appendChild(head);
@@ -896,32 +1114,133 @@ function wireTrackButtons(box) {
 }
 
 function scrollToShelf() {
-  if (typeof window !== "undefined" && window.scrollTo) {
-    const el = $("shelfTitle");
-    if (el && el.getBoundingClientRect) {
-      window.scrollTo({ top: window.scrollY + el.getBoundingClientRect().top - 16, behavior: "smooth" });
-    }
+  if (typeof window === "undefined" || !window.scrollTo) return;
+  /* An author is the destination, not the shelf title above the
+     search box and the chips: landing on the title put the author's
+     own name at y=517 on a 360x740 phone, behind the fixed player
+     that starts at y=520, and the first track wholly under it
+     (measured in a real browser). The tools stay one scroll up;
+     the author, the way back and the first tracks are the screen.
+     Focus goes to the author's name too, so a keyboard or screen
+     reader continues there instead of restarting at the top. */
+  const author = view.type === "author" && !query.trim();
+  const el = author ? $("shelf") : $("shelfTitle");
+  if (!el || !el.getBoundingClientRect) return;
+  window.scrollTo({ top: Math.max(0,
+    window.scrollY + el.getBoundingClientRect().top - 12),
+    behavior: "smooth" });
+  if (author && document.querySelector) {
+    const title = document.querySelector("[data-author-title]");
+    if (title && title.focus) title.focus({ preventScroll: true });
   }
 }
+/* An author is a place, so it is a history entry. Without one,
+   the phone back button -- the way back a phone person knows --
+   left VOX altogether from an author page (reproduced in a real
+   browser: author open, back, blank page), and the in-page back
+   button dropped the shelf at the top, thousands of pixels from
+   the author just visited. Same address, no hash touched, so a
+   shared link keeps working exactly as before. */
 function openAuthor(composer) {
+  homeScrollY = typeof window !== "undefined" ? (window.scrollY || 0) : null;
   view = { type: "author", composer };
+  try {
+    window.history.pushState(
+      { voxView: "author", composer, homeScrollY }, "");
+  } catch (e) { /* file copies may refuse: the button still works */ }
   renderShelf();
   scrollToShelf();
 }
-function goHome() {
+function showHome() {
   view = { type: "home" };
   renderShelf();
-  scrollToShelf();
+  if (homeScrollY !== null && typeof window !== "undefined") {
+    const y = homeScrollY;
+    homeScrollY = null;
+    window.scrollTo({ top: y, behavior: "instant" });
+  } else scrollToShelf();
+}
+function goHome() {
+  /* The button and the phone's back are one road, not two that
+     drift apart: with our entry on top, going back is the move. */
+  const state = typeof window !== "undefined" && window.history
+    ? window.history.state : null;
+  if (state && state.voxView === "author") { window.history.back(); return; }
+  showHome();
+}
+function onVoxPopState(event) {
+  const state = event && event.state;
+  if (state && state.voxView === "author" && state.composer) {
+    if (typeof state.homeScrollY === "number") {
+      homeScrollY = state.homeScrollY;
+    }
+    view = { type: "author", composer: state.composer };
+    renderShelf();
+    scrollToShelf();
+    return;
+  }
+  if (view.type === "author") showHome();
 }
 
+/* The step buttons must say -- and only offer -- what they will do.
+   On a network work they walk chapters, yet they still announced
+   "next track" and, on the last (or only) chapter, the next button
+   stayed lit and silently did nothing when tapped. Previous stays
+   available there because it really does something: it restarts
+   the chapter being heard. */
+function renderStepControls() {
+  const d = STR[lang];
+  const prev = $("prevBtn"), next = $("nextBtn");
+  if (!prev || !next) return;
+  /* Nothing chosen, nothing to step or seek in: those five controls
+     sat lit and silently did nothing (reproduced). Play stays lit,
+     because it really does start the shelf. */
+  const empty = !netPlay && current < 0;
+  /* Nothing chosen is a slim invitation, not a full dead console:
+     the empty bar measured 193px on a 360px phone -- 30% of a
+     640px screen, over the shelf a person came to browse -- five
+     disabled controls and a seek bar to nowhere (real browser).
+     Slim keeps the words, any message and the play that really
+     starts the shelf; choosing anything brings the whole player
+     back at once. */
+  const bar = $("player");
+  if (bar && bar.classList) bar.classList.toggle("is-empty", empty);
+  if (empty && typeof playerOpen !== "undefined" && playerOpen) {
+    playerOpen = false;
+    if (typeof renderMore !== "undefined") renderMore();
+  }
+  ["backBtn", "forwardBtn", "seek"].forEach((id) => {
+    const el = $(id);
+    if (el) el.disabled = empty;
+  });
+  if (empty) {
+    prev.setAttribute("aria-label", d.prev);
+    next.setAttribute("aria-label", d.next);
+    prev.disabled = true;
+    next.disabled = true;
+    return;
+  }
+  if (netPlay) {
+    prev.setAttribute("aria-label", d.prevChapter);
+    next.setAttribute("aria-label", d.nextChapter);
+    prev.disabled = false;
+    next.disabled = netPlay.chapter + 1 >= netPlay.chapters;
+  } else {
+    prev.setAttribute("aria-label", d.prev);
+    next.setAttribute("aria-label", d.next);
+    prev.disabled = false;
+    next.disabled = false;
+  }
+}
 function updateNow() {
   const d = STR[lang];
+  renderStepControls();
   syncTranscript(false);
   if (netPlay) {
     $("nowTitle").textContent = netPlay.title;
     $("nowSub").textContent = netPlay.author
       + (netPlay.chapters > 1
-          ? " · " + d.redeChapter(netPlay.chapter + 1, netPlay.chapters) : "");
+          ? " · " + (netPlay.split_parts ? d.redePart : d.redeChapter)(netPlay.chapter + 1, netPlay.chapters) : "");
     $("playerInitials").textContent = initials(netPlay.author);
     $("downloadNow").hidden = true;
     updateShareControl();
@@ -929,9 +1248,16 @@ function updateNow() {
     return;
   }
   if (current < 0 || !tracks[current]) {
+    /* Empty means empty. Removing the work being heard returned
+       the words to "choose" but left the removed author's initials
+       in the cover (and the work on the lock screen), a ghost of
+       something no longer on the device. */
     $("nowTitle").textContent = d.choose;
     $("nowSub").textContent = "";
+    $("playerInitials").textContent = "♪";
+    $("downloadNow").hidden = true;
     updateShareControl();
+    updateMediaMetadata();
     return;
   }
   const t = tracks[current];
@@ -962,13 +1288,16 @@ function updateMediaMetadata() {
   const ms = mediaSession();
   if (!ms) return;
   const t = netPlay ? null : tracks[current];
-  if (!netPlay && !t) return;
+  if (!netPlay && !t) {
+    try { ms.metadata = null; ms.playbackState = "none"; } catch (e) {}
+    return;
+  }
   try {
     ms.metadata = new MediaMetadata({
       title: netPlay ? netPlay.title : title(t),
       artist: netPlay
         ? netPlay.author + (netPlay.chapters > 1
-            ? " · " + STR[lang].redeChapter(netPlay.chapter + 1, netPlay.chapters) : "")
+            ? " · " + (netPlay.split_parts ? STR[lang].redePart : STR[lang].redeChapter)(netPlay.chapter + 1, netPlay.chapters) : "")
         : t.composer + (performer(t) ? " · " + performer(t) : ""),
       album: "CypherAudio VOX",
       artwork: [{ src: "icon.svg", sizes: "any", type: "image/svg+xml" }],
@@ -998,18 +1327,20 @@ function initMediaSession() {
     try { ms.setActionHandler(action, handler); } catch (e) {}
   };
   on("play", () => {
+    if (audioFormatRefused) { renderPlayerError(); return; }
     if (netPlay || current >= 0) audio.play().catch(showAudioError);
     else if (tracks.length) playTrack(queue[0] != null ? queue[0] : 0);
   });
   on("pause", () => audio.pause());
-  on("stop", () => { audio.pause(); audio.currentTime = 0; });
-  on("seekbackward", (details) => {
-    audio.currentTime = Math.max(0, audio.currentTime - ((details && details.seekOffset) || 15));
-  });
-  on("seekforward", (details) => {
-    audio.currentTime = Math.min(audio.duration || 0,
-      audio.currentTime + ((details && details.seekOffset) || 15));
-  });
+  /* Stop keeps the place, like pause: zeroing first meant the
+     asynchronous pause handler saved 0:00 and erased the very
+     resume place this player exists to keep (reproduced). An
+     audiobook stopped from a pocket resumes where it stopped. */
+  on("stop", () => { recordPosition(); audio.pause(); });
+  on("seekbackward", (details) =>
+    skipBy(-((details && details.seekOffset) || 15)));
+  on("seekforward", (details) =>
+    skipBy((details && details.seekOffset) || 15));
   on("seekto", (details) => {
     if (details && isFinite(details.seekTime)) audio.currentTime = details.seekTime;
   });
@@ -1052,6 +1383,13 @@ let pendingStart = null;        /* seek waiting for loadedmetadata */
 let pendingBeyondEnd = null;    /* told, not clamped, when that seek
                                    lands past the real duration */
 let lastResumeSave = 0;
+let pendingFraction = null;     /* a seek dragged before metadata, when
+                                   no duration is known yet to turn the
+                                   bar's fraction into seconds */
+let resumeDismissed = null;     /* key just taken out of "Continue
+                                   listening" while it sits paused in
+                                   the player; closing the app must not
+                                   quietly put it back */
 
 function resumeStorage() {
   try { return localStorage; } catch (e) { return null; }
@@ -1076,7 +1414,12 @@ function loadResume() {
     const pos = Number(e.pos), dur = Number(e.dur) || 0, at = Number(e.at);
     if (!isFinite(pos) || pos < 0 || pos > 86400) return;
     if (!isFinite(dur) || dur < 0 || dur > 86400) return;
-    if (!isFinite(at) || at < 0) return;
+    /* A phone whose clock ran far ahead and was corrected left
+       entries dated years from now; sorting newest-first, a
+       hundred of them evicted every real place forever
+       (reproduced: 100 future rows, a real save, nothing real
+       kept). A day of skew is a clock; more is corruption. */
+    if (!isFinite(at) || at < 0 || at > Date.now() + 86400000) return;
     if (key.startsWith("net:")) {
       /* A network work: chapter + position inside it, plus the
          title/author so "Continue listening" can name it before
@@ -1132,12 +1475,27 @@ function saveNetPlace(chapter, pos, dur) {
    chapter clears the place. A pending resume seek suppresses
    saving, so the 0:00 a fresh <audio> reports can never erase it. */
 function recordPosition() {
-  if (pendingStart !== null) return;
+  if (pendingStart !== null || pendingFraction !== null) return;
+  /* "Tirar da lista" on the work paused in the player used to be
+     undone by the very next save -- pagehide on closing the app put
+     it straight back (reproduced in a real browser). The dismissal
+     holds while it stays paused; pressing play is a new intent and
+     clears it, so a place heard again is saved again. */
+  const hereKey = netPlay ? netResumeKey(netPlay.work_id)
+    : (current >= 0 && tracks[current] ? trackKey(tracks[current]) : "");
+  if (resumeDismissed && resumeDismissed === hereKey) {
+    if (audio.paused) return;
+    resumeDismissed = null;
+  }
   /* A deep link loaded paused and not yet played or seeked by the
      person must never overwrite (or erase) the saved resume place:
      pagehide, tab switches and stray pause events all land here. */
   if (unplayedLink && !netPlay) return;
+  /* A track this browser cannot play has no place to save: the
+     clock still shows whatever sounded before it. */
+  if (audioFormatRefused && !netPlay) return;
   if (netPlay) {
+    if (netPlay.finished) return; /* finished stays finished */
     const pos = audio.currentTime;
     if (!isFinite(pos)) return;
     const dur = isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 0;
@@ -1186,6 +1544,7 @@ function seekWhenReady(seconds, onBeyondEnd) {
      of the last second playing as if it were the passage. Returns
      false only when that refusal is already known. */
   pendingStart = seconds;
+  pendingFraction = null;   /* the latest intent wins, either shape */
   pendingBeyondEnd = onBeyondEnd || null;
   let refused = false;
   const apply = () => {
@@ -1207,6 +1566,61 @@ function seekWhenReady(seconds, onBeyondEnd) {
   else audio.addEventListener("loadedmetadata", apply);
   return !refused;
 }
+/* Skipping and dragging before the metadata arrives -- the normal
+   case on a slow connection, a deep link or a resume still loading.
+   The bar and the +/- buttons used to read a <audio> that reported
+   0:00 and no duration: dragging threw the pending place away and
+   landed nowhere, and +30s/-15s were silently ignored, the pending
+   seek then landing on the un-skipped second (all reproduced in a
+   real browser in the pre-metadata state). Now the intent itself
+   moves: a skip adjusts the place the person is looking at, and a
+   drag becomes a pending seek -- in seconds when a duration is
+   known (the shelf always knows), as a fraction applied on
+   loadedmetadata when none is. */
+function knownDuration() {
+  if (isFinite(audio.duration) && audio.duration > 0) return audio.duration;
+  const t = !netPlay && current >= 0 ? tracks[current] : null;
+  return (t && t.duration_seconds) || 0;
+}
+function renderSeekAria(pos, dur) {
+  /* The bar is 0-1000; a screen reader must hear the time, not
+     "200". The offline player already said it this way. */
+  $("seek").setAttribute("aria-valuetext",
+    dur > 0 ? fmt(pos) + " / " + fmt(dur) : fmt(pos));
+}
+function skipBy(delta) {
+  if (!netPlay && current < 0) return;   /* nothing loaded: no ghost */
+  if (pendingFraction !== null) return;  /* no duration to skip within */
+  clearLinkHold();
+  if (netPlay && delta < 0) netPlay.finished = false;
+  const dur = isFinite(audio.duration) && audio.duration > 0
+    ? audio.duration : 0;
+  const base = pendingStart !== null ? pendingStart : (audio.currentTime || 0);
+  let target = Math.max(0, base + delta);
+  if (dur) target = Math.min(dur, target);
+  if (pendingStart !== null || audio.readyState < 1) seekWhenReady(target);
+  else audio.currentTime = target;
+  renderSeekAria(target, dur || knownDuration());
+}
+function seekToFraction(fraction) {
+  if (!isFinite(fraction)) return;
+  fraction = Math.min(1, Math.max(0, fraction));
+  clearLinkHold();   /* the person's own seek wins over any resume */
+  if (netPlay) netPlay.finished = false;
+  const dur = isFinite(audio.duration) && audio.duration > 0
+    ? audio.duration : 0;
+  if (dur) {
+    pendingStart = null; pendingFraction = null; pendingBeyondEnd = null;
+    audio.currentTime = fraction * dur;
+    renderSeekAria(audio.currentTime, dur);
+  } else if (knownDuration()) {
+    seekWhenReady(fraction * knownDuration());
+    renderSeekAria(fraction * knownDuration(), knownDuration());
+  } else {
+    pendingStart = null; pendingBeyondEnd = null;
+    pendingFraction = fraction;
+  }
+}
 /* The 5-second poll used to rebuild every card and continue row
    even when nothing had changed, so keyboard and screen-reader
    focus fell to the body every few seconds (reproduced: a focused
@@ -1217,7 +1631,8 @@ function seekWhenReady(seconds, onBeyondEnd) {
    is gone. Header words still update every poll. */
 const FOCUS_ATTRS = ["data-net-listen", "data-net-download",
   "data-net-cancel", "data-net-pin", "data-net-remove", "data-net-block",
-  "data-net-unblock", "data-curator", "data-net-dismiss",
+  "data-net-unblock", "data-net-bundle", "data-curator",
+  "data-net-dismiss",
   "data-continue", "data-continue-remove"];
 function captureFocus(box) {
   const a = document.activeElement;
@@ -1240,6 +1655,16 @@ function restoreFocus(box, saved) {
   const el = find(saved.attr)
     || (saved.attr.startsWith("data-net-") ? find("data-net-listen") : null);
   if (el && typeof el.focus === "function") el.focus({ preventScroll: true });
+}
+/* Removing the focused row dropped keyboard/screen-reader focus
+   to BODY, restarting the page from the top (reproduced). The
+   next row takes it, or the shelf search when the list emptied. */
+function focusAfterContinueRemove(list) {
+  const next = (list && list.querySelector("[data-continue]"))
+    || $("shelfSearch");
+  if (next && typeof next.focus === "function") {
+    next.focus({ preventScroll: true });
+  }
 }
 let netRenderKey = "";
 let continueRenderKey = "";
@@ -1276,7 +1701,7 @@ function renderContinue() {
         who: (work && work.author) || entry.author || "",
         dur: entry.dur || 0,
         extra: chapters > 1
-          ? " · " + d.redeResumeChapter(Math.min(entry.chapter, chapters - 1) + 1, chapters)
+          ? " · " + ((work && work.split_parts) ? d.redeResumePart : d.redeResumeChapter)(Math.min(entry.chapter, chapters - 1) + 1, chapters)
           : "",
         open: () => (work ? listenNetWork(workId)
                            : resumeNetEntry(workId, entry)),
@@ -1322,8 +1747,11 @@ function renderContinue() {
     remove.setAttribute("aria-label", d.continueRemove + ": " + r.name);
     remove.textContent = d.continueRemove;
     remove.addEventListener("click", () => {
+      const hadFocus = document.activeElement === remove;
+      resumeDismissed = r.key;
       forgetResume(r.key);
       renderContinue();
+      if (hadFocus) focusAfterContinueRemove(list);
     });
     row.appendChild(main);
     row.appendChild(remove);
@@ -1339,12 +1767,24 @@ function renderContinue() {
 let sleepRemaining = null;
 let sleepLastTick = 0;
 let sleepTimerId = 0;
+let sleepDoneShown = false;
 function renderSleep() {
-  $("sleepLeft").textContent = sleepRemaining === null
-    ? "" : STR[lang].sleepLeft + fmt(Math.ceil(sleepRemaining));
+  /* Frozen is named frozen: the countdown only runs while audio
+     plays, so "pausa em 5:00" over a hand pause promised a clock
+     that was not moving. */
+  const d = STR[lang];
+  if (!audio.paused) sleepDoneShown = false; /* sound again: history */
+  /* The done word is state, not a one-off write: pause() fires its
+     event afterwards, and that handler's renderSleep erased the
+     only explanation of why the music stopped (reproduced). */
+  $("sleepLeft").textContent = sleepRemaining !== null
+    ? (audio.paused ? d.sleepPaused(fmt(Math.ceil(sleepRemaining)))
+       : d.sleepLeft + fmt(Math.ceil(sleepRemaining)))
+    : sleepDoneShown ? d.sleepDone : "";
 }
 function disarmSleep() {
   sleepRemaining = null;
+  sleepDoneShown = false;
   if (sleepTimerId) window.clearInterval(sleepTimerId);
   sleepTimerId = 0;
   $("sleep").value = "0";
@@ -1358,8 +1798,9 @@ function sleepTick() {
   sleepLastTick = now;
   if (sleepRemaining !== null && sleepRemaining <= 0) {
     disarmSleep();
+    sleepDoneShown = true;
     audio.pause();
-    $("sleepLeft").textContent = STR[lang].sleepDone;
+    renderSleep();
     $("sleepMsg").textContent = STR[lang].sleepDone;
     return;
   }
@@ -1398,6 +1839,7 @@ function armSleep(minutes) {
 let unplayedLink = false;
 let shareState = null;   /* { kind, seconds, url, local } */
 let ownHash = "";
+let shareCopying = false; /* one clipboard write at a time */
 function renderShareMsg() {
   const el = $("shareMsg");
   if (!el) return;
@@ -1422,7 +1864,8 @@ function updateShareControl() {
      for it would be a dead link for anyone else, so the control is
      omitted entirely while one is loaded, never offered broken. */
   btn.hidden = !!netPlay;
-  btn.disabled = !netPlay && (current < 0 || !tracks[current]);
+  btn.disabled = shareCopying
+    || (!netPlay && (current < 0 || !tracks[current]));
   renderShareMsg();
 }
 function clearLinkHold() {
@@ -1441,7 +1884,11 @@ function shareBase() {
            local: loc.protocol === "file:" || NET_LOCAL };
 }
 function copyTrackLink() {
-  if (netPlay || current < 0 || !tracks[current]) return;
+  /* A slow clipboard used to accept every tap, and a late answer
+     could claim "copied" (or rewrite the address bar) over a track
+     the person had already left. One write at a time, button held,
+     and the answer only speaks if this track is still the player's. */
+  if (shareCopying || netPlay || current < 0 || !tracks[current]) return;
   const t = tracks[current];
   const here = shareBase();
   if (!t.id || !here) return;
@@ -1456,7 +1903,10 @@ function copyTrackLink() {
   const hash = "#faixa=" + encodeURIComponent(t.id)
     + (seconds > 0 ? "&t=" + seconds : "");
   const url = here.base + hash;
+  const stillHere = () => !netPlay && tracks[current]
+    && tracks[current].id === t.id;
   const manual = () => {
+    if (!stillHere()) return;
     /* Clipboard unavailable or denied: put the link in the address
        bar without navigating (replaceState fires no hashchange)
        and show it in full, selectable, for the installed app window
@@ -1478,10 +1928,16 @@ function copyTrackLink() {
     }
   } catch (e) { attempt = null; }
   if (attempt && attempt.then) {
+    shareCopying = true;
+    $("shareBtn").disabled = true;
     attempt.then(() => {
+      if (!stillHere()) return;
       shareState = { kind: "copied", seconds, url, local: here.local };
       renderShareMsg();
-    }, manual);
+    }, manual).then(() => {
+      shareCopying = false;
+      updateShareControl();
+    });
   } else manual();
 }
 function parseDeepLink(hash) {
@@ -1523,14 +1979,22 @@ function applyDeepLink() {
   if (link.badMoment) kind = "bad-moment";
   else if (link.moment !== null && dur > 0 && link.moment >= dur) kind = "beyond";
   else if (link.moment !== null) seconds = link.moment;
+  playbackGeneration++; /* a link takes the player, paused or not */
   recordPosition();   /* keep the outgoing place (a no-op if unplayed) */
   netPlay = null;
   current = i;
   queue = tracks.map((_, j) => j);
-  pendingStart = null;
+  pendingStart = null; pendingFraction = null;
   unplayedLink = true;
   clearAudioError();
-  audio.src = t.file;
+  const refused = shelfFormatRefused(t);
+  if (refused) {
+    audioFormatRefused = refused;
+    audio.pause();
+    if (audio.removeAttribute) audio.removeAttribute("src");
+  } else {
+    audio.src = t.file;
+  }
   audio.playbackRate = Number($("speed").value);
   shareState = { kind, seconds };
   updateNow();
@@ -1546,6 +2010,7 @@ function applyDeepLink() {
   setPlayingUI(false);
   renderContinue();
   renderShareMsg();
+  renderPlayerError();
 }
 
 /* Play inside this page: same <audio> element, no download, no new tab.
@@ -1554,6 +2019,8 @@ function applyDeepLink() {
 function playTrack(i, startAt) {
   const t = tracks[i];
   if (!t) return;
+  playbackGeneration++;
+  const refused = shelfFormatRefused(t);
   if (netPlay || i !== current) recordPosition(); /* keep the outgoing place */
   netPlay = null;
   if (view.type === "author" && t.composer === view.composer) {
@@ -1568,12 +2035,30 @@ function playTrack(i, startAt) {
   }
   if (switched) {
     current = i;
-    pendingStart = null;
+    pendingStart = null; pendingFraction = null;
     clearAudioError();
-    audio.src = t.file;
+    /* A format this browser cannot play still takes the player --
+       title, cover and the download button, which is the remedy --
+       but no dead src is loaded to be misreported as a broken
+       file. */
+    if (refused) {
+      audioFormatRefused = refused; /* before the pause can save */
+      audio.pause();
+      if (audio.removeAttribute) audio.removeAttribute("src");
+    } else {
+      audio.src = t.file;
+    }
     audio.playbackRate = Number($("speed").value);
     updateNow();
     renderShelf();
+  }
+  if (refused) {
+    audioFormatRefused = refused;
+    setAudioLoading(false);
+    setPlayingUI(false);
+    renderShareMsg();
+    renderPlayerError();
+    return;
   }
   if (typeof startAt === "number" && isFinite(startAt) && startAt >= 0) {
     seekWhenReady(startAt); /* an explicit chapter tap always wins */
@@ -1610,20 +2095,16 @@ function stepQueue(delta) {
 }
 
 $("playBtn").addEventListener("click", () => {
+  if (audioFormatRefused) { renderPlayerError(); return; }
+  if (netPlay && netPlay.finished) { playNetChapter(0, 0); return; }
   if (!netPlay && current < 0) { if (tracks.length) playTrack(queue[0] != null ? queue[0] : 0); return; }
   if (audio.paused) audio.play().catch(showAudioError);
   else audio.pause();
 });
 $("prevBtn").addEventListener("click", () => stepQueue(-1));
 $("nextBtn").addEventListener("click", () => stepQueue(1));
-$("backBtn").addEventListener("click", () => {
-  clearLinkHold();
-  audio.currentTime = Math.max(0, audio.currentTime - 15);
-});
-$("forwardBtn").addEventListener("click", () => {
-  clearLinkHold();
-  audio.currentTime = Math.min(audio.duration || 0, audio.currentTime + 30);
-});
+$("backBtn").addEventListener("click", () => skipBy(-15));
+$("forwardBtn").addEventListener("click", () => skipBy(30));
 $("shareBtn").addEventListener("click", copyTrackLink);
 $("moreBtn").addEventListener("click", () => {
   playerOpen = !playerOpen;
@@ -1645,13 +2126,69 @@ if (typeof window !== "undefined" && window.addEventListener) {
 if (typeof ResizeObserver !== "undefined" && $("player")) {
   new ResizeObserver(syncPlayerSpace).observe($("player"));
 }
+/* Every search carries its own way out. There was none: on a cheap
+   phone the only exit was holding backspace over a long name, and
+   the no-results text told the person to "clear the search" with no
+   button anywhere that did it (reproduced). A 44px clear appears
+   exactly when there are words, keeps the language, and hands focus
+   back to the field. The fields live outside every list the poll
+   rebuilds, so a 5-second refresh can neither steal the focus nor
+   drop the words or the button. */
+const SEARCH_FIELDS = [["shelfSearch", "shelfSearchClear"],
+  ["redeSearch", "redeSearchClear"],
+  ["transcriptSearch", "transcriptSearchClear"]];
+function renderSearchClears() {
+  SEARCH_FIELDS.forEach(([inputId, clearId]) => {
+    const input = $(inputId), btn = $(clearId);
+    if (!input || !btn) return;
+    btn.hidden = !input.value;
+    btn.setAttribute("aria-label", STR[lang].clearSearch);
+  });
+}
+function clearSearch(inputId) {
+  const input = $(inputId);
+  if (!input) return;
+  input.value = "";
+  /* The field's own input handler is the one road: shelf, network
+     and transcript each already know what empty means. */
+  if (input.dispatchEvent && typeof Event !== "undefined") {
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+  renderSearchClears();
+  if (input.focus) input.focus();
+}
+function showWholeShelf() {
+  query = "";
+  if ($("shelfSearch")) $("shelfSearch").value = "";
+  catFilter = "all";
+  document.querySelectorAll("#categoryChips .filter-chip").forEach((c) => {
+    const active = c.getAttribute("data-cat") === "all";
+    c.classList.toggle("is-active", active);
+    c.setAttribute("aria-pressed", String(active));
+  });
+  view = { type: "home" };
+  homeScrollY = null;
+  try {
+    if (window.history.state && window.history.state.voxView) {
+      window.history.replaceState(null, "");
+    }
+  } catch (e) {}
+  renderSearchClears();
+  renderShelf();
+}
+SEARCH_FIELDS.forEach(([inputId, clearId]) => {
+  const btn = $(clearId);
+  if (btn) btn.addEventListener("click", () => clearSearch(inputId));
+});
 $("shelfSearch").addEventListener("input", (e) => {
   query = e.target.value;
+  renderSearchClears();
   renderShelf();
 });
 /* Outside the list the poll rebuilds, so typing and focus survive it. */
 if ($("redeSearch")) $("redeSearch").addEventListener("input", (e) => {
   netQuery = e.target.value;
+  renderSearchClears();
   renderNetwork();
 });
 document.querySelectorAll("#categoryChips .filter-chip").forEach((chip) =>
@@ -1663,26 +2200,56 @@ document.querySelectorAll("#categoryChips .filter-chip").forEach((chip) =>
       c.setAttribute("aria-pressed", String(active));
     });
     view = { type: "home" };
+    homeScrollY = null;
+    try {
+      if (window.history.state && window.history.state.voxView) {
+        window.history.replaceState(null, "");
+      }
+    } catch (e) {}
     renderShelf();
   }));
-$("speed").addEventListener("change", (e) => { audio.playbackRate = Number(e.target.value); });
-$("sleep").addEventListener("change", (e) => armSleep(Number(e.target.value) || 0));
-$("seek").addEventListener("input", (e) => {
-  pendingStart = null; /* the person's own seek wins over any resume */
-  clearLinkHold();
-  if (isFinite(audio.duration) && audio.duration > 0) {
-    audio.currentTime = (Number(e.target.value) / 1000) * audio.duration;
-  }
+/* The speed a person chose is how they listen -- an audiobook at
+   1.5x reopened at 1x every time, while the offline player already
+   kept it. This device only, only a speed the control really
+   offers; corrupt or invented storage simply means 1x. */
+const SPEED_KEY = "vox:speed:v1";
+const SPEED_OPTIONS = [0.75, 1, 1.25, 1.5, 2];
+function restoreSpeed() {
+  const store = resumeStorage();
+  let saved = null;
+  try { saved = store ? Number(store.getItem(SPEED_KEY)) : null; }
+  catch (e) { saved = null; }
+  if (!SPEED_OPTIONS.includes(saved)) return;
+  $("speed").value = String(saved);
+  audio.playbackRate = saved;
+}
+restoreSpeed();
+$("speed").addEventListener("change", (e) => {
+  const speed = Number(e.target.value);
+  if (!SPEED_OPTIONS.includes(speed)) return;
+  audio.playbackRate = speed;
+  const store = resumeStorage();
+  try { if (store) store.setItem(SPEED_KEY, String(speed)); }
+  catch (e) { /* full or blocked: the speed still works this session */ }
 });
+$("sleep").addEventListener("change", (e) => armSleep(Number(e.target.value) || 0));
+$("seek").addEventListener("input", (e) =>
+  seekToFraction(Number(e.target.value) / 1000));
 audio.addEventListener("play", () => {
+  playbackGeneration++;
   clearAudioError(); /* it plays: any older failure is history */
   clearLinkHold();   /* actually playing ends the link's protection */
+  resumeDismissed = null;   /* and a dismissal: this place counts again */
+  renderSleep();             /* the timer clock is running again */
   setPlayingUI(true);
   renderContinue();
 });
 audio.addEventListener("pause", () => {
+  playbackGeneration++;
   /* Covers hand pause, lock-screen pause and the sleep timer alike. */
   recordPosition();
+  setAudioLoading(false);
+  renderSleep();             /* frozen, and it says so at once */
   setPlayingUI(false);
   renderContinue();
 });
@@ -1697,6 +2264,36 @@ audio.addEventListener("pause", () => {
    and told a shelf track, not a downloadable work at all, the
    same. Unknown trust (resumed before the status answered) never
    guesses a redownload. */
+/* Silence must say why. On a slow connection a tapped track showed
+   the pause icon and 0:00 for five seconds with no word at all
+   (reproduced against a delayed server in a real browser), which
+   reads as broken, not loading -- exactly on the cheap phones and
+   weak connections this player is for. A short grace keeps a fast
+   local start from flashing; sound, pause or error ends the line. */
+function renderPlayerLoading() {
+  const el = $("playerLoading");
+  if (!el) return;
+  el.textContent = audioLoading ? STR[lang].loadingAudio : "";
+  el.hidden = !audioLoading;
+  syncPlayerSpace();
+}
+function setAudioLoading(wanted) {
+  if (audioLoadingTimer !== null) {
+    clearTimeout(audioLoadingTimer);
+    audioLoadingTimer = null;
+  }
+  if (!wanted || audio.paused || (!netPlay && current < 0)) {
+    if (audioLoading) { audioLoading = false; renderPlayerLoading(); }
+    return;
+  }
+  if (audioLoading) return;
+  audioLoadingTimer = setTimeout(() => {
+    audioLoadingTimer = null;
+    if (audio.paused || (!netPlay && current < 0)) return;
+    audioLoading = true;
+    renderPlayerLoading();
+  }, 350);
+}
 function audioErrorText() {
   const d = STR[lang];
   if (!netPlay) return d.audioErrorShelf;
@@ -1706,11 +2303,31 @@ function audioErrorText() {
   }
   return d.audioErrorUnknown;
 }
+/* The shelf knows each track's codec before any tap (all Ogg today,
+   Vorbis or Opus), so a browser that cannot play it can be named
+   as the limit instead of the file being called invalid -- which
+   is what a dead src used to say. Only a plain "" from canPlayType
+   is a no; "maybe" is tried. Network and own works carry no format
+   in the status the local app sends, so nothing is guessed there:
+   their media errors keep the old, source-aware words. */
+const SHELF_AUDIO_FORMATS = {
+  "ogg-vorbis": ['audio/ogg; codecs="vorbis"', "Ogg Vorbis"],
+  "ogg-opus": ['audio/ogg; codecs="opus"', "Ogg Opus"],
+};
+function shelfFormatRefused(t) {
+  const known = t && SHELF_AUDIO_FORMATS[t.format];
+  if (!known || typeof audio.canPlayType !== "function") return null;
+  try {
+    return audio.canPlayType(known[0]) === "" ? known[1] : null;
+  } catch (e) { return null; }
+}
 function renderPlayerError() {
   const el = $("playerError");
   if (!el) return;
   const d = STR[lang];
   el.textContent = audioErrorShown ? audioErrorText()
+    : audioFormatRefused ? d.audioFormatUnsupported(audioFormatRefused)
+    : audioTapNeeded ? d.audioTapToPlay
     : chapterWaiting !== null && netPlay
       ? (netChapterPlayable(chapterWaiting)
           ? d.redeChapterArrived(chapterWaiting + 1, netPlay.chapters)
@@ -1720,8 +2337,11 @@ function renderPlayerError() {
   syncPlayerSpace(); /* the fixed bar just grew or shrank */
 }
 function clearAudioError() {
-  if (!audioErrorShown && chapterWaiting === null) return;
+  if (!audioErrorShown && !audioTapNeeded && !audioFormatRefused
+      && chapterWaiting === null) return;
   audioErrorShown = false;
+  audioTapNeeded = false;
+  audioFormatRefused = null;
   chapterWaiting = null;
   renderPlayerError();
 }
@@ -1746,14 +2366,32 @@ function showAudioError(failure) {
   /* Switching tracks quickly rejects the pending play() with
      AbortError: the person changing their mind, not a broken file. */
   if (failure && failure.name === "AbortError") return;
+  if (audioFormatRefused) { renderPlayerError(); return; }
+  if (failure && failure.name === "NotAllowedError") {
+    /* A play() long after the gesture -- a waited-on chapter
+       landing minutes later -- may be refused by the browser.
+       The audio is verified and loaded; calling it invalid was a
+       lie, and the remedy is one tap, said plainly. */
+    setAudioLoading(false);
+    setPlayingUI(false);
+    audioTapNeeded = true;
+    renderPlayerError();
+    return;
+  }
   /* Invalid/incomplete audio must fail visibly, never in silence. */
+  setAudioLoading(false);
   setPlayingUI(false);
   audioErrorShown = true;
   renderPlayerError();
   if (netPlay && typeof netMsg === "function") netMsg(audioErrorText());
 }
 audio.addEventListener("error", showAudioError);
+audio.addEventListener("waiting", () => setAudioLoading(true));
+audio.addEventListener("loadstart", () => setAudioLoading(true));
+audio.addEventListener("playing", () => setAudioLoading(false));
+audio.addEventListener("canplay", () => setAudioLoading(false));
 audio.addEventListener("ended", () => {
+  setAudioLoading(false);
   if (!netPlay && current >= 0 && tracks[current]) {
     forgetResume(trackKey(tracks[current])); /* finished: never resume at the credits */
     renderContinue();
@@ -1769,8 +2407,14 @@ audio.addEventListener("ended", () => {
       return;
     }
     forgetResume(netResumeKey(netPlay.work_id)); /* work finished */
-    netPlay = null;
-    syncTranscript(false);
+    /* The work stays in the player it is still shown in. Clearing
+       it here left the title up with nothing behind it, so the
+       next tap on Play -- replay, to any person -- silently
+       started the first music of the shelf instead. Finished is
+       a state: Play starts this work over, stepping back or
+       seeking steps back into it, and no resume is resurrected. */
+    netPlay.finished = true;
+    renderStepControls();
     renderContinue();
     setPlayingUI(false);
     return;
@@ -1784,15 +2428,24 @@ audio.addEventListener("ended", () => {
   else setPlayingUI(false);
 });
 audio.addEventListener("loadedmetadata", () => {
+  if (pendingFraction !== null
+      && isFinite(audio.duration) && audio.duration > 0) {
+    const fraction = pendingFraction;
+    pendingFraction = null;
+    try { audio.currentTime = fraction * audio.duration; } catch (e) {}
+  }
   $("totTime").textContent = fmt(audio.duration);
+  renderSeekAria(audio.currentTime || 0, audio.duration || 0);
   updateMediaPosition(true);
 });
 audio.addEventListener("seeked", () => updateMediaPosition(true));
 audio.addEventListener("ratechange", () => updateMediaPosition(true));
 audio.addEventListener("timeupdate", () => {
+  if (!netPlay && current < 0) return; /* no ghost clock */
   $("curTime").textContent = fmt(audio.currentTime);
   if (isFinite(audio.duration) && audio.duration > 0) {
     $("seek").value = String(Math.round((audio.currentTime / audio.duration) * 1000));
+    renderSeekAria(audio.currentTime, audio.duration);
     $("totTime").textContent = fmt(audio.duration);
   }
   updateMediaPosition(false);
@@ -1803,15 +2456,30 @@ audio.addEventListener("timeupdate", () => {
 if (typeof window !== "undefined" && window.addEventListener) {
   window.addEventListener("pagehide", recordPosition);
   window.addEventListener("hashchange", applyDeepLink);
+  window.addEventListener("popstate", onVoxPopState);
 }
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) recordPosition();
 });
 document.addEventListener("keydown", (e) => {
-  if (/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
-  if (e.code === "Space") { e.preventDefault(); $("playBtn").click(); }
-  if (e.key === "ArrowRight") audio.currentTime = Math.min(audio.duration || 0, audio.currentTime + 15);
-  if (e.key === "ArrowLeft") audio.currentTime = Math.max(0, audio.currentTime - 15);
+  /* A keyboard is a way to use every control, not only the player.
+     Space used to be stolen from the focused button or link --
+     pressing it on "Mais" started the music instead of opening
+     "Mais" (reproduced) -- Ctrl+arrow sought, and a bare arrow
+     scrolled the page and sought at once. The offline player
+     already left buttons and links their Space. */
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const el = document.activeElement;
+  const tag = el && el.tagName ? el.tagName : "";
+  if (/INPUT|SELECT|TEXTAREA/.test(tag) || (el && el.isContentEditable)) return;
+  if (e.code === "Space" && tag !== "BUTTON" && tag !== "A") {
+    e.preventDefault(); $("playBtn").click();
+  } else if ((e.key === "ArrowRight" || e.key === "ArrowLeft")
+             && (netPlay || current >= 0)) {
+    /* Nothing chosen, the arrows stay the page's: they were
+       swallowed for a seek that did nothing (reproduced). */
+    e.preventDefault(); skipBy(e.key === "ArrowRight" ? 15 : -15);
+  }
 });
 $("langPt").addEventListener("click", () => setLang("pt"));
 $("langEn").addEventListener("click", () => setLang("en"));
@@ -1822,14 +2490,18 @@ fetch("shelf.json")
   .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
   .then((data) => {
     tracks = Array.isArray(data) ? data : (data.tracks || []);
+    shelfSettled = true;
     applyLang();
     applyDeepLink();
+    scrollToNetworkAnchor();
   })
   .catch(() => {
     const err = $("shelfError");
     err.textContent = STR[lang].loadError;
     err.hidden = false;
+    shelfSettled = true;
     applyLang();
+    scrollToNetworkAnchor();
   });
 
 /* ---- Rede VOX (opt-in mesh) -------------------------------------------
@@ -1849,18 +2521,84 @@ function netMsg(text) { const el = $("redeMsg"); if (el) el.textContent = text |
    and met silence -- and the 5-second poll then overwrote even that
    with any general sync error. Form messages are state keyed by
    form: the poll never touches them (no flicker, no vanishing), and
-   a language switch re-renders ours; a backend error keeps the
-   backend's own words. The top panel keeps only what belongs to the
-   whole network (connect, sync, the poll's last error). */
+   a language switch re-renders ours and any backend refusal that
+   carries a known code; the rest keep the backend's own words.
+   The top panel keeps only what belongs to the whole network (connect, sync, the poll's last error). */
 const NET_FORM_MSGS = { add: "redeAddMsg", peer: "redePeerMsg",
-                        point: "redePointMsg", dir: "redeDirMsg" };
+                        point: "redePointMsg", dir: "redeDirMsg",
+                        shelf: "redeShelfMsg", bundle: "redeBundleMsg" };
+/* Typed but not yet saved: the 5-second poll must never erase a
+   name being written, so it only fills the field while untouched. */
+let netShelfNameDirty = false;
+/* Keys whose display name another key also wears: a name is words
+   anyone may pick, so a card whose curator name is shared says
+   which key it is. Kept on the status the card already reads. */
+function sharedCuratorKeys(curators) {
+  const byName = Object.create(null); /* a peer may be __proto__ */
+  (curators || []).forEach((c) => {
+    if (!c.public_key || !c.name) return;
+    /* Invisible twins count as the same words: joiners and
+       variation selectors vanish, a no-break space is a space. */
+    const key = fold(curatorName(c.name))
+      .replace(/[\u200c\u200d\ufe0e\ufe0f]/g, "")
+      .replace(/\u00a0/g, " ").trim();
+    (byName[key] = byName[key] || []).push(c.public_key);
+  });
+  const shared = new Set();
+  Object.values(byName).forEach((keys) => {
+    if (keys.length > 1) keys.forEach((k) => shared.add(k));
+  });
+  return shared;
+}
+function renderShelfNameForm(st) {
+  const box = $("redeShelfBox");
+  if (!box) return;
+  /* An older local app sends no shelf_name: no form it cannot save. */
+  box.hidden = !("shelf_name" in st);
+  if (box.hidden) return;
+  const input = $("redeShelfNameInput");
+  if (!input) return;
+  const generated = "Prateleira VOX "
+    + (st.public_key ? String(st.public_key).slice(0, 8) : "local");
+  input.placeholder = curatorName(generated);
+  if (!netShelfNameDirty) input.value = st.shelf_name || "";
+}
 const netFormState = {};
+/* What the backend truly did about splitting, said in the person's
+   language beside the success word. whole_by_choice is silence (the
+   person unticked it, or never saw the box); an unknown reason is
+   silence too, never a guess. Kept as raw state so a language
+   switch rewords it. */
+function splitReasonText(split) {
+  if (!split || !split.requested) return "";
+  const d = STR[lang];
+  const n = Math.floor(Number(split.parts));
+  if (split.reason === "split" && n >= 2 && n <= 10000) {
+    /* transcript_parts is the backend's own count of parts born
+       carrying words; only a sane integer is ever said aloud. */
+    const t = split.transcript_parts;
+    return d.redeSplitDone(n) + (Number.isInteger(t) && t >= 1 && t <= n
+      ? " " + d.redeSplitTranscriptDone(t) : "");
+  }
+  if (split.reason === "unsupported_format") return d.redeSplitUnsupported;
+  if (split.reason === "unsafe") return d.redeSplitUnsafe;
+  if (split.reason === "too_short" || split.reason === "too_small") return d.redeSplitTooShort;
+  if (split.reason === "transcript_attached") return d.redeAddSplitTranscript;
+  return "";
+}
 function netMsgText(msg) {
   if (!msg) return "";
   if (msg.text != null) return msg.text;
   const value = STR[lang][msg.key];
-  return typeof value === "function"
-    ? value(...(msg.args || [])) : (value || "");
+  /* Args stay raw in state, so a language switch rewords a
+     generated curator name too; curatorName only touches the
+     exact shapes our own backend generates. */
+  const base = typeof value === "function"
+    ? value(...(msg.args || []).map(
+        (a) => typeof a === "string" ? curatorName(a) : a))
+    : (value || "");
+  const extra = splitReasonText(msg.split);
+  return extra ? base + " " + extra : base;
 }
 function renderNetFormMsgs() {
   Object.keys(NET_FORM_MSGS).forEach((form) => {
@@ -1878,15 +2616,28 @@ function renderNetFormMsgs() {
    curator they belong to, re-rendered with the card on every poll:
    nothing vanishes before it is read, a new action on the same
    card replaces the old word, and a language switch re-renders
-   ours while a backend error keeps the backend's own words. When
+   ours (and coded backend refusals) while other backend errors
+   keep the backend's own words. When
    the action itself removes the card (your own work removed, a
    work unblocked), the word stays as a closeable notice where the
    cards were, never back at the top. */
 const netCardState = {};
+/* Remote listens already waiting, by work: a double tap sent two
+   download requests and ran two poll loops, so playback started
+   twice (reproduced). One wait per work, freed on every ending. */
+const netListenWaiting = new Set();
+/* Bundles being built, by work: one at a time per card, held across
+   the poll like a remote listen, freed on every ending. */
+const netBundleBusy = new Set();
+/* Manifest details fetched this session, by work: the chapter
+   titles a poll would be too heavy to carry. The declared badges
+   ride the status itself once the manifest is here, so a reload
+   keeps the answer and one tap (offline, from disk) the titles. */
+const netDetailsCache = {};
+const netDetailsBusy = new Set();
 function netCardMsg(id, key, args) { netCardState[id] = { key, args }; }
 function netCardError(id, err) {
-  netCardState[id] = {
-    text: String((err && err.message) || err || ""), error: true };
+  netCardState[id] = { ...netErrorState(err), error: true };
 }
 function netCardMsgHtml(id) {
   const msg = netCardState[id];
@@ -1909,12 +2660,46 @@ function renderNetNotices(shown) {
     + esc(id) + '">' + esc(STR[lang].redeDismiss) + "</button></p>"
   ).join("");
 }
-function netFormMsg(form, key, args) {
-  netFormState[form] = { key, args };
+function netFormMsg(form, key, args, split) {
+  netFormState[form] = { key, args, split };
   renderNetFormMsgs();
 }
+/* Stable refusal codes the backend may send beside its Portuguese
+   words. A known code becomes keyed state, so it speaks the
+   person's language and a language switch rewords it like our own
+   messages; an unknown code, or an older local app that sends
+   none, keeps the backend's own words exactly as before. */
+const NET_ERROR_KEYS = {
+  shelf_name_not_text: "redeShelfErrNotText",
+  shelf_name_too_long: "redeShelfErrTooLong",
+  shelf_name_invisible: "redeShelfErrInvisible",
+  shelf_name_generated: "redeShelfErrGenerated",
+  shelf_name_disk: "redeShelfErrDisk",
+  invalid_request: "redeErrInvalidRequest",
+  bundle_invalid: "redeBundleErrInvalid",
+  bundle_too_large: "redeBundleErrTooLarge",
+  bundle_blocked: "redeBundleErrBlocked",
+  bundle_no_space: "redeBundleErrNoSpace",
+  bundle_not_audio: "redeBundleErrNotAudio",
+  bundle_incomplete: "redeBundleErrIncomplete",
+  bundle_unknown: "redeBundleErrUnknown",
+  bundle_busy: "redeBundleErrBusy",
+  bundle_disk: "redeBundleErrDisk",
+  details_off: "redeDetailsErrOff",
+  details_unavailable: "redeDetailsErrUnavailable",
+  details_refused: "redeDetailsErrRefused",
+  details_blocked: "redeDetailsErrBlocked",
+  details_busy: "redeDetailsErrBusy",
+};
+function netErrorState(err) {
+  const key = err && Object.prototype.hasOwnProperty
+    .call(NET_ERROR_KEYS, err.codigo) ? NET_ERROR_KEYS[err.codigo] : null;
+  if (key) return { key, args: Array.isArray(err.parametros)
+    ? err.parametros.filter((a) => typeof a === "number") : [] };
+  return { text: String((err && err.message) || err || "") };
+}
 function netFormError(form, err) {
-  netFormState[form] = { text: String((err && err.message) || err || "") };
+  netFormState[form] = netErrorState(err);
   renderNetFormMsgs();
 }
 function netApi(path, payload) {
@@ -1923,13 +2708,25 @@ function netApi(path, payload) {
     headers: { "Content-Type": "application/json", "X-VOX": "1" },
     body: JSON.stringify(payload || {}),
   }).then((r) => r.json().then((data) => {
-    if (!r.ok) throw new Error(data.erro || r.status);
+    if (!r.ok) {
+      const err = new Error(data.erro || r.status);
+      err.codigo = data.codigo; err.parametros = data.parametros;
+      throw err;
+    }
     return data;
   }));
 }
+let netRefreshFlight = null;
+let netRefreshAgain = false;
 function netRefresh() {
   if (!NET_LOCAL) return Promise.resolve();
-  return fetch("/api/rede/status")
+  /* One status at a time: on a slow local server the 5-second poll
+     stacked requests, and an older answer landing last repainted
+     stale works over fresh ones. A call during a flight queues
+     exactly one rerun, and its promise resolves after that rerun,
+     so "refresh after my action" still means fresh. */
+  if (netRefreshFlight) { netRefreshAgain = true; return netRefreshFlight; }
+  netRefreshFlight = fetch("/api/rede/status")
     .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
     .then((data) => {
       netStatus = data;
@@ -1942,6 +2739,7 @@ function netRefresh() {
           netPlay.trust = fresh.trust;
           netPlay.transcript_chapters = fresh.transcript_chapters;
           netPlay.playable_chapters = fresh.playable_chapters;
+          netPlay.split_parts = !!fresh.split_parts;
           /* A chapter waited on may just have landed: the player
              line turns from waiting to arrived by itself, without
              sound starting unasked. */
@@ -1950,8 +2748,10 @@ function netRefresh() {
       }
       syncTranscript(false);
       $("rede").hidden = false;
+      if ($("heroRede")) $("heroRede").hidden = false;
       renderNetwork();
       renderContinue(); /* network rows gain fresh titles, or drop */
+      scrollToNetworkAnchor();
     })
     .catch(() => {
       /* Local player without the network API (old or incomplete
@@ -1960,25 +2760,61 @@ function netRefresh() {
          reaches here (NET_LOCAL is loopback-only). The poll keeps
          retrying, so a fixed install recovers by itself. */
       $("rede").hidden = false;
+      if ($("heroRede")) $("heroRede").hidden = false;
       $("redeToggle").disabled = true;
       $("redeSync").hidden = true;
       $("redeStatus").textContent = STR[lang].redeUnavailable;
+      scrollToNetworkAnchor();
+    })
+    .then(() => {
+      netRefreshFlight = null;
+      if (netRefreshAgain) { netRefreshAgain = false; return netRefresh(); }
     });
+  return netRefreshFlight;
+}
+/* A shared #rede link: the section is born hidden, so the browser's
+   own anchor jump lands nowhere and the person starts at the top
+   with no explanation. Once the status reveals it -- and the shelf
+   above has settled, or its tracks would push the section away a
+   moment later -- land there, once. Only the exact #rede anchor:
+   #faixa= deep links keep their own path. If the person has already
+   scrolled, the page is theirs and nothing is stolen. */
+let redeAnchorDone = false;
+function scrollToNetworkAnchor() {
+  if (redeAnchorDone || !shelfSettled) return;
+  if (typeof window === "undefined" || !window.location
+      || !window.scrollTo) return;
+  if (String(window.location.hash || "") !== "#rede") return;
+  const el = $("rede");
+  if (!el || el.hidden || !el.getBoundingClientRect) return;
+  redeAnchorDone = true;
+  if ((window.scrollY || 0) > 4) return;   /* already reading: theirs */
+  window.scrollTo({ top: Math.max(0,
+    (window.scrollY || 0) + el.getBoundingClientRect().top - 12),
+    behavior: "auto" });
 }
 function fmtBytes(n) {
   if (!n) return "0 B";
   const units = ["B", "KB", "MB", "GB"];
   let i = 0;
   while (n >= 1024 && i < units.length - 1) { n /= 1024; i += 1; }
-  return (i ? n.toFixed(1) : n) + " " + units[i];
+  /* "46,9 KB" in Portuguese, "46.9 KB" in English: the card
+     printed a decimal point on a Portuguese page. */
+  const size = i ? n.toFixed(1) : String(n);
+  return (lang === "pt" ? size.replace(".", ",") : size) + " " + units[i];
 }
 /* Same accent-free, every-word search as the shelf, over what the
-   status actually sends: title, author, curator, language, license. */
+   status actually sends: title, author, curator, language, license --
+   and the curator's whole key, so the 8-character code printed on
+   the card (or the full key, any case) finds the work too. */
 function matchesNetQuery(w) {
   const q = fold(netQuery.trim());
   if (!q) return true;
-  const hay = fold([w.title, w.author, w.curator_name, w.language,
-                    w.license].join(" "));
+  /* The curator as signed and as shown, so the words on the card
+     find the work in either language. */
+  const hay = fold([w.title, w.author, w.curator_name,
+                    curatorName(w.curator_name), w.curator,
+                    w.language, w.license].join(" "));
   return q.split(/\s+/).every((word) => hay.includes(word));
 }
 function renderNetwork() {
@@ -2007,14 +2843,25 @@ function renderNetwork() {
       + (st.my_addresses && st.my_addresses.length
           ? " · " + st.my_addresses.join(" · ") : "");
   if (st.last_error) netMsg(st.last_error);
+  renderShelfNameForm(st);
+  /* An older local app has no bundle door: no form it cannot serve.
+     The public site never reaches here at all (loopback only). */
+  const bundleBox = $("redeBundleBox");
+  if (bundleBox) bundleBox.hidden = !st.bundles;
+  st.sharedCuratorKeys = sharedCuratorKeys(st.curators);
   const key = JSON.stringify([lang, st.enabled, st.works, st.curators,
-    st.blocked_works, st.downloads, netCardState, netQuery]);
+    st.shelf_name,
+    st.blocked_works, st.downloads, netCardState, netQuery,
+    st.bundles, st.work_details, st.peers_online, [...netListenWaiting],
+    [...netBundleBusy], [...netDetailsBusy],
+    Object.keys(netDetailsCache)]);
   if (key === netRenderKey) return;
   netRenderKey = key;
   const savedFocus = captureFocus(box);
 
   const groups = [
     ["own", d.redeOwn, ""],
+    ["bundle", d.redeBundleGroup, ""],
     ["followed", d.redeFollowed, ""],
     ["new", d.redeNew, d.redeNewNote],
   ];
@@ -2045,7 +2892,9 @@ function renderNetwork() {
   if (!anyWork) {
     obras.innerHTML = '<div class="empty-state"><p class="empty-mark" aria-hidden="true">♪</p><p>'
       + esc(searching && (st.works || []).length ? d.redeSearchNone
-            : d.redeEmpty) + "</p></div>";
+            : !st.enabled ? d.redeEmpty
+            : !(Number(st.peers_online) > 0) ? d.redeEmptyNoPeers
+            : d.redeEmptyNoWorks) + "</p></div>";
   }
   const searchStatus = $("redeSearchStatus");
   if (searchStatus) {
@@ -2078,7 +2927,8 @@ function renderNetwork() {
     (curators.length
       ? '<div class="category-head"><h3>' + esc(d.redeCurators) + "</h3></div>"
         + '<ul class="curator-list">' + curators.map((c) =>
-            '<li class="curator-row"><span class="curator-who"><strong>' + esc(c.name) + "</strong> · "
+            '<li class="curator-row"><span class="curator-who"><strong>' + esc(curatorName(c.name)) + "</strong> · "
+            + esc(d.redeCuratorKey(String(c.public_key).slice(0, 8))) + " · "
             + esc(d.redeWorksWord(c.works)) + " · " + esc(trustWord(c))
             + '</span><span class="curator-actions">' + curatorButtons(c)
             + "</span>" + netCardMsgHtml("curador:" + c.public_key)
@@ -2125,18 +2975,83 @@ function netWorkCard(w, d) {
      for a work known only from a catalog, or not here whole),
      so an absent or absurd one simply shows no badge -- never a
      number invented from the size. Estimated wears its ≈. */
-  const chapterCount = Math.floor(Number(w.chapter_count));
-  const chaptersBadge = chapterCount >= 1 && chapterCount <= 10000
-    ? '<span class="badge">' + esc(d.redeChaptersWord(chapterCount))
+  /* Once the hash-proven manifest is here (a Details tap, a partial
+     download, a bundle), its sizes outrank the catalog entry's word
+     and its declaration may be shown as one. Session titles only
+     when this app said it serves details, so an older app's card
+     keeps its old shape entire. */
+  const details = netStatus.work_details
+    ? netDetailsCache[w.work_id] : null;
+  const detailsBusy = !!netStatus.work_details
+    && netDetailsBusy.has(w.work_id);
+  const chapterCount = Math.floor(Number(
+    w.manifest_chapter_count || w.chapter_count));
+  /* One chapter is not chapters -- the same rule the shelf card,
+     the player and the offline player already keep. Nearly every
+     work added through the interface is one file, so "1 chapter"
+     was a badge on almost every card saying nothing, crowding the
+     row on a cheap phone. Chapters are news from two on. */
+  const chaptersBadge = chapterCount >= 2 && chapterCount <= 10000
+    ? '<span class="badge">' + esc((w.split_parts ? d.redePartsWord : d.redeChaptersWord)(chapterCount))
       + "</span>" : "";
   const duration = Number(w.duration_seconds);
+  const declared = Number(w.declared_duration_seconds);
+  /* One number, always the strongest that exists: measured from
+     the audio here, else the work's own declaration (the backend
+     already refused the physically impossible), marked and said
+     declared, never both and never invented from the size. */
   const durationBadge = isFinite(duration) && duration > 0
       && duration < 1e8
     ? '<span class="badge" title="'
       + esc(w.duration_estimated ? d.redeDurationApprox
             : d.redeDuration) + '">'
       + (w.duration_estimated ? "≈ " : "") + fmt(duration)
-      + "</span>" : "";
+      + "</span>"
+    : isFinite(declared) && declared > 0 && declared < 1e8
+      ? '<span class="badge" title="' + esc(d.redeDeclaredDuration)
+        + '">≈ ' + fmt(declared) + "</span>" : "";
+  const strongTranscript = Array.isArray(w.transcript_chapters)
+    && w.transcript_chapters.length;
+  const declaredWords = Math.floor(
+    Number(w.declared_transcript_chapters));
+  /* A stranger's words, escaped like every other: description,
+     what the work declares, and the chapter titles one tap bought.
+     The strong transcript seal replaces the declaration, as the
+     measured length replaced the declared one. */
+  const detailChapters = details && Array.isArray(details.chapters)
+    ? details.chapters : [];
+  const detailsHtml = (w.description || w.declared_duration_mismatch
+        || (!strongTranscript && declaredWords > 0)
+        || detailChapters.length)
+    ? '<div class="rede-details">'
+      + (w.description
+          ? '<p class="notes">' + esc(w.description) + "</p>" : "")
+      + (w.declared_duration_mismatch && !(duration > 0)
+          ? '<p class="meta">' + esc(d.redeDeclaredMismatch) + "</p>"
+          : "")
+      + (!strongTranscript && declaredWords > 0 && chapterCount > 0
+          ? '<p class="meta">' + esc(d.redeDeclaredTranscript(
+              declaredWords, chapterCount, w.split_parts)) + "</p>"
+          : "")
+      + (detailChapters.length
+          ? '<ol class="rede-detail-chapters">'
+            + detailChapters.map((c) => "<li>" + esc(c.title)
+                + (Number(c.declared_duration_seconds) > 0
+                    ? " · ≈ " + fmt(Number(c.declared_duration_seconds))
+                    : "")
+                + " · " + fmtBytes(c.size_bytes)
+                + (c.transcript_declared
+                    ? " · " + esc(d.redeChapterTranscript) : "")
+                + "</li>").join("") + "</ol>"
+            + (details.chapters_truncated
+                ? '<p class="meta">' + esc(d.redeDetailsMore(Math.max(
+                    1, chapterCount - detailChapters.length)))
+                  + "</p>" : "")
+            + (details.stored === false
+                ? '<p class="meta">' + esc(d.redeDetailsSession)
+                  + "</p>" : "")
+          : "")
+      + "</div>" : "";
   const transcriptBadge = Array.isArray(w.transcript_chapters)
       && w.transcript_chapters.length
     ? '<span class="badge">' + esc(d.redeWithTranscript) + "</span>" : "";
@@ -2146,11 +3061,23 @@ function netWorkCard(w, d) {
     + '<p class="performer">' + esc(w.author) + "</p></div></div>"
     + '<p class="badge-row"><span class="badge rede-badge">'
     + esc(w.local ? d.redeLocal : d.redeAvailable) + "</span>"
-    + '<span class="badge">' + fmtBytes(w.total_size_bytes) + "</span>"
+    + '<span class="badge">'
+    + fmtBytes(w.manifest_size_bytes || w.total_size_bytes) + "</span>"
     + '<span class="badge">' + esc(licenseWord(w.license)) + "</span>"
     + durationBadge + chaptersBadge + transcriptBadge + "</p>"
-    + (w.curator_name
-        ? '<p class="meta">' + esc(w.curator_name) + "</p>" : "")
+    /* Whose curation brought it, said as such -- a bare name under
+       the badges read as a second author. Your own work needs no
+       line at all: the badge already says it is here, and the name
+       was your node's own generated key fragment. */
+    + (w.curator_name && w.trust !== "own"
+        ? '<p class="meta">' + esc(d.redeCuratedBy(curatorName(w.curator_name))
+            /* The key always rides the card: words anyone may
+               pick -- or disguise -- never stand alone where the
+               person decides to listen. */
+            + (w.curator
+                ? " · " + d.redeCuratorKey(String(w.curator).slice(0, 8))
+                : ""))
+          + "</p>" : "")
     + (downloading ? '<p class="meta" role="status">'
         + esc(dl.cancelling ? d.redeCancelling
               : d.redeDownloading(dl.done, dl.total)) + "</p>" : "")
@@ -2163,12 +3090,15 @@ function netWorkCard(w, d) {
     + (dl && dl.error ? '<p class="meta" role="alert">'
         + esc(dl.error) + "</p>" : "")
     + (playable.length ? '<p class="meta" role="status">'
-        + esc(d.redePlayableNow(playable.map((i) => i + 1),
+        + esc((w.split_parts ? d.redePlayableNowParts : d.redePlayableNow)(playable.map((i) => i + 1),
                                 w.chapter_count || playable.length,
                                 !!downloading && !dl.cancelling))
         + "</p>" : "")
+    + detailsHtml
     + '<div class="card-actions">'
-    + '<button type="button" class="btn-play" data-net-listen="'
+    + '<button type="button" class="btn-play"'
+    + (netListenWaiting.has(w.work_id) ? " disabled" : "")
+    + ' data-net-listen="'
     + esc(w.work_id) + '"><span>' + esc(d.redeListen) + "</span></button>"
     /* While it downloads, Cancel takes Download's place beside the
        progress -- one real button, no extra width on a small phone,
@@ -2180,6 +3110,15 @@ function netWorkCard(w, d) {
         : downloading && dl.cancelling ? ""
         : '<button type="button" class="btn-dl" data-net-download="'
           + esc(w.work_id) + '">' + esc(d.redeDownloadWork) + "</button>")
+    /* Before the audio, for kilobytes: what the work itself
+       declares. Gone once the titles are here, absent on an app
+       that cannot serve it, held while the tap is in flight. */
+    + (!w.local && netStatus.work_details && !details
+        ? '<button type="button" class="btn-dl"'
+          + (detailsBusy ? " disabled" : "")
+          + ' data-net-details="' + esc(w.work_id) + '">'
+          + esc(detailsBusy ? d.redeDetailsBusy : d.redeDetails)
+          + "</button>" : "")
     + (w.local && w.trust !== "own"
         ? '<button type="button" class="btn-dl" data-net-pin="'
           + esc(w.work_id) + '" data-pinned="' + (w.pinned ? "1" : "0") + '">'
@@ -2193,6 +3132,17 @@ function netWorkCard(w, d) {
         ? '<button type="button" class="btn-dl" data-net-block="'
           + esc(w.work_id) + '">' + esc(d.redeBlockWork) + "</button>"
         : "")
+    /* The bundle door, on a work wholly here: the size said before
+       the tap (about the audio; the exact file is told when ready),
+       and only when this local app says it can build one. Its
+       own row: squeezed beside Listen it stood 77 px tall on a
+       360 px phone (measured in Chromium). */
+    + (w.local && netStatus.bundles
+        ? '<button type="button" class="btn-dl rede-bundle-btn"'
+          + (netBundleBusy.has(w.work_id) ? " disabled" : "")
+          + ' data-net-bundle="' + esc(w.work_id) + '">'
+          + esc(d.redeBundleBtn(w.total_size_bytes)) + "</button>"
+        : "")
     + "</div>"
     + netCardMsgHtml("obra:" + w.work_id);
   return card;
@@ -2202,24 +3152,33 @@ function netWorkById(id) {
 }
 function playNetChapter(chapter, startAt, onBeyondEnd) {
   if (!netPlay) return false;
+  playbackGeneration++;
   if (!netChapterPlayable(chapter)) {
     /* Never a partial chapter, never a silent 404: the player
        itself says what is still travelling. */
     chapterWaiting = chapter;
     audioErrorShown = false;
+    /* The travelling chapter is the truth now: a stale "tap play"
+       or format line from whatever held the player before must not
+       outrank it (reproduced: stepping past a NotAllowedError kept
+       promising one tap would play a chapter not here yet). */
+    audioTapNeeded = false;
+    audioFormatRefused = null;
     renderPlayerError();
     return false;
   }
   netPlay.chapter = chapter;
+  netPlay.finished = false;
+  renderStepControls();
   const d = STR[lang];
   $("nowTitle").textContent = netPlay.title;
   $("nowSub").textContent = netPlay.author
     + (netPlay.chapters > 1
-        ? " · " + d.redeChapter(chapter + 1, netPlay.chapters) : "");
+        ? " · " + (netPlay.split_parts ? d.redePart : d.redeChapter)(chapter + 1, netPlay.chapters) : "");
   $("playerInitials").textContent = initials(netPlay.author);
   $("downloadNow").hidden = true;
   current = -1;
-  pendingStart = null;
+  pendingStart = null; pendingFraction = null;
   unplayedLink = false;
   shareState = null;
   updateShareControl();
@@ -2346,6 +3305,7 @@ function renderTranscript() {
   $("transcriptBtn").setAttribute("aria-expanded",
                                   String(!!(st && st.open)));
   panel.hidden = !(st && st.open);
+  renderSearchClears(); /* a chapter change emptied the field itself */
   if (!st || !st.open) return;
   renderTranscriptHead();
   renderTranscriptList();
@@ -2356,31 +3316,40 @@ function renderTranscriptHead() {
   if (!st || !st.open || !netPlay) return;
   const chapters = transcriptChapters();
   const key = [lang, st.work_id, st.chapter, netPlay.chapter,
-               netPlay.chapters, netPlay.title, chapters.join(",")].join("|");
+               netPlay.chapters, netPlay.title, !!netPlay.split_parts,
+               chapters.join(",")].join("|");
   if (key === transcriptHeadKey) return;
   transcriptHeadKey = key;
   const d = STR[lang];
   $("transcriptTitle").textContent = d.transcript;
   $("transcriptSub").textContent = netPlay.title
     + (netPlay.chapters > 1
-        ? " · " + d.redeChapter(st.chapter + 1, netPlay.chapters) : "")
+        ? " · " + (netPlay.split_parts ? d.redePart : d.redeChapter)(st.chapter + 1, netPlay.chapters) : "")
     + (st.chapter !== netPlay.chapter
-        ? " · " + d.transcriptPlayingOther(netPlay.chapter + 1) : "");
+        ? " · " + (netPlay.split_parts ? d.transcriptPlayingOtherPart : d.transcriptPlayingOther)(netPlay.chapter + 1) : "");
   $("transcriptClose").textContent = d.transcriptClose;
   $("transcriptSearchLabel").textContent = d.transcriptSearchLabel;
   $("transcriptSearch").setAttribute("placeholder",
                                      d.transcriptSearchPlaceholder);
   $("transcriptRetry").textContent = d.transcriptRetry;
   const box = $("transcriptChapters");
-  box.setAttribute("aria-label", d.transcriptChaptersLabel);
+  box.setAttribute("aria-label", netPlay.split_parts ? d.transcriptPartsLabel : d.transcriptChaptersLabel);
   box.replaceChildren(...(chapters.length > 1 ? chapters.map((i) => {
     const chip = document.createElement("button");
     chip.type = "button";
     chip.className = "chip" + (i === st.chapter ? " is-active" : "");
     chip.setAttribute("aria-pressed", String(i === st.chapter));
-    chip.textContent = d.chapterN(i + 1);
+    chip.textContent = (netPlay.split_parts ? d.partN : d.chapterN)(i + 1);
+    chip.setAttribute("data-transcript-chapter", String(i));
     chip.addEventListener("click", () => {
-      if (transcriptState && transcriptState.chapter !== i) loadTranscript(i);
+      if (!transcriptState || transcriptState.chapter === i) return;
+      const hadFocus = document.activeElement === chip;
+      loadTranscript(i); /* rebuilds this row: focus fell to BODY */
+      if (hadFocus) {
+        const again = box.querySelector(
+          '[data-transcript-chapter="' + i + '"]');
+        if (again) again.focus({ preventScroll: true });
+      }
     });
     return chip;
   }) : []));
@@ -2672,16 +3641,58 @@ function transcriptKindOk(text) {
   }
   return transcriptSrtOk(text) ? "srt" : null;
 }
+/* Transcript bytes as text, the app's decode_transcript mirrored
+   exactly: valid UTF-8 always wins; only plausible Windows-1252
+   text falls back (no BOM promising another encoding, no control
+   or undefined byte, stray high bytes outnumbering valid UTF-8
+   sequences, so damaged UTF-8 is refused, never mojibaked).
+   Null means unreadable. The ORIGINAL bytes are what get sent --
+   the app is the gate that normalizes before any hash. */
+function decodeTranscriptBytes(buffer) {
+  const raw = new Uint8Array(buffer);
+  try { return new TextDecoder("utf-8", { fatal: true }).decode(raw); }
+  catch (e) { /* not UTF-8; the Windows-1252 reading gets its turn */ }
+  const bom = (a) => a.every((b, i) => raw[i] === b);
+  if (bom([0xef, 0xbb, 0xbf]) || bom([0xff, 0xfe]) || bom([0xfe, 0xff])) {
+    return null;
+  }
+  let valid = 0, stray = 0;
+  const utf8 = new TextDecoder("utf-8", { fatal: true });
+  for (let at = 0; at < raw.length;) {
+    const b = raw[at];
+    if (b <= 0x08 || b === 0x0b || b === 0x0c
+        || (b >= 0x0e && b <= 0x1f) || b === 0x7f
+        || [0x81, 0x8d, 0x8f, 0x90, 0x9d].includes(b)) return null;
+    if (b < 0x80) { at++; continue; }
+    let end = at;
+    while (end < raw.length && raw[end] >= 0x80) {
+      if ([0x81, 0x8d, 0x8f, 0x90, 0x9d].includes(raw[end])) return null;
+      end++;
+    }
+    while (at < end) {
+      const lead = raw[at];
+      const size = lead >= 0xc2 && lead <= 0xdf ? 2
+        : lead >= 0xe0 && lead <= 0xef ? 3
+        : lead >= 0xf0 && lead <= 0xf4 ? 4 : 0;
+      let ok = false;
+      if (size && at + size <= end) {
+        try { utf8.decode(raw.subarray(at, at + size)); ok = true; }
+        catch (e) { ok = false; }
+      }
+      if (ok) { valid++; at += size; } else { stray++; at++; }
+    }
+  }
+  if (stray <= valid) return null;
+  return new TextDecoder("windows-1252").decode(raw);
+}
 function readCheckedTranscript(file) {
   if (!file.size) return Promise.reject("redeAddTranscriptInvalid");
   if (file.size > TRANSCRIPT_MAX_BYTES) {
     return Promise.reject("redeAddTranscriptLarge");
   }
   return file.arrayBuffer().then((bytes) => {
-    let text;
-    try {
-      text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-    } catch (e) { throw "redeAddTranscriptInvalid"; }
+    const text = decodeTranscriptBytes(bytes);
+    if (text === null) throw "redeAddTranscriptInvalid";
     const kind = transcriptKindOk(text);
     if (!kind) throw "redeAddTranscriptInvalid";
     return { bytes, kind };
@@ -2695,24 +3706,28 @@ $("transcriptBtn").addEventListener("click", () => {
   renderTranscript();
   if (st.open) scrollTranscriptToActive();
 });
-$("transcriptClose").addEventListener("click", () => {
-  if (!transcriptState) return;
+function closeTranscript() {
+  if (!transcriptState || !transcriptState.open) return;
   transcriptState.open = false;
   renderTranscript();
-});
+  /* Focus was inside the sheet that just hid, so it fell to the
+     body and a keyboard person restarted from the top of the page
+     (reproduced). It goes back to the control that opened it. */
+  const btn = $("transcriptBtn");
+  if (btn && !btn.hidden && typeof btn.focus === "function") btn.focus();
+}
+$("transcriptClose").addEventListener("click", closeTranscript);
 $("transcriptRetry").addEventListener("click", () => {
   if (transcriptState) loadTranscript(transcriptState.chapter);
 });
 $("transcriptSearch").addEventListener("input", (e) => {
+  renderSearchClears();
   if (!transcriptState) return;
   transcriptState.query = e.target.value;
   renderTranscriptList();
 });
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && transcriptState && transcriptState.open) {
-    transcriptState.open = false;
-    renderTranscript();
-  }
+  if (e.key === "Escape") closeTranscript();
 });
 
 /* The saved place of a network work, clamped to the work as it is
@@ -2733,13 +3748,16 @@ function resumeNetEntry(workId, entry) {
               chapters: entry.chapters, chapter: entry.chapter,
               trust: known && known.trust,
               transcript_chapters: known && known.transcript_chapters,
-              playable_chapters: known && known.playable_chapters };
+              playable_chapters: known && known.playable_chapters,
+              split_parts: !!(known && known.split_parts) };
   playNetChapter(entry.chapter, entry.pos);
 }
 function listenNetWork(workId) {
   const work = netWorkById(workId);
   if (!work) return;
   const start = () => {
+    delete netCardState["obra:" + workId]; /* no stale card word */
+    renderNetwork();
     recordPosition(); /* keep the shelf place before leaving it */
     /* Fresh, not the card's copy: a download that just landed may
        have brought the transcript with it. */
@@ -2755,13 +3773,20 @@ function listenNetWork(workId) {
                 chapters, chapter,
                 trust: fresh.trust,
                 transcript_chapters: fresh.transcript_chapters,
-                playable_chapters: fresh.playable_chapters };
+                playable_chapters: fresh.playable_chapters,
+                split_parts: !!fresh.split_parts };
     playNetChapter(chapter, chapter === place.chapter ? place.pos : 0);
   };
   /* A verified chapter already here plays now, download running or
      not: tapping Listen never restarts a download the person
      cancelled -- the Download button beside it is that choice. */
   if (work.local || (playableOf(work) || []).length) { start(); return; }
+  if (netListenWaiting.has(workId)) return; /* already waiting */
+  netListenWaiting.add(workId);
+  /* Asking is itself the newest intent: of several waits only the
+     last asked may start by itself, and anything played, paused
+     or loaded after this tap outranks it. */
+  const generation = ++playbackGeneration;
   /* The wait speaks on the card that was tapped: a remote listen
      used to be silence until the play started, and a refusal went
      to the panel screens above. */
@@ -2774,10 +3799,31 @@ function listenNetWork(workId) {
         const dl = (netStatus.downloads || {})[workId];
         if (fresh && (fresh.local || (playableOf(fresh) || []).length)) {
           /* One whole verified chapter is enough: the rest keeps
-             downloading under the listening. */
+             downloading under the listening. But the wait starts
+             the player only if nothing has touched it since the
+             tap and nothing is sounding: a chapter landing
+             minutes later used to cut off other music, undo a
+             deliberate pause and let the last of three downloads
+             win (all reproduced). Otherwise the card says it
+             arrived, in keyed state a language switch rewords,
+             and one tap on Listen hears it. */
+          netListenWaiting.delete(workId);
+          if (generation === playbackGeneration && audio.paused) {
+            delete netCardState["obra:" + workId];
+            renderNetwork();
+            start();
+          } else {
+            netCardMsg("obra:" + workId, "redeListenArrived");
+            renderNetwork();
+          }
+          return;
+        }
+        if (!fresh) {
+          /* Removed or blocked while waiting: the wait ends with
+             the card, never a poll (or a held button) forever. */
+          netListenWaiting.delete(workId);
           delete netCardState["obra:" + workId];
           renderNetwork();
-          start();
           return;
         }
         if (dl && (dl.error || dl.cancelled)) {
@@ -2785,6 +3831,7 @@ function listenNetWork(workId) {
              cancelled line; the waiting word just steps aside for
              it -- and the wait really ends, instead of polling
              forever for a download the person stopped. */
+          netListenWaiting.delete(workId);
           delete netCardState["obra:" + workId];
           renderNetwork();
           return;
@@ -2793,7 +3840,11 @@ function listenNetWork(workId) {
       });
       wait();
     })
-    .catch((e) => { netCardError("obra:" + workId, e); renderNetwork(); });
+    .catch((e) => {
+      netListenWaiting.delete(workId);
+      netCardError("obra:" + workId, e);
+      renderNetwork();
+    });
 }
 /* One card action, answered on that card: the success word is
    state set before the refresh re-renders the cards, a refusal is
@@ -2802,6 +3853,111 @@ function netCardAction(id, request, done) {
   return request
     .then((r) => { if (done) done(r); return netRefresh(); })
     .catch((e) => { netCardError(id, e); renderNetwork(); });
+}
+/* A work removed or blocked while it plays must stop being the
+   player. It used to keep sounding from the browser's buffer, and
+   pausing it afterwards resurrected a resume place for a work no
+   longer on the device. netPlay goes first, so the pause handler
+   has nothing to save; the player returns to its empty state. */
+function stopNetPlayback(workId) {
+  if (!netPlay || netPlay.work_id !== workId) return;
+  playbackGeneration++;
+  netPlay = null;
+  current = -1;
+  audio.pause();
+  if (audio.removeAttribute) audio.removeAttribute("src");
+  $("curTime").textContent = fmt(0);
+  $("totTime").textContent = fmt(0);
+  $("seek").value = "0";
+  syncTranscript(false);
+  clearAudioError(); /* nothing is ready, refused or waiting now */
+  updateNow();
+  setPlayingUI(false);
+}
+/* Device-to-device bundles, the installed app's door. Export is a
+   POST under the same gate as every mutation, never a bare link, so
+   a refusal (incomplete, too large, blocked) answers on the card in
+   words instead of downloading as a broken file; the verified file
+   the app answers with is saved here under the name it chose. Import
+   sends the raw file and the app proves everything before shelving;
+   neither direction touches the network switch. The file cap mirrors
+   the backend's (the format's contents plus its zip coat), checked
+   here so a huge wrong file is refused before it travels, and the
+   backend still has the last word. */
+const BUNDLE_FILE_MAX_BYTES = 512000000 + 4 * 1024 * 1024;
+function bundleRefusal(data, status) {
+  const err = new Error((data && data.erro) || status);
+  if (data) { err.codigo = data.codigo; err.parametros = data.parametros; }
+  return err;
+}
+function exportNetBundle(workId) {
+  if (netBundleBusy.has(workId)) return;
+  netBundleBusy.add(workId);
+  const id = "obra:" + workId;
+  netCardMsg(id, "redeBundleMaking");
+  renderNetwork();
+  fetch("/api/rede/exportar-pacote", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-VOX": "1" },
+    body: JSON.stringify({ work_id: workId }),
+  }).then((r) => {
+    if (!r.ok) return r.json().catch(() => ({})).then((data) => {
+      throw bundleRefusal(data, r.status);
+    });
+    const named = /filename="([^"]+)"/.exec(
+      r.headers.get("Content-Disposition") || "");
+    return r.blob().then((blob) => ({ blob,
+      name: named ? named[1] : "vox-pacote.zip" }));
+  }).then(({ blob, name }) => {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+    netCardMsg(id, "redeBundleDone", [blob.size]);
+  }).catch((e) => netCardError(id,
+    e && (e.codigo || e.message) && e.message !== "Failed to fetch"
+      ? e : new Error(STR[lang].redeBundleSendFail)))
+    .then(() => { netBundleBusy.delete(workId); renderNetwork(); });
+}
+let netBundleImporting = false;
+function importNetBundle(file) {
+  if (!file || netBundleImporting) return;
+  if (file.size > BUNDLE_FILE_MAX_BYTES) {
+    netFormMsg("bundle", "redeBundleErrTooLarge");
+    return;
+  }
+  netBundleImporting = true;
+  const input = $("redeBundleFile");
+  if (input) input.disabled = true;
+  netFormMsg("bundle", "redeBundleChecking", [file.size]);
+  fetch("/api/rede/importar-pacote", {
+    method: "POST",
+    headers: { "Content-Type": "application/zip", "X-VOX": "1" },
+    body: file,
+  }).then((r) => r.json().catch(() => ({})).then((data) => {
+    if (!r.ok) throw bundleRefusal(data, r.status);
+    return data;
+  })).then((data) => {
+    const got = (data && data.result) || {};
+    /* The title is hostile data and stays data: keyed state rendered
+       as text beside the form, never markup. */
+    netFormMsg("bundle",
+      got.state === "already" ? "redeBundleAlready"
+        : got.state === "completed" ? "redeBundleCompleted"
+        : "redeBundleImported",
+      [String(got.title || ""),
+       Number.isInteger(got.missing_transcripts)
+         ? got.missing_transcripts : 0]);
+    return netRefresh();
+  }).catch((e) => netFormError("bundle",
+    e && e.codigo ? e
+      : new Error(e && e.message && e.message !== "Failed to fetch"
+          ? e.message : STR[lang].redeBundleSendFail)))
+    .then(() => {
+      netBundleImporting = false;
+      if (input) { input.disabled = false; input.value = ""; }
+    });
 }
 function wireNetworkButtons() {
   document.querySelectorAll("[data-net-listen]").forEach((b) =>
@@ -2865,6 +4021,7 @@ function wireNetworkButtons() {
       const id = "obra:" + workId;
       netCardAction(id, netApi("/api/rede/remover", { work_id: workId }),
         () => {
+          stopNetPlayback(workId);
           forgetResume(netResumeKey(workId));
           netCardMsg(id,
             work && work.trust === "own" ? "redeRemovedOwn" : "redeRemoved",
@@ -2879,6 +4036,7 @@ function wireNetworkButtons() {
       netCardAction(id,
         netApi("/api/rede/bloquear-obra", { work_id: workId }),
         () => {
+          stopNetPlayback(workId);
           forgetResume(netResumeKey(workId));
           netCardMsg(id, "redeBlockedDone", [(work && work.title) || ""]);
         });
@@ -2912,6 +4070,25 @@ function wireNetworkButtons() {
         public_key: key, acao: action,
       }), () => netCardMsg(id, done, [(curator && curator.name) || ""]));
     }));
+  document.querySelectorAll("[data-net-details]").forEach((b) =>
+    b.addEventListener("click", () => {
+      const workId = b.getAttribute("data-net-details");
+      const id = "obra:" + workId;
+      if (netDetailsBusy.has(workId)) return;
+      netDetailsBusy.add(workId);
+      delete netCardState[id];
+      renderNetwork();
+      netApi("/api/rede/detalhes", { work_id: workId })
+        .then((data) => {
+          netDetailsCache[workId] = data.details;
+          if (data.status) netStatus = data.status;
+        })
+        .catch((e) => netCardError(id, e))
+        .then(() => { netDetailsBusy.delete(workId); renderNetwork(); });
+    }));
+  document.querySelectorAll("[data-net-bundle]").forEach((b) =>
+    b.addEventListener("click", () =>
+      exportNetBundle(b.getAttribute("data-net-bundle"))));
   document.querySelectorAll("[data-net-dismiss]").forEach((b) =>
     b.addEventListener("click", () => {
       delete netCardState[b.getAttribute("data-net-dismiss")];
@@ -3042,9 +4219,104 @@ function clearAddForm() {
    "redeAddAuthorInput"].forEach((id) => { $(id).value = ""; });
   $("redeAddLicenseInput").selectedIndex = 0; /* the safe default */
   addTitleSuggested = "";
+  $("redeAddSplit").checked = true; /* the next large file starts ticked */
+  renderAddSplit();
+}
+/* "Escolha o arquivo e preencha título e autor" left focus on the
+   button, screens below the empty field on a phone. The first
+   missing field gets the focus (and the scroll that comes with
+   it), in the order the form shows them. */
+function focusFirstMissingAddField(file, title, author) {
+  const id = !file ? "redeAddFile"
+    : !title ? "redeAddTitleInput"
+    : !author ? "redeAddAuthorInput" : null;
+  if (id) {
+    const el = $(id);
+    if (el && typeof el.focus === "function") el.focus();
+  }
+  return id;
+}
+/* A long single file is one chapter, and a chapter only plays
+   whole -- so the form offers, ticked, to be born in parts that
+   each play alone, price in the same sentence: the work keeps the
+   parts, not the single original. Duration decides, as in the
+   backend: the old 16 MiB weight line hid the box from exactly an
+   hour of speech in Opus (some 10 MiB), so now bytes are only the
+   backend's low floor and the browser reads the chosen file's own
+   clock to show the box for what is truly long -- a three-minute
+   song never sees it. A clock the browser cannot read (or has not
+   read yet, if the person is faster than the metadata) falls back
+   to asking the backend, which counts samples and says truly what
+   it did. A chosen transcript is cut along, and the note under the
+   box says what survives the cut. */
+const SPLIT_MIN_BYTES = 2 * 1024 * 1024;
+const SPLIT_MIN_SECONDS = 1500;
+function renderAddSplit() {
+  const row = $("redeAddSplitRow");
+  if (!row) return;
+  const file = $("redeAddFile").files[0];
+  const transcript = $("redeAddTranscriptFile").files[0];
+  if (file && file.size > SPLIT_MIN_BYTES
+      && renderAddSplit._file !== file) {
+    renderAddSplit._file = file;
+    renderAddSplit._seconds = null;   /* null: not known (yet) */
+    renderAddSplit._pending = false;
+    if (typeof document !== "undefined" && document.createElement
+        && typeof URL !== "undefined" && URL.createObjectURL) {
+      renderAddSplit._pending = true;
+      const probe = document.createElement("audio");
+      const url = URL.createObjectURL(file);
+      let answered = false;
+      const done = (seconds) => {
+        if (answered) return;   /* the clock or the deadline, once */
+        answered = true; clearTimeout(deadline);
+        URL.revokeObjectURL(url);
+        if (renderAddSplit._file !== file) return;  /* file changed */
+        renderAddSplit._pending = false;
+        renderAddSplit._seconds = seconds;
+        renderAddSplit();
+      };
+      probe.addEventListener("loadedmetadata", () => done(
+        Number.isFinite(probe.duration) && probe.duration > 0
+          ? probe.duration : null));
+      probe.addEventListener("error", () => done(null));
+      /* A clock that never answers must not hide the choice
+         forever while the split is still asked for unseen: after a
+         short deadline the box shows and the backend decides. */
+      const deadline = setTimeout(() => done(null), 2500);
+      probe.preload = "metadata";
+      probe.src = url;
+    }
+  }
+  const known = file && renderAddSplit._file === file
+    ? renderAddSplit._seconds : null;
+  row.hidden = !(file && file.size > SPLIT_MIN_BYTES
+    && !(file && renderAddSplit._file === file
+         && renderAddSplit._pending)
+    && (known === null || known > SPLIT_MIN_SECONDS));
+  $("redeAddSplitLabel").hidden = false;
+  $("redeAddSplitNote").hidden = !transcript;
+  $("redeAddSplit").disabled = false;
+}
+function addSplitWanted(file, transcriptFile) {
+  const box = $("redeAddSplit");
+  /* A transcript no longer vetoes the split: it is cut with the
+     parts, so transcriptFile changes nothing here. A clock already
+     read as short asks nothing; unknown or still reading asks, and
+     the backend's counted samples have the last word. */
+  const known = file && renderAddSplit._file === file
+    ? renderAddSplit._seconds : null;
+  return !!(file && file.size > SPLIT_MIN_BYTES
+            && (known === null || known > SPLIT_MIN_SECONDS)
+            && box && box.checked && !box.disabled);
 }
 function initNetwork() {
   if (!NET_LOCAL) return;
+  /* A file dropped on the app window must not navigate it away
+     from VOX (no address bar to come back by). Importing by
+     dropping is its own slice; until then, nothing is lost. */
+  ["dragover", "drop"].forEach((kind) =>
+    document.addEventListener(kind, (e) => e.preventDefault()));
   $("redeToggle").addEventListener("click", () => {
     const turnOn = !(netStatus && netStatus.enabled);
     netApi("/api/rede/ligar", { ligado: turnOn })
@@ -3072,6 +4344,36 @@ function initNetwork() {
         return netRefresh();
       })
       .catch((e) => netFormError("point", e)));
+  /* Enter saves, as every keyboard promises -- on a phone the
+     "go" key used to do nothing and say nothing. A disabled
+     button (a save already flying) stays respected. */
+  [["redePeerInput", "redePeerBtn"], ["redePointInput", "redePointBtn"],
+   ["redeShelfNameInput", "redeShelfBtn"]].forEach(([field, btn]) =>
+    $(field).addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !$(btn).disabled) {
+        e.preventDefault(); $(btn).click();
+      }
+    }));
+  $("redeShelfNameInput").addEventListener("input", () => {
+    netShelfNameDirty = true;
+  });
+  $("redeShelfBtn").addEventListener("click", () => {
+    const input = $("redeShelfNameInput");
+    $("redeShelfBtn").disabled = true;
+    netApi("/api/rede/nome-prateleira", { nome: input.value })
+      .then((data) => {
+        netShelfNameDirty = false;
+        /* What the backend truly kept, normalized -- never the raw
+           typing dressed as the result. */
+        input.value = data.shelf_name || "";
+        netFormMsg("shelf", data.shelf_name ? "redeShelfDone"
+                                            : "redeShelfCleared",
+                   data.shelf_name ? [data.shelf_name] : undefined);
+        return netRefresh();
+      })
+      .catch((e) => netFormError("shelf", e))
+      .then(() => { $("redeShelfBtn").disabled = false; });
+  });
   $("redeDirFile").addEventListener("change", (e) => {
     const file = e.target.files[0];
     if (!file) return;
@@ -3088,27 +4390,39 @@ function initNetwork() {
       })
       .catch((err) => netFormError("dir", err));
   });
+  const bundleFile = $("redeBundleFile");
+  if (bundleFile) bundleFile.addEventListener("change", (e) =>
+    importNetBundle(e.target.files[0]));
   $("redeAddCancel").addEventListener("click", cancelAudioUpload);
-  $("redeAddFile").addEventListener("change", (e) =>
-    suggestAddTitle(e.target.files[0]));
+  $("redeAddFile").addEventListener("change", (e) => {
+    suggestAddTitle(e.target.files[0]);
+    $("redeAddSplit").checked = true; /* recommended, each new file */
+    renderAddSplit();
+  });
+  $("redeAddTranscriptFile").addEventListener("change", renderAddSplit);
   $("redeAddBtn").addEventListener("click", () => {
     const file = $("redeAddFile").files[0];
     const title = $("redeAddTitleInput").value.trim();
     const author = $("redeAddAuthorInput").value.trim();
-    if (!file || !title || !author) { netFormMsg("add", "redeAddMissing"); return; }
+    if (!file || !title || !author) {
+      netFormMsg("add", "redeAddMissing");
+      focusFirstMissingAddField(file, title, author);
+      return;
+    }
     if (netUploadState) return; /* one file at a time */
     if (netTranscriptChecking) return;
     const transcriptFile = $("redeAddTranscriptFile").files[0];
     const query = "?titulo=" + encodeURIComponent(title)
       + "&autor=" + encodeURIComponent(author)
       + "&licenca=" + encodeURIComponent($("redeAddLicenseInput").value)
-      + "&idioma=" + encodeURIComponent(lang === "pt" ? "pt-BR" : "en");
+      + "&idioma=" + encodeURIComponent(lang === "pt" ? "pt-BR" : "en")
+      + (addSplitWanted(file, transcriptFile) ? "&dividir=1" : "");
     const send = (body, fullQuery, done) => {
       $("redeAddBtn").disabled = true;
       sendAudioFile(body, fullQuery)
-        .then(() => {
+        .then((data) => {
           clearAddForm(); /* only success empties it; see above */
-          netFormMsg("add", done);
+          netFormMsg("add", done, undefined, data && data.split);
           return netRefresh();
         })
         .catch((err) => {
@@ -3152,7 +4466,12 @@ function initNetwork() {
   });
   netRefresh();
   window.setInterval(() => {
-    if (!$("rede").hidden) netRefresh();
+    /* A pocketed phone owes no poll: hidden hours of status
+       requests were battery for a screen nobody saw. */
+    if (!$("rede").hidden && !document.hidden) netRefresh();
   }, 5000);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && !$("rede").hidden) netRefresh();
+  });
 }
 initNetwork();
