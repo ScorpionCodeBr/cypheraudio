@@ -147,6 +147,18 @@ const STR = {
     redeCuratorFallback: (id) => "Curador " + id + "…",
     redeDuration: "Duração medida do áudio que você tem aqui",
     redeDurationApprox: "Duração aproximada, medida do áudio que você tem aqui",
+    redeDetails: "Detalhes", redeDetailsBusy: "Buscando detalhes…",
+    redeDeclaredDuration: "Duração declarada na própria obra, conferida pelo código dela; a medida do áudio vem quando ele chegar",
+    redeDeclaredTranscript: (x, n, parts) => "Transcrição declarada em " + x + " de " + n + (parts ? (n === 1 ? " parte" : " partes") : (n === 1 ? " capítulo" : " capítulos")) + " — baixa junto com a obra, se quem a guarda servir as palavras também.",
+    redeDeclaredMismatch: "A duração declarada desta obra não confere com o tamanho dela, então o VOX não repete esse número.",
+    redeChapterTranscript: "transcrição declarada",
+    redeDetailsMore: (n) => "… e mais " + n + (n === 1 ? " capítulo." : " capítulos."),
+    redeDetailsSession: "Detalhes só nesta sessão: a prateleira da rede está cheia, e nada seu foi apagado para caber isto.",
+    redeDetailsErrOff: "A rede está desligada. Ligue “Conectar à rede” para buscar os detalhes desta obra.",
+    redeDetailsErrUnavailable: "Ninguém que guarda esta obra respondeu agora — o download também esperaria. Tente de novo mais tarde ou peça para a pessoa ligar o VOX dela.",
+    redeDetailsErrRefused: "Quem respondeu mandou detalhes que não conferem com o código desta obra, então nada foi guardado. Tente de novo mais tarde.",
+    redeDetailsErrBlocked: "Esta obra está bloqueada por você.",
+    redeDetailsErrBusy: "Os detalhes desta obra já estão sendo buscados; aguarde um instante.",
     redeSearchLabel: "Buscar nas obras da rede",
     redeSearchPlaceholder: "Título, autor, curador, código da chave…",
     redeSearchResults: (n) => n === 1 ? "1 obra encontrada" : n + " obras encontradas",
@@ -412,6 +424,18 @@ const STR = {
     redeCuratorFallback: (id) => "Curator " + id + "…",
     redeDuration: "Duration measured from the audio you hold here",
     redeDurationApprox: "Approximate duration, measured from the audio you hold here",
+    redeDetails: "Details", redeDetailsBusy: "Fetching details…",
+    redeDeclaredDuration: "Duration declared in the work itself, checked against its code; the measured one comes with the audio",
+    redeDeclaredTranscript: (x, n, parts) => "Transcript declared in " + x + " of " + n + (parts ? (n === 1 ? " part" : " parts") : (n === 1 ? " chapter" : " chapters")) + " — it downloads with the work, if whoever holds it serves the words too.",
+    redeDeclaredMismatch: "This work's declared duration does not match its size, so VOX does not repeat that number.",
+    redeChapterTranscript: "transcript declared",
+    redeDetailsMore: (n) => "… and " + n + (n === 1 ? " more chapter." : " more chapters."),
+    redeDetailsSession: "Details for this session only: the network shelf is full, and nothing of yours was deleted to fit this.",
+    redeDetailsErrOff: "The network is off. Switch on “Connect to the network” to fetch this work's details.",
+    redeDetailsErrUnavailable: "Nobody holding this work answered just now — the download would wait too. Try again later, or ask the person to switch their VOX on.",
+    redeDetailsErrRefused: "Whoever answered sent details that do not match this work's code, so nothing was kept. Try again later.",
+    redeDetailsErrBlocked: "You have blocked this work.",
+    redeDetailsErrBusy: "This work's details are already being fetched; wait a moment.",
     redeSearchLabel: "Search the network works",
     redeSearchPlaceholder: "Title, author, curator, key code…",
     redeSearchResults: (n) => n === 1 ? "1 work found" : n + " works found",
@@ -2597,6 +2621,12 @@ const netListenWaiting = new Set();
 /* Bundles being built, by work: one at a time per card, held across
    the poll like a remote listen, freed on every ending. */
 const netBundleBusy = new Set();
+/* Manifest details fetched this session, by work: the chapter
+   titles a poll would be too heavy to carry. The declared badges
+   ride the status itself once the manifest is here, so a reload
+   keeps the answer and one tap (offline, from disk) the titles. */
+const netDetailsCache = {};
+const netDetailsBusy = new Set();
 function netCardMsg(id, key, args) { netCardState[id] = { key, args }; }
 function netCardError(id, err) {
   netCardState[id] = { ...netErrorState(err), error: true };
@@ -2647,6 +2677,11 @@ const NET_ERROR_KEYS = {
   bundle_unknown: "redeBundleErrUnknown",
   bundle_busy: "redeBundleErrBusy",
   bundle_disk: "redeBundleErrDisk",
+  details_off: "redeDetailsErrOff",
+  details_unavailable: "redeDetailsErrUnavailable",
+  details_refused: "redeDetailsErrRefused",
+  details_blocked: "redeDetailsErrBlocked",
+  details_busy: "redeDetailsErrBusy",
 };
 function netErrorState(err) {
   const key = err && Object.prototype.hasOwnProperty
@@ -2807,7 +2842,9 @@ function renderNetwork() {
   const key = JSON.stringify([lang, st.enabled, st.works, st.curators,
     st.shelf_name,
     st.blocked_works, st.downloads, netCardState, netQuery,
-    st.bundles, [...netListenWaiting], [...netBundleBusy]]);
+    st.bundles, st.work_details, [...netListenWaiting],
+    [...netBundleBusy], [...netDetailsBusy],
+    Object.keys(netDetailsCache)]);
   if (key === netRenderKey) return;
   netRenderKey = key;
   const savedFocus = captureFocus(box);
@@ -2926,7 +2963,17 @@ function netWorkCard(w, d) {
      for a work known only from a catalog, or not here whole),
      so an absent or absurd one simply shows no badge -- never a
      number invented from the size. Estimated wears its ≈. */
-  const chapterCount = Math.floor(Number(w.chapter_count));
+  /* Once the hash-proven manifest is here (a Details tap, a partial
+     download, a bundle), its sizes outrank the catalog entry's word
+     and its declaration may be shown as one. Session titles only
+     when this app said it serves details, so an older app's card
+     keeps its old shape entire. */
+  const details = netStatus.work_details
+    ? netDetailsCache[w.work_id] : null;
+  const detailsBusy = !!netStatus.work_details
+    && netDetailsBusy.has(w.work_id);
+  const chapterCount = Math.floor(Number(
+    w.manifest_chapter_count || w.chapter_count));
   /* One chapter is not chapters -- the same rule the shelf card,
      the player and the offline player already keep. Nearly every
      work added through the interface is one file, so "1 chapter"
@@ -2936,13 +2983,63 @@ function netWorkCard(w, d) {
     ? '<span class="badge">' + esc((w.split_parts ? d.redePartsWord : d.redeChaptersWord)(chapterCount))
       + "</span>" : "";
   const duration = Number(w.duration_seconds);
+  const declared = Number(w.declared_duration_seconds);
+  /* One number, always the strongest that exists: measured from
+     the audio here, else the work's own declaration (the backend
+     already refused the physically impossible), marked and said
+     declared, never both and never invented from the size. */
   const durationBadge = isFinite(duration) && duration > 0
       && duration < 1e8
     ? '<span class="badge" title="'
       + esc(w.duration_estimated ? d.redeDurationApprox
             : d.redeDuration) + '">'
       + (w.duration_estimated ? "≈ " : "") + fmt(duration)
-      + "</span>" : "";
+      + "</span>"
+    : isFinite(declared) && declared > 0 && declared < 1e8
+      ? '<span class="badge" title="' + esc(d.redeDeclaredDuration)
+        + '">≈ ' + fmt(declared) + "</span>" : "";
+  const strongTranscript = Array.isArray(w.transcript_chapters)
+    && w.transcript_chapters.length;
+  const declaredWords = Math.floor(
+    Number(w.declared_transcript_chapters));
+  /* A stranger's words, escaped like every other: description,
+     what the work declares, and the chapter titles one tap bought.
+     The strong transcript seal replaces the declaration, as the
+     measured length replaced the declared one. */
+  const detailChapters = details && Array.isArray(details.chapters)
+    ? details.chapters : [];
+  const detailsHtml = (w.description || w.declared_duration_mismatch
+        || (!strongTranscript && declaredWords > 0)
+        || detailChapters.length)
+    ? '<div class="rede-details">'
+      + (w.description
+          ? '<p class="notes">' + esc(w.description) + "</p>" : "")
+      + (w.declared_duration_mismatch && !(duration > 0)
+          ? '<p class="meta">' + esc(d.redeDeclaredMismatch) + "</p>"
+          : "")
+      + (!strongTranscript && declaredWords > 0 && chapterCount > 0
+          ? '<p class="meta">' + esc(d.redeDeclaredTranscript(
+              declaredWords, chapterCount, w.split_parts)) + "</p>"
+          : "")
+      + (detailChapters.length
+          ? '<ol class="rede-detail-chapters">'
+            + detailChapters.map((c) => "<li>" + esc(c.title)
+                + (Number(c.declared_duration_seconds) > 0
+                    ? " · ≈ " + fmt(Number(c.declared_duration_seconds))
+                    : "")
+                + " · " + fmtBytes(c.size_bytes)
+                + (c.transcript_declared
+                    ? " · " + esc(d.redeChapterTranscript) : "")
+                + "</li>").join("") + "</ol>"
+            + (details.chapters_truncated
+                ? '<p class="meta">' + esc(d.redeDetailsMore(Math.max(
+                    1, chapterCount - detailChapters.length)))
+                  + "</p>" : "")
+            + (details.stored === false
+                ? '<p class="meta">' + esc(d.redeDetailsSession)
+                  + "</p>" : "")
+          : "")
+      + "</div>" : "";
   const transcriptBadge = Array.isArray(w.transcript_chapters)
       && w.transcript_chapters.length
     ? '<span class="badge">' + esc(d.redeWithTranscript) + "</span>" : "";
@@ -2952,7 +3049,8 @@ function netWorkCard(w, d) {
     + '<p class="performer">' + esc(w.author) + "</p></div></div>"
     + '<p class="badge-row"><span class="badge rede-badge">'
     + esc(w.local ? d.redeLocal : d.redeAvailable) + "</span>"
-    + '<span class="badge">' + fmtBytes(w.total_size_bytes) + "</span>"
+    + '<span class="badge">'
+    + fmtBytes(w.manifest_size_bytes || w.total_size_bytes) + "</span>"
     + '<span class="badge">' + esc(licenseWord(w.license)) + "</span>"
     + durationBadge + chaptersBadge + transcriptBadge + "</p>"
     /* Whose curation brought it, said as such -- a bare name under
@@ -2984,6 +3082,7 @@ function netWorkCard(w, d) {
                                 w.chapter_count || playable.length,
                                 !!downloading && !dl.cancelling))
         + "</p>" : "")
+    + detailsHtml
     + '<div class="card-actions">'
     + '<button type="button" class="btn-play"'
     + (netListenWaiting.has(w.work_id) ? " disabled" : "")
@@ -2999,6 +3098,15 @@ function netWorkCard(w, d) {
         : downloading && dl.cancelling ? ""
         : '<button type="button" class="btn-dl" data-net-download="'
           + esc(w.work_id) + '">' + esc(d.redeDownloadWork) + "</button>")
+    /* Before the audio, for kilobytes: what the work itself
+       declares. Gone once the titles are here, absent on an app
+       that cannot serve it, held while the tap is in flight. */
+    + (!w.local && netStatus.work_details && !details
+        ? '<button type="button" class="btn-dl"'
+          + (detailsBusy ? " disabled" : "")
+          + ' data-net-details="' + esc(w.work_id) + '">'
+          + esc(detailsBusy ? d.redeDetailsBusy : d.redeDetails)
+          + "</button>" : "")
     + (w.local && w.trust !== "own"
         ? '<button type="button" class="btn-dl" data-net-pin="'
           + esc(w.work_id) + '" data-pinned="' + (w.pinned ? "1" : "0") + '">'
@@ -3949,6 +4057,22 @@ function wireNetworkButtons() {
       netCardAction(id, netApi("/api/rede/curador", {
         public_key: key, acao: action,
       }), () => netCardMsg(id, done, [(curator && curator.name) || ""]));
+    }));
+  document.querySelectorAll("[data-net-details]").forEach((b) =>
+    b.addEventListener("click", () => {
+      const workId = b.getAttribute("data-net-details");
+      const id = "obra:" + workId;
+      if (netDetailsBusy.has(workId)) return;
+      netDetailsBusy.add(workId);
+      delete netCardState[id];
+      renderNetwork();
+      netApi("/api/rede/detalhes", { work_id: workId })
+        .then((data) => {
+          netDetailsCache[workId] = data.details;
+          if (data.status) netStatus = data.status;
+        })
+        .catch((e) => netCardError(id, e))
+        .then(() => { netDetailsBusy.delete(workId); renderNetwork(); });
     }));
   document.querySelectorAll("[data-net-bundle]").forEach((b) =>
     b.addEventListener("click", () =>

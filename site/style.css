@@ -562,3 +562,10 @@ body.installed .category{margin-top:24px}
    nowrap title set the track's width. */
 .continue-list{grid-template-columns:minmax(0,1fr)}
 .continue-row{min-width:0}
+
+/* Work details one tap bought: a stranger's description and chapter
+   titles wrap anywhere and never widen a cheap phone's card. */
+.rede-details{display:grid;gap:6px;min-width:0;overflow-wrap:anywhere}
+.rede-detail-chapters{margin:2px 0 0;padding-left:22px;color:var(--muted);
+  font-size:.9rem;display:grid;gap:3px;min-width:0}
+.rede-detail-chapters li{overflow-wrap:anywhere;font-variant-numeric:tabular-nums}

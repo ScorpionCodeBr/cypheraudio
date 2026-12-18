@@ -82,11 +82,12 @@ __all__ = [
 MAX_CHUNK_BYTES = 4 * 1024 * 1024
 MAX_MANIFEST_BYTES = 1 * 1024 * 1024
 
-# Client-side read caps: larger than the upload caps so a node that stored
-# a bigger chunk locally can still serve it, but bounded so a hostile
-# server cannot exhaust memory on a small device.
+# Client-side read caps, bounded so a hostile server cannot exhaust
+# memory -- or a metered link -- on a small device. A manifest read
+# stops at the storable cap itself: nothing larger can ever be kept,
+# so pulling 8 MiB of it first only spent someone's data plan.
 _MAX_FETCH_CHUNK_BYTES = 64 * 1024 * 1024
-_MAX_FETCH_MANIFEST_BYTES = 8 * 1024 * 1024
+_MAX_FETCH_MANIFEST_BYTES = MAX_MANIFEST_BYTES
 
 # Strict-JSON bounds. A real manifest nests a handful of levels and its
 # integers are sizes, indexes, and timestamps; anything beyond this is a

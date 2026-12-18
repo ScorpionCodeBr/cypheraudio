@@ -121,6 +121,21 @@ desenhado para essa realidade primeiro:
   nada; o arquivo não leva seu nome nem a sua chave. Um pacote, uma
   obra, até cerca de 512 MB — o teto do próprio formato, dito na
   interface. A linha de comando faz o mesmo.
+- **Detalhes antes de baixar.** Uma obra da rede que você ainda não
+  tem ganha um botão "Detalhes": um toque busca só o manifesto dela —
+  kilobytes, provado pelo código da própria obra, sem áudio — e o
+  card mostra a descrição, os títulos dos capítulos, os tamanhos que
+  o download vai cobrar de verdade, a transcrição declarada em X de
+  N capítulos e a duração *declarada na própria obra* (uma
+  aproximação que quem a criou congelou no código dela, recusada
+  quando a física diz que ela não confere com o tamanho; a duração
+  medida substitui essa quando o áudio chega). O toque tem orçamento
+  (no máximo oito detentores, trinta segundos), nada é buscado sem
+  ele (o toque mostra seu IP e a obra pedida aos detentores
+  tentados, a mesma exposição de um download), prateleira cheia nunca apaga áudio para guardar detalhes, e
+  precisa de alguém online guardando a obra — a mesma condição do
+  download. O formato do catálogo não mudou, então instalações
+  velhas continuam vendo todos os curadores.
 - **Tocar enquanto baixa.** No aplicativo instalado, uma obra da rede
   começa a tocar assim que um capítulo inteiro está aqui, verificado
   por hash e áudio de verdade, enquanto o resto continua baixando; o

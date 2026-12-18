@@ -58,6 +58,7 @@ let netShelfNameDirty = false;
 let netCardState = {};
 const netListenWaiting = new Set();
 const netBundleBusy = new Set();  /* cycle 35: bundles being built */
+const netDetailsCache = {}; const netDetailsBusy = new Set();  /* cycle 37 */
 const must = (c, m) => { if (!c) { console.error(m); process.exit(1); } };
 class El {
   constructor() { this.children = []; this.hidden = false;
