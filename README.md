@@ -111,6 +111,11 @@ designed for that reality first:
   is never played in part. A single-chapter work therefore waits for
   that chapter -- verified blocks alone do not make an honest
   duration or seek. Downloads run in chapter order and resume.
+  Since 1.6.20 each chapter's transcript is fetched and
+  hash-verified the moment that chapter's audio closes, so the
+  chapter you can already hear is already searchable; words nobody
+  serves yet, or that do not fit beside the audio, are asked again
+  when the download closes, never promised before they are proven.
   Since 1.6.17 a long, heavy single file you add yourself (over
   25 minutes and over 16 MiB) can be born in parts instead, offered
   ticked in the form: MP3, AAC-ADTS and WAV are cut on frame or
