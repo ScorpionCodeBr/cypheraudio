@@ -171,6 +171,21 @@ DETAILS_SESSION_MAX = 64  # session-only manifests, oldest out
 # A failure at least this slow cools a source for one download attempt;
 # a fast 404 never does (_fetch_chunk_anywhere).
 SLOW_SOURCE_SECONDS = 2.0
+# A source that answered 429/503 asked for a pause; it is not
+# absent.  Our own cap makes this the central case, not an edge:
+# 240 requests a minute at 256 KiB a block is ~60 MiB, so a long
+# work from one peer always meets it.  The client waits -- the
+# server's Retry-After when it is a sane number, a doubling
+# backoff otherwise -- and asks the same source again.  Bounds are
+# per block (a big work legitimately pauses many times, once per
+# minute of blocks), so a source busy forever costs at most nine
+# asks and eight minutes of cancellable waiting for one block,
+# then an honest busy ending; optional words never wait at all.
+SOURCE_BUSY_MIN_WAIT_SECONDS = 1.0
+SOURCE_BUSY_BACKOFF_SECONDS = 5.0
+SOURCE_BUSY_MAX_WAIT_SECONDS = 90.0
+SOURCE_BUSY_TOTAL_SECONDS = 480.0
+SOURCE_BUSY_MAX_WAITS = 8
 # A meeting point whose /health names no run is running old
 # code; remember that per point for an hour, then probe again
 # in case it upgraded.
@@ -888,6 +903,52 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 _OPENER = urllib.request.build_opener(_NoRedirect)
 
 
+class _HttpStatusError(OSError):
+    """A peer/meeting-point refusal, status and pause kept.
+
+    The words stay ``HTTP <status>``, exactly what callers always
+    saw; what is new is that 429/503 no longer loses the
+    Retry-After and the bounded refusal body on the floor.
+    """
+
+    def __init__(self, status: int, retry_after=None, body: bytes = b""):
+        super().__init__(f"HTTP {status}")
+        self.status = status
+        self.retry_after = retry_after
+        self.body = body[:512]
+
+
+def _busy_delay(exc: Exception, seen: int) -> float | None:
+    """Seconds to wait for a busy source, or None if not busy.
+
+    Busy is 429, or 503 from a shelf that is on (a shelf switched
+    off says so, and that is absence, not a pause).  404, 504,
+    timeouts and refused connections are never busy.  Retry-After
+    counts only as a plain count of seconds: a date would trust
+    the stranger's clock, and negative, garbled or absurd values
+    fall back to our own doubling backoff.  Every answer is
+    clamped, so no header can make this client hammer or hang.
+    """
+    if isinstance(exc, _HttpStatusError):
+        status, raw, body = exc.status, exc.retry_after, exc.body
+    elif isinstance(exc, urllib.error.HTTPError):
+        status = exc.code
+        raw = exc.headers.get("Retry-After") if exc.headers else None
+        try:
+            body = exc.read(512)
+        except Exception:
+            body = b""
+    else:
+        return None
+    if status not in (429, 503) or b"network off" in body:
+        return None
+    text = raw.strip() if isinstance(raw, str) else ""
+    delay = float(text) if re.fullmatch(r"\d{1,10}", text) else \
+        SOURCE_BUSY_BACKOFF_SECONDS * 2 ** min(seen, 6)
+    return min(SOURCE_BUSY_MAX_WAIT_SECONDS,
+               max(SOURCE_BUSY_MIN_WAIT_SECONDS, delay))
+
+
 def _http_request(method: str, address: str, path: str, *,
                   body: bytes | None, headers: dict, cap: int,
                   timeout: float, stop=None) -> bytes:
@@ -936,7 +997,13 @@ def _http_request(method: str, address: str, path: str, *,
                                         "Connection": "close"})
             response = connection.getresponse()
             if not 200 <= response.status < 300:
-                raise OSError(f"HTTP {response.status}")
+                try:
+                    refusal = response.read1(512)
+                except Exception:
+                    refusal = b""
+                raise _HttpStatusError(
+                    response.status,
+                    response.headers.get("Retry-After"), refusal)
             pieces: list[bytes] = []
             total = 0
             while True:
@@ -4542,43 +4609,138 @@ class NetworkService:
             } for c in chapters],
         }
 
+    def _wait_for_source(self, work_id: str, seconds: float) -> None:
+        """One cancellable pause, said on the card while it lasts."""
+        with self._lock:
+            state = self._downloads.get(work_id)
+            if state is not None:
+                state["source_waiting"] = True
+        try:
+            deadline = time.monotonic() + seconds
+            while True:
+                self._raise_if_cancelled(work_id)
+                if self._stop.is_set():
+                    raise NetworkError(
+                        "A rede foi desligada e o download parou. "
+                        "O que já baixou ficou guardado; ligue a "
+                        "rede e baixe de novo para continuar de "
+                        "onde parou.")
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    return
+                signal = self._download_cancel.get(work_id)
+                (signal or self._stop).wait(min(0.25, remaining))
+        finally:
+            with self._lock:
+                state = self._downloads.get(work_id)
+                if state is not None:
+                    state["source_waiting"] = False
+
+    def _ask_sources(self, work_id: str, order: list, ask, *,
+                     wait: bool = True, on_failure=None):
+        """Ask sources in order; a busy one is waited out, bounded.
+
+        Returns ``(key, result, busy_seen)``, key None when nobody
+        served.  A source that asked for a pause stays pending
+        until its own pause ends -- never re-asked early because a
+        neighbour's shorter pause ended first, and never holding a
+        free source behind it.  Waits and total waiting are capped
+        (see SOURCE_BUSY_*); a wait the budget cannot finish is not
+        started.  ``wait=False`` (optional words) records the busy
+        answer and moves on at once.
+        """
+        pending, ready, refusals = list(order), {}, {}
+        waits, waited, busy_seen = 0, 0.0, False
+        # An automatic download rides inside a sync round: one
+        # pause per block, then the next round resumes it -- a
+        # source busy forever must not hold the round hostage.
+        # A download the person asked for gets the full budget.
+        attempt = self._attempt_sources.get(work_id) or {}
+        max_waits = 1 if attempt.get("automatic") \
+            else SOURCE_BUSY_MAX_WAITS
+        while pending:
+            now = time.monotonic()
+            due = [k for k in pending if ready.get(k, 0.0) <= now]
+            if not due:
+                delay = min(ready[k] for k in pending) - now
+                if waits >= max_waits or \
+                        waited + delay > SOURCE_BUSY_TOTAL_SECONDS:
+                    break
+                self._wait_for_source(work_id, delay)
+                waits += 1
+                waited += delay
+                continue
+            for key in due:
+                self._raise_if_cancelled(work_id)
+                started = time.monotonic()
+                try:
+                    return key, ask(key), busy_seen
+                except _DownloadCancelled:
+                    raise
+                except Exception as exc:
+                    delay = _busy_delay(exc, refusals.get(key, 0))
+                    if on_failure is not None:
+                        on_failure(key, delay is not None,
+                                   time.monotonic() - started)
+                    if delay is None or not wait:
+                        busy_seen |= delay is not None
+                        pending.remove(key)
+                    else:
+                        busy_seen = True
+                        refusals[key] = refusals.get(key, 0) + 1
+                        ready[key] = time.monotonic() + delay
+        return None, None, busy_seen
+
+    @staticmethod
+    def _source_busy_error() -> NetworkError:
+        return NetworkError(
+            "O aparelho que tem esta obra pediu para esperar um "
+            "pouco e continuou ocupado, então parei por agora. "
+            "O que já baixou ficou guardado; tente de novo mais "
+            "tarde e continua de onde parou.",
+            code="download_source_busy")
+
     def _fetch_manifest_anywhere(self, work_id: str) -> WorkManifest:
         local = self._manifest_of(work_id)
         if local is not None:
             return local
+        sources: dict[tuple, tuple] = {}
         for record in self._peer_addresses_for(work_id):
             address = record["address"]
-            if not address_allowed(
+            if address_allowed(
                     address,
                     allow_private=bool(record.get("allow_private")),
                     resolve=True):
-                continue
-            try:
+                sources.setdefault(("peer", address), (address, ""))
+        for relay, public_key in self._relay_targets_for(work_id):
+            sources.setdefault(("relay", relay, public_key),
+                               (relay, public_key))
+
+        def ask(key):
+            address, public_key = sources[key]
+            if key[0] == "relay":
+                raw = _loads(_http_get(
+                    address, f"/relay/fetch/{public_key}"
+                             f"/manifests/{work_id}",
+                    cap=1024 * 1024, timeout=35,
+                    stop=self._stop).decode("utf-8"))
+            else:
                 raw = fetch_manifest(address, work_id,
                                      timeout=FETCH_TIMEOUT)
-                manifest = WorkManifest.from_dict(raw)
-                if manifest.work_id == work_id:
-                    self._store_fetched_manifest(work_id, manifest)
-                    return manifest
-            except NetworkError:
-                raise
-            except Exception:
-                continue
-        for relay, public_key in self._relay_targets_for(work_id):
-            try:
-                body = _http_get(
-                    relay, f"/relay/fetch/{public_key}"
-                           f"/manifests/{work_id}",
-                    cap=1024 * 1024, timeout=35, stop=self._stop)
-                raw = _loads(body.decode("utf-8"))
-                manifest = WorkManifest.from_dict(raw)
-                if manifest.work_id == work_id:
-                    self._store_fetched_manifest(work_id, manifest)
-                    return manifest
-            except NetworkError:
-                raise
-            except Exception:
-                continue
+            manifest = WorkManifest.from_dict(raw)
+            if manifest.work_id != work_id:
+                raise ValueError("manifest is not this work")
+            return manifest
+
+        _key, manifest, busy = self._ask_sources(
+            work_id, list(sources), ask)
+        if manifest is not None:
+            # A disk refusal is the person's to see, never a peer
+            # failure retried against the next address.
+            self._store_fetched_manifest(work_id, manifest)
+            return manifest
+        if busy:
+            raise self._source_busy_error()
         raise NetworkError(
             "Nenhum aparelho ligado está servindo esta obra agora. "
             "O catálogo dela já chegou até você; o áudio baixa quando "
@@ -4592,7 +4754,11 @@ class NetworkService:
         # in plain order, slow failures last. Optional words skip
         # the slow; required audio never does, one may be the only
         # holder. Fast failure cools nobody. No attempt, no memory:
-        # directs, then relays, caller's list untouched.
+        # directs, then relays, caller's list untouched. A source
+        # that asked for a pause (429/503) is waited out inside
+        # _ask_sources and asked again for this same block --
+        # verified blocks are never re-asked, because the download
+        # only ever asks for what is missing.
         self._raise_if_cancelled(work_id)
         attempt = self._attempt_sources.get(work_id)
         sources: dict[tuple, list] = {}
@@ -4619,46 +4785,49 @@ class NetworkService:
                     if key not in proven and key not in slow]
                  + ([] if attempt and attempt["optional"] else
                     [key for key in sources if key in slow]))
-        for key in order:
-            # Between sources too: a cancel should not wait for
-            # every timeout. The request in flight still ends on
-            # its own timeout -- the honest limit.
-            self._raise_if_cancelled(work_id)
+
+        def ask(key):
             address, public_key, private = sources[key]
-            started = time.monotonic()
-            try:
-                if key[0] == "relay":
-                    body = _http_get(
-                        address, f"/relay/fetch/{public_key}"
-                                 f"/chunks/{chunk_hash}",
-                        cap=4 * 1024 * 1024, timeout=35,
-                        stop=self._stop)
-                    if hashlib.sha256(body).hexdigest() != chunk_hash:
-                        raise ValueError("relay bytes fail their hash")
-                else:
-                    # Checked only when dialed (it may resolve a
-                    # name), never for every peer on every chunk.
-                    if not address_allowed(address,
-                                           allow_private=private,
-                                           resolve=True):
-                        raise ValueError("address not allowed")
-                    body = fetch_chunk(address, chunk_hash,
-                                       timeout=FETCH_TIMEOUT)
-            except Exception:
-                if attempt is not None and time.monotonic() - started \
-                        >= SLOW_SOURCE_SECONDS:
-                    slow.add(key)
-                continue
-            if attempt is not None:
-                slow.discard(key)
-                if key in proven:
-                    proven.remove(key)
-                proven.insert(0, key)
-            return body
-        raise NetworkError(
-            "Nenhum aparelho ligado está servindo esta obra agora. "
-            "O que já baixou ficou guardado e a próxima tentativa "
-            "continua de onde parou.")
+            if key[0] == "relay":
+                body = _http_get(
+                    address, f"/relay/fetch/{public_key}"
+                             f"/chunks/{chunk_hash}",
+                    cap=4 * 1024 * 1024, timeout=35,
+                    stop=self._stop)
+                if hashlib.sha256(body).hexdigest() != chunk_hash:
+                    raise ValueError("relay bytes fail their hash")
+                return body
+            # Checked only when dialed (it may resolve a name),
+            # never for every peer on every chunk.
+            if not address_allowed(address, allow_private=private,
+                                   resolve=True):
+                raise ValueError("address not allowed")
+            return fetch_chunk(address, chunk_hash,
+                               timeout=FETCH_TIMEOUT)
+
+        def failed(key, busy, elapsed):
+            # A pause is not slowness: the busy source answered.
+            if attempt is not None and not busy and \
+                    elapsed >= SLOW_SOURCE_SECONDS:
+                slow.add(key)
+
+        key, body, busy = self._ask_sources(
+            work_id, order, ask,
+            wait=not (attempt and attempt["optional"]),
+            on_failure=failed)
+        if key is None:
+            if busy:
+                raise self._source_busy_error()
+            raise NetworkError(
+                "Nenhum aparelho ligado está servindo esta obra "
+                "agora. O que já baixou ficou guardado e a próxima "
+                "tentativa continua de onde parou.")
+        if attempt is not None:
+            slow.discard(key)
+            if key in proven:
+                proven.remove(key)
+            proven.insert(0, key)
+        return body
 
     def _disk_used_bytes(self) -> int:
         """Real bytes this shelf occupies: chunks/manifests plus the
@@ -4903,7 +5072,8 @@ class NetworkService:
             self._downloading.add(work_id)
             self._download_cancel[work_id] = threading.Event()
             self._attempt_sources[work_id] = {
-                "proven": [], "slow": set(), "optional": False}
+                "proven": [], "slow": set(), "optional": False,
+                "automatic": _automatic}
             # A download that really starts outranks an earlier
             # cancel. The automatic path skips declined works before
             # calling, so this only ever clears a person's own
@@ -4913,7 +5083,7 @@ class NetworkService:
             self._downloads[work_id] = {
                 "done": 0, "total": 0, "error": None,
                 "finished": False, "cancelling": False,
-                "cancelled": False}
+                "cancelled": False, "source_waiting": False}
         fetched: list[str] = []
         cancelled = False
         reservation = None
@@ -5973,18 +6143,28 @@ class NetworkService:
     # -- serving the shelf (rate/concurrency/bandwidth capped) --------------
 
     def _rate_ok(self, source_ip: str) -> bool:
+        return self._rate_wait(source_ip) is None
+
+    def _rate_wait(self, source_ip: str) -> int | None:
+        """None inside the cap, else seconds until a slot frees.
+
+        The cap is exactly what it always was; the refusal only
+        learns to name its own pause (when the oldest request in
+        the sliding minute expires), so an honest client waits
+        once instead of guessing -- or hammering.
+        """
         now = time.monotonic()
         with self._lock:
             bucket = [t for t in self._rate.get(source_ip, [])
                       if now - t < 60]
             if len(bucket) >= SERVE_RATE_PER_MINUTE:
                 self._rate[source_ip] = bucket
-                return False
+                return max(1, int(60 - (now - min(bucket))) + 1)
             bucket.append(now)
             self._rate[source_ip] = bucket
             if len(self._rate) > 10000:
                 self._rate = {source_ip: bucket}
-            return True
+            return None
 
     def _pace(self, byte_count: int) -> None:
         """Aggregate upload pacing: a shelf must not saturate the
@@ -6113,14 +6293,17 @@ class NetworkService:
                     body = b'{"error":"network off"}'
                     self._send(503, body, "application/json", head_only)
                     return
-                if not service._rate_ok(self.client_address[0]):
+                pause = service._rate_wait(self.client_address[0])
+                if pause is not None:
                     self._send(429, b'{"error":"too many requests"}',
-                               "application/json", head_only)
+                               "application/json", head_only,
+                               retry_after=pause)
                     return
                 if not service._serve_semaphore.acquire(
                         blocking=False):
                     self._send(503, b'{"error":"busy"}',
-                               "application/json", head_only)
+                               "application/json", head_only,
+                               retry_after=5)
                     return
                 try:
                     path = urllib.parse.urlsplit(self.path).path
@@ -6146,8 +6329,11 @@ class NetworkService:
                 finally:
                     service._serve_semaphore.release()
 
-            def _send(self, status, body, content_type, head_only):
+            def _send(self, status, body, content_type, head_only,
+                      retry_after=None):
                 self.send_response(status)
+                if retry_after is not None:
+                    self.send_header("Retry-After", str(retry_after))
                 self.send_header("Content-Type", content_type)
                 self.send_header("Content-Length", str(len(body)))
                 self.end_headers()

@@ -132,6 +132,8 @@ const STR = {
     redeCancelDownload: "Cancelar download",
     redeCancelling: "Cancelando o download… pode levar um instante até o bloco em andamento parar.",
     redeDownloadErrNoSpace: (n, f) => "Esta obra não cabe na prateleira da rede agora: ela precisa de " + fmtBytes(n) + " livres, contando os blocos e a cópia que toca, e há " + fmtBytes(f) + " livres (o limite é de 2 GB). Nada foi baixado. Remova obras baixadas que você não quer guardar e tente de novo.",
+    redeSourceWaiting: (d, t) => "O aparelho que tem esta obra pediu uma pausa curta, para não sobrecarregar a conexão dele — continuo sozinho quando ele liberar, sem você fazer nada." + (t > 0 ? " Blocos verificados: " + d + "/" + t + "." : "") + " Você pode cancelar quando quiser.",
+    redeDownloadErrBusy: "O aparelho que tem esta obra pediu para esperar um pouco e continuou ocupado, então parei por agora. O que já baixou ficou guardado; tente de novo mais tarde e continua de onde parou.",
     redeDownloadCancelled: (d, t) => t ? "Download cancelado. Os blocos já verificados (" + d + "/" + t + ") ficaram guardados: baixe de novo quando você quiser e ele continua de onde parou." : "Download cancelado. Você pode baixar de novo quando quiser.",
     redePin: "Fixar (guardar e servir)", redeUnpin: "Desfixar",
     redeRemove: "Remover deste aparelho", redeBlockWork: "Bloquear obra",
@@ -480,6 +482,8 @@ const STR = {
     redeCancelDownload: "Cancel download",
     redeCancelling: "Canceling the download… it can take a moment for the block in flight to stop.",
     redeDownloadErrNoSpace: (n, f) => "This work does not fit on the network shelf right now: it needs " + fmtBytes(n) + " free, counting the blocks and the copy that plays, and " + fmtBytes(f) + " are free (the limit is 2 GB). Nothing was downloaded. Remove downloaded works you do not want to keep and try again.",
+    redeSourceWaiting: (d, t) => "The device that has this work asked for a short pause, so its connection is not overloaded — I will carry on by myself when it frees up, with nothing for you to do." + (t > 0 ? " Verified blocks: " + d + "/" + t + "." : "") + " You can cancel whenever you like.",
+    redeDownloadErrBusy: "The device that has this work asked us to wait a little and stayed busy, so I stopped for now. What already downloaded stays stored; try again later and it resumes where it stopped.",
     redeDownloadCancelled: (d, t) => t ? "Download canceled. The blocks already verified (" + d + "/" + t + ") stay stored: download again whenever you like and it resumes where it stopped." : "Download canceled. You can download again whenever you like.",
     redePin: "Pin (keep and serve)", redeUnpin: "Unpin",
     redeRemove: "Remove from this device", redeBlockWork: "Block work",
@@ -3122,6 +3126,7 @@ const NET_ERROR_KEYS = {
   details_blocked: "redeDetailsErrBlocked",
   details_busy: "redeDetailsErrBusy",
   download_no_space: "redeDownloadErrNoSpace",
+  download_source_busy: "redeDownloadErrBusy",
 };
 /* A download's ending, in the person's language when the backend
    coded it (the sizes ride as numbers, so a language switch
@@ -3334,7 +3339,7 @@ function renderNetwork() {
     Object.keys(downloads).sort().map((id) => {
       const dl = downloads[id] || {};
       return [id, dl.total, dl.error, !!dl.finished, !!dl.cancelling,
-              !!dl.cancelled, "cancelled" in dl];
+              !!dl.cancelled, "cancelled" in dl, !!dl.source_waiting];
     }),
     netCardState, netQuery, netCardCaps,
     st.bundles, st.bundle_max_bytes, st.work_details,
@@ -3350,6 +3355,7 @@ function renderNetwork() {
         el.textContent = dl.cancelled
           ? d.redeDownloadCancelled(dl.done, dl.total)
           : dl.cancelling ? d.redeCancelling
+          : dl.source_waiting ? d.redeSourceWaiting(dl.done, dl.total)
           : d.redeDownloading(dl.done, dl.total);
       });
     }
@@ -3672,6 +3678,7 @@ function netWorkCard(w, d) {
     + (downloading ? '<p class="meta" role="status" data-net-progress="'
         + esc(w.work_id) + '">'
         + esc(dl.cancelling ? d.redeCancelling
+              : dl.source_waiting ? d.redeSourceWaiting(dl.done, dl.total)
               : d.redeDownloading(dl.done, dl.total)) + "</p>" : "")
     /* Stopped by choice is backend state, re-rendered with every
        poll like the progress line: it neither vanishes before it

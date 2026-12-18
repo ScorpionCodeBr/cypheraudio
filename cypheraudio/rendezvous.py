@@ -129,18 +129,26 @@ class _MeetingPoint:
         return int(self._clock())
 
     def rate_ok(self, source: str) -> bool:
+        return self.rate_wait(source) is None
+
+    def rate_wait(self, source: str) -> int | None:
+        """None inside the cap, else seconds until a slot frees.
+
+        The cap never moves; the refusal names its own pause, so
+        an honest client waits once instead of guessing.
+        """
         now = time.monotonic()
         with self.lock:
             bucket = [t for t in self.rate.get(source, [])
                       if now - t < 60]
             if len(bucket) >= RATE_PER_MINUTE:
                 self.rate[source] = bucket
-                return False
+                return max(1, int(60 - (now - min(bucket))) + 1)
             bucket.append(now)
             self.rate[source] = bucket
             if len(self.rate) > 10000:
                 self.rate = {source: bucket}
-            return True
+            return None
 
     def announce(self, data: object) -> bool:
         announcement = validate_announcement(
@@ -329,16 +337,20 @@ def make_rendezvous_server(host: str = "127.0.0.1", port: int = 8772,
         def log_message(self, format, *args):  # noqa: A002
             pass
 
-        def _send(self, status, body, content_type="application/json"):
+        def _send(self, status, body, content_type="application/json",
+                  retry_after=None):
             self.send_response(status)
+            if retry_after is not None:
+                self.send_header("Retry-After", str(retry_after))
             self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             if body:
                 self.wfile.write(body)
 
-        def _send_json(self, status, payload):
-            self._send(status, canonical_json(payload))
+        def _send_json(self, status, payload, retry_after=None):
+            self._send(status, canonical_json(payload),
+                       retry_after=retry_after)
 
         def _read_json(self, cap):
             length = int(self.headers.get("Content-Length") or 0)
@@ -350,8 +362,10 @@ def make_rendezvous_server(host: str = "127.0.0.1", port: int = 8772,
                 return None
 
         def do_GET(self):
-            if not point.rate_ok(self.client_address[0]):
-                self._send_json(429, {"error": "too many requests"})
+            pause = point.rate_wait(self.client_address[0])
+            if pause is not None:
+                self._send_json(429, {"error": "too many requests"},
+                                retry_after=pause)
                 return
             parsed = urllib.parse.urlsplit(self.path)
             path = parsed.path
@@ -395,7 +409,8 @@ def make_rendezvous_server(host: str = "127.0.0.1", port: int = 8772,
                             "error": "proof already used"})
                         return
                     if claim == "full":
-                        self._send_json(503, {"error": "relay busy"})
+                        self._send_json(503, {"error": "relay busy"},
+                                        retry_after=5)
                         return
                 elif not point.legacy_poll_allowed(public_key) or \
                         not _fresh_signature(
@@ -421,7 +436,8 @@ def make_rendezvous_server(host: str = "127.0.0.1", port: int = 8772,
                     return
                 entry = point.queue_fetch(public_key, target)
                 if entry is None:
-                    self._send_json(503, {"error": "relay busy"})
+                    self._send_json(503, {"error": "relay busy"},
+                                        retry_after=5)
                     return
                 result = point.wait_result(entry, FETCH_WAIT_SECONDS)
                 if result is None:
@@ -437,8 +453,10 @@ def make_rendezvous_server(host: str = "127.0.0.1", port: int = 8772,
                 self._send_json(404, {"error": "not found"})
 
         def do_POST(self):
-            if not point.rate_ok(self.client_address[0]):
-                self._send_json(429, {"error": "too many requests"})
+            pause = point.rate_wait(self.client_address[0])
+            if pause is not None:
+                self._send_json(429, {"error": "too many requests"},
+                                retry_after=pause)
                 return
             path = urllib.parse.urlsplit(self.path).path
             if path == "/announce":

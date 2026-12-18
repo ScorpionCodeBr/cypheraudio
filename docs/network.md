@@ -112,7 +112,13 @@ promise today: the mesh is as alive as the nodes people switch on.
   Unpinned downloads are evicted before it bites; catalogs,
   state and proof sidecars are bounded metadata outside this cap,
   and the account is in-process, so a second process on the same
-  data folder is outside it. Peers cannot
+  data folder is outside it. The request cap is one a long work
+  always meets (about 60 MiB of blocks a minute from one device),
+  so a refusal names its own pause and the downloading side waits
+  it out -- cancellably, within declared caps per block, the card
+  saying the other device asked for a short pause -- and carries
+  on by itself for what is still missing. Busy is never reported
+  as nobody being on, and the cap itself never softens. Peers cannot
   upload anything to your node — the shelf is read-only for them.
   Every server also drops a request whose headers do not arrive
   complete within 10 seconds, dripping included, so a flood of

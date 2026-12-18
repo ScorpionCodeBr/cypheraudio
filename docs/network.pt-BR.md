@@ -122,7 +122,14 @@ prometer hoje: a malha vive dos nós que as pessoas ligarem.
   fixados são removidos antes de ele apertar; catálogos, estado e
   provas ao lado dos capítulos são metadados com tetos próprios,
   fora deste, e a conta vale dentro do programa aberto — um
-  segundo processo na mesma pasta de dados fica fora dela.
+  segundo processo na mesma pasta de dados fica fora dela. O teto
+  de pedidos é um que obra longa sempre encontra (cerca de 60 MB
+  de blocos por minuto de um aparelho só), então a recusa nomeia a
+  própria pausa e quem baixa espera ela passar — podendo cancelar,
+  dentro de tetos declarados por bloco, com o cartão dizendo que o
+  outro aparelho pediu uma pausa curta — e continua sozinho pelo
+  que ainda falta. Ocupado nunca é dito como ninguém ligado, e o
+  teto em si nunca afrouxa.
   Pares não conseguem enviar nada para o seu nó — a prateleira é
   só leitura para eles. Todo servidor também derruba um pedido
   cujos cabeçalhos não chegam completos em 10 segundos, inclusive
