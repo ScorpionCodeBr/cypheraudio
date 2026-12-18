@@ -127,7 +127,12 @@ PACKAGE_MODULE_CAP = 32
 # cleaning, a one-at-a-time queue, transient-drop retries with
 # persisted next-try, pause that is not a cancel -- 931,986
 # measured, past 917,504; no quality cut to fit).
-PACKAGE_SOURCE_CAP_BYTES = 928 * 1024
+# One more 32 KiB step, from 928 KiB, when the listener's memory
+# moved into the app (the data-directory file, the loopback route,
+# tombstones and the skeptical-review fixes for hostile numbers,
+# surrogates, stale flushes and two instances -- 951,820 measured,
+# past 950,272; no quality cut to fit).
+PACKAGE_SOURCE_CAP_BYTES = 960 * 1024
 PACKAGE_IMPORT_CAP_SECONDS = 5.0
 
 

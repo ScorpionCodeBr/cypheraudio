@@ -107,7 +107,7 @@ const initials = () => "X", title = (t) => t.id,
   licenseWord = () => "Domínio público", notes = () => "",
   downloadName = () => "x.ogg", attribution = () => "";
 """
-        script = (stubs + fn("fmtBytes") + fn("trackChapters")
+        script = (stubs + fn("named") + fn("fmtBytes") + fn("trackChapters")
                   + fn("trackCard") + r"""
 const d = { cat: "Clássica", chaptersLabel: "Capítulos",
   chapterN: (n) => "Capítulo " + n, listen: "Ouvir",

@@ -149,7 +149,7 @@ let cards = p.$("shelf").allHtml();
 search(p, "choro"); cards = p.$("shelf").allHtml();
 assert(cards.includes("Domínio público"), "Portuguese license badge");
 assert(!cards.includes(">Public domain<"), "no English badge in Portuguese");
-assert(/target="_blank" rel="noopener">fonte<\/a>/.test(cards),
+assert(/target="_blank" rel="noopener" aria-label="fonte: [^"]+">fonte<\/a>/.test(cards),
   "fonte opens a new tab, never expels from the app");
 assert(p.$("page").style.paddingBottom === "205px",
   "page space measured from the player (177+28), got " + p.$("page").style.paddingBottom);

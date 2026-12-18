@@ -172,7 +172,10 @@ as before: another browser or device does not know them. If the
 chapter you stopped in is not on this device yet, the row says so
 and your place stays saved: hearing another chapter while you
 wait does not erase chapter 12, unless you choose a chapter
-yourself.
+yourself. Whoever uses this device sees that same list, so
+"Clear the whole history" erases every saved place in one gesture,
+after saying how many: downloaded works stay, only the places go,
+and an old browser copy does not bring them back.
 
 Coming back after days: each "Continue listening" place says when
 you stopped ("today", "7 days ago", the date), six come first and

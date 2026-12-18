@@ -59,7 +59,7 @@ CODE = lambda *names: STUBS + strings() + "\n".join(fn(n) for n in names)
 @NODE
 class EmptyPlayerIsEmpty(unittest.TestCase):
     def test_no_ghost_initials_download_or_lock_screen(self):
-        run(CODE("esc", "initials", "curatorName", "mediaSession",
+        run(CODE("esc", "named", "setText", "initials", "curatorName", "mediaSession",
                  "updateMediaMetadata", "updateNow") + """
 for (const L of ["pt","en"]) { lang=L;
   netPlay=null; current=-1; tracks=[];
@@ -87,7 +87,7 @@ for (const L of ["pt","en"]) { lang=L;
 @NODE
 class CardSaysOnlyNews(unittest.TestCase):
     def test_chapters_from_two_and_curator_named_honestly(self):
-        run(CODE("esc", "fmt", "initials", "licenseWord", "curatorName",
+        run(CODE("esc", "named", "setText", "fmt", "initials", "licenseWord", "curatorName",
                  "fmtBytes", "chaptersOf", "playableOf", "fold", "matchesNetQuery", "netQueryMatches",
                  "splitReasonText", "netMsgText", "chapterRanges", "partialHeldOf", "saneWhen", "firstSeenWhen", "arrivedWords",
                             "downloadIntentOf", "intentTryWhen", "intentLineOf", "netWorkCard") + """

@@ -201,7 +201,13 @@ h2{font-family:var(--sans);font-weight:720;letter-spacing:-.015em;font-size:1.75
   background:linear-gradient(160deg,var(--player-1),var(--player-2));color:var(--player-ink);
   border:1px solid var(--player-line);border-radius:22px;
   box-shadow:0 22px 48px rgba(20,12,34,.4);
-  padding:14px 18px;display:flex;gap:20px;align-items:center;z-index:10}
+  padding:14px 18px;display:flex;gap:20px;align-items:center;z-index:10;
+  /* A long error at 400% zoom stood 312% of the screen tall, its top
+     above the screen and unreachable -- a fixed bar does not scroll
+     (cycle 52). Never taller than the screen; the overflow rolls
+     inside the bar, and safe centering keeps the top reachable. */
+  align-items:safe center;max-height:calc(100vh - 16px);
+  max-height:calc(100dvh - 16px);overflow-y:auto;overscroll-behavior:contain}
 .player-info{display:flex;gap:13px;align-items:center;min-width:0;flex:1 1 270px}
 .player-cover{flex:0 0 52px;width:52px;height:52px;border-radius:50%;display:grid;place-items:center;
   font-weight:700;letter-spacing:.05em;

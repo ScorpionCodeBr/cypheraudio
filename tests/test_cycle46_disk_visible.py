@@ -298,7 +298,7 @@ must(diskLine({shelf_disk:{used_bytes:0,limit_bytes:2*gib}})
         # Written with the header, before the repaint key: a moving
         # disk number never rebuilds every card on the poll.
         head = render[:render.index("const key =")]
-        self.assertIn('$("redeDisk").textContent = diskLine(st)', head)
+        self.assertIn('setText($("redeDisk"), diskLine(st))', head)
         self.assertNotIn("shelf_disk",
                          render[render.index("const key ="):
                                 render.index("if (key === netRenderKey)")])

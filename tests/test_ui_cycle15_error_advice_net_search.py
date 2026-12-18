@@ -140,7 +140,7 @@ console.log("ok");
 class NetworkCardAndSearch(unittest.TestCase):
     def code(self):
         return STUBS + strings() + "\n".join(
-            fn(APP, n) for n in ("esc", "initials", "licenseWord", "curatorName",
+            fn(APP, n) for n in ("esc", "named", "setText", "initials", "licenseWord", "curatorName",
                                  "fmtBytes", "chaptersOf", "playableOf", "fold",
                                  "matchesNetQuery", "netQueryMatches", "chapterRanges", "partialHeldOf", "netWorkCard",
                                  "sharedCuratorKeys",

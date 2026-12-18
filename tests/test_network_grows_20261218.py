@@ -121,7 +121,7 @@ const status = (works, extra) => ({ enabled: true, peers_online: 3,
 
 def code(wire=False):
     parts = [STUBS, strings()] + [fn(n) for n in (
-        "esc", "fmt", "initials", "licenseWord", "curatorName",
+        "esc", "named", "setText", "fmt", "initials", "licenseWord", "curatorName",
         "fmtBytes", "chaptersOf", "playableOf", "fold", "matchesNetQuery", "netQueryMatches",
         "splitReasonText", "netMsgText", "netCardMsgHtml", "renderNetNotices",
         "sharedCuratorKeys", "renderShelfNameForm", "chapterRanges", "partialHeldOf", "saneWhen", "firstSeenWhen", "arrivedWords",

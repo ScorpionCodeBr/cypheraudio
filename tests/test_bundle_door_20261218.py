@@ -458,7 +458,7 @@ const netCardState = {};
 const splitReasonText = () => "";
 """
         code = stubs + strings + "\n" + keys + "\n".join(
-            fn(n) for n in ("esc", "fmt", "initials", "licenseWord",
+            fn(n) for n in ("esc", "named", "setText", "fmt", "initials", "licenseWord",
                             "curatorName", "fmtBytes", "chaptersOf", "playableOf",
                             "netMsgText", "netErrorState", "netCardMsgHtml",
                             "chapterRanges", "partialHeldOf", "saneWhen", "firstSeenWhen", "arrivedWords",

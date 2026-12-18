@@ -1226,6 +1226,43 @@ declared. Unsigned installer, SmartScreen explained on the site;
 Windows was not run here, and the author's Windows 11 retest is the
 final proof.
 
+Version 1.6.44 keeps the person's memory in the app, not in the
+browser's origin. In the installed app, listening places live in
+VOX's own data directory, behind the same loopback gate as every
+mutation: opening on a different port, or changing browser or
+profile on the same device, no longer makes "Continue listening"
+vanish, and places kept by earlier versions are merged in by
+themselves on the first open -- newest word per work, tombstones
+for what was removed, idempotent. None of it leaves the device:
+not into the network, a catalog or a bundle. On the public site
+there is no app, so places stay in that browser, as before. A row
+whose saved chapter is not here yet says so and holds the place
+until the person chooses a chapter. Skeptical review fixed real
+holes before shipping: hostile numbers and surrogates in a
+hand-edited file could stop the service or poison every answer, a
+stale tab could outvote newer listening, two launches sharing the
+data directory could erase each other's places, malformed writes
+answered success while dropping the place, and a refusing disk
+leaked a local path. Accessibility, from hidden clients: buttons
+carry the work's title in their label, focus survives repaints
+instead of falling to the page body, live regions speak only when
+something changes (addresses moved out of them), "Clear the whole
+history" erases every place in one gesture on a shared device,
+and the player bar is a named region that never grows taller than
+the screen. A gate refusal (403) now drains a bounded part of the
+unread body first, so the plain refusal reaches the caller instead
+of a broken pipe. Honest limits: there is still no live volunteer
+network, so peers are synthetic or loopback, labelled; tombstones
+are capped at 200, so a very old copy can resurrect a very old
+removal; speed and language still live in the browser; reaching
+the player by keyboard still takes many Tabs (a shortcut is
+designed, not shipped); an ask whose work disappears from the
+catalog still has no card of its own. No new audio; the opt-in
+network stays off by default, and NAT limits are declared.
+Unsigned installer, SmartScreen explained on the site; Windows was
+not run here, and the author's Windows 11 retest is the final
+proof.
+
 ## Version 1.1.0: opt-in network
 
 The installer now carries the opt-in mesh (`cypheraudio/network.py`

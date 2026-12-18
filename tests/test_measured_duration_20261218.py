@@ -284,7 +284,7 @@ const netCardMsgHtml = () => "";
 const netListenWaiting = new Set();
 """
         code = stubs + strings + "\n".join(
-            fn(n) for n in ("esc", "fmt", "initials", "licenseWord", "curatorName",
+            fn(n) for n in ("esc", "named", "setText", "fmt", "initials", "licenseWord", "curatorName",
                             "fmtBytes", "chaptersOf", "playableOf", "chapterRanges", "partialHeldOf", "saneWhen", "firstSeenWhen", "arrivedWords",
                             "downloadIntentOf", "intentTryWhen", "intentLineOf", "netWorkCard"))
         proc = subprocess.run(["node", "-e", code + """

@@ -1314,6 +1314,44 @@ declarados. Instalador sem assinatura, com o SmartScreen explicado
 em português simples no site; o Windows não foi rodado aqui, e o
 reteste do autor no Windows 11 é a prova final.
 
+A versão 1.6.44 guarda a memória da pessoa no aplicativo, não na
+origem do navegador. No aplicativo instalado, os lugares de escuta
+moram na pasta de dados do próprio VOX, atrás do mesmo portão local
+de toda mudança: abrir em outra porta, ou trocar de navegador ou de
+perfil no mesmo aparelho, não faz mais o "Continuar ouvindo" sumir,
+e os lugares guardados pelas versões anteriores são trazidos
+sozinhos na primeira abertura — a palavra mais nova por obra,
+lápides para o que foi removido, sem efeito ao repetir. Nada disso
+sai do aparelho: não entra na rede, em catálogo nem em pacote. No
+site público não há aplicativo, então os lugares ficam naquele
+navegador, como antes. A linha cujo capítulo salvo ainda não está
+aqui diz isso e segura o lugar até a pessoa escolher um capítulo.
+A revisão cética corrigiu furos reais antes de publicar: números
+hostis e substitutos inválidos num arquivo editado à mão podiam
+parar o serviço ou envenenar toda resposta, uma aba velha podia
+vencer a escuta mais nova, duas aberturas dividindo a pasta de dados
+podiam apagar os lugares uma da outra, escrita malformada respondia
+sucesso largando o lugar, e disco que recusa vazava um caminho
+local. Acessibilidade, dos clientes ocultos: os botões carregam o
+título da obra no rótulo, o foco sobrevive às repinturas em vez de
+cair no corpo da página, as regiões vivas falam só quando algo muda
+(endereços saíram delas), "Apagar todo o histórico" apaga todos os
+lugares num gesto só num aparelho compartilhado, e a barra do
+tocador é uma região nomeada que nunca fica mais alta que a tela.
+Uma recusa do portão (403) agora drena antes uma parte limitada do
+corpo não lido, para a recusa em palavras simples chegar a quem
+pediu, em vez de um cano quebrado. Limites honestos: ainda não
+existe rede viva de voluntários, então os pares são sintéticos ou
+de loopback, rotulados; as lápides têm teto de 200, então uma cópia
+muito velha pode ressuscitar uma remoção muito velha; velocidade e
+idioma seguem no navegador; chegar ao tocador pelo teclado ainda
+leva muitos Tabs (um atalho está desenhado, não publicado); pedido
+cuja obra some do catálogo ainda não tem card próprio. Sem áudio
+novo; a rede opt-in continua desligada por padrão, e os limites de
+NAT estão declarados. Instalador sem assinatura, com o SmartScreen
+explicado em português simples no site; o Windows não foi rodado
+aqui, e o reteste do autor no Windows 11 é a prova final.
+
 ## Versão 1.1.0: rede com opt-in
 
 O instalador agora carrega a malha com opt-in

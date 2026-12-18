@@ -240,7 +240,7 @@ const document={createElement:()=>new El()};
 const netListenWaiting=new Set(); const netCardMsgHtml=()=>"";
 """
         code = stubs + strings + "\n".join(fn(n) for n in (
-            "esc", "fmt", "initials", "licenseWord", "curatorName",
+            "esc", "named", "setText", "fmt", "initials", "licenseWord", "curatorName",
             "fmtBytes", "chaptersOf", "playableOf", "fold", "sharedCuratorKeys",
             "renderShelfNameForm", "chapterRanges", "partialHeldOf", "saneWhen", "firstSeenWhen", "arrivedWords",
                             "downloadIntentOf", "intentTryWhen", "intentLineOf", "netWorkCard")) + r"""

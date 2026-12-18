@@ -176,7 +176,11 @@ lugares ficam naquele navegador, como antes: outro navegador ou
 aparelho não os conhece. Se o capítulo em que você parou ainda não
 está neste aparelho, a linha diz isso e o seu lugar fica guardado:
 ouvir outro capítulo enquanto espera não apaga o capítulo 12, a
-não ser que você mesmo escolha um capítulo.
+não ser que você mesmo escolha um capítulo. Quem usa este
+aparelho vê essa mesma lista, então "Apagar todo o histórico"
+apaga todos os lugares guardados num gesto só, depois de dizer
+quantos são: as obras baixadas ficam, só os lugares somem, e uma
+cópia velha do navegador não os traz de volta.
 
 Voltando depois de dias: cada lugar do "Continuar ouvindo" diz
 quando você parou ("hoje", "há 7 dias", a data), seis aparecem

@@ -83,13 +83,16 @@ const STR = {
     sleepPaused: (left) => "temporizador pausado · faltam " + left + " de escuta",
     sleepDone: "Temporizador: pausei para você descansar.",
     continueTitle: "Continuar ouvindo",
-    continueNote: "Onde você parou, para retomar com um toque. Essa posição fica só neste aparelho — nada é enviado para lugar nenhum.",
+    continueNote: "Onde você parou, para retomar com um toque. Essa posição fica só neste aparelho — nada é enviado para lugar nenhum, mas quem usa este aparelho também vê esta lista.",
     continueAt: (pos, left) => "você parou em " + pos + (left ? " · faltam " + left : ""),
     continueResume: "Continuar",
     continueRemove: "Tirar da lista",
     continueShowAll: (n) => "Mostrar todos os " + n + " lugares",
     continueShowLess: "Mostrar menos",
     continueMissing: "ainda não está neste aparelho — o seu lugar fica guardado",
+    continueClear: "Apagar todo o histórico",
+    continueClearConfirm: (n) => "Apagar todo o histórico de escuta deste aparelho? " + (n === 1 ? "É 1 lugar guardado" : "São " + n + " lugares guardados") + ". As obras baixadas ficam; só os lugares somem, e não dá para desfazer. O que você ouvir daqui em diante volta a ser guardado.",
+    playerLabel: "Tocador",
     whenToday: "hoje", whenYesterday: "ontem",
     whenDaysAgo: (n) => n === 1 ? "há 1 dia" : "há " + n + " dias",
     copyLink: "Copiar link",
@@ -472,13 +475,16 @@ const STR = {
     sleepPaused: (left) => "timer paused · " + left + " of listening left",
     sleepDone: "Sleep timer: I paused so you can rest.",
     continueTitle: "Continue listening",
-    continueNote: "Where you left off, one tap to resume. That position stays on this device only — nothing is sent anywhere.",
+    continueNote: "Where you left off, one tap to resume. That position stays on this device only — nothing is sent anywhere, but whoever uses this device sees this list too.",
     continueAt: (pos, left) => "you stopped at " + pos + (left ? " · " + left + " left" : ""),
     continueResume: "Resume",
     continueRemove: "Remove from list",
     continueShowAll: (n) => "Show all " + n + " places",
     continueShowLess: "Show less",
     continueMissing: "not on this device yet — your place stays saved",
+    continueClear: "Clear the whole history",
+    continueClearConfirm: (n) => "Clear the whole listening history on this device? " + (n === 1 ? "That is 1 saved place" : "That is " + n + " saved places") + ". Downloaded works stay; only the places go, and it cannot be undone. What you listen to from now on is saved again.",
+    playerLabel: "Player",
     whenToday: "today", whenYesterday: "yesterday",
     whenDaysAgo: (n) => n === 1 ? "1 day ago" : n + " days ago",
     copyLink: "Copy link",
@@ -922,6 +928,20 @@ function esc(s) {
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
   }[c]));
 }
+/* A control heard alone must say what it acts on (cycle 52: 24 works
+   were 24 buttons all named "Listen", and "Remove from this device"
+   never said what). The visible words stay short; the accessible
+   name carries the title, as the shelf's Listen already did. */
+function named(words, what) {
+  return ' aria-label="' + esc(words + ": " + what) + '"';
+}
+/* Rewriting identical text is still a mutation, and a live region
+   mutated is a live region spoken: the 5-second poll read the whole
+   network status aloud over the book, unchanged, forever (measured
+   6 live mutations in 16 s standing still). Only a real change writes. */
+function setText(el, text) {
+  if (el && el.textContent !== text) el.textContent = text;
+}
 
 /* A downloaded track must be findable in a downloads folder months
    later: "Johann Sebastian Bach - Variações Goldberg, BWV 988 —
@@ -982,6 +1002,7 @@ function applyLang() {
   renderSearchClears();
   renderNetSort();
   $("seek").setAttribute("aria-label", d.seek);
+  if ($("player")) $("player").setAttribute("aria-label", d.playerLabel);
   $("sleep").setAttribute("aria-label", d.sleepLabel);
   Array.prototype.forEach.call($("sleep").options || [], (opt) => {
     opt.textContent = opt.value === "0" ? d.sleepOff : opt.value + " min";
@@ -1106,6 +1127,13 @@ function syncPlayerSpace() {
   const body = $("page");
   if (!player || !body || !body.style || !player.offsetHeight) return;
   body.style.paddingBottom = (player.offsetHeight + 28) + "px";
+  /* The same measured room for the keyboard: without it the browser
+     scrolls a focused control into view under the fixed bar (31 of
+     100 stops hidden at 400% zoom, cycle 52). */
+  const root = document.documentElement;
+  if (root && root.style) {
+    root.style.scrollPaddingBottom = (player.offsetHeight + 28) + "px";
+  }
   ["transcriptPanel", "chapterPanel"].forEach((id) => {
   const sheet = $(id);
   if (sheet && sheet.style) {
@@ -1149,23 +1177,43 @@ function matchesQuery(t, raw) {
   return q.split(/\s+/).every((word) => hay.includes(word));
 }
 
+let searchSayToken = 0;
+/* The count waits for a pause, like the other two searches: nine
+   keystrokes were nine announcements, six of them the same words
+   (cycle 52). The cards still answer at once; only the voice waits,
+   and clearing speaks (silence) immediately. */
+function saySearch(text) {
+  const token = ++searchSayToken; /* newer words outrank the older */
+  if (!text) { setText($("searchStatus"), ""); return; }
+  window.setTimeout(() => {
+    if (token === searchSayToken) setText($("searchStatus"), text);
+  }, 150);
+}
 function renderShelf() {
   const d = STR[lang];
   const box = $("shelf");
+  /* Playing a track redraws the shelf, and the focused button used
+     to fall to BODY in the very moment the person wanted to pause
+     (cycle 52). The network's own capture/restore, here too: the
+     same control back, or that track's Listen. */
+  const savedFocus = captureFocus(box);
   box.innerHTML = "";
   const totalMin = Math.round(tracks.reduce((a, t) => a + (t.duration_seconds || 0), 0) / 60);
-  $("shelfCount").textContent = tracks.length ? d.count(tracks.length, totalMin) : "";
+  setText($("shelfCount"), tracks.length ? d.count(tracks.length, totalMin) : "");
   $("playShelfBtn").hidden = !tracks.length;
   if (!tracks.length) {
-    $("searchStatus").textContent = "";
+    saySearch("");
     box.innerHTML = '<div class="empty-state"><p class="empty-mark" aria-hidden="true">♪</p><p>'
       + esc(d.shelfEmpty) + "</p></div>";
     return;
   }
-  if (query.trim()) { renderSearch(box, d); return; }
-  $("searchStatus").textContent = "";
-  if (view.type === "author") renderAuthor(box, d);
-  else renderHome(box, d);
+  if (query.trim()) renderSearch(box, d);
+  else {
+    saySearch("");
+    if (view.type === "author") renderAuthor(box, d);
+    else renderHome(box, d);
+  }
+  restoreFocus(box, savedFocus);
 }
 
 /* Search results: the matching tracks themselves, as cards, so one
@@ -1175,7 +1223,7 @@ function renderSearch(box, d) {
     .map((t, i) => (matchesQuery(t)
       && (catFilter === "all" || categoryOf(t).id === catFilter) ? i : -1))
     .filter((i) => i >= 0);
-  $("searchStatus").textContent = indexes.length ? d.searchResults(indexes.length) : "";
+  saySearch(indexes.length ? d.searchResults(indexes.length) : "");
   if (!indexes.length) {
     /* A dead end with a door: "Bach" under the Brazilian chip said
        only "clear the search", and clearing it still hid Bach --
@@ -1375,8 +1423,8 @@ function trackCard(t, i, d) {
       /* A new tab, always: in the installed app's own window (no
          address bar, no back button) a same-window link would
          expel the person from VOX and stop the music. */
-      ? '<a href="' + esc(t.source_page) + '" target="_blank" rel="noopener">'
-        + esc(d.source) + "</a>"
+      ? '<a href="' + esc(t.source_page) + '" target="_blank" rel="noopener"'
+        + named(d.source, title(t)) + '>' + esc(d.source) + "</a>"
       : "",
     esc(d.hash) + ": " + esc((t.sha256 || "").slice(0, 16)) + "…",
   ].filter(Boolean).join(" · ");
@@ -1409,7 +1457,8 @@ function trackCard(t, i, d) {
     '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>' +
     "<span>" + esc(d.listen) + '</span><span class="eq" aria-hidden="true"><span></span><span></span><span></span><span></span></span></button>' +
     '<a class="btn-dl" href="' + esc(t.file) + '" download="'
-    + esc(downloadName(t)) + '">' + esc(d.download) + "</a></div>";
+    + esc(downloadName(t)) + '"' + named(d.download, title(t))
+    + '>' + esc(d.download) + "</a></div>";
   return card;
 }
 
@@ -2164,6 +2213,8 @@ const FOCUS_ATTRS = ["data-net-listen", "data-net-download",
   "data-net-cancel", "data-net-pause", "data-net-pin", "data-net-remove", "data-net-block",
   "data-net-unblock", "data-net-bundle", "data-curator",
   "data-net-dismiss", "data-net-more", "data-net-unwait",
+  "data-net-details", "data-net-chapters",
+  "data-play", "data-chapter", "data-author", "data-back",
   "data-continue", "data-continue-remove", "data-continue-more"];
 function captureFocus(box) {
   const a = document.activeElement;
@@ -2171,9 +2222,14 @@ function captureFocus(box) {
   if (box && typeof box.contains === "function" && !box.contains(a)) {
     return null;
   }
-  for (const attr of FOCUS_ATTRS) {
-    const value = a.getAttribute(attr);
-    if (value != null) return { attr, value, acao: a.getAttribute("data-acao") };
+  /* A folded chapter list is focused through its <summary>; the
+     name lives on the <details> around it. */
+  for (const el of [a, a.parentElement]) {
+    if (!el || typeof el.getAttribute !== "function") continue;
+    for (const attr of FOCUS_ATTRS) {
+      const value = el.getAttribute(attr);
+      if (value != null) return { attr, value, acao: el.getAttribute("data-acao") };
+    }
   }
   return null;
 }
@@ -2186,10 +2242,18 @@ function restoreFocus(box, saved) {
   /* A dismiss button names its message ("obra:<id>"), the Listen
      button the work alone: without stripping the prefix, closing a
      notice dropped focus to BODY (reproduced). */
-  const el = find(saved.attr)
+  let el = find(saved.attr)
     || (saved.attr.startsWith("data-net-")
         ? find("data-net-listen",
-               String(saved.value).replace(/^obra:/, "")) : null);
+               String(saved.value).replace(/^obra:/, "")) : null)
+    /* A chapter chip gone (the card changed shape): that track's
+       Listen, never the top of the page. */
+    || (saved.attr === "data-chapter"
+        ? find("data-play", String(saved.value).split(":")[0]) : null);
+  if (el && saved.attr === "data-net-chapters"
+      && typeof el.querySelector === "function") {
+    el = el.querySelector("summary") || el;
+  }
   if (el && typeof el.focus === "function") el.focus({ preventScroll: true });
 }
 /* Removing the focused row dropped keyboard/screen-reader focus
@@ -2357,6 +2421,11 @@ function renderContinue() {
     rows.length, new Date().toDateString(), shown.map((r) => [
     r.key, r.name, r.who, r.dur, r.extra, r.entry.pos, r.entry.at,
     r.entry.chapter, r.progress.left, r.progress.pct])]);
+  const clearBtn = $("continueClear");
+  if (clearBtn) {
+    clearBtn.hidden = !rows.length;
+    setText(clearBtn, d.continueClear);
+  }
   if (key === continueRenderKey) return;
   continueRenderKey = key;
   const savedFocus = captureFocus(list);
@@ -2426,6 +2495,25 @@ function renderContinue() {
   }
   restoreFocus(list, savedFocus);
 }
+/* One gesture for the shared device (cycle 52: twenty places cost
+   21 taps, a hundred would cost 101). Storing the empty map is the
+   memory's own road: every place it knew becomes a tombstone, so a
+   stale browser copy on another port resurrects none of them, and
+   on the public site the same write empties localStorage. The work
+   paused in the player is dismissed too, or closing would quietly
+   put its place back; hearing anything again saves again. */
+if ($("continueClear")) $("continueClear").addEventListener("click", () => {
+  const n = Object.keys(loadResume()).length;
+  if (!n || (typeof window.confirm === "function"
+      && !window.confirm(STR[lang].continueClearConfirm(n)))) return;
+  const hadFocus = document.activeElement === $("continueClear");
+  resumeDismissed = netPlay ? netResumeKey(netPlay.work_id)
+    : current >= 0 && tracks[current] ? trackKey(tracks[current]) : null;
+  storeResume({});
+  flushResumeMemory();
+  renderContinue();
+  if (hadFocus) focusAfterContinueRemove($("continueList"));
+});
 
 /* Sleep timer: counts only while a track is playing, so pausing by
    hand freezes the countdown and resuming continues it. It keeps
@@ -3915,7 +4003,7 @@ function renderNetwork() {
   const statePill = $("redeState");
   if (statePill) {
     statePill.setAttribute("data-state", st.enabled ? "on" : "off");
-    $("redeStateText").textContent = st.enabled ? d.redeStateOn : d.redeStateOff;
+    setText($("redeStateText"), st.enabled ? d.redeStateOn : d.redeStateOff);
   }
   const syncBtn = $("redeSync");
   syncBtn.hidden = !st.enabled;
@@ -3926,13 +4014,15 @@ function renderNetwork() {
   syncBtn.textContent = st.syncing === true ? d.redeSyncing
                                              : d.redeSyncNow;
   const last = syncLine(st);
-  $("redeStatus").textContent = !st.enabled ? d.redeOff
+  setText($("redeStatus"), !st.enabled ? d.redeOff
     : d.redeOn(st.peers_online, last, st.new_works_last_sync)
       + clockLine(st)
-      + (st.seeding ? " " + d.redeSeeding : "")
-      + (st.my_addresses && st.my_addresses.length
-          ? " · " + st.my_addresses.join(" · ") : "");
-  if ($("redeDisk")) $("redeDisk").textContent = diskLine(st);
+      + (st.seeding ? " " + d.redeSeeding : ""));
+  /* Addresses are for copying, not for hearing every poll: their own
+     quiet line, outside the live region (cycle 52). */
+  setText($("redeAddresses"), st.enabled && st.my_addresses
+    && st.my_addresses.length ? st.my_addresses.join(" · ") : "");
+  setText($("redeDisk"), diskLine(st));
   if (st.last_error) netMsg(st.last_error);
   renderShelfNameForm(st);
   /* An older local app has no bundle door: no form it cannot serve.
@@ -3987,11 +4077,11 @@ function renderNetwork() {
       box.querySelectorAll("[data-net-progress]").forEach((el) => {
         const dl = downloads[el.getAttribute("data-net-progress")];
         if (!dl) return;
-        el.textContent = dl.cancelled
+        setText(el, dl.cancelled
           ? d.redeDownloadCancelled(dl.done, dl.total)
           : dl.cancelling ? d.redeCancelling
           : dl.source_waiting ? d.redeSourceWaiting(dl.done, dl.total)
-          : d.redeDownloading(dl.done, dl.total);
+          : d.redeDownloading(dl.done, dl.total));
       });
     }
     return;
@@ -4093,8 +4183,8 @@ function renderNetwork() {
     if ((st.works || []).length) parts.push(d.redeWorksWord(shown));
     if (curators.length) parts.push(d.redeCuratorsWord(shownCurators.length));
     if (blockedAll.length) parts.push(d.redeBlockedWord(blockedWorks.length));
-    searchStatus.textContent = searching && parts.length
-      ? d.redeSearchFound(parts) : "";
+    setText(searchStatus, searching && parts.length
+      ? d.redeSearchFound(parts) : "");
   }
 
   const cur = $("redeCuradores");
@@ -4103,17 +4193,21 @@ function renderNetwork() {
   const curatorButtons = (c) => {
     if (c.trust === "blocked") {
       return '<button type="button" class="btn-dl" data-curator="'
-        + esc(c.public_key) + '" data-acao="desbloquear">'
+        + esc(c.public_key) + '" data-acao="desbloquear"'
+        + named(d.redeUnblock, curatorName(c.name)) + '>'
         + esc(d.redeUnblock) + "</button>";
     }
     /* A followed curator gets "unfollow", named as what it does --
        the old button said "unblock" for someone never blocked. */
     return '<button type="button" class="btn-dl" data-curator="'
       + esc(c.public_key) + '" data-acao="'
-      + (c.trust === "followed" ? "desbloquear" : "seguir") + '">'
+      + (c.trust === "followed" ? "desbloquear" : "seguir") + '"'
+      + named(c.trust === "followed" ? d.redeUnfollow : d.redeFollow,
+              curatorName(c.name)) + '>'
       + esc(c.trust === "followed" ? d.redeUnfollow : d.redeFollow)
       + '</button> <button type="button" class="btn-dl" data-curator="'
-      + esc(c.public_key) + '" data-acao="bloquear">'
+      + esc(c.public_key) + '" data-acao="bloquear"'
+      + named(d.redeBlock, curatorName(c.name)) + '>'
       + esc(d.redeBlock) + "</button>";
   };
   /* Rows have the cards' ceiling, for the cards' reason. Measured
@@ -4156,7 +4250,8 @@ function renderNetwork() {
             + (w.author ? " · " + esc(w.author) : "")
             + '</span><span class="curator-actions">'
             + '<button type="button" class="btn-dl" data-net-unblock="'
-            + esc(w.work_id) + '">' + esc(d.redeUnblock)
+            + esc(w.work_id) + '"' + named(d.redeUnblock, w.title) + '>'
+            + esc(d.redeUnblock)
             + "</button></span>" + netCardMsgHtml("obra:" + w.work_id)
             + "</li>").join("") + "</ul>"
         + moreRows("bloqueadas", blockedPage, blockedWorks.length,
@@ -4416,7 +4511,7 @@ function netWorkCard(w, d) {
                 ? " · " + d.redeCuratorKey(String(w.curator).slice(0, 8))
                 : ""))
           + "</p>" : "")
-    + (downloading ? '<p class="meta" role="status" data-net-progress="'
+    + (downloading ? '<p class="meta" data-net-progress="'
         + esc(w.work_id) + '">'
         + esc(dl.cancelling ? d.redeCancelling
               : dl.source_waiting ? d.redeSourceWaiting(dl.done, dl.total)
@@ -4457,7 +4552,8 @@ function netWorkCard(w, d) {
     + '<button type="button" class="btn-play"'
     + (netListenWaiting.has(w.work_id) ? " disabled" : "")
     + ' data-net-listen="'
-    + esc(w.work_id) + '"><span>' + esc(d.redeListen) + "</span></button>"
+    + esc(w.work_id) + '"' + named(d.redeListen, w.title)
+    + '><span>' + esc(d.redeListen) + "</span></button>"
     /* Giving up the wait is not canceling the download: the only
        door out of a wait used to be stopping the download itself
        (reproduced, total=0 and nobody holding the work). This one
@@ -4465,7 +4561,8 @@ function netWorkCard(w, d) {
        download, the player and Cancel beside it are untouched. */
     + (netListenWaiting.has(w.work_id)
         ? '<button type="button" class="btn-dl" data-net-unwait="'
-          + esc(w.work_id) + '">' + esc(d.redeStopWaiting) + "</button>"
+          + esc(w.work_id) + '"' + named(d.redeStopWaiting, w.title) + '>'
+          + esc(d.redeStopWaiting) + "</button>"
         : "")
     /* While it downloads, Cancel takes Download's place beside the
        progress -- one real button, no extra width on a small phone,
@@ -4486,21 +4583,23 @@ function netWorkCard(w, d) {
               || intent.last_error_code === "invalid"
               || intent.last_error_code === "blocked")
             ? '<button type="button" class="btn-dl" data-net-download="'
-              + esc(w.work_id) + '">' + esc(d.redeContinueDownload)
-              + "</button>" : "")
+              + esc(w.work_id) + '"' + named(d.redeContinueDownload, w.title)
+              + '>' + esc(d.redeContinueDownload) + "</button>" : "")
           + (intent.state === "wanted"
             ? '<button type="button" class="btn-dl" data-net-pause="'
-              + esc(w.work_id) + '">' + esc(d.redePauseDownload)
-              + "</button>" : "")
+              + esc(w.work_id) + '"' + named(d.redePauseDownload, w.title)
+              + '>' + esc(d.redePauseDownload) + "</button>" : "")
           + (!downloading || canCancel
             ? '<button type="button" class="btn-dl" data-net-cancel="'
-              + esc(w.work_id) + '">' + esc(d.redeCancelDownload)
-              + "</button>" : "")
+              + esc(w.work_id) + '"' + named(d.redeCancelDownload, w.title)
+              + '>' + esc(d.redeCancelDownload) + "</button>" : "")
         : canCancel ? '<button type="button" class="btn-dl" data-net-cancel="'
-          + esc(w.work_id) + '">' + esc(d.redeCancelDownload) + "</button>"
+          + esc(w.work_id) + '"' + named(d.redeCancelDownload, w.title)
+          + '>' + esc(d.redeCancelDownload) + "</button>"
         : '<button type="button" class="btn-dl" data-net-download="'
-          + esc(w.work_id) + '">'
-          + esc(partial ? d.redeResumeDownload : d.redeDownloadWork)
+          + esc(w.work_id) + '"'
+          + named(partial ? d.redeResumeDownload : d.redeDownloadWork, w.title)
+          + '>' + esc(partial ? d.redeResumeDownload : d.redeDownloadWork)
           + "</button>")
     /* Before the audio, for kilobytes: what the work itself
        declares. Gone once the titles are here, absent on an app
@@ -4508,12 +4607,14 @@ function netWorkCard(w, d) {
     + (!w.local && netStatus.work_details && !details
         ? '<button type="button" class="btn-dl"'
           + (detailsBusy ? " disabled" : "")
-          + ' data-net-details="' + esc(w.work_id) + '">'
-          + esc(detailsBusy ? d.redeDetailsBusy : d.redeDetails)
+          + ' data-net-details="' + esc(w.work_id) + '"'
+          + named(detailsBusy ? d.redeDetailsBusy : d.redeDetails, w.title)
+          + '>' + esc(detailsBusy ? d.redeDetailsBusy : d.redeDetails)
           + "</button>" : "")
     + (w.local && w.trust !== "own"
         ? '<button type="button" class="btn-dl" data-net-pin="'
-          + esc(w.work_id) + '" data-pinned="' + (w.pinned ? "1" : "0") + '">'
+          + esc(w.work_id) + '" data-pinned="' + (w.pinned ? "1" : "0") + '"'
+          + named(w.pinned ? d.redeUnpin : d.redePin, w.title) + '>'
           + esc(w.pinned ? d.redeUnpin : d.redePin) + "</button>"
         : "")
     /* A partial is removable too: abandoned blocks on a bad
@@ -4521,11 +4622,13 @@ function netWorkCard(w, d) {
        tap asks first, naming the blocks (see the handler). */
     + (w.local || partial
         ? '<button type="button" class="btn-dl" data-net-remove="'
-          + esc(w.work_id) + '">' + esc(d.redeRemove) + "</button>"
+          + esc(w.work_id) + '"' + named(d.redeRemove, w.title) + '>'
+          + esc(d.redeRemove) + "</button>"
         : "")
     + (w.trust !== "own"
         ? '<button type="button" class="btn-dl" data-net-block="'
-          + esc(w.work_id) + '">' + esc(d.redeBlockWork) + "</button>"
+          + esc(w.work_id) + '"' + named(d.redeBlockWork, w.title) + '>'
+          + esc(d.redeBlockWork) + "</button>"
         : "")
     /* The bundle door, on a work wholly here: the size said before
        the tap (about the audio; the exact file is told when ready),
@@ -4538,8 +4641,9 @@ function netWorkCard(w, d) {
         : w.local && netStatus.bundles
         ? '<button type="button" class="btn-dl rede-bundle-btn"'
           + (netBundleBusy.has(w.work_id) ? " disabled" : "")
-          + ' data-net-bundle="' + esc(w.work_id) + '">'
-          + esc(d.redeBundleBtn(w.manifest_size_bytes || w.total_size_bytes)) + "</button>"
+          + ' data-net-bundle="' + esc(w.work_id) + '"'
+          + named(d.redeBundleBtn(w.manifest_size_bytes || w.total_size_bytes), w.title)
+          + '>' + esc(d.redeBundleBtn(w.manifest_size_bytes || w.total_size_bytes)) + "</button>"
         : "")
     + "</div>"
     + netCardMsgHtml("obra:" + w.work_id);
