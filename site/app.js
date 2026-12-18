@@ -3857,7 +3857,10 @@ function renderAddSplit() {
       renderAddSplit._pending = true;
       const probe = document.createElement("audio");
       const url = URL.createObjectURL(file);
+      let answered = false;
       const done = (seconds) => {
+        if (answered) return;   /* the clock or the deadline, once */
+        answered = true; clearTimeout(deadline);
         URL.revokeObjectURL(url);
         if (renderAddSplit._file !== file) return;  /* file changed */
         renderAddSplit._pending = false;
@@ -3868,6 +3871,10 @@ function renderAddSplit() {
         Number.isFinite(probe.duration) && probe.duration > 0
           ? probe.duration : null));
       probe.addEventListener("error", () => done(null));
+      /* A clock that never answers must not hide the choice
+         forever while the split is still asked for unseen: after a
+         short deadline the box shows and the backend decides. */
+      const deadline = setTimeout(() => done(null), 2500);
       probe.preload = "metadata";
       probe.src = url;
     }

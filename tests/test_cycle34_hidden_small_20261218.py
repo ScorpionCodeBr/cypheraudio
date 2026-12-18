@@ -155,6 +155,9 @@ let probe=null;
 const document={createElement:()=>{probe={listeners:{},duration:NaN,
   addEventListener(n,f){this.listeners[n]=f;}}; return probe;}};
 const URL={createObjectURL:()=>"blob:x",revokeObjectURL:()=>{}};
+let deadlineFn=null;
+const setTimeout=(f,ms)=>{deadlineFn=f; return 1;};
+const clearTimeout=()=>{};
 """ + consts + "\n" + fn("renderAddSplit") + "\n" \
             + fn("addSplitWanted") + """
 const row=()=>$("redeAddSplitRow");
@@ -188,6 +191,16 @@ stale.duration=100; stale.listeners.loadedmetadata();
 must(addSplitWanted(b,null)===true,"replaced file's clock never judges the new one");
 probe.duration=3600; probe.listeners.loadedmetadata();
 must(!row().hidden,"new file judged by its own clock");
+/* A clock that never answers: the deadline shows the choice, so
+   the person can still untick it -- never an unseen split. */
+const mute={size:5*1024*1024}; choose(mute);
+must(row().hidden,"waiting on the clock");
+deadlineFn();
+must(!row().hidden && addSplitWanted(mute,null)===true,"deadline shows the box");
+$("redeAddSplit").checked=false;
+must(addSplitWanted(mute,null)===false,"and it can be unticked");
+probe.duration=100; probe.listeners.loadedmetadata();
+must(!row().hidden,"a late clock never overrides the deadline");
 """
         p = subprocess.run(["node", "-e", script], capture_output=True,
                            text=True, timeout=60)
