@@ -4,8 +4,10 @@ The backend can be born in parts (opt-in, dividir=1), but nobody
 could ask for it and nobody was told what truly happened. Contract
 locked here, running the real strings and functions from site/app.js
 in Node (not copies): a file over 16 MiB shows the ticked box with
-the price in the same sentence; a transcript replaces it with the
-plain word that the work goes in whole; dividir=1 is sent only when
+the price in the same sentence; since cycle 26 a transcript keeps
+the box usable, the note saying the words are cut along and what
+survives, and the result names the parts carrying words only from
+the backend's own sane transcript_parts; dividir=1 is sent only when
 the box is ticked and usable; every backend reason is said truly in
 Portuguese and English, whole_by_choice is silence; a split work
 says parts, never invented chapters, and a work without the flag
@@ -45,7 +47,7 @@ const els={}; const $=(id)=>(els[id] ||= {hidden:false,disabled:false,
                            text=True, timeout=60)
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
 
-    def test_box_only_for_heavy_file_and_transcript_says_whole(self):
+    def test_box_only_for_heavy_file_and_transcript_cut_along(self):
         self.run_js("""
 const big={size:16*1024*1024+1}, edge={size:16*1024*1024};
 $("redeAddFile").files=[]; renderAddSplit();
@@ -56,10 +58,16 @@ $("redeAddFile").files=[big]; renderAddSplit();
 must(!$("redeAddSplitRow").hidden && !$("redeAddSplitLabel").hidden
   && $("redeAddSplitNote").hidden && !$("redeAddSplit").disabled,"heavy: box shown");
 $("redeAddTranscriptFile").files=[{size:10}]; renderAddSplit();
-must($("redeAddSplitLabel").hidden && !$("redeAddSplitNote").hidden
-  && $("redeAddSplit").disabled,"transcript: note instead, box unusable");
-must(STR.pt.redeAddSplitTranscript==="Com transcrição, a obra entra inteira por enquanto.","pt note");
-must(/whole for now/.test(STR.en.redeAddSplitTranscript),"en note");
+must(!$("redeAddSplitLabel").hidden && !$("redeAddSplitNote").hidden
+  && !$("redeAddSplit").disabled,"transcript: box stays usable, note under it");
+must(/cortada junto/.test(STR.pt.redeAddSplitTranscriptNote)
+  && /comentários e formatação não/.test(STR.pt.redeAddSplitTranscriptNote)
+  && /byte a byte/.test(STR.pt.redeAddSplitTranscriptNote),"pt note: price said");
+must(/cut along/.test(STR.en.redeAddSplitTranscriptNote)
+  && /comments and formatting do not/.test(STR.en.redeAddSplitTranscriptNote)
+  && /byte for byte/.test(STR.en.redeAddSplitTranscriptNote),"en note: price said");
+$("redeAddTranscriptFile").files=[]; renderAddSplit();
+must($("redeAddSplitNote").hidden && !$("redeAddSplit").disabled,"transcript gone: note gone");
 must(/recomendado/.test(STR.pt.redeAddSplit)
   && /não o arquivo único original/.test(STR.pt.redeAddSplit)
   && /byte a byte/.test(STR.pt.redeAddSplit),"price in the same sentence, pt");
@@ -76,7 +84,10 @@ $("redeAddSplit").checked=false;
 must(addSplitWanted(big,null)===false,"unticked never asks");
 $("redeAddSplit").checked=true;
 must(addSplitWanted(small,null)===false,"light never asks");
-must(addSplitWanted(big,{size:1})===false,"transcript never asks");
+must(addSplitWanted(big,{size:1})===true,"transcript asks too: words cut along");
+$("redeAddSplit").checked=false;
+must(addSplitWanted(big,{size:1})===false,"unticked with transcript keeps whole");
+$("redeAddSplit").checked=true;
 must(addSplitWanted(null,null)===false,"no file never asks");
 $("redeAddSplit").disabled=true;
 must(addSplitWanted(big,null)===false,"disabled never asks");
@@ -97,8 +108,8 @@ const cases={
         "This file could not be split safely; it went in whole."],
  too_short:["Curto ou leve demais para valer a divisão; entrou inteiro.",
         "Too short or too light to be worth splitting; it went in whole."],
- transcript_attached:["Com transcrição, a obra entra inteira por enquanto.",
-        "With a transcript, the work goes in whole for now."]};
+ transcript_attached:["Não deu para dividir esta transcrição com segurança; a obra entrou inteira.",
+        "This transcript could not be split safely; the work went in whole."]};
 cases.too_small=cases.too_short;
 for (const [reason,[pt,en]] of Object.entries(cases)) {
   lang="pt"; must(splitReasonText({requested:true,parts:6,reason})===pt,reason+" pt");
@@ -110,6 +121,20 @@ must(splitReasonText({requested:false,parts:6,reason:"split"})==="","unasked is 
 must(splitReasonText(null)==="" && splitReasonText({requested:true,reason:"?"})==="","unknown never guessed");
 const said=netMsgText({key:"redeAddDone",split:{requested:true,parts:3,reason:"split"}});
 must(said.startsWith(STR.pt.redeAddDone+" Dividido em 3 partes:"),"beside the success word");
+/* transcript_parts: only the backend's sane integer is said. */
+must(splitReasonText({requested:true,parts:3,reason:"split",transcript_parts:2})
+  ===STR.pt.redeSplitDone(3)+" A transcrição foi cortada junto, em 2 partes.","words in 2 parts pt");
+must(splitReasonText({requested:true,parts:3,reason:"split",transcript_parts:1})
+  .endsWith("ficou em 1 parte."),"one part, singular pt");
+lang="en";
+must(splitReasonText({requested:true,parts:3,reason:"split",transcript_parts:3})
+  ===STR.en.redeSplitDone(3)+" The transcript was cut along, into 3 parts.","words en");
+lang="pt";
+for (const bad of [0,-1,4,1.5,"2",null,undefined,NaN,true])
+  must(splitReasonText({requested:true,parts:3,reason:"split",transcript_parts:bad})
+    ===STR.pt.redeSplitDone(3),"insane transcript_parts never said: "+bad);
+must(splitReasonText({requested:true,parts:1,reason:"unsafe",transcript_parts:1})
+  ===STR.pt.redeSplitUnsafe,"whole never claims cut words");
 """)
 
     def test_parts_never_invented_chapters(self):
@@ -125,7 +150,10 @@ must(/part 1 of 6/.test(STR.en.redePlayableNowParts([1],6,true)),"playable parts
                        "w.split_parts ? d.redePlayableNowParts : d.redePlayableNow",
                        "netPlay.split_parts ? d.redePart : d.redeChapter",
                        "work.split_parts) ? d.redeResumePart : d.redeResumeChapter",
-                       "netPlay.split_parts = !!fresh.split_parts"):
+                       "netPlay.split_parts = !!fresh.split_parts",
+                       "(netPlay.split_parts ? d.redePart : d.redeChapter)(st.chapter + 1",
+                       "(netPlay.split_parts ? d.partN : d.chapterN)(i + 1)",
+                       "d.transcriptPartsLabel"):
             self.assertIn(needle, APP)
 
     def test_markup_ticked_hidden_and_phone_sized(self):
@@ -134,7 +162,7 @@ must(/part 1 of 6/.test(STR.en.redePlayableNowParts([1],6,true)),"playable parts
         self.assertTrue(row, "row starts hidden")
         self.assertIn('type="checkbox" id="redeAddSplit" checked', row.group(0))
         self.assertIn('data-i18n="redeAddSplit"', row.group(0))
-        self.assertIn('data-i18n="redeAddSplitTranscript"', row.group(0))
+        self.assertIn('data-i18n="redeAddSplitTranscriptNote"', row.group(0))
         self.assertIn("label.split-check{display:flex", CSS)
         self.assertIn("[hidden]{display:none!important}", CSS)
 

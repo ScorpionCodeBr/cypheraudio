@@ -40,7 +40,7 @@ const STR = {
     howTitle: "Guardar e passar adiante, sem servidor",
     how1t: "Ouça aqui",
     how1: "O play toca dentro desta página, com pausa, progresso e velocidade no tocador abaixo. Se uma faixa da prateleira tiver capítulos, eles aparecem no card dela para você pular direto ao trecho.",
-    chaptersLabel: "Capítulos", chapterN: (n) => "Capítulo " + n,
+    chaptersLabel: "Capítulos", chapterN: (n) => "Capítulo " + n, partN: (n) => "Parte " + n,
     how2t: "Guarde no aparelho",
     how2: "Baixe a faixa que quiser guardar. O arquivo é seu, livre, e o código de verificação (hash) está em cada card.",
     how3t: "Passe de aparelho em aparelho",
@@ -156,7 +156,9 @@ const STR = {
     redeAddTranscriptInvalid: "Esse arquivo não é uma transcrição válida: aceito WebVTT (.vtt começando com WEBVTT) ou SRT (.srt), em UTF-8 ou Windows-1252, com os tempos e o texto de cada fala e o fim nunca antes do começo. Um texto comum, sem tempos, não serve aqui. Nada foi enviado: corrija, escolha outra transcrição ou retire-a — o áudio escolhido continua aqui.",
     redeAddTranscriptLarge: "A transcrição é grande demais para um capítulo (o limite é de 4 MB de texto, dias de fala). Nada foi enviado: escolha uma transcrição menor ou retire a transcrição — o áudio escolhido continua aqui.",
     redeAddSplit: "Dividir em partes para começar a ouvir antes de baixar tudo (recomendado). A obra guarda as partes, não o arquivo único original; desmarque para guardar o arquivo inteiro, byte a byte.",
-    redeAddSplitTranscript: "Com transcrição, a obra entra inteira por enquanto.",
+    redeAddSplitTranscript: "Não deu para dividir esta transcrição com segurança; a obra entrou inteira.",
+    redeAddSplitTranscriptNote: "A transcrição é cortada junto, cada parte com as palavras dela no relógio da parte; palavras, quem fala e tempos sobrevivem, comentários e formatação não. Desmarque para guardar áudio e transcrição inteiros, byte a byte.",
+    redeSplitTranscriptDone: (n) => n === 1 ? "A transcrição foi cortada junto e ficou em 1 parte." : "A transcrição foi cortada junto, em " + n + " partes.",
     redeSplitDone: (n) => "Dividido em " + n + " partes: quem baixar começa a ouvir a primeira enquanto o resto chega.",
     redeSplitUnsupported: "Este formato (Ogg, FLAC, M4A ou WebM) ainda não dá para dividir aqui; entrou inteiro, e quem baixar espera o download todo para ouvir.",
     redeSplitUnsafe: "Não deu para dividir este arquivo com segurança; entrou inteiro.",
@@ -212,7 +214,7 @@ const STR = {
     transcript: "Transcrição",
     transcriptOpenLabel: "Transcrição: buscar uma palavra e pular ao trecho",
     transcriptClose: "Fechar",
-    transcriptChaptersLabel: "Capítulos com transcrição neste aparelho",
+    transcriptChaptersLabel: "Capítulos com transcrição neste aparelho", transcriptPartsLabel: "Partes com transcrição neste aparelho",
     transcriptSearchLabel: "Buscar na transcrição",
     transcriptSearchPlaceholder: "Uma palavra que você ouviu…",
     transcriptLoading: "Carregando a transcrição verificada deste aparelho…",
@@ -225,6 +227,7 @@ const STR = {
     transcriptFound: (n) => (n === 1 ? "1 trecho encontrado" : n + " trechos encontrados") + " · toque num trecho para ouvir dali",
     transcriptBounded: (shown, total) => "Mostrando os primeiros " + shown + " de " + total + " trechos — busque uma palavra para chegar ao resto.",
     transcriptPlayingOther: (i) => "você está ouvindo o capítulo " + i + "; tocar num trecho muda para este capítulo",
+    transcriptPlayingOtherPart: (i) => "você está ouvindo a parte " + i + "; tocar num trecho muda para esta parte",
     transcriptBeyondEnd: (at, dur) => "Esse trecho está em " + at + ", depois do fim deste áudio (" + dur + "): não há áudio ali para tocar. A transcrição pode não combinar com este áudio — o VOX não inventa o pedaço que falta.",
   },
   en: {
@@ -258,7 +261,7 @@ const STR = {
     howTitle: "Keep it and pass it on, with no server",
     how1t: "Listen here",
     how1: "Play happens inside this page, with pause, progress, and speed in the player below. If a shelf track has chapters, they appear on its own card so you can jump straight to the passage.",
-    chaptersLabel: "Chapters", chapterN: (n) => "Chapter " + n,
+    chaptersLabel: "Chapters", chapterN: (n) => "Chapter " + n, partN: (n) => "Part " + n,
     how2t: "Keep it on your device",
     how2: "Download any track you want to keep. The file is yours, free, and its verification code (hash) is on every card.",
     how3t: "Pass it device to device",
@@ -374,7 +377,9 @@ const STR = {
     redeAddTranscriptInvalid: "That file is not a valid transcript: WebVTT (.vtt starting with WEBVTT) or SRT (.srt) will do, in UTF-8 or Windows-1252, with each line's times and words and no end before its start. Plain text, with no times, will not. Nothing was sent: fix it, choose another transcript, or remove it — the audio you chose is still here.",
     redeAddTranscriptLarge: "The transcript is too large for one chapter (the limit is 4 MB of text, days of speech). Nothing was sent: choose a smaller transcript or remove the transcript — the audio you chose is still here.",
     redeAddSplit: "Split it into parts so listening can start before the whole download lands (recommended). The work keeps the parts, not the single original file; untick to keep the whole file, byte for byte.",
-    redeAddSplitTranscript: "With a transcript, the work goes in whole for now.",
+    redeAddSplitTranscript: "This transcript could not be split safely; the work went in whole.",
+    redeAddSplitTranscriptNote: "The transcript is cut along, each part with its own words on that part's clock; words, speaker and times survive, comments and formatting do not. Untick to keep audio and transcript whole, byte for byte.",
+    redeSplitTranscriptDone: (n) => n === 1 ? "The transcript was cut along and landed in 1 part." : "The transcript was cut along, into " + n + " parts.",
     redeSplitDone: (n) => "Split into " + n + " parts: whoever downloads it starts hearing the first while the rest arrives.",
     redeSplitUnsupported: "This format (Ogg, FLAC, M4A or WebM) cannot be split here yet; it went in whole, and whoever downloads it waits for the full download to listen.",
     redeSplitUnsafe: "This file could not be split safely; it went in whole.",
@@ -430,7 +435,7 @@ const STR = {
     transcript: "Transcript",
     transcriptOpenLabel: "Transcript: search a word and jump to the passage",
     transcriptClose: "Close",
-    transcriptChaptersLabel: "Chapters with a transcript on this device",
+    transcriptChaptersLabel: "Chapters with a transcript on this device", transcriptPartsLabel: "Parts with a transcript on this device",
     transcriptSearchLabel: "Search the transcript",
     transcriptSearchPlaceholder: "A word you heard…",
     transcriptLoading: "Loading the verified transcript from this device…",
@@ -443,6 +448,7 @@ const STR = {
     transcriptFound: (n) => (n === 1 ? "1 passage found" : n + " passages found") + " · tap a passage to hear it from there",
     transcriptBounded: (shown, total) => "Showing the first " + shown + " of " + total + " passages — search a word to reach the rest.",
     transcriptPlayingOther: (i) => "you are hearing chapter " + i + "; tapping a passage switches to this chapter",
+    transcriptPlayingOtherPart: (i) => "you are hearing part " + i + "; tapping a passage switches to this part",
     transcriptBeyondEnd: (at, dur) => "That passage is at " + at + ", past the end of this audio (" + dur + "): there is no audio there to play. The transcript may not match this audio — VOX does not invent the missing piece.",
   },
 };
@@ -2282,7 +2288,13 @@ function splitReasonText(split) {
   if (!split || !split.requested) return "";
   const d = STR[lang];
   const n = Math.floor(Number(split.parts));
-  if (split.reason === "split" && n >= 2 && n <= 10000) return d.redeSplitDone(n);
+  if (split.reason === "split" && n >= 2 && n <= 10000) {
+    /* transcript_parts is the backend's own count of parts born
+       carrying words; only a sane integer is ever said aloud. */
+    const t = split.transcript_parts;
+    return d.redeSplitDone(n) + (Number.isInteger(t) && t >= 1 && t <= n
+      ? " " + d.redeSplitTranscriptDone(t) : "");
+  }
   if (split.reason === "unsupported_format") return d.redeSplitUnsupported;
   if (split.reason === "unsafe") return d.redeSplitUnsafe;
   if (split.reason === "too_short" || split.reason === "too_small") return d.redeSplitTooShort;
@@ -2821,29 +2833,30 @@ function renderTranscriptHead() {
   if (!st || !st.open || !netPlay) return;
   const chapters = transcriptChapters();
   const key = [lang, st.work_id, st.chapter, netPlay.chapter,
-               netPlay.chapters, netPlay.title, chapters.join(",")].join("|");
+               netPlay.chapters, netPlay.title, !!netPlay.split_parts,
+               chapters.join(",")].join("|");
   if (key === transcriptHeadKey) return;
   transcriptHeadKey = key;
   const d = STR[lang];
   $("transcriptTitle").textContent = d.transcript;
   $("transcriptSub").textContent = netPlay.title
     + (netPlay.chapters > 1
-        ? " · " + d.redeChapter(st.chapter + 1, netPlay.chapters) : "")
+        ? " · " + (netPlay.split_parts ? d.redePart : d.redeChapter)(st.chapter + 1, netPlay.chapters) : "")
     + (st.chapter !== netPlay.chapter
-        ? " · " + d.transcriptPlayingOther(netPlay.chapter + 1) : "");
+        ? " · " + (netPlay.split_parts ? d.transcriptPlayingOtherPart : d.transcriptPlayingOther)(netPlay.chapter + 1) : "");
   $("transcriptClose").textContent = d.transcriptClose;
   $("transcriptSearchLabel").textContent = d.transcriptSearchLabel;
   $("transcriptSearch").setAttribute("placeholder",
                                      d.transcriptSearchPlaceholder);
   $("transcriptRetry").textContent = d.transcriptRetry;
   const box = $("transcriptChapters");
-  box.setAttribute("aria-label", d.transcriptChaptersLabel);
+  box.setAttribute("aria-label", netPlay.split_parts ? d.transcriptPartsLabel : d.transcriptChaptersLabel);
   box.replaceChildren(...(chapters.length > 1 ? chapters.map((i) => {
     const chip = document.createElement("button");
     chip.type = "button";
     chip.className = "chip" + (i === st.chapter ? " is-active" : "");
     chip.setAttribute("aria-pressed", String(i === st.chapter));
-    chip.textContent = d.chapterN(i + 1);
+    chip.textContent = (netPlay.split_parts ? d.partN : d.chapterN)(i + 1);
     chip.addEventListener("click", () => {
       if (transcriptState && transcriptState.chapter !== i) loadTranscript(i);
     });
@@ -3612,8 +3625,8 @@ function focusFirstMissingAddField(file, title, author) {
    plays whole -- so above the backend's own weight line (16 MiB)
    the form offers, ticked, to be born in parts that each play
    alone, price in the same sentence: the work keeps the parts,
-   not the single original. With a transcript chosen the box gives
-   way to the plain word that it goes in whole for now. Length is
+   not the single original. A chosen transcript is cut along, and
+   the note under the box says what survives the cut. Length is
    the backend's to measure; if splitting turns out not to be
    worth it or not safe, its reason is said after the add. */
 const SPLIT_MIN_BYTES = 16 * 1024 * 1024;
@@ -3623,13 +3636,15 @@ function renderAddSplit() {
   const file = $("redeAddFile").files[0];
   const transcript = $("redeAddTranscriptFile").files[0];
   row.hidden = !(file && file.size > SPLIT_MIN_BYTES);
-  $("redeAddSplitLabel").hidden = !!transcript;
+  $("redeAddSplitLabel").hidden = false;
   $("redeAddSplitNote").hidden = !transcript;
-  $("redeAddSplit").disabled = !!transcript;
+  $("redeAddSplit").disabled = false;
 }
 function addSplitWanted(file, transcriptFile) {
   const box = $("redeAddSplit");
-  return !!(file && file.size > SPLIT_MIN_BYTES && !transcriptFile
+  /* A transcript no longer vetoes the split: it is cut with the
+     parts, so transcriptFile changes nothing here. */
+  return !!(file && file.size > SPLIT_MIN_BYTES
             && box && box.checked && !box.disabled);
 }
 function initNetwork() {

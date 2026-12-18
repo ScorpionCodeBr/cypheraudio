@@ -133,7 +133,8 @@ desenhado para essa realidade primeiro:
   arquivo inteiro, byte a byte. Ogg, FLAC, M4A e WebM ainda não dá
   para dividir aqui e entram inteiros, dito com clareza; o mesmo
   para arquivo curto ou leve demais para valer, ou que não dá para
-  cortar com segurança. A transcrição colocada junto é cortada com
+  cortar com segurança. Desde a 1.6.18, a transcrição colocada
+  junto é cortada com
   as partes e reajustada ao relógio real de cada uma — uma fala que
   cruza o corte fica nas duas partes, cortada ali, para nenhuma
   parte começar no meio da frase sem as palavras; palavras, quem

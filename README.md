@@ -121,7 +121,8 @@ designed for that reality first:
   whole file, byte for byte. Ogg, FLAC, M4A and WebM cannot be
   split here yet and go in whole, said plainly; so does one too
   short or light to be worth it, or one that cannot be cut safely.
-  A transcript added with the file is cut with the parts and
+  Since 1.6.18 a transcript added with the file is cut with the
+  parts and
   rebased to each part's real clock -- a line crossing a cut is in
   both parts, clipped there, so no part opens mid-sentence with the
   words missing; words, speaker and times survive, comments and
