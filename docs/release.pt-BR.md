@@ -658,6 +658,33 @@ NAT estão declarados nos documentos da rede. Instalador sem
 assinatura, SmartScreen explicado no site; o Windows não foi rodado
 aqui.
 
+A versão 1.6.23 deixa você dar um nome à sua prateleira. Até agora
+toda prateleira mostrava só o código automático da chave
+("Prateleira VOX" mais oito dígitos), então quem seguia várias
+prateleiras não tinha nada humano para distingui-las. A seção da rede
+agora tem um nome opcional — até 64 caracteres visíveis, nas mesmas
+regras de exibição do catálogo, para nenhum caractere invisível ou de
+controle disfarçar o que as outras pessoas leem, e os formatos do
+nome automático não podem ser escolhidos à mão, porque pareceriam a
+prateleira de outra chave. O nome viaja só no seu catálogo assinado
+(os anúncios não carregam nome, então pares antigos ficam intactos),
+vazio volta ao nome automático, e escolher um nome com a rede
+desligada não toca em rede nenhuma. Nome é rótulo, nunca identidade:
+a interface diz isso em português e inglês — os pares o veem, ele
+não prova nada, qualquer pessoa pode escolher as mesmas palavras —,
+a lista de curadores sempre mostra o código da chave ao lado do
+nome, cards cujo nome de curador é compartilhado por outra chave
+dizem de qual chave são, e seguir e bloquear continuam pela chave.
+Um nome estragado à mão na configuração nunca é assinado, e um disco
+que recusa guardar recusa a mudança inteira. Limites honestos: quem
+já tinha um catálogo antigo pode ver o nome velho até sincronizar de
+novo, e um nome ainda pode imitar as palavras que outra pessoa
+escolheu — o código da chave é a conferência. Sem áudio novo; a rede
+opcional continua desligada por padrão, ainda não existe rede viva
+de voluntários, e os limites de NAT estão declarados nos documentos
+da rede. Instalador sem assinatura, SmartScreen explicado no site;
+o Windows não foi rodado aqui.
+
 ## Versão 1.1.0: rede com opt-in
 
 O instalador agora carrega a malha com opt-in

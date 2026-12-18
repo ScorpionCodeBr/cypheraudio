@@ -606,6 +606,31 @@ network, and NAT limits are declared in the network docs. Unsigned
 installer, SmartScreen explained on the site; Windows was not run
 here.
 
+Version 1.6.23 lets a person name their own shelf. Until now every
+shelf showed only its generated key code ("Prateleira VOX" plus eight
+hex digits), so a person following several shelves had nothing human
+to tell them apart by. The network section now has an optional name
+-- up to 64 visible characters under the catalog's own display rules,
+so no invisible or control characters can disguise what others read,
+and the generated key-code shapes cannot be typed by hand, because
+that would read as another key's own shelf. The name rides only the
+signed own catalog (announcements carry no name, so older peers stay
+untouched), empty returns to the generated name, and choosing a name
+with the network off touches no network. A name is a label, never an
+identity: the interface says so in Portuguese and English -- peers
+see it, it proves nothing, anyone may pick the same words -- the
+curator list always shows the key fragment beside the name, cards
+whose curator name is shared by another key say which key they are,
+and following and blocking stay keyed by the key. A hand-mangled
+config name never gets signed, and a disk that refuses the save
+refuses the change whole. Honest limits: whoever already held an
+older catalog may see the old name until they sync again, and a name
+can still imitate words another person chose -- the key fragment is
+the check. No new audio; the opt-in network stays off by default,
+there is still no live volunteer network, and NAT limits are
+declared in the network docs. Unsigned installer, SmartScreen
+explained on the site; Windows was not run here.
+
 ## Version 1.1.0: opt-in network
 
 The installer now carries the opt-in mesh (`cypheraudio/network.py`
