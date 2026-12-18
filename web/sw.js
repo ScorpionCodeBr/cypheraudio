@@ -7,7 +7,7 @@
    only deletes its own prefixed caches on activate. Bump the version
    in CACHE_NAME whenever any player file changes. */
 var CACHE_PREFIX = "cypheraudio-vox-";
-var CACHE_NAME = "cypheraudio-vox-v4";
+var CACHE_NAME = "cypheraudio-vox-v5";
 var SELF_FILE = "sw.js";
 var FILES = [
   "index.html",

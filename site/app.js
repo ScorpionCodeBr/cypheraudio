@@ -465,6 +465,8 @@ function licenseWord(license) {
   if (/^(public domain|domínio público)$/i.test(s.trim())) {
     return STR[lang].licensePublicDomain;
   }
+  if (/^(minha obra, compartilho livremente|my own work, shared freely)$/i
+      .test(s.trim())) return STR[lang].redeAddLicenseOwn;
   return s;
 }
 function esc(s) {
@@ -1159,6 +1161,42 @@ function seekWhenReady(seconds) {
   if (audio.readyState >= 1) apply();
   else audio.addEventListener("loadedmetadata", apply);
 }
+/* The 5-second poll used to rebuild every card and continue row
+   even when nothing had changed, so keyboard and screen-reader
+   focus fell to the body every few seconds (reproduced: a focused
+   card button, one poll, activeElement BODY). Now an unchanged
+   signature rebuilds nothing, and a real change -- a chapter that
+   just arrived included -- puts focus back on the same work and
+   action, or on that work's Listen button when the action itself
+   is gone. Header words still update every poll. */
+const FOCUS_ATTRS = ["data-net-listen", "data-net-download",
+  "data-net-cancel", "data-net-pin", "data-net-remove", "data-net-block",
+  "data-net-unblock", "data-curator", "data-net-dismiss",
+  "data-continue", "data-continue-remove"];
+function captureFocus(box) {
+  const a = document.activeElement;
+  if (!a || typeof a.getAttribute !== "function") return null;
+  if (box && typeof box.contains === "function" && !box.contains(a)) {
+    return null;
+  }
+  for (const attr of FOCUS_ATTRS) {
+    const value = a.getAttribute(attr);
+    if (value != null) return { attr, value, acao: a.getAttribute("data-acao") };
+  }
+  return null;
+}
+function restoreFocus(box, saved) {
+  if (!saved || !box || typeof box.querySelectorAll !== "function") return;
+  const find = (attr) => [...box.querySelectorAll("[" + attr + "]")]
+    .find((el) => el.getAttribute(attr) === saved.value
+      && (attr !== "data-curator" || !saved.acao
+          || el.getAttribute("data-acao") === saved.acao));
+  const el = find(saved.attr)
+    || (saved.attr.startsWith("data-net-") ? find("data-net-listen") : null);
+  if (el && typeof el.focus === "function") el.focus({ preventScroll: true });
+}
+let netRenderKey = "";
+let continueRenderKey = "";
 function renderContinue() {
   const wrap = $("continueWrap");
   const list = $("continueList");
@@ -1201,6 +1239,12 @@ function renderContinue() {
   }
   rows.sort((a, b) => b.entry.at - a.entry.at);
   const shown = rows.slice(0, RESUME_SHOWN);
+  const key = JSON.stringify([lang, !!netStatus, shown.map((r) => [
+    r.key, r.name, r.who, r.dur, r.extra, r.entry.pos, r.entry.at,
+    r.entry.chapter])]);
+  if (key === continueRenderKey) return;
+  continueRenderKey = key;
+  const savedFocus = captureFocus(list);
   list.innerHTML = "";
   wrap.hidden = !shown.length;
   shown.forEach((r) => {
@@ -1239,6 +1283,7 @@ function renderContinue() {
     row.appendChild(remove);
     list.appendChild(row);
   });
+  restoreFocus(list, savedFocus);
 }
 
 /* Sleep timer: counts only while a track is playing, so pausing by
@@ -1886,6 +1931,11 @@ function renderNetwork() {
       + (st.my_addresses && st.my_addresses.length
           ? " · " + st.my_addresses.join(" · ") : "");
   if (st.last_error) netMsg(st.last_error);
+  const key = JSON.stringify([lang, st.enabled, st.works, st.curators,
+    st.blocked_works, st.downloads, netCardState]);
+  if (key === netRenderKey) return;
+  netRenderKey = key;
+  const savedFocus = captureFocus(box);
 
   const groups = [
     ["own", d.redeOwn, ""],
@@ -1970,6 +2020,7 @@ function renderNetwork() {
     ...curators.map((c) => "curador:" + c.public_key),
   ]));
   wireNetworkButtons();
+  restoreFocus(box, savedFocus);
 }
 function netWorkCard(w, d) {
   const card = document.createElement("article");
@@ -2644,6 +2695,7 @@ function wireNetworkButtons() {
          standing -- no local word that a poll could erase. A stale
          card word ("downloading to play") steps aside for it. */
       b.disabled = true;
+      netRenderKey = ""; /* never skip past a held button */
       delete netCardState[id];
       netApi("/api/rede/cancelar-download", { work_id: workId })
         .then(netRefresh)

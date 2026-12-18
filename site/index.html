@@ -105,9 +105,9 @@
           <input type="text" id="redeAddAuthorInput" maxlength="500"></label>
         <label><span data-i18n="redeAddLicense">Licença</span>
           <select id="redeAddLicenseInput">
-            <option>Domínio público</option>
-            <option>CC0</option>
-            <option data-i18n="redeAddLicenseOwn">Minha obra, compartilho livremente</option>
+            <option value="Minha obra, compartilho livremente" data-i18n="redeAddLicenseOwn" selected>Minha obra, compartilho livremente</option>
+            <option value="Domínio público" data-i18n="licensePublicDomain">Domínio público</option>
+            <option value="CC0">CC0</option>
           </select></label>
         <label><span data-i18n="redeAddTranscript">Transcrição (.vtt ou .srt, opcional)</span>
           <input type="file" id="redeAddTranscriptFile" accept=".vtt,.srt,text/vtt,application/x-subrip"></label>

@@ -160,10 +160,11 @@ class Cue:
 # Timestamp parsing
 # ---------------------------------------------------------------------------
 
-# WebVTT: HH:MM:SS.mmm or MM:SS.mmm. Minutes and seconds are exactly two
-# digits; the fraction is exactly three digits after a period.
+# WebVTT: HH:MM:SS.mmm or MM:SS.mmm. Without hours minutes may pass 99
+# (125:30.000 in a 2 h+ audiobook, as the browser already accepted);
+# with hours they stay under 60, seconds always, fraction 3 digits.
 _VTT_TIME_RE = re.compile(
-    r"(?:(?P<hours>\d{2,}):)?(?P<minutes>\d{2}):(?P<seconds>\d{2})"
+    r"(?:(?P<hours>\d{2,}):)?(?P<minutes>\d{2,}):(?P<seconds>\d{2})"
     r"\.(?P<millis>\d{3})"
 )
 
@@ -186,7 +187,7 @@ def _timestamp_seconds(token: str, pattern: re.Pattern, line: str) -> float:
     hours_text = match.group("hours") or ""
     # Reject absurd fields before int()/float() can overflow on them: a
     # jump target beyond the cue horizon is crafted, not a chapter.
-    if len(hours_text) > 6:
+    if len(hours_text) > 6 or len(match.group("minutes")) > 6:
         raise ValueError(f"timestamp out of range in line: {line!r}")
     hours = int(hours_text) if hours_text else 0
     minutes = int(match.group("minutes"))

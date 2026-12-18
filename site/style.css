@@ -453,3 +453,17 @@ body.installed .hero-actions{margin-top:16px}
 body.installed .hero-rule{margin:18px 0 0}
 body.installed h2{margin-top:18px}
 body.installed .category{margin-top:24px}
+
+/* Words other people chose -- a work's title and author, a curator's
+   name, a license -- can be one 500-character word with no spaces.
+   Reproduced at 360px: such a title stretched the page to 6,330px
+   and every card with it, so the buttons left the phone. Foreign
+   text wraps anywhere and never widens its box; the player and
+   continue rows already ellipsize, the transcript already wraps. */
+.card,.author-card,.curator-row{min-width:0}
+.card h4,.performer,.notes,.badge,.author-name,.author-full,
+.author-head h3,.curator-who,.rede-status,.rede-msg,.category-head h3{
+  overflow-wrap:anywhere}
+.badge{max-width:100%}
+.curator-who{flex:1 1 auto;min-width:0}
+.shelf{grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr))}
