@@ -207,11 +207,15 @@ if (scenario === "add_transcript") {
   const msg = () => $("redeAddMsg").textContent;
 
   // 1. The common mistakes cost a plain word beside the form, never
-  // a whole audio upload: an .srt, a header with no speech, a broken
-  // timing among good cues, and a file too large to be one chapter.
+  // a whole audio upload: a backwards .srt, plain text, a header
+  // with no speech, a broken timing among good cues, and a file too
+  // large to be one chapter. (A good .srt is welcome: step 6b.)
   for (const [name, file, word] of [
-    ["srt", new Blob(["1\n00:00:00,000 --> 00:00:02,000\nLegenda.\n"]),
-     "WebVTT"],
+    ["backwards srt",
+     new Blob(["1\n00:00:05,000 --> 00:00:02,000\nLegenda.\n"]), "SRT"],
+    ["plain text", new Blob(["palavras sem tempos\n"]), "SRT"],
+    ["srt no words",
+     new Blob(["1\n00:00:01,000 --> 00:00:02,000\n\n"]), "SRT"],
     ["header only", new Blob(["WEBVTT\n"]), "WebVTT"],
     ["broken cue", new Blob([vtt + "\nquando --> depois\nFala.\n"]),
      "WebVTT"],
@@ -323,12 +327,41 @@ if (scenario === "add_transcript") {
          && $("redeAddProgress").hidden === true,
          "nothing stuck after cancelling with a transcript");
 
-  // 7. The same refusal in English, beside the same form.
-  $("langEn").click();
-  fill(new Blob(["1\n00:00:00,000 --> 00:00:02,000\nSubtitle.\n"]));
+  // 6b. A real .srt, the file a person usually has: BOM, CRLF, a
+  // wrong index, one-digit hours, tags, positioning and a missing
+  // blank line pass the mirror, ride first exactly as chosen (the
+  // app converts, never the page), and the success says so.
+  const srt = "\uFEFF7\r\n0:00:01,5 --> 0:00:03,500 X1:10 X2:600\r\n"
+    + "<i>O coração</i> aprende\r\nsegunda linha\r\n"
+    + "2\r\n00:04,000 --> 00:05,000\r\nColada, sem linha em branco.\r\n";
+  const srtBytes = new TextEncoder().encode(srt);
+  fill(new Blob([srtBytes], { type: "application/x-subrip" }));
   $("redeAddBtn").click();
   await settle();
-  assert(page.xhrs.length === 4, "still nothing sent in English");
+  assert(page.xhrs.length === 5, "the .srt was sent: " + msg());
+  const srtXhr = page.xhrs[4];
+  assert(srtXhr.url.includes("&transcricao_bytes=" + srtBytes.length),
+         "its real byte count declared: " + srtXhr.url);
+  const srtSent = new Uint8Array(await srtXhr.body.arrayBuffer());
+  const srtWanted = new Uint8Array(srtBytes.length + audioBytes.length);
+  srtWanted.set(srtBytes); srtWanted.set(audioBytes, srtBytes.length);
+  assert(srtSent.every((b, i) => b === srtWanted[i]),
+         "the chosen .srt bytes first, then the audio, byte for byte");
+  srtXhr.status = 200;
+  srtXhr.responseText = JSON.stringify({ ok: true, work_id: "y".repeat(64) });
+  srtXhr.onload();
+  await settle();
+  assert(msg().includes("convertido para WebVTT")
+         && msg().includes("hash prova"),
+         "the success names the conversion honestly: " + msg());
+  assert($("redeAddBtn").disabled === false, "button free again");
+
+  // 7. The same refusal in English, beside the same form.
+  $("langEn").click();
+  fill(new Blob(["1\n00:00:05,000 --> 00:00:02,000\nSubtitle.\n"]));
+  $("redeAddBtn").click();
+  await settle();
+  assert(page.xhrs.length === 5, "still nothing sent in English");
   assert(msg().includes("Nothing was sent")
          && msg().includes("still here"),
          "the refusal follows the page language: " + msg());

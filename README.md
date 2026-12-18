@@ -163,12 +163,16 @@ designed for that reality first:
   with a transcript whose verified text is on your device: accent-folded
   search, tap a passage to hear it. Since 1.6.7 your own audio can be born with
   one too: the add-audio form (and `ingest --transcript`) takes an
-  optional WebVTT (.vtt) file, checked before anything is stored, its
-  hash in the manifest and its exact bytes replicating with the audio.
-  A transcript only joins at creation — an existing work never changes
-  identity, so adding the audio again with the text is a new work —
-  and the hash proves the bytes chosen, never that the text matches
-  the audio. The starter shelf tracks have no transcript, so they
+  optional WebVTT (.vtt) or SRT (.srt) file, checked before anything
+  is stored. A .vtt is kept byte for byte; an .srt — the file a person
+  usually actually has — is converted to WebVTT as the work is created
+  (indexes, formatting tags and positioning dropped, timings never
+  guessed), and the hash in the manifest proves the converted
+  transcript stored, replicating with the audio. UTF-8 only: another
+  encoding is refused plainly, never guessed at. A transcript only
+  joins at creation — an existing work never changes identity, so
+  adding the audio again with the text is a new work — and no hash
+  proves the text matches the audio. The starter shelf tracks have no transcript, so they
   promise none.
 - **Downloads you can stop.** Since 1.6.6 a downloading work's card
   offers Cancel download: it stops between verified chunks, fakes

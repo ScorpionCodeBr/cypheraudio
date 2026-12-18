@@ -745,16 +745,18 @@ def cmd_ingest(args: argparse.Namespace) -> int:
         )
 
     # An optional transcript is born with the work or not at all:
-    # checked before anything is stored, its hash in the manifest,
-    # its exact bytes as a chunk (and the loose .vtt a person can
-    # open). An existing work never gains one here -- that would
+    # checked before anything is stored (an .srt converted to
+    # WebVTT first, a .vtt kept byte for byte), its hash in the
+    # manifest, the stored bytes as a chunk (and the loose .vtt a
+    # person can open). An existing work never gains one here -- that would
     # change its identity under everyone holding it; ingesting the
     # audio again with the text is a new work. The hash proves the
     # bytes chosen, never that the text matches the audio.
     transcript = None
+    transcript_kind = None
     if getattr(args, "transcript", None):
         from .transcript import (MAX_TRANSCRIPT_BYTES, WebVTTError,
-                                 validated_webvtt_cues)
+                                 checked_transcript)
 
         vtt_path = Path(args.transcript)
         if not vtt_path.is_file():
@@ -765,14 +767,15 @@ def cmd_ingest(args: argparse.Namespace) -> int:
                 f"{MAX_TRANSCRIPT_BYTES}-byte limit for one chapter. "
                 "Nothing was stored"
             )
-        transcript = vtt_path.read_bytes()
         try:
-            validated_webvtt_cues(transcript)
+            transcript, transcript_kind = checked_transcript(
+                vtt_path.read_bytes())
         except WebVTTError as exc:
             raise ValueError(
                 f"transcript {vtt_path}: {exc}. Nothing was stored; "
-                "fix the WebVTT (.vtt, UTF-8, at least one spoken "
-                "line) or drop --transcript and try again"
+                "fix the transcript (WebVTT .vtt or SRT .srt, "
+                "UTF-8, every end at or after its start, at least "
+                "one spoken line) or drop --transcript and try again"
             ) from None
 
     source = Path(args.file)
@@ -865,7 +868,13 @@ def cmd_ingest(args: argparse.Namespace) -> int:
     print(f"  duration: {format_duration(float(duration))}")
     print(f"  format:   {detected}")
     if transcript is not None:
-        print("  transcript: WebVTT checked and born with the work "
+        how = ("SRT converted to WebVTT, checked, and born with "
+               "the work -- the hash proves the converted "
+               "transcript stored, never that the text matches "
+               "the audio"
+               if transcript_kind == "srt" else
+               "WebVTT checked and born with the work")
+        print(f"  transcript: {how} "
               f"({quoted_path(args.out)}/transcripts/{chapter.id}.vtt, "
               "and a chunk that replicates with it)")
     print(f"  manifest: {quoted_path(manifest_path)}")
@@ -1801,10 +1810,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--created-at", default=None,
                    help="creation timestamp text recorded in the manifest")
     p.add_argument("--transcript", default=None,
-                   help="optional WebVTT (.vtt) transcript for this "
-                        "chapter, born with the work: its hash goes "
-                        "in the manifest and its bytes replicate "
-                        "with the audio")
+                   help="optional WebVTT (.vtt) or SRT (.srt) "
+                        "transcript for this chapter, born with "
+                        "the work (SRT is converted to WebVTT "
+                        "first): its hash goes in the manifest and "
+                        "the stored bytes replicate with the audio")
     p.set_defaults(func=cmd_ingest)
 
     p = sub.add_parser("verify", help="check a manifest file and recompute its work id")

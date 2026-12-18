@@ -11,7 +11,7 @@ bytes, never that the text matches the audio.
 Behaviour runs the real site/app.js in
 tests/ui_add_transcript_harness.mjs (a stub DOM, emulation labelled
 as such; Blob and TextDecoder are real, so the bytes that would be
-sent are read back): the common mistakes -- an .srt, a header with
+sent are read back): the common mistakes -- a backwards .srt, a header with
 no speech, a broken or backwards cue, empty, oversize, broken
 UTF-8 -- are a plain word beside the form with nothing sent and
 every choice kept, never a whole audio upload lost to a small
@@ -54,7 +54,8 @@ class TestAddTranscriptPlacement(unittest.TestCase):
         self.assertLess(self.html.index('id="redeAddLicenseInput"'),
                         field)
         self.assertLess(field, self.html.index('id="redeAddBtn"'))
-        self.assertIn('accept=".vtt,text/vtt"', self.html)
+        self.assertIn('accept=".vtt,.srt,text/vtt,application/x-subrip"',
+                      self.html)
         # The contract is read before the tap, not learned after it.
         note = self.html.index('data-i18n="redeAddTranscriptNote"')
         self.assertLess(field, note)
@@ -71,9 +72,14 @@ class TestAddTranscriptPlacement(unittest.TestCase):
                 "a new work is born",
                 # Exact bytes proven; matching the audio is not.
                 "guarda os bytes exatos",
-                "só você sabe se o texto combina com o áudio",
+                "Só você sabe se o texto combina com o áudio",
                 "keeps its exact bytes",
-                "only you know whether the text matches the audio",
+                "Only you know whether the text matches the audio",
+                # An .srt is converted, and the hash proves that.
+                "um .srt ele converte para WebVTT ao criar a obra",
+                "o hash prova a transcrição convertida guardada",
+                "an .srt it converts to WebVTT",
+                "the hash proves the converted transcript stored",
                 # A bad file loses nothing, in either language.
                 "Nada foi enviado",
                 "Nothing was sent",
@@ -85,9 +91,9 @@ class TestAddTranscriptPlacement(unittest.TestCase):
         # The mirror check runs before any request, the declared
         # count is the real byte length, and the old path is intact.
         self.assertIn("readCheckedTranscript(transcriptFile)", self.js)
-        self.assertIn('"&transcricao_bytes=" + bytes.byteLength',
+        self.assertIn('"&transcricao_bytes=" + checked.bytes.byteLength',
                       self.js)
-        self.assertIn("new Blob([bytes, file])", self.js)
+        self.assertIn("new Blob([checked.bytes, file])", self.js)
         self.assertIn('send(file, query, "redeAddDone")', self.js)
         self.assertIn("const TRANSCRIPT_MAX_BYTES = 4 * 1024 * 1024;",
                       self.js)

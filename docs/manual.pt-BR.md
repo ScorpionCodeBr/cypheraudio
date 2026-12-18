@@ -225,20 +225,26 @@ a partir dessa identidade, que os bytes são exatamente os que você
 ingeriu.
 
 **Com transcrição, se você tiver uma.** Acrescente `--transcript
-minha-aula.vtt` ao mesmo comando (no aplicativo instalado, o
-formulário de colocar áudio tem um campo WebVTT opcional). O arquivo
-precisa ser WebVTT de verdade — UTF-8, começando com `WEBVTT`, cada
-fala com os seus tempos, no máximo 4 MB de texto para o capítulo; um
-`.srt` ou um texto comum é recusado com palavras claras, antes de
-qualquer coisa ser guardada, então um arquivo ruim nunca deixa uma
-obra pela metade. Um bom nasce com a obra: o hash entra no manifesto e
-os bytes exatos replicam junto com o áudio, então quem baixar a obra
-pode buscar no texto e pular para a fala, com a mesma prova de hash do
-áudio. Dois limites honestos: a transcrição só entra na criação — uma
-obra existente nunca muda de identidade, então dar transcrição a ela é
-ingerir o áudio de novo com o texto, uma obra nova ao lado da antiga —
-e o hash prova os bytes que você escolheu, nunca que o texto combina
-com o áudio. Só você sabe disso.
+minha-aula.vtt` (ou `minha-aula.srt`) ao mesmo comando (no aplicativo
+instalado, o formulário de colocar áudio tem um campo de transcrição
+opcional). WebVTT e SRT são bem-vindos — UTF-8, cada fala com os seus
+tempos e o fim nunca antes do começo, no máximo 4 MB de texto para o
+capítulo. De um .vtt ficam os bytes exatos. Um .srt, o arquivo que
+você geralmente tem de verdade, é convertido para WebVTT ao criar a
+obra: índices errados ou ausentes, tags de formatação e posicionamento
+são descartados, tempos nunca são adivinhados, e um tempo ao contrário
+ou malformado, um texto comum ou uma codificação que não é UTF-8 (salve
+em UTF-8 antes) é recusado com palavras claras, antes de qualquer
+coisa ser guardada, então um arquivo ruim nunca deixa uma obra pela
+metade. Um bom nasce com a obra: o hash do WebVTT guardado entra no
+manifesto e esses bytes replicam junto com o áudio, então quem baixar
+a obra pode buscar no texto e pular para a fala, com a mesma prova de
+hash do áudio. Dois limites honestos: a transcrição só entra na criação
+— uma obra existente nunca muda de identidade, então dar transcrição a
+ela é ingerir o áudio de novo com o texto, uma obra nova ao lado da
+antiga — e o hash prova a transcrição guardada (de um .srt, a
+convertida), nunca que o texto combina com o áudio. Só você sabe
+disso.
 
 **Compartilhe só o que você tem o direito de compartilhar.** Uma
 gravação pode ser protegida por direitos autorais mesmo quando as

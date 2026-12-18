@@ -217,19 +217,25 @@ check, from that identity, that the bytes are exactly the ones you
 ingested.
 
 **With a transcript, if you have one.** Add `--transcript
-my-lesson.vtt` to the same command (in the installed app, the
-add-audio form has an optional WebVTT field). The file must be real
-WebVTT — UTF-8, starting with `WEBVTT`, each spoken line timed, at
-most 4 MB of text for the chapter; an `.srt` or plain text is refused
-plainly, before anything is stored, so a bad file never leaves a
-half-added work. A good one is born with the work: its hash goes into
-the manifest and its exact bytes replicate with the audio, so whoever
-downloads the work can search the text and jump to the passage, with
-the same hash proof as the audio. Two honest limits: a transcript
-only joins at creation — an existing work never changes identity, so
-giving it a transcript means ingesting the audio again with the text,
-a new work beside the old one — and the hash proves the bytes you
-chose, never that the text matches the audio. Only you know that.
+my-lesson.vtt` (or `my-lesson.srt`) to the same command (in the
+installed app, the add-audio form has an optional transcript field).
+WebVTT and SRT are both welcome — UTF-8, each spoken line timed with
+its end never before its start, at most 4 MB of text for the chapter.
+A .vtt is kept byte for byte. An .srt, the file a person usually
+actually has, is converted to WebVTT as the work is created: wrong or
+missing indexes, formatting tags and positioning are dropped, timings
+are never guessed, and a backwards or malformed timing, plain text, or
+a non-UTF-8 encoding (save it as UTF-8 first) is refused plainly,
+before anything is stored, so a bad file never leaves a half-added
+work. A good one is born with the work: the hash of the stored WebVTT
+goes into the manifest and those bytes replicate with the audio, so
+whoever downloads the work can search the text and jump to the
+passage, with the same hash proof as the audio. Two honest limits: a
+transcript only joins at creation — an existing work never changes
+identity, so giving it a transcript means ingesting the audio again
+with the text, a new work beside the old one — and the hash proves the
+stored transcript (for an .srt, the converted one), never that the
+text matches the audio. Only you know that.
 
 **Share only what you have the right to share.** A recording can be
 protected by copyright even when the words being read are public
