@@ -219,13 +219,16 @@ ingested.
 **With a transcript, if you have one.** Add `--transcript
 my-lesson.vtt` (or `my-lesson.srt`) to the same command (in the
 installed app, the add-audio form has an optional transcript field).
-WebVTT and SRT are both welcome — UTF-8, each spoken line timed with
+WebVTT and SRT are both welcome — UTF-8 or Windows-1252 (what
+subtitle tools on Windows often save; it is normalized to UTF-8
+before the hash, so the same words are the same work either way),
+each spoken line timed with
 its end never before its start, at most 4 MB of text for the chapter.
-A .vtt is kept byte for byte. An .srt, the file a person usually
+A UTF-8 .vtt is kept byte for byte. An .srt, the file a person usually
 actually has, is converted to WebVTT as the work is created: wrong or
 missing indexes, formatting tags and positioning are dropped, timings
 are never guessed, and a backwards or malformed timing, plain text, or
-a non-UTF-8 encoding (save it as UTF-8 first) is refused plainly,
+binary or damaged text (save it as UTF-8 first) is refused plainly,
 before anything is stored, so a bad file never leaves a half-added
 work. A good one is born with the work: the hash of the stored WebVTT
 goes into the manifest and those bytes replicate with the audio, so

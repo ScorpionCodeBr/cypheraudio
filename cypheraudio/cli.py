@@ -774,7 +774,8 @@ def cmd_ingest(args: argparse.Namespace) -> int:
             raise ValueError(
                 f"transcript {vtt_path}: {exc}. Nothing was stored; "
                 "fix the transcript (WebVTT .vtt or SRT .srt, "
-                "UTF-8, every end at or after its start, at least "
+                "UTF-8 or Windows-1252, every end at or after its "
+                "start, at least "
                 "one spoken line) or drop --transcript and try again"
             ) from None
 
@@ -1679,9 +1680,19 @@ def cmd_transcript_search(args: argparse.Namespace) -> int:
         raise ValueError(f"transcript file not found: {source}")
     if source.stat().st_size > 32 * 1024 * 1024:
         raise ValueError(f"transcript file {source} is implausibly large")
-    text = _clean_transcript_text(
-        source.read_text(encoding="utf-8", errors="replace")
-    )
+    # The same decoder ingest uses: UTF-8 exactly, a plausible
+    # Windows-1252 subtitle read as its words -- never the old
+    # errors="replace", which turned every accent into U+FFFD and
+    # then answered "no matches" for words plainly in the file.
+    try:
+        decoded, _encoding = transcript.decode_transcript(
+            source.read_bytes())
+    except ValueError:
+        raise ValueError(
+            f"transcript file {source} is not UTF-8 or "
+            "Windows-1252 text; save it as UTF-8 and try again"
+        ) from None
+    text = _clean_transcript_text(decoded)
     query = " ".join(args.query).strip()
     if not query:
         raise ValueError("give a word or phrase to search for")

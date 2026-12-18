@@ -1696,9 +1696,13 @@ class NetworkService:
                 "too_large": "A transcrição é grande demais para um "
                              "capítulo (o limite é de 4 MB de texto, "
                              "dias de fala).",
-                "not_utf8": "A transcrição não é texto em UTF-8. "
-                            "Salve o arquivo .vtt ou .srt em UTF-8 "
-                            "e tente de novo.",
+                "not_utf8": "Não consegui ler a transcrição como "
+                            "texto: aceito UTF-8 e o Windows-1252 "
+                            "que os programas de legenda costumam "
+                            "salvar, mas esse arquivo não é nenhum "
+                            "dos dois (pode estar danificado, ou "
+                            "nem ser texto). Salve o .vtt ou .srt "
+                            "em UTF-8 e tente de novo.",
                 "malformed": "Esse arquivo não é uma transcrição "
                              "válida: aceito WebVTT (.vtt, começando "
                              "com WEBVTT) ou SRT (.srt, com os tempos "
