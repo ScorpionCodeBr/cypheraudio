@@ -493,6 +493,28 @@ still no live volunteer network, and NAT limits are declared in
 the network docs. Unsigned installer, SmartScreen explained on the
 site; Windows was not run here.
 
+Version 1.6.18 cuts the words with the parts, and gives the cheap
+phone its screen back. A transcript added with a long file no
+longer keeps it whole: each part is born with its own words on its
+own real clock, a line crossing a cut stays in every part it is
+spoken in, clipped there, so no part opens mid-sentence with the
+words missing. Words, speaker and times survive; comments and
+formatting do not, and the form says so under the ticked box --
+untick to keep audio and transcript whole, byte for byte. Words
+that cannot be cut safely keep the work whole, said plainly, and
+the result names how many parts carry words, from the backend's
+own count. The transcript panel says part on a split work, never
+an invented chapter. On a cheap phone the empty player is a slim
+invitation instead of a third of the screen, every search has a
+clear button and the dead end has a door back to the whole shelf,
+opening an author puts the author on the screen with the focus,
+sideways the playing player takes about a third of the height, and
+a long continue-listening title no longer widens the page. No new
+audio; the opt-in network stays off by default, there is still no
+live volunteer network, and NAT limits are declared in the network
+docs. Unsigned installer, SmartScreen explained on the site;
+Windows was not run here.
+
 ## Version 1.1.0: opt-in network
 
 The installer now carries the opt-in mesh (`cypheraudio/network.py`

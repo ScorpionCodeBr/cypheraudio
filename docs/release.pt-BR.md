@@ -533,6 +533,30 @@ de NAT estão declarados nos documentos da rede. Instalador sem
 assinatura, SmartScreen explicado no site; Windows não foi executado
 aqui.
 
+
+A versão 1.6.18 corta as palavras junto com as partes e devolve a
+tela ao celular barato. A transcrição colocada junto de um arquivo
+longo não o mantém mais inteiro: cada parte nasce com as palavras
+dela no relógio real da parte, uma fala que cruza o corte fica em
+todas as partes em que é falada, cortada ali, para nenhuma parte
+começar no meio da frase sem as palavras. Palavras, quem fala e
+tempos sobrevivem; comentários e formatação não, e o formulário diz
+isso embaixo da caixa marcada — desmarque para guardar áudio e
+transcrição inteiros, byte a byte. Palavras que não dá para cortar
+com segurança mantêm a obra inteira, dito com clareza, e o resultado
+diz quantas partes levam palavras, pela contagem do próprio
+programa. O painel da transcrição diz parte numa obra dividida,
+nunca capítulo inventado. No celular barato o tocador vazio vira um
+convite fino em vez de um terço da tela, toda busca tem botão de
+limpar e o beco sem saída tem porta de volta para a prateleira
+inteira, abrir um autor coloca o autor na tela com o foco, deitado o
+tocador tocando ocupa uns um terço da altura, e um título longo de
+continuar ouvindo não alarga mais a página. Nenhum áudio novo; a
+rede opt-in continua desligada por padrão, ainda não existe rede
+viva de voluntários, e os limites de NAT estão declarados na
+documentação da rede. Instalador sem assinatura, SmartScreen
+explicado no site; Windows não rodou aqui.
+
 ## Versão 1.1.0: rede com opt-in
 
 O instalador agora carrega a malha com opt-in
