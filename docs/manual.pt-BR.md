@@ -493,11 +493,15 @@ compartilhar só o que você tem o direito de compartilhar (passo 4).
 **Meu áudio longo entrou inteiro, não em partes** — A divisão é
 oferecida, já marcada, só para um arquivo que você mesmo coloca com
 mais de 16 MiB, e só acontece quando o arquivo também tem mais de
-25 minutos e é MP3, AAC-ADTS ou WAV, cortado sem recodificar em
-partes de uns 10 minutos, cada uma tocável sozinha. Ogg, FLAC, M4A
-e WebM ainda não dá para dividir aqui; arquivo curto ou leve
-demais, ou que não dá para cortar com segurança, também entra
-inteiro, e o formulário diz qual foi o caso. A transcrição colocada
+25 minutos e é MP3, AAC-ADTS, WAV ou Ogg Vorbis/Opus, cortado sem
+recodificar em partes de uns 10 minutos, cada uma tocável sozinha.
+FLAC (inclusive dentro de Ogg), M4A e WebM ainda não dá para
+dividir aqui; arquivo curto ou leve demais, ou que não dá para
+cortar com segurança — um Ogg de fluxos encadeados ou misturados,
+truncado, ou com relógio que mente — também entra inteiro, e o
+formulário diz qual foi o caso. As partes de Ogg não levam tags nem
+capa embutidas (a obra já diz título e autor, e um comentário do
+tamanho de uma capa em cada parte pesaria num link fraco). A transcrição colocada
 junto é cortada com as partes e reajustada ao relógio real de cada
 uma: uma fala que cruza o corte fica nas duas partes, cortada ali,
 parte sem palavras não declara transcrição, e palavras além do fim
@@ -506,8 +510,9 @@ sobrevivem ao corte; comentários, ajustes de legenda e formatação
 não — desmarque a divisão para guardar o .vtt escolhido byte a
 byte.
 Desmarcar guarda o arquivo único original, byte a byte; dividido,
-a obra guarda as partes, e a emenda de MP3 não é gapless — uma
-fração de segundo pode borrar onde a parte começa. Nada aqui precisa
+a obra guarda as partes, e nenhuma emenda é gapless — uma
+fração de segundo pode borrar onde a parte começa (o Opus é exato
+na duração; o Vorbis perde uns vinte milissegundos por emenda). Nada aqui precisa
 de servidor, e ainda não existe rede viva de voluntários: as partes
 ajudam quem baixa de um detentor de fato alcançável, limites de NAT
 incluídos.

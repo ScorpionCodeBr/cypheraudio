@@ -8,7 +8,8 @@ of download was already right; the work had nowhere to cut.
 
 Splitting is opt-in at creation, without re-encoding, and only where
 the format allows a clean cut: MP3 and ADTS on frame boundaries, WAV
-on sample frames.  Ogg/FLAC/M4A/WebM need a remuxer and stay whole,
+on sample frames (Ogg Vorbis/Opus joined in cycle 32, its own
+tests beside these).  FLAC/M4A/WebM need a remuxer and stay whole,
 said plainly; a broken chain past the head window or any other
 doubt also stays whole, byte for byte.  A transcript riding along
 is cut with the parts (its own tests beside these).  Parts are
@@ -142,7 +143,7 @@ class PlanTests(unittest.TestCase):
         cases = {
             "broken chain": (broken, "unsafe"),
             "truncated": (good[:-200], "unsafe"),
-            "ogg": (b"OggS" + bytes(100000), "unsupported_format"),
+            "ogg garbage": (b"OggS" + bytes(100000), "unsafe"),
             "flac": (b"fLaC" + bytes(100000), "unsupported_format"),
             "short": (mp3_book(frames=200), "too_short"),
         }

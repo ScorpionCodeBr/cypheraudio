@@ -29,8 +29,9 @@ sync pattern with no second frame where the first frame's length
 requires one -- are rejected or reported without a duration, never
 catalogued at face value.
 
-This is probing, not decoding or integrity checking: Ogg page CRCs and
-FLAC frame data are not verified here. Integrity in VOX comes from the
+Probing is not decoding or integrity checking: FLAC frame data is not
+verified here, and an Ogg CRC is checked only where an exact clock or a
+split depends on it. Integrity in VOX comes from the
 hash-identified chunk layer, which covers every byte regardless of format.
 
 Standard library only.
@@ -38,6 +39,7 @@ Standard library only.
 
 from __future__ import annotations
 
+import binascii
 import math
 import struct
 from dataclasses import dataclass
@@ -1264,26 +1266,30 @@ _OGG_TAIL_BYTES = 132 * 1024
 # Top-level (or moov child) boxes a walk by offset will step over. A
 # recorder writes a handful; a hostile file gets no unbounded reads.
 _MAX_BOX_WALK = 128
-_OGG_CRC_TABLE: tuple[int, ...] | None = None
+_OGG_REVERSED_BYTES = bytes(
+    int(f"{value:08b}"[::-1], 2) for value in range(256))
+
+
+def _ogg_crc(data: bytes) -> int:
+    """The Ogg CRC (polynomial 0x04C11DB7, not reflected), in C.
+
+    That is binascii.crc32's polynomial without the reflection, so
+    mirror every byte's bits (bytes.translate, in C), let crc32 run,
+    then mirror the result back.  Measured about 150 times faster
+    than a Python table loop, which is what makes checking every
+    page of a long book, and rewriting each one, cheap; a test ties
+    it to the table definition and to real pages.
+    """
+    crc = binascii.crc32(data.translate(_OGG_REVERSED_BYTES),
+                         0xFFFFFFFF) & 0xFFFFFFFF
+    return int(f"{crc:032b}"[::-1], 2) ^ 0xFFFFFFFF
 
 
 def _ogg_crc_ok(page: bytes) -> bool:
-    """The Ogg page CRC (polynomial 0x04C11DB7, not reflected), with
-    the checksum field itself read as zero, as the format defines."""
-    global _OGG_CRC_TABLE
-    if _OGG_CRC_TABLE is None:
-        table = []
-        for value in range(256):
-            crc = value << 24
-            for _ in range(8):
-                crc = ((crc << 1) ^ 0x04C11DB7) & 0xFFFFFFFF \
-                    if crc & 0x80000000 else (crc << 1) & 0xFFFFFFFF
-            table.append(crc)
-        _OGG_CRC_TABLE = tuple(table)
-    crc, table = 0, _OGG_CRC_TABLE
-    for byte in page[:22] + bytes(4) + page[26:]:
-        crc = ((crc << 8) & 0xFFFFFFFF) ^ table[((crc >> 24) ^ byte) & 0xFF]
-    return crc == struct.unpack_from("<I", page, 22)[0]
+    """A page's CRC, with the checksum field itself read as zero,
+    as the format defines."""
+    return _ogg_crc(page[:22] + bytes(4) + page[26:]) == \
+        struct.unpack_from("<I", page, 22)[0]
 
 
 def _ogg_tail_duration(read_at, total: int, head: bytes) -> float | None:
@@ -1461,9 +1467,10 @@ def duration_from_tail(read_at, total_size: int,
 # allows a clean cut, so each part is an ordinary chapter every node
 # already understands.  No codec is bundled and none is needed --
 # MP3 and ADTS cut on frame boundaries, WAV on sample frames behind a
-# synthesized header.  Ogg, FLAC, M4A and WebM would need a remuxer
-# (page CRCs and granules, seek tables, sample tables, clusters), so
-# they are honestly not split here.  Any doubt -- a broken frame
+# synthesized header, Ogg Vorbis/Opus on page boundaries with its
+# page headers rewritten (below).  FLAC, M4A and WebM would need a
+# remuxer (seek tables, sample tables, clusters), so they are
+# honestly not split here.  Any doubt -- a broken frame
 # chain past the head window the ingest gate saw, geometry that
 # contradicts itself, a tag bigger than a part -- returns no plan and
 # the caller stores the file whole, exactly as before: nothing that
@@ -1480,8 +1487,12 @@ def duration_from_tail(read_at, total_size: int,
 # one, a VBR part's duration is a player's bitrate guess (measured:
 # 18.37 s shown for a 20.01 s part).  The ID3v2 tag rides only
 # on part one and an ID3v1 tag only on the last, WAV extra chunks
-# (LIST, bext, cue) are lost, and an MP3 seam is not gapless -- the
-# bit reservoir can blur a fraction of a second where a part begins.
+# (LIST, bext, cue) are lost, Ogg parts carry a minimal comment (no
+# embedded tags or cover; the manifest already names the work), and
+# no seam is gapless -- a fraction of a second can blur where a part
+# begins (measured: Opus exact in sample count, its decoder warming
+# up over a fraction of a second; Vorbis about 21 ms of half block
+# missing per seam, bit-identical after).
 
 
 class _PartBuilder:
@@ -1704,6 +1715,234 @@ def _split_wav(read, total, targets):
     return parts, frames / rate
 
 
+# Metadata a split will hold: ten hours of Opus is about 36,000 pages
+# (measured), so this only stops a hostile file of tiny pages, which
+# then goes in whole.
+_OGG_SPLIT_MAX_PAGES = 400_000
+
+
+def _ogg_page_header(serial, sequence, flags, granule, segments,
+                     payload):
+    """One rewritten page header, CRC over header and payload."""
+    head = bytearray(b"OggS\0" + bytes((flags,))
+                     + struct.pack("<qIII", granule, serial, sequence, 0)
+                     + bytes((len(segments),)) + bytes(segments))
+    struct.pack_into("<I", head, 22, _ogg_crc(bytes(head) + payload))
+    return bytes(head)
+
+
+def _ogg_header_pages(serial, ident, rest):
+    """``(bytes, pages)``: the identification packet alone on the
+    opening page, then comment and setup paginated, a packet bigger
+    than a page continued across pages as the format defines."""
+    def pieces(packet):
+        out, at = [], 0
+        while len(packet) - at >= 255:
+            out.append((packet[at:at + 255], False))
+            at += 255
+        return out + [(packet[at:], True)]
+
+    own = pieces(ident)
+    pages = [_ogg_page_header(serial, 0, 2, 0,
+                              [len(x) for x, _e in own], ident) + ident]
+    items = [item for packet in rest for item in pieces(packet)]
+    continued = False
+    while items:
+        take, items = items[:255], items[255:]
+        payload = b"".join(x for x, _e in take)
+        # Granule 0 where a header packet ends, -1 where none does.
+        pages.append(_ogg_page_header(
+            serial, len(pages), 1 if continued else 0,
+            0 if any(end for _x, end in take) else -1,
+            [len(x) for x, _e in take], payload) + payload)
+        continued = not take[-1][1]
+    return b"".join(pages), len(pages)
+
+
+def _split_ogg(read, total, targets):
+    """Ogg Vorbis/Opus on page boundaries, nothing re-encoded.
+
+    Every page is walked and CRC-checked first: one serial, no
+    sequence gap, continuation flags that agree with the lacing, a
+    clock that never runs backwards, end of stream exactly at the
+    end -- chained, multiplexed, truncated, glued-on junk or a lying
+    granule goes in whole.  Headers are rebuilt by packet, with a
+    minimal comment: real files share the setup page with the first
+    audio (3 of this shelf's 30) and a book cover can make the
+    comment 300 KB, which no part should carry.  A cut lands only
+    where no packet continues; each part renumbers its pages, opens
+    and closes its own stream and rebases the clock to zero.  Opus
+    parts after the first also zero the pre-skip -- measured, that
+    is sample-exact, where keeping it eats 6.5 ms of real audio and
+    absolute granules make a player show double the duration.
+    """
+    pages = []  # (flags, granule, segments, payload offset, bytes)
+    offset, serial, sequence, clock, continued = 0, None, None, None, False
+    while offset < total:
+        head = read(offset, 27)
+        if len(head) < 27 or head[:4] != b"OggS" or head[4] != 0 \
+                or head[5] & ~7 or not head[26]:
+            return None, "unsafe"
+        flags = head[5]
+        granule = struct.unpack_from("<q", head, 6)[0]
+        here, seq = struct.unpack_from("<II", head, 14)
+        segments = read(offset + 27, head[26])
+        size = 27 + len(segments) + sum(segments)
+        page = read(offset, size) if len(segments) == head[26] else b""
+        if len(page) != size or offset + size > total or granule < -1 \
+                or bool(flags & 1) != continued \
+                or (serial is not None and here != serial) \
+                or (sequence is not None and seq != sequence + 1) \
+                or (granule >= 0 and clock is not None
+                    and granule < clock) \
+                or bool(flags & 2) != (not pages) \
+                or (flags & 4 and offset + size != total) \
+                or not _ogg_crc_ok(page):
+            return None, "unsafe"
+        serial, sequence = here, seq
+        if granule >= 0:
+            clock = granule
+        continued = segments[-1] == 255
+        pages.append((flags, granule, segments,
+                      offset + 27 + len(segments), sum(segments)))
+        if len(pages) > _OGG_SPLIT_MAX_PAGES:
+            return None, "unsafe"
+        offset += size
+    if not pages or pages[0][1] != 0 or not pages[-1][0] & 4 \
+            or pages[-1][1] < 0 or continued:
+        return None, "unsafe"
+
+    # The header packets by lacing.  Only a comment's head is kept
+    # (its vendor); a cover-sized comment is counted, not held.
+    packets, kept, length, wanted, opus = [], bytearray(), 0, 3, None
+    for index, (_f, _g, segments, at, nbytes) in enumerate(pages):
+        payload, pos = read(at, nbytes), 0
+        for place, size in enumerate(segments):
+            chunk = payload[pos:pos + size]
+            pos += size
+            cap = (4096, 8192, 1048576)[len(packets)]
+            kept += chunk[:max(0, cap - len(kept))]
+            length += size
+            if size == 255:
+                continue
+            packets.append((bytes(kept), length, index,
+                            place == len(segments) - 1))
+            kept, length = bytearray(), 0
+            if len(packets) == 1:
+                if packets[0][0][:8] == b"OpusHead":
+                    opus, wanted = True, 2
+                elif packets[0][0][:7] == b"\x01vorbis":
+                    opus = False
+                else:  # FLAC or Theora in Ogg: still a remuxer.
+                    return None, "unsupported_format"
+            if len(packets) >= wanted:
+                break
+        if len(packets) >= wanted:
+            break
+    if len(packets) < wanted:
+        return None, "unsafe"
+    ident, comment = packets[0], packets[1]
+    parsed = _parse_ogg_id_header(ident[0])
+    signature = b"OpusTags" if opus else b"\x03vorbis"
+    if parsed is None or ident[1] != len(ident[0]) or ident[2] != 0 \
+            or not ident[3] \
+            or comment[0][:len(signature)] != signature \
+            or len(comment[0]) < len(signature) + 4:
+        return None, "unsafe"
+    _channels, _rate, rate, pre_skip = parsed
+    at = len(signature)
+    vendor_len = struct.unpack_from("<I", comment[0], at)[0]
+    if vendor_len > 4096 or at + 8 + vendor_len > comment[1] \
+            or at + 4 + vendor_len > len(comment[0]):
+        return None, "unsafe"
+    vendor = comment[0][at + 4:at + 4 + vendor_len]
+    rest = [signature + struct.pack("<I", vendor_len) + vendor
+            + struct.pack("<I", 0) + (b"" if opus else b"\x01")]
+    if not opus:
+        if packets[2][1] != len(packets[2][0]) \
+                or packets[2][0][:7] != b"\x05vorbis":
+            return None, "unsafe"
+        rest.append(packets[2][0])  # the setup, byte for byte
+    last_header, at_page_end = packets[-1][2], packets[-1][3]
+    audio = pages[last_header + 1:]
+    origin = pre_skip if opus else 0
+    if at_page_end:
+        if pages[last_header][1] != 0:
+            return None, "unsafe"
+        base = origin
+    else:
+        # Audio shared the header page and cannot ride along: at
+        # most a second of it (2.9 ms measured on a real file), the
+        # next page continuing nothing, or the file goes in whole.
+        base = pages[last_header][1]
+        if base < origin or base - origin > rate or not audio \
+                or audio[0][0] & 1:
+            return None, "unsafe"
+    if not audio or pages[-1][1] <= base \
+            or not _plausible_duration((pages[-1][1] - origin) / rate,
+                                       total):
+        return None, "unsafe"
+    clock = base
+    for _f, granule, _s, _at, _n in audio:
+        if granule >= 0:
+            # A real page advances seconds (9.9 at most measured);
+            # a lying granule must not invent parts or hours.
+            if granule < clock or granule - clock > 120 * rate:
+                return None, "unsafe"
+            clock = granule
+
+    def headers(zero_pre_skip):
+        own = bytearray(ident[0])
+        if zero_pre_skip:
+            struct.pack_into("<H", own, 10, 0)
+        return _ogg_header_pages(serial, bytes(own), rest)
+
+    first = headers(opus and not at_page_end)
+    later = headers(opus) if opus else first
+    header_bytes = len(first[0])
+    groups, start, group_bytes = [], 0, header_bytes
+    for index, page in enumerate(audio):
+        group_bytes += 27 + len(page[2]) + page[4]
+        cuttable = index + 1 < len(audio) \
+            and not audio[index + 1][0] & 1 and page[1] > base
+        if cuttable and ((page[1] - base) / rate
+                         >= targets["part_seconds"]
+                         or group_bytes >= targets["part_bytes"]):
+            groups.append([base, start, index + 1, page[1], group_bytes])
+            base, start, group_bytes = page[1], index + 1, header_bytes
+    groups.append([base, start, len(audio), pages[-1][1], group_bytes])
+    if groups[-1][3] <= groups[-1][0]:
+        return None, "unsafe"
+    if len(groups) >= 2 \
+            and (groups[-1][3] - groups[-1][0]) / rate \
+            < targets["tail_seconds"] \
+            and groups[-1][4] + groups[-2][4] - header_bytes \
+            <= targets["part_bytes"] * 5 // 4:
+        tail = groups.pop()
+        groups[-1][2:] = [tail[2], tail[3],
+                          groups[-1][4] + tail[4] - header_bytes]
+
+    parts = []
+    for number, (base, begin, end, final, _n) in enumerate(groups):
+        headed, sequence = first if number == 0 else later
+        # Part one of an untouched Opus keeps its own clock, pre-skip
+        # and all; every other part starts at zero.
+        subtract = 0 if number == 0 and opus and at_page_end else base
+        segments = [headed]
+        for index in range(begin, end):
+            flags, granule, table, at, nbytes = audio[index]
+            segments.append(_ogg_page_header(
+                serial, sequence,
+                (flags & 1) | (4 if index == end - 1 else 0),
+                granule if granule < 0 else granule - subtract,
+                table, read(at, nbytes)))
+            if nbytes:
+                segments.append((at, nbytes))
+            sequence += 1
+        parts.append((tuple(segments), (final - base) / rate))
+    return parts, sum(seconds for _s, seconds in parts)
+
+
 def split_long_plan(read_at, total_size: int, *, min_seconds=1500.0,
                     min_bytes=16 * 1024 * 1024, part_seconds=600.0,
                     part_bytes=12 * 1024 * 1024, tail_seconds=120.0):
@@ -1711,7 +1950,7 @@ def split_long_plan(read_at, total_size: int, *, min_seconds=1500.0,
     each play on their own, or ``(None, reason)`` to keep it whole.
 
     Reasons are ``"split"``, ``"too_small"``, ``"too_short"``,
-    ``"unsupported_format"`` (Ogg/FLAC/M4A/WebM need a remuxer) and
+    ``"unsupported_format"`` (FLAC/M4A/WebM need a remuxer) and
     ``"unsafe"`` (the stream past the head window did not prove a
     clean cut).  Only a file both long and heavy splits -- a heavy
     three-minute WAV is a song, not chapters -- and every part's
@@ -1725,7 +1964,9 @@ def split_long_plan(read_at, total_size: int, *, min_seconds=1500.0,
     try:
         read = _buffered(read_at, total_size)
         head = read(0, 12)
-        if head[:4] == b"RIFF" and head[8:12] == b"WAVE":
+        if head[:4] == b"OggS":
+            plan = _split_ogg(read, total_size, targets)
+        elif head[:4] == b"RIFF" and head[8:12] == b"WAVE":
             plan = _split_wav(read, total_size, targets)
         elif len(head) >= 2 and head[0] == 0xFF \
                 and (head[1] & 0xF6) == 0xF0:

@@ -102,8 +102,8 @@ must(addSplitWanted(big,null)===false,"disabled never asks");
 const cases={
  split:["Dividido em 6 partes: quem baixar começa a ouvir a primeira enquanto o resto chega.",
         "Split into 6 parts: whoever downloads it starts hearing the first while the rest arrives."],
- unsupported_format:["Este formato (Ogg, FLAC, M4A ou WebM) ainda não dá para dividir aqui; entrou inteiro, e quem baixar espera o download todo para ouvir.",
-        "This format (Ogg, FLAC, M4A or WebM) cannot be split here yet; it went in whole, and whoever downloads it waits for the full download to listen."],
+ unsupported_format:["Este formato (FLAC, M4A ou WebM) ainda não dá para dividir aqui; entrou inteiro, e quem baixar espera o download todo para ouvir.",
+        "This format (FLAC, M4A or WebM) cannot be split here yet; it went in whole, and whoever downloads it waits for the full download to listen."],
  unsafe:["Não deu para dividir este arquivo com segurança; entrou inteiro.",
         "This file could not be split safely; it went in whole."],
  too_short:["Curto ou leve demais para valer a divisão; entrou inteiro.",
