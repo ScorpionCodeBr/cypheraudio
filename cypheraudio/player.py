@@ -673,6 +673,6 @@ class PlayerState:
                 object_pairs_hook=_object_without_duplicates,
                 parse_constant=_reject_json_constant,
             )
-        except json.JSONDecodeError as error:
+        except (json.JSONDecodeError, RecursionError) as error:
             raise ValueError(f"saved player state is not valid JSON: {error}") from error
         return cls.from_dict(data)

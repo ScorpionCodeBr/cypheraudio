@@ -404,7 +404,7 @@ def _catalog_digest(data: object) -> str | None:
     try:
         raw = json.dumps(data, sort_keys=True, separators=(",", ":"),
                          ensure_ascii=False).encode("utf-8")
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, RecursionError):
         return None
     return hashlib.sha256(raw).hexdigest()
 
@@ -456,6 +456,21 @@ def _quarantine(path: Path) -> None:
         pass
 
 
+def _loads(text):
+    """``json.loads`` where hostile nesting is a plain refusal.
+
+    A few kilobytes of ``[[[[...`` make the decoder raise
+    ``RecursionError``, which no ``except ValueError`` here caught:
+    one LAN datagram killed discovery for the session, a deep
+    state file stopped the app opening, a deep directory file
+    answered 500. Depth is invalid input, like any bad JSON.
+    """
+    try:
+        return json.loads(text)
+    except RecursionError:
+        raise ValueError("JSON nested too deeply") from None
+
+
 def _read_json(path: Path, default):
     try:
         text = path.read_text(encoding="utf-8")
@@ -465,7 +480,7 @@ def _read_json(path: Path, default):
         _quarantine(path)
         return default
     try:
-        return json.loads(text)
+        return _loads(text)
     except ValueError:
         _quarantine(path)
         return default
@@ -926,7 +941,7 @@ def _http_get(address: str, path: str, *, cap: int,
 def _http_get_json(address: str, path: str, *, cap: int,
                    timeout: float = FETCH_TIMEOUT, stop=None):
     body = _http_get(address, path, cap=cap, timeout=timeout, stop=stop)
-    return json.loads(body.decode("utf-8"))
+    return _loads(body.decode("utf-8"))
 
 
 def _http_post_json(address: str, path: str, payload: object, *,
@@ -939,7 +954,7 @@ def _http_post_json(address: str, path: str, payload: object, *,
         headers={"User-Agent": "CypherAudioNode",
                  "Content-Type": "application/json",
                  "Accept-Encoding": "identity"})
-    return json.loads(body.decode("utf-8")) if body else {}
+    return _loads(body.decode("utf-8")) if body else {}
 
 
 def _relay_respond_payload(private_hex: str, public_key: str,
@@ -2424,7 +2439,7 @@ class NetworkService:
             return 0
         shelf_path = self.app_root / "site" / "shelf.json"
         try:
-            shelf = json.loads(shelf_path.read_text(encoding="utf-8"))
+            shelf = _loads(shelf_path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             return 0
         seeded = 0
@@ -3377,7 +3392,7 @@ class NetworkService:
 
     def import_directory(self, text: str) -> dict:
         try:
-            data = json.loads(text)
+            data = _loads(text)
         except (ValueError, TypeError):
             raise NetworkError(
                 "Esse arquivo de diretório não é um JSON válido.")
@@ -3591,7 +3606,7 @@ class NetworkService:
             bucket.append(now)
             seen[addr[0]] = bucket
             try:
-                message = json.loads(data.decode("utf-8"))
+                message = _loads(data.decode("utf-8"))
             except (ValueError, UnicodeDecodeError):
                 continue
             if not isinstance(message, dict) or \
@@ -3622,7 +3637,7 @@ class NetworkService:
                         cap: int):
         body = _http_get(relay, f"/relay/fetch/{public_key}{path}",
                          cap=cap, timeout=35, stop=self._stop)
-        return json.loads(body.decode("utf-8"))
+        return _loads(body.decode("utf-8"))
 
     def _sync_peer(self, record: dict) -> int:
         """Sync catalogs/announcements with one peer; new-work count.
@@ -4250,7 +4265,7 @@ class NetworkService:
                         timeout=max(0.2, min(8.0, remaining / 4)),
                         stop=self._stop)
                     manifest = WorkManifest.from_dict(
-                        json.loads(body.decode("utf-8")))
+                        _loads(body.decode("utf-8")))
                     if manifest.work_id != work_id:
                         refused = True
                         continue
@@ -4338,7 +4353,7 @@ class NetworkService:
                     relay, f"/relay/fetch/{public_key}"
                            f"/manifests/{work_id}",
                     cap=1024 * 1024, timeout=35, stop=self._stop)
-                raw = json.loads(body.decode("utf-8"))
+                raw = _loads(body.decode("utf-8"))
                 manifest = WorkManifest.from_dict(raw)
                 if manifest.work_id == work_id:
                     self._store_fetched_manifest(work_id, manifest)
@@ -5056,7 +5071,7 @@ class NetworkService:
                           fingerprint: str) -> dict | None:
         try:
             raw = (out_dir / f".{index}.proof.json").read_bytes()
-            proof = json.loads(raw.decode("utf-8"))
+            proof = _loads(raw.decode("utf-8"))
         except (OSError, ValueError, UnicodeDecodeError):
             return None
         if not isinstance(proof, dict) or \
@@ -6159,7 +6174,7 @@ def _api_read_json(handler, cap: int = 4 * 1024 * 1024) -> dict:
     if length <= 0 or length > cap:
         raise NetworkError("Pedido inválido.", code="invalid_request")
     raw = handler.rfile.read(length)
-    data = json.loads(raw.decode("utf-8"))
+    data = _loads(raw.decode("utf-8"))
     if not isinstance(data, dict):
         raise NetworkError("Pedido inválido.", code="invalid_request")
     return data
@@ -6420,7 +6435,7 @@ def handle_local_api(service: NetworkService, handler) -> bool:
             # a wrong file still errors immediately and visibly.
             text = str(data.get("texto") or "")
             try:
-                parsed = json.loads(text)
+                parsed = _loads(text)
             except ValueError:
                 raise NetworkError(
                     "Esse arquivo de diretório não é um JSON válido.")
