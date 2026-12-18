@@ -152,7 +152,12 @@ async function loadPage(storage, clock, shelfData, netStatus, options) {
   };
   const ctx = {
     document, window, navigator: options.navigator || {}, console,
-    Date: { now: () => clock.now },
+    // A real Date on the fake clock (cycle 51: rows say when, so
+    // calendar arithmetic runs; now() is still the clock's).
+    Date: class extends Date {
+      constructor(...a) { super(...(a.length ? a : [clock.now])); }
+      static now() { return clock.now; }
+    },
     performance: { now: () => clock.now }, /* monotonic timer, cycle 44; the fake clock only moves forward here */
     fetch: (url) => {
       if (netStatus && String(url) === "/api/rede/status") {

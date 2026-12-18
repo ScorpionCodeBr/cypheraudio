@@ -285,7 +285,8 @@ const netListenWaiting = new Set();
 """
         code = stubs + strings + "\n".join(
             fn(n) for n in ("esc", "fmt", "initials", "licenseWord", "curatorName",
-                            "fmtBytes", "chaptersOf", "playableOf", "chapterRanges", "partialHeldOf", "netWorkCard"))
+                            "fmtBytes", "chaptersOf", "playableOf", "chapterRanges", "partialHeldOf", "saneWhen", "firstSeenWhen", "arrivedWords",
+                            "downloadIntentOf", "intentTryWhen", "intentLineOf", "netWorkCard"))
         proc = subprocess.run(["node", "-e", code + """
 const base = { work_id: "a".repeat(64), title: "Aulas", author: "Maria",
   license: "CC0", total_size_bytes: 2048, trust: "own", local: true,

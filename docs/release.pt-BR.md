@@ -1282,6 +1282,38 @@ NAT estão declarados. Instalador sem assinatura, com o SmartScreen
 explicado em português simples no site; o Windows não foi rodado
 aqui, e o reteste do autor no Windows 11 é a prova final.
 
+A versão 1.6.43 lembra um pedido de download e recebe de volta quem
+retorna depois de uma semana. Pedir para baixar uma obra agora é uma
+intenção lembrada, guardada neste aparelho: fechar o aplicativo não
+apaga o pedido, e pedir com a rede desligada também fica lembrado,
+não recusado. Um download roda de cada vez e o resto espera numa
+fila, para a conexão ruim não derrubar todos juntos. Uma queda
+passageira tenta de novo sozinha, com espera guardada que começa em
+30 segundos e dobra até 6 horas, e progresso verificado zera essa
+espera. Pausar não é cancelar, cancelar sempre vence, parcial velho
+nunca ressuscita sozinho, e o lado automático nunca baixa obra
+pedida ou pausada, nem despeja sem consentimento. Com a rede
+desligada nada disca — inclusive transcrições e a troca entre
+fontes, corrigido na revisão. O card diz, em português e em inglês,
+se a obra está na fila, se a rede está desligada, quando vem a
+próxima tentativa, se está pausado, sem espaço ou parado. Voltar
+depois de uma semana ganhou as portas: o Continuar ouvindo mostra a
+lista inteira a pedido ("mostrar todos os N"), com o quando em cada
+linha — hoje, ontem, há N dias; a ordem "Chegaram por último", com
+selo de chegada por até 14 dias, contados de quando este aparelho
+viu a obra pela primeira vez; e uma ponte entre as duas buscas, a da
+prateleira e a da rede.
+Limites honestos: ainda não existe rede viva de voluntários, então
+os pares são sintéticos ou de loopback, rotulados; pedido cuja obra
+some do catálogo ainda não tem card próprio. O site público continua
+servindo a 1.6.34 enquanto o espelho espera a decisão do autor —
+esta versão está no branch main, e o instalador 1.6.43 dela ainda
+não está exposto como download ao vivo do site. Sem áudio novo; a
+rede opt-in continua desligada por padrão, e os limites de NAT estão
+declarados. Instalador sem assinatura, com o SmartScreen explicado
+em português simples no site; o Windows não foi rodado aqui, e o
+reteste do autor no Windows 11 é a prova final.
+
 ## Versão 1.1.0: rede com opt-in
 
 O instalador agora carrega a malha com opt-in

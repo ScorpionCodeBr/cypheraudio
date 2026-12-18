@@ -1194,6 +1194,38 @@ and NAT limits are declared. Unsigned installer, SmartScreen
 explained on the site; Windows was not run here, and the author's
 Windows 11 retest is the final proof.
 
+Version 1.6.43 remembers a download ask and welcomes back whoever
+returns after a week. Asking to download a work is now a remembered
+intention, persisted on this device: closing the app does not erase
+it, and asking with the network switched off is remembered too, not
+refused. One download runs at a time, the rest wait in a queue, so a
+bad connection does not bring them all down together. A transient
+drop retries by itself, with a persisted wait that starts at 30
+seconds and doubles up to 6 hours, and verified progress resets
+that wait. Pausing is not cancelling, cancelling always wins, an old
+partial download never comes back to life by itself, and the
+automatic side never downloads a work that was asked for or paused,
+and never evicts without consent. With the network switched off
+nothing dials at all -- transcripts and moving between sources
+included, caught and fixed in review. The card says, in Portuguese
+and in English, whether the work is queued, the network is off, when
+the next attempt comes, paused, out of space, or stopped. Returning
+after a week got its doors: Continue listening shows the whole list
+on request ("show all N"), with when on each line -- today,
+yesterday, N days ago; a "Most recent first" order with an arrival
+seal for up to 14 days, counted from when this device first saw the
+work; and a bridge between the two searches, shelf and network.
+Honest limits: there is still no live volunteer network, so peers
+are synthetic or loopback, labelled; an ask whose work disappears
+from the catalog still has no card of its own. The public site
+still serves 1.6.34 while its mirror waits on the author's
+decision -- this version is on the main branch, and its 1.6.43
+installer is not exposed as the site's live download yet. No new
+audio; the opt-in network stays off by default, and NAT limits are
+declared. Unsigned installer, SmartScreen explained on the site;
+Windows was not run here, and the author's Windows 11 retest is the
+final proof.
+
 ## Version 1.1.0: opt-in network
 
 The installer now carries the opt-in mesh (`cypheraudio/network.py`

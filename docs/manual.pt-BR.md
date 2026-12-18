@@ -165,6 +165,19 @@ aparelho; o que ainda está a caminho diz isso, em vez de fingir. O
 botão de tocar sempre retoma o que você estava ouvindo. Bloquear um curador ou uma obra também pode ser desfeito
 na mesma seção da rede.
 
+Voltando depois de dias: cada lugar do "Continuar ouvindo" diz
+quando você parou ("hoje", "há 7 dias", a data), seis aparecem
+primeiro e o botão com o total ("Mostrar todos os 10
+lugares", por exemplo) abre a lista inteira. Na
+rede do aplicativo instalado, "Chegaram por último" ordena cada
+grupo pelo que este aparelho viu chegar mais recentemente (a
+confiança continua na frente), e obra vista há até 14 dias leva o
+selo de quando chegou. E as duas buscas se falam: um nome buscado
+na prateleira que existe na rede ganha uma linha contando quantas
+obras são, com um toque para vê-las já filtradas lá; se a busca da
+rede não acha nada e a prateleira tem esse nome, ela aponta de
+volta.
+
 Para mostrar a alguém um momento exato, aperte "Copiar link" no
 tocador com uma música da prateleira carregada: o endereço copiado
 termina em `#faixa=<música>&t=<segundos>` e quem abrir encontra

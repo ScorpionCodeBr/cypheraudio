@@ -45,8 +45,10 @@ def strings():
 
 
 def run_node(script):
-    proc = subprocess.run(["node", "-e", script], capture_output=True,
-                          text=True, timeout=60)
+    # By stdin, not -e: the strings plus the real functions crossed
+    # the kernel's single-argument ceiling (cycle 51).
+    proc = subprocess.run(["node", "-"], input=script,
+                          capture_output=True, text=True, timeout=60)
     assert proc.returncode == 0, proc.stdout + proc.stderr
     return proc.stdout
 
@@ -81,6 +83,8 @@ const wireNetworkButtons = () => {};
 const renderBundleListen = () => {};  /* cycle 38 */
 const reconcileNetWaits = () => {};  /* cycle 42: real-script harness */
 let netCardCaps = {};  /* cycle 40: cards drawn per group */
+let netSortRecent = false, tracks = [];  /* cycle 51: arrivals order */
+const renderNetSort = () => {};  /* cycle 51: chips outside the list */
 """
 
 
@@ -140,6 +144,9 @@ class NetworkCardAndSearch(unittest.TestCase):
                                  "fmtBytes", "chaptersOf", "playableOf", "fold",
                                  "matchesNetQuery", "netQueryMatches", "chapterRanges", "partialHeldOf", "netWorkCard",
                                  "sharedCuratorKeys",
+                                 "saneWhen", "firstSeenWhen", "arrivedWords",
+                                 "recentFirst", "downloadIntentOf",
+                                 "intentTryWhen", "intentLineOf",
                                  "renderShelfNameForm", "diskLine", "syncWhen",
                                  "syncLine", "clockLine", "renderNetwork"))
 

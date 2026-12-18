@@ -21,6 +21,8 @@ const STR = {
     searchResults: (n) => (n === 1 ? "1 música encontrada" : n + " músicas encontradas"),
     searchNone: "Nenhuma música com esse nome por aqui. Pode ser a categoria escolhida também — tente outro autor, ou volte à prateleira inteira com um toque.",
     clearSearch: "Limpar a busca",
+    searchBridgeNet: (n) => (n === 1 ? "1 obra na rede com esse nome" : n + " obras na rede com esse nome") + " — ver na rede",
+    searchBridgeShelf: (n) => (n === 1 ? "1 música na prateleira com esse nome" : n + " músicas na prateleira com esse nome") + " — ver na prateleira",
     showWholeShelf: "Ver a prateleira inteira",
     shelfEmpty: "A prateleira ainda está vazia neste aparelho. Quando houver músicas, elas aparecem aqui para ouvir com um toque.",
     back15: "Voltar 15 segundos", forward30: "Avançar 30 segundos",
@@ -85,6 +87,10 @@ const STR = {
     continueAt: (pos, left) => "você parou em " + pos + (left ? " · faltam " + left : ""),
     continueResume: "Continuar",
     continueRemove: "Tirar da lista",
+    continueShowAll: (n) => "Mostrar todos os " + n + " lugares",
+    continueShowLess: "Mostrar menos",
+    whenToday: "hoje", whenYesterday: "ontem",
+    whenDaysAgo: (n) => n === 1 ? "há 1 dia" : "há " + n + " dias",
     copyLink: "Copiar link",
     copyLinkLabel: "Copiar link desta música neste momento",
     linkCopied: (pos) => pos
@@ -201,6 +207,10 @@ const STR = {
     redeSearchFound: (parts) => "A busca achou: " + parts.join(" · "),
     redeBlockedWord: (n) => n + (n === 1 ? " obra bloqueada" : " obras bloqueadas"),
     redeSearchNone: "Nada na rede com esse nome por aqui. Limpe a busca para ver tudo.",
+    redeSortLabel: "Ordem das obras", redeSortAuthor: "Por autor",
+    redeSortRecent: "Chegaram por último",
+    redeArrivedToday: "chegou hoje", redeArrivedYesterday: "chegou ontem",
+    redeArrivedDays: (n) => n === 1 ? "chegou há 1 dia" : "chegou há " + n + " dias",
     redeShowMore: (shown, total) => "Mostrar mais — você está vendo " + shown + " de " + total + " obras",
     redeCuratorsWord: (n) => n + (n === 1 ? " curador" : " curadores"),
     redeShowMoreCurators: (shown, total) => "Mostrar mais — você está vendo " + shown + " de " + total + " curadores",
@@ -399,6 +409,8 @@ const STR = {
     searchResults: (n) => (n === 1 ? "1 track found" : n + " tracks found"),
     searchNone: "No track by that name here. The chosen category may be hiding it too — try another composer, or go back to the whole shelf with one tap.",
     clearSearch: "Clear the search",
+    searchBridgeNet: (n) => (n === 1 ? "1 work on the network with that name" : n + " works on the network with that name") + " — see on the network",
+    searchBridgeShelf: (n) => (n === 1 ? "1 track on the shelf with that name" : n + " tracks on the shelf with that name") + " — see on the shelf",
     showWholeShelf: "See the whole shelf",
     shelfEmpty: "The shelf is still empty on this device. When there are tracks, they will appear here to hear with one tap.",
     back15: "Back 15 seconds", forward30: "Forward 30 seconds",
@@ -463,6 +475,10 @@ const STR = {
     continueAt: (pos, left) => "you stopped at " + pos + (left ? " · " + left + " left" : ""),
     continueResume: "Resume",
     continueRemove: "Remove from list",
+    continueShowAll: (n) => "Show all " + n + " places",
+    continueShowLess: "Show less",
+    whenToday: "today", whenYesterday: "yesterday",
+    whenDaysAgo: (n) => n === 1 ? "1 day ago" : n + " days ago",
     copyLink: "Copy link",
     copyLinkLabel: "Copy a link to this track at this moment",
     linkCopied: (pos) => pos
@@ -579,6 +595,10 @@ const STR = {
     redeSearchFound: (parts) => "The search found: " + parts.join(" · "),
     redeBlockedWord: (n) => n + (n === 1 ? " blocked work" : " blocked works"),
     redeSearchNone: "Nothing on the network by that name here. Clear the search to see everything.",
+    redeSortLabel: "Order of the works", redeSortAuthor: "By author",
+    redeSortRecent: "Most recent first",
+    redeArrivedToday: "arrived today", redeArrivedYesterday: "arrived yesterday",
+    redeArrivedDays: (n) => n === 1 ? "arrived 1 day ago" : "arrived " + n + " days ago",
     redeShowMore: (shown, total) => "Show more — you are seeing " + shown + " of " + total + " works",
     redeCuratorsWord: (n) => n + (n === 1 ? " curator" : " curators"),
     redeShowMoreCurators: (shown, total) => "Show more — you are seeing " + shown + " of " + total + " curators",
@@ -812,6 +832,8 @@ let queue = []; /* global track indexes, in the order next/prev walks */
 let view = { type: "home" }; /* or { type: "author", composer } */
 let query = ""; /* shelf search text (in memory only, never stored) */
 let netQuery = ""; /* network search, same terms */
+let netSortRecent = false; /* session only: author order, or newest
+                              arrivals first inside each trust group */
 let catFilter = "all"; /* "all" or a CATEGORIES id */
 let audioErrorShown = false; /* the player's own error line is up */
 let audioTapNeeded = false; /* ready, but the browser wants a tap */
@@ -956,6 +978,7 @@ function applyLang() {
   if ($("redeSearch")) $("redeSearch").setAttribute("placeholder", d.redeSearchPlaceholder);
   $("categoryChips").setAttribute("aria-label", d.categoriesLabel);
   renderSearchClears();
+  renderNetSort();
   $("seek").setAttribute("aria-label", d.seek);
   $("sleep").setAttribute("aria-label", d.sleepLabel);
   Array.prototype.forEach.call($("sleep").options || [], (opt) => {
@@ -1101,8 +1124,8 @@ function fold(s) {
 function categoryOf(t) {
   return CATEGORIES.find((c) => c.match(t)) || CATEGORIES[0];
 }
-function matchesQuery(t) {
-  const q = fold(query.trim());
+function matchesQuery(t, raw) {
+  const q = fold((raw === undefined ? query : raw).trim());
   if (!q) return true;
   /* People search the way they think -- "choro", "brasileira",
      "orquestra", "piano" -- not only by composer and title. So the
@@ -1159,6 +1182,7 @@ function renderSearch(box, d) {
       + esc(d.showWholeShelf) + "</button></p></div>";
     box.querySelectorAll("[data-whole-shelf]").forEach((b) =>
       b.addEventListener("click", showWholeShelf));
+    addNetBridge(box, d);
     return;
   }
   const list = document.createElement("div");
@@ -1166,6 +1190,79 @@ function renderSearch(box, d) {
   indexes.forEach((i) => list.appendChild(trackCard(tracks[i], i, d)));
   box.appendChild(list);
   wireTrackButtons(box);
+  addNetBridge(box, d);
+}
+/* The two searches talk. A book that lives on the network, typed
+   into the first box a returning person meets, used to answer
+   "no track by that name here" and offer only clearing the words
+   -- false in practice, with the other box screens below (hidden
+   clients, cycle 51). Installed, once the local status has
+   answered, the shelf result (the empty one above all) counts the
+   network works the same words match, by the network search's own
+   matching, without touching its query; one tap copies the words
+   over, applies them by that search's own road and lands there.
+   No status, or the public site, changes nothing at all. */
+function scrollToSection(id) {
+  const el = $(id);
+  if (!el || typeof window === "undefined" || !window.scrollTo
+      || !el.getBoundingClientRect) return;
+  window.scrollTo({ top: Math.max(0,
+    (window.scrollY || 0) + el.getBoundingClientRect().top - 12),
+    behavior: "auto" });
+}
+let netBridgeToken = 0;
+function addNetBridge(box, d) {
+  /* The count waits for a pause, like the network search itself:
+     folding two thousand haystacks measured ~90 ms, and the shelf
+     box has no debounce of its own -- per keystroke that is jank
+     on the cheap phone this player is for. A token, not a cleared
+     timer: words typed since simply outrank the older count. */
+  const token = ++netBridgeToken;
+  if (!NET_LOCAL || !netStatus || !query.trim()) return;
+  const words = query;
+  window.setTimeout(() => {
+    if (token !== netBridgeToken || query !== words || !netStatus) return;
+    const b = netBridgeButton(d, words);
+    if (b) box.appendChild(b);
+  }, 150);
+}
+function netBridgeButton(d, words) {
+  const n = (netStatus.works || [])
+    .filter((w) => matchesNetQuery(w, words)).length;
+  if (!n) return null;
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "btn-dl search-bridge";
+  b.setAttribute("data-search-bridge", "rede");
+  b.textContent = d.searchBridgeNet(n);
+  b.addEventListener("click", () => {
+    const field = $("redeSearch");
+    if (field) field.value = words;
+    applyNetQuery(words);
+    renderSearchClears();
+    scrollToSection("rede");
+    if (field && field.focus) field.focus({ preventScroll: true });
+  });
+  return b;
+}
+/* And back: a network search that found nothing anywhere, when
+   the shelf has that name, says so instead of a bare dead end.
+   The category chip is dropped with the trip, or it could hide
+   the very track the bridge counted. */
+function goToShelfSearch() {
+  query = netQuery;
+  if ($("shelfSearch")) $("shelfSearch").value = query;
+  catFilter = "all";
+  document.querySelectorAll("#categoryChips .filter-chip").forEach((c) => {
+    const active = c.getAttribute("data-cat") === "all";
+    c.classList.toggle("is-active", active);
+    c.setAttribute("aria-pressed", String(active));
+  });
+  renderSearchClears();
+  renderShelf();
+  scrollToSection("shelfSearch");
+  const field = $("shelfSearch");
+  if (field && field.focus) field.focus({ preventScroll: true });
 }
 
 function renderHome(box, d) {
@@ -1588,6 +1685,8 @@ const RESUME_MIN_SECONDS = 5;   /* trivial starts are not saved */
 const RESUME_END_SECONDS = 10;  /* this close to the end counts as finished */
 const RESUME_MAX_ENTRIES = 100;
 const RESUME_SHOWN = 6;
+let continueShown = RESUME_SHOWN; /* session only: 6, or every place
+                                     once the person asks (below) */
 let pendingStart = null;        /* seek waiting for loadedmetadata */
 let pendingBeyondEnd = null;    /* told, not clamped, when that seek
                                    lands past the real duration */
@@ -1854,7 +1953,7 @@ const FOCUS_ATTRS = ["data-net-listen", "data-net-download",
   "data-net-cancel", "data-net-pause", "data-net-pin", "data-net-remove", "data-net-block",
   "data-net-unblock", "data-net-bundle", "data-curator",
   "data-net-dismiss", "data-net-more", "data-net-unwait",
-  "data-continue", "data-continue-remove"];
+  "data-continue", "data-continue-remove", "data-continue-more"];
 function captureFocus(box) {
   const a = document.activeElement;
   if (!a || typeof a.getAttribute !== "function") return null;
@@ -1932,6 +2031,60 @@ function continueProgress(entry, dur, chapters, durations) {
            pct: Math.min(100, Math.max(0,
              Math.round(((ch + inside) / chapters) * 100))) };
 }
+/* When, in short words a returning person can recognize a place
+   or an arrival by: the same calendar-day arithmetic syncWhen
+   keeps, without the hour. A stamp that is not a sane moment --
+   0, 1970, a string, a clock far ahead -- says nothing at all,
+   never a date nobody lived. A day of skew still reads "today",
+   the same allowance the saved places already keep. */
+function saneWhen(ms) {
+  if (typeof ms !== "number" || !isFinite(ms)
+      || ms < Date.UTC(2020, 0, 1) || ms > Date.now() + 86400000) {
+    return null;
+  }
+  const at = new Date(ms), now = new Date();
+  const day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate());
+  return { at, ms,
+           days: Math.max(0, Math.round((day(now) - day(at)) / 86400000)) };
+}
+function whenShort(ms) {
+  const w = saneWhen(ms);
+  if (!w) return "";
+  const d = STR[lang];
+  if (w.days === 0) return d.whenToday;
+  if (w.days === 1) return d.whenYesterday;
+  if (w.days <= 30) return d.whenDaysAgo(w.days);
+  return w.at.toLocaleDateString(lang === "pt" ? "pt-BR" : "en");
+}
+/* When this device first saw a network work, seconds in the
+   status since long before the interface read it (hidden clients,
+   cycle 51: "12 new works" named none of them and evaporated on
+   the next round). An older app sends no field and keeps today's
+   card and order entire. */
+function firstSeenWhen(w) {
+  return w && typeof w.first_seen === "number"
+    ? saneWhen(w.first_seen * 1000) : null;
+}
+function arrivedWords(w, d) {
+  const seen = firstSeenWhen(w);
+  /* A fortnight of news, then silence: a seal on everything is
+     noise, and an old work is not pretending to be new. */
+  if (!seen || seen.days > 14) return "";
+  if (seen.days === 0) return d.redeArrivedToday;
+  if (seen.days === 1) return d.redeArrivedYesterday;
+  return d.redeArrivedDays(seen.days);
+}
+/* Newest arrivals first, inside the group the person is reading:
+   trust still leads, so a stranger's novelty never jumps over
+   the curators they follow. Absent or mangled stamps go last, and
+   ties keep the server's own order (a stable sort), so an older
+   app's list does not shuffle at all. */
+function recentFirst(works) {
+  return works.map((w) => [w, firstSeenWhen(w)])
+    .sort((a, b) => a[1] && b[1] ? b[1].ms - a[1].ms
+                    : a[1] ? -1 : b[1] ? 1 : 0)
+    .map((x) => x[0]);
+}
 function renderContinue() {
   const wrap = $("continueWrap");
   const list = $("continueList");
@@ -1975,12 +2128,15 @@ function renderContinue() {
     });
   }
   rows.sort((a, b) => b.entry.at - a.entry.at);
-  const shown = rows.slice(0, RESUME_SHOWN);
+  const shown = rows.slice(0, continueShown);
   shown.forEach((r) => {
     r.progress = continueProgress(r.entry, r.dur, r.chapters,
                                   r.durations);
   });
-  const key = JSON.stringify([lang, !!netStatus, shown.map((r) => [
+  /* The day rides the key too: "hoje" written before midnight
+     must not survive it on a poll where nothing else moved. */
+  const key = JSON.stringify([lang, !!netStatus, continueShown,
+    rows.length, new Date().toDateString(), shown.map((r) => [
     r.key, r.name, r.who, r.dur, r.extra, r.entry.pos, r.entry.at,
     r.entry.chapter, r.progress.left, r.progress.pct])]);
   if (key === continueRenderKey) return;
@@ -1992,6 +2148,7 @@ function renderContinue() {
     const { entry } = r;
     const left = r.progress.left ? fmt(r.progress.left) : "";
     const pct = r.progress.pct;
+    const when = whenShort(entry.at);
     const row = document.createElement("div");
     row.className = "continue-row";
     const main = document.createElement("button");
@@ -1999,12 +2156,15 @@ function renderContinue() {
     main.className = "continue-main";
     main.setAttribute("data-continue", r.key);
     main.setAttribute("aria-label",
-      d.continueResume + ": " + r.name + " — " + d.continueAt(fmt(entry.pos), left) + r.extra);
+      d.continueResume + ": " + r.name + " — " + d.continueAt(fmt(entry.pos), left) + r.extra
+      + (when ? " · " + when : ""));
     main.innerHTML =
       '<span class="cover" aria-hidden="true">' + esc(initials(r.who)) + "</span>"
       + '<span class="continue-text"><span class="continue-track">' + esc(r.name) + "</span>"
       + '<span class="continue-meta">' + esc(r.who) + " · "
-      + esc(d.continueAt(fmt(entry.pos), left) + r.extra) + "</span>"
+      + esc(d.continueAt(fmt(entry.pos), left) + r.extra
+            + (when ? " · " + when : ""))
+      + "</span>"
       + '<span class="continue-bar" aria-hidden="true"><span style="width:' + pct + '%"></span></span></span>'
       + '<span class="continue-go"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>'
       + esc(d.continueResume) + "</span>";
@@ -2026,6 +2186,26 @@ function renderContinue() {
     row.appendChild(remove);
     list.appendChild(row);
   });
+  /* A hundred places kept, six shown, and the only road to the
+     seventh used to be taking the rows above it out (hidden
+     clients, cycle 51). The true total, one tap to every place,
+     one tap back -- born closed, so a cheap phone still meets
+     six rows first. Session only, like the network pages. */
+  if (rows.length > RESUME_SHOWN) {
+    const open = continueShown > RESUME_SHOWN;
+    const more = document.createElement("button");
+    more.type = "button";
+    more.className = "btn-dl continue-more";
+    more.setAttribute("data-continue-more", "1");
+    more.setAttribute("aria-expanded", String(open));
+    more.textContent = open ? d.continueShowLess
+                            : d.continueShowAll(rows.length);
+    more.addEventListener("click", () => {
+      continueShown = open ? RESUME_SHOWN : RESUME_MAX_ENTRIES;
+      renderContinue();
+    });
+    list.appendChild(more);
+  }
   restoreFocus(list, savedFocus);
 }
 
@@ -2469,17 +2649,48 @@ $("shelfSearch").addEventListener("input", (e) => {
    field as it stands when it fires -- and clearing the field
    answers at once. */
 let netSearchTimer = null;
+function applyNetQuery(value) {
+  if (netQuery !== value) netCardCaps = {};
+  netQuery = value;
+  renderNetwork();
+}
 if ($("redeSearch")) $("redeSearch").addEventListener("input", (e) => {
   renderSearchClears();
   clearTimeout(netSearchTimer);
-  const apply = () => {
-    if (netQuery !== e.target.value) netCardCaps = {};
-    netQuery = e.target.value;
-    renderNetwork();
-  };
+  const apply = () => applyNetQuery(e.target.value);
   if (!e.target.value) apply();
   else netSearchTimer = setTimeout(apply, 150);
 });
+/* Author order, or what arrived last -- the question a person
+   back after a week actually asks. Session only, outside the list
+   the poll rebuilds, and hidden until a status really carries an
+   arrival stamp, so an older app promises no order it cannot
+   give. Words written here, like the sync button, so a language
+   switch never leaves a chip behind. */
+function renderNetSort() {
+  const d = STR[lang];
+  [["redeSortAuthor", false, d.redeSortAuthor],
+   ["redeSortRecent", true, d.redeSortRecent]]
+    .forEach(([id, recent, label]) => {
+      const b = $(id);
+      if (!b) return;
+      b.textContent = label;
+      b.classList.toggle("is-active", netSortRecent === recent);
+      b.setAttribute("aria-pressed", String(netSortRecent === recent));
+    });
+  const row = $("redeSortRow");
+  if (row) row.setAttribute("aria-label", d.redeSortLabel);
+}
+[["redeSortAuthor", false], ["redeSortRecent", true]]
+  .forEach(([id, recent]) => {
+    const b = $(id);
+    if (b) b.addEventListener("click", () => {
+      if (netSortRecent === recent) return;
+      netSortRecent = recent;
+      renderNetSort();
+      renderNetwork();
+    });
+  });
 document.querySelectorAll("#categoryChips .filter-chip").forEach((chip) =>
   chip.addEventListener("click", () => {
     catFilter = chip.getAttribute("data-cat");
@@ -3385,15 +3596,17 @@ function fmtBytes(n) {
    status actually sends: title, author, curator, language, license --
    and the curator's whole key, so the 8-character code printed on
    the card (or the full key, any case) finds the work too. */
-function matchesNetQuery(w) {
+function matchesNetQuery(w, raw) {
   /* The curator as signed and as shown, so the words on the card
-     find the work in either language. */
+     find the work in either language. Explicit words let the
+     shelf search count network matches without touching the
+     network query itself. */
   return netQueryMatches([w.title, w.author, w.curator_name,
                     curatorName(w.curator_name), w.curator,
-                    w.language, w.license].join(" "));
+                    w.language, w.license].join(" "), raw);
 }
-function netQueryMatches(text) {
-  const q = fold(netQuery.trim());
+function netQueryMatches(text, raw) {
+  const q = fold((raw === undefined ? netQuery : raw).trim());
   if (!q) return true;
   const hay = fold(text);
   return q.split(/\s+/).every((word) => hay.includes(word));
@@ -3530,7 +3743,8 @@ function renderNetwork() {
                 || it.last_error_code === "blocked"
                 ? it.last_error_code : null];
     }),
-    netCardState, netQuery, netCardCaps,
+    netCardState, netQuery, netCardCaps, netSortRecent,
+    new Date().toDateString(), tracks.length,
     st.bundles, st.bundle_max_bytes, st.work_details,
     Number(st.peers_online) > 0,
     [...netListenWaiting],
@@ -3578,12 +3792,20 @@ function renderNetwork() {
   const searchBox = $("redeSearchBox");
   if (searchBox) searchBox.hidden = !((st.works || []).length
     || curators.length || blockedAll.length || searching);
+  const sortRow = $("redeSortRow");
+  if (sortRow) {
+    sortRow.hidden = !(st.works || []).some((w) => firstSeenWhen(w));
+  }
+  renderNetSort();
   let shown = 0;
   let anyWork = false;
   const drawn = [];
   groups.forEach(([trust, heading, note]) => {
-    const works = (st.works || []).filter(
+    const matched = (st.works || []).filter(
       (w) => w.trust === trust && matchesNetQuery(w));
+    /* Ordered before the page of 60 is cut, or yesterday's arrival
+       would stay on page three in the order meant to surface it. */
+    const works = netSortRecent ? recentFirst(matched) : matched;
     if (!works.length) return;
     anyWork = true;
     shown += works.length;
@@ -3617,11 +3839,21 @@ function renderNetwork() {
      gave, zeros included. */
   if (!anyWork && !(searching
         && (shownCurators.length || blockedWorks.length))) {
+    const shelfHits = searching
+      ? tracks.filter((t) => matchesQuery(t, netQuery)).length : 0;
     obras.innerHTML = '<div class="empty-state"><p class="empty-mark" aria-hidden="true">♪</p><p>'
       + esc(searching ? d.redeSearchNone
             : !st.enabled ? d.redeEmpty
             : !(Number(st.peers_online) > 0) ? d.redeEmptyNoPeers
-            : d.redeEmptyNoWorks) + "</p></div>";
+            : d.redeEmptyNoWorks) + "</p>"
+      + (shelfHits
+          ? '<p class="empty-action"><button type="button" class="btn-dl" data-search-bridge="prateleira">'
+            + esc(d.searchBridgeShelf(shelfHits)) + "</button></p>" : "")
+      + "</div>";
+    if (shelfHits) {
+      obras.querySelectorAll("[data-search-bridge]").forEach((b) =>
+        b.addEventListener("click", goToShelfSearch));
+    }
   }
   const searchStatus = $("redeSearchStatus");
   if (searchStatus) {
@@ -3925,6 +4157,7 @@ function netWorkCard(w, d) {
   const transcriptBadge = Array.isArray(w.transcript_chapters)
       && w.transcript_chapters.length
     ? '<span class="badge">' + esc(d.redeWithTranscript) + "</span>" : "";
+  const arrival = arrivedWords(w, d);
   card.innerHTML =
     '<div class="card-top"><div class="cover" aria-hidden="true">'
     + esc(initials(w.author)) + '</div><div class="card-head"><h4 title="'
@@ -3933,6 +4166,7 @@ function netWorkCard(w, d) {
     + esc(w.author) + "</p></div></div>"
     + '<p class="badge-row"><span class="badge rede-badge">'
     + esc(w.local ? d.redeLocal : d.redeAvailable) + "</span>"
+    + (arrival ? '<span class="badge">' + esc(arrival) + "</span>" : "")
     + '<span class="badge">'
     + fmtBytes(w.manifest_size_bytes || w.total_size_bytes) + "</span>"
     + '<span class="badge">' + esc(licenseWord(w.license)) + "</span>"

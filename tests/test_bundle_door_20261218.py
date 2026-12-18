@@ -461,7 +461,8 @@ const splitReasonText = () => "";
             fn(n) for n in ("esc", "fmt", "initials", "licenseWord",
                             "curatorName", "fmtBytes", "chaptersOf", "playableOf",
                             "netMsgText", "netErrorState", "netCardMsgHtml",
-                            "chapterRanges", "partialHeldOf", "netWorkCard"))
+                            "chapterRanges", "partialHeldOf", "saneWhen", "firstSeenWhen", "arrivedWords",
+                            "downloadIntentOf", "intentTryWhen", "intentLineOf", "netWorkCard"))
         proc = subprocess.run(["node", "-e", code + """
 const base = { work_id: "a".repeat(64), title: "Aulas", author: "Maria",
   license: "CC0", total_size_bytes: 12 * 1024 * 1024, trust: "bundle",

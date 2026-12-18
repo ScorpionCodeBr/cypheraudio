@@ -161,6 +161,18 @@ says so instead of pretending. The play button always resumes what
 you were hearing. Blocking a
 curator or a work can also be undone in the same network section.
 
+Coming back after days: each "Continue listening" place says when
+you stopped ("today", "7 days ago", the date), six come first and
+the button with the true total ("Show all 10 places",
+for example) opens the whole list. In the installed app's
+network, "Most recent first" orders each group by what this device
+saw arrive most recently (trust still leads), and a work first
+seen within 14 days carries a seal saying when it arrived. And the
+two searches talk: a name searched on the shelf that exists on the
+network gains a line counting those works, one tap to see them
+already filtered there; if the network search finds nothing and
+the shelf has that name, it points back.
+
 To show someone an exact moment, press "Copy link" in the player
 while a shelf track is loaded: the copied address ends in
 `#faixa=<track>&t=<seconds>` and whoever opens it finds that track

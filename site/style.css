@@ -615,6 +615,9 @@ body.installed .category{margin-top:24px}
 .rede-card .performer{-webkit-line-clamp:2;line-clamp:2}
 .rede-card .notes{-webkit-line-clamp:4;line-clamp:4}
 .rede-more{margin-top:16px;min-height:52px;width:100%}
+.continue-more,.search-bridge{margin-top:6px;min-height:52px;width:100%}
+.search-bridge{margin-top:16px}
+.rede-sort{margin-top:12px}
 /* A long chapter list folds behind its own count: a real 44px
    target, the count said before the tap, nothing wider than the
    phone when it opens. */

@@ -871,7 +871,15 @@ def _clean_download_intents(value: object,
             "last_error_code": code
             if code in _INTENT_ERROR_CODES else None,
             "evict_ok": item.get("evict_ok") is True}
-    return _trim_download_intents(cleaned)
+    cleaned = _trim_download_intents(cleaned)
+    if any(i["seq"] > 10 ** 9 for i in cleaned.values()):
+        # A sequence near 2**53 was never counted out by taps:
+        # renumber in queue order, so the next tap stays a small
+        # exact integer everywhere and no ask is dropped for it.
+        for number, (_wid, intent) in enumerate(
+                sorted(cleaned.items(), key=_intent_order), 1):
+            intent["seq"] = number
+    return cleaned
 
 
 def _is_global_ip(text: str) -> bool | None:
@@ -1790,6 +1798,7 @@ class NetworkService:
         # is due. The active id is set before the download
         # registers itself, so the card never shows a gap.
         self._download_intents: dict[str, dict] = {}
+        self._intent_next_seq = 1
         self._intent_active: str | None = None
         self._intent_worker = False
         self._intent_wake = threading.Event()
@@ -1950,6 +1959,16 @@ class NetworkService:
         # consent is never inferred from bytes.
         self._download_intents = _clean_download_intents(
             state.get("download_intent"))
+        # Monotonic across cancels and closings, never derived
+        # from the asks still standing: a cancelled ask retapped
+        # before its old thread noticed once reused the same
+        # sequence, so the old ending wrote into the new ask.
+        # State written before this field derives it once, here.
+        self._intent_next_seq = max(
+            _clean_int(state.get("intent_next_seq"),
+                       high=10 ** 9) or 1,
+            max((i["seq"] for i in
+                 self._download_intents.values()), default=0) + 1)
         # Starter track fingerprint -> work id, so a known track is
         # skipped without re-reading and re-hashing its audio.
         seeded = state.get("seeded_starter")
@@ -2018,10 +2037,16 @@ class NetworkService:
             _atomic_write_json(self.root / "own.json",
                                sorted(self.own_work_ids))
 
-    def _save_state(self) -> None:
-        if self._defer_saves:
+    def _save_state(self, *, force: bool = False) -> None:
+        if self._defer_saves and not force:
             self._dirty_saves.add("state")
             return
+        # A person's ask, pause or cancel is forced through a
+        # sync round's deferred saves: answering 200 for a choice
+        # still only in memory, for as long as the round lasts,
+        # lost it to any closing in between. The write carries
+        # the whole current state, so the dirty mark is spent.
+        self._dirty_saves.discard("state")
         with self._lock:
             _atomic_write_json(self.root / "state.json", {
                 "last_sync_at": self.last_sync_at,
@@ -2034,7 +2059,18 @@ class NetworkService:
                 "seeded_starter": self.seeded_starter,
                 "announcement_marks": self._announcement_marks,
                 "download_intent": self._download_intents,
+                "intent_next_seq": self._intent_next_seq,
             })
+
+    def _save_state_best_effort(self) -> None:
+        """The queue's own bookkeeping, never its death: a disk
+        that refuses the attempts count must not kill the one
+        coordinator (whose leaving re-kicked it at once, a hot
+        loop of threads); the in-memory clock still bounds it."""
+        try:
+            self._save_state(force=True)
+        except OSError:
+            pass
 
     def _flush_saves(self) -> None:
         dirty, self._dirty_saves = self._dirty_saves, set()
@@ -2046,7 +2082,7 @@ class NetworkService:
                 _atomic_write_json(self.root / "catalogs.json",
                                    self.catalogs)
         if "state" in dirty:
-            self._save_state()
+            self._save_state(force=True)
 
     # -- snapshots --------------------------------------------------------
     # Sync mutates peers/catalogs/own under the lock on its own
@@ -2935,6 +2971,13 @@ class NetworkService:
                         parsed.curator_name[:200]
                 self.catalogs.pop(public_key, None)
                 self._catalog_cache.pop(public_key, None)
+                # Like blocking a work by name: a download of one
+                # of these works in flight stops cooperatively
+                # instead of finishing what was just refused.
+                for work_id in known:
+                    signal = self._download_cancel.get(work_id)
+                    if signal is not None:
+                        signal.set()
                 self._save_catalogs()
             elif action == "desbloquear":
                 blocked.discard(public_key)
@@ -2976,7 +3019,7 @@ class NetworkService:
             if signal is not None:
                 signal.set()
             self._save_config()
-            self._save_state()
+            self._save_state(force=True)
 
     def unblock_work(self, work_id: str) -> None:
         """The way back: a blocked work returns to the catalog."""
@@ -3061,6 +3104,12 @@ class NetworkService:
             # (protected above), so this only ever ends an ask
             # the person themselves withdrew.
             self._download_intents.pop(work_id, None)
+            signal = self._download_cancel.get(work_id)
+            if signal is not None:
+                # A download in flight (an eviction never reaches
+                # one: busy is protected above) stops instead of
+                # pinning back what the person just removed.
+                signal.set()
             self.downloaded_at.pop(work_id, None)
             if _tombstone:
                 self.removed_works.add(work_id)
@@ -3069,7 +3118,7 @@ class NetworkService:
             self.config["pinned"] = sorted(pins)
             self._save_own()
             self._save_config()
-            self._save_state()
+            self._save_state(force=_tombstone)
             manifest_path = self.root / "node" / "manifests" / \
                 f"{work_id}.json"
             try:
@@ -4572,8 +4621,14 @@ class NetworkService:
                 # by the very sync the person just said no to.
                 declined = work["work_id"] in \
                     self._auto_download_declined
+                asked = work["work_id"] in self._download_intents
                 retry = self._auto_retry.get(work["work_id"])
-            if declined or (retry and retry[0] > time.monotonic()):
+            if declined or asked or \
+                    (retry and retry[0] > time.monotonic()):
+                # An ask standing in any state is the person's to
+                # carry: the automatic path once undid a pause,
+                # and retried a no-space ask with eviction allowed,
+                # spending consent nobody gave it.
                 continue
             try:
                 result = self.download_work(work["work_id"],
@@ -5205,6 +5260,20 @@ class NetworkService:
                 continue
             for key in due:
                 self._raise_if_cancelled(work_id)
+                if self._stop.is_set() or \
+                        not self.config["enabled"]:
+                    # The one dialing gate, re-asked before every
+                    # source: every caller is a download (manifest,
+                    # audio, words), none is offline by design, and
+                    # switching off -- or closing, enabled still on
+                    # with _stop set -- between sources means the
+                    # next one is never dialed. Words read this as
+                    # the optional refusal they already handle.
+                    raise NetworkError(
+                        "A rede foi desligada e o download parou. "
+                        "O que já baixou ficou guardado; ligue a "
+                        "rede e baixe de novo para continuar de "
+                        "onde parou.", code="download_network_off")
                 if spent():
                     if attempt.get("optional"):
                         return None, None, busy_seen
@@ -5582,7 +5651,7 @@ class NetworkService:
                     state["cancelling"] = True
             self._auto_download_declined.add(work_id)
             if asked is not None:
-                self._save_state()
+                self._save_state(force=True)
         self._intent_wake.set()
         answer = {"work_id": work_id, "cancelling": running}
         if asked is not None:
@@ -5613,7 +5682,7 @@ class NetworkService:
                 and signal is not None
             if running:
                 signal.set()
-            self._save_state()
+            self._save_state(force=True)
         self._intent_wake.set()
         return {"work_id": work_id, "paused": True,
                 "stopping": running}
@@ -5682,6 +5751,10 @@ class NetworkService:
                     "Esta obra já está baixando; aguarde terminar.",
                     code="download_busy")
             ask_still_stands()  # re-asked under the same lock
+            if _automatic and work_id in self._download_intents:
+                # Asked for while the round was walking here: the
+                # person's queue carries it, with their consent.
+                raise NetworkError("Obra pedida neste aparelho.")
             self._downloading.add(work_id)
             self._download_cancel[work_id] = threading.Event()
             self._attempt_sources[work_id] = {
@@ -5839,7 +5912,11 @@ class NetworkService:
             def fetch_words(chapter) -> None:
                 text = chapter.transcript_hash
                 if not text or text in words_tried or \
-                        self._transcript_verified(text):
+                        self._transcript_verified(text) or \
+                        self._stop.is_set() or \
+                        not self.config["enabled"]:
+                    # Off, a whole work materializes from disk and
+                    # dials nothing for its missing words.
                     return
                 words_tried.add(text)
                 self._raise_if_cancelled(work_id)
@@ -5974,6 +6051,10 @@ class NetworkService:
                         "e foi recusado. A obra continua no "
                         "catálogo; tente baixar de novo mais tarde.",
                         code="download_invalid")
+            # Cancelled, paused, blocked or removed while the
+            # copy was being built: that word still wins over
+            # pinning and answering the ask below.
+            self._raise_if_cancelled(work_id)
         except _DownloadCancelled:
             cancelled = True
         except _AutoBudgetSpent:
@@ -6051,8 +6132,8 @@ class NetworkService:
                     "chunks": state["done"], "total": state["total"]}
         with self._lock:
             # Here, whole and verified: the ask is answered, whoever
-            # carried it -- the person's queue, a direct call, or a
-            # followed curator's automatic round.
+            # carried it -- the person's queue or a direct call
+            # (the automatic round never carries an asked work).
             self._download_intents.pop(work_id, None)
             self.downloaded_at[work_id] = _now()
             if not _automatic:
@@ -6069,7 +6150,7 @@ class NetworkService:
             self._downloads[work_id].update(
                 {"error": None, "finished": True})
             self._save_config()
-            self._save_state()
+            self._save_state(force=True)
         return {"work_id": work_id, "chunks": len(wanted),
                 "title": manifest.title}
 
@@ -6117,8 +6198,6 @@ class NetworkService:
                     and (work_id == self._intent_active
                          or work_id in self._downloading):
                 return  # already running; the tap changes nothing
-            seq = max((i["seq"] for i in
-                       self._download_intents.values()), default=0) + 1
             if intent is None:
                 if len(self._download_intents) >= MAX_DOWNLOAD_INTENTS:
                     paused = [item for item in
@@ -6127,11 +6206,13 @@ class NetworkService:
                     if not paused:
                         raise NetworkError(
                             "Você já tem 200 obras esperando "
-                            "download. Cancele ou pause alguma da "
-                            "fila e tente de novo.",
+                            "download. Cancele alguma da fila e "
+                            "tente de novo.",
                             code="download_queue_full")
                     del self._download_intents[
                         min(paused, key=_intent_order)[0]]
+                seq, self._intent_next_seq = self._intent_next_seq, \
+                    self._intent_next_seq + 1
                 intent = {"state": "wanted", "origin": origin,
                           "asked_at": _now(), "attempts": 0,
                           "stalls": 0, "seq": seq, "next_try_at": None,
@@ -6139,7 +6220,10 @@ class NetworkService:
                 self._download_intents[work_id] = intent
             else:
                 if intent["state"] == "paused":
-                    intent["asked_at"], intent["seq"] = _now(), seq
+                    intent["asked_at"] = _now()
+                    intent["seq"], self._intent_next_seq = \
+                        self._intent_next_seq, \
+                        self._intent_next_seq + 1
                 intent.update({"state": "wanted", "origin": origin,
                                "next_try_at": None, "stalls": 0,
                                "last_error_code": None,
@@ -6147,7 +6231,7 @@ class NetworkService:
             # Asking by name outranks an earlier removal or cancel.
             self.removed_works.discard(work_id)
             self._auto_download_declined.discard(work_id)
-            self._save_state()
+            self._save_state(force=True)
         self._kick_download_intents()
 
     @staticmethod
@@ -6184,6 +6268,7 @@ class NetworkService:
                          name="vox-download-queue").start()
 
     def _intent_loop(self) -> None:
+        clean = True
         try:
             while True:
                 self._intent_wake.clear()
@@ -6216,7 +6301,7 @@ class NetworkService:
                         evict, intent["evict_ok"] = \
                             intent["evict_ok"], False
                         self._intent_active = work_id
-                        self._save_state()
+                        self._save_state_best_effort()
                         picked = (work_id, intent["seq"], evict)
                 if picked is None:
                     # A tap, the switch or a round wakes this early;
@@ -6229,6 +6314,12 @@ class NetworkService:
                     with self._lock:
                         if self._intent_active == picked[0]:
                             self._intent_active = None
+        except OSError:
+            # Never re-kicked below: a refusing disk once spun
+            # thread after thread with no wait at all. The next
+            # tap, switch or sync round kicks a fresh coordinator,
+            # so no legitimate wake is lost for good.
+            clean = False
         finally:
             with self._lock:
                 self._intent_worker = False
@@ -6236,7 +6327,8 @@ class NetworkService:
             # A tap that landed while this thread was leaving saw a
             # worker still standing; ask once more, now that it is
             # gone. Nothing due, nothing spawned.
-            self._kick_download_intents()
+            if clean:
+                self._kick_download_intents()
 
     def _held_progress(self, work_id: str) -> tuple:
         manifest = self._manifest_of(work_id)
@@ -6266,7 +6358,8 @@ class NetworkService:
         except _DownloadCancelled:
             return
         except NetworkError as exc:
-            self._intent_failed(work_id, seq, exc.code, before)
+            self._intent_failed(work_id, seq, exc.code, before,
+                                evict=evict)
             return
         except Exception:
             self._intent_failed(work_id, seq, None, before)
@@ -6292,10 +6385,11 @@ class NetworkService:
                 self._intent_failed(work_id, seq, None, before)
                 return
             self._download_intents.pop(work_id, None)
-            self._save_state()
+            self._save_state_best_effort()
 
     def _intent_failed(self, work_id: str, seq: int,
-                       code: str | None, before: tuple) -> None:
+                       code: str | None, before: tuple,
+                       evict: bool = False) -> None:
         mapped = {"download_no_space": "no_space",
                   "download_disk": "no_space",
                   "download_blocked": "blocked",
@@ -6309,6 +6403,12 @@ class NetworkService:
             if intent is None or intent["seq"] != seq \
                     or intent["state"] != "wanted":
                 return  # cancel and pause always win this race
+            if evict and (code == "download_busy" or (
+                    mapped == "network_off" and not progressed)):
+                # Refused at the door or switched off before any
+                # progress: the attempt the consent was for never
+                # ran, so the consent stands for the real one.
+                intent["evict_ok"] = True
             intent["last_error_code"] = mapped
             if mapped in _INTENT_STOPPED_CODES \
                     or mapped == "network_off":
@@ -6329,7 +6429,7 @@ class NetworkService:
                     intent["stalls"], len(INTENT_RETRY_SECONDS) - 1)]
                 intent["stalls"] += 1
                 intent["next_try_at"] = _now() + delay
-            self._save_state()
+            self._save_state_best_effort()
 
     def _download_intents_view(self) -> dict:
         """The asks as the interface reads them, reasons included."""
@@ -6341,9 +6441,12 @@ class NetworkService:
             running = set(self._downloading)
             if self._intent_active:
                 running.add(self._intent_active)
+        # A place only for an ask that can actually be picked:
+        # a stopped or retry-waiting one holding a number made
+        # every place behind it a lie.
         queued = [work_id for work_id, _intent in sorted(
             (item for item in intents.items()
-             if item[1]["state"] == "wanted"
+             if self._intent_eligible(item[1], now)
              and item[0] not in running), key=_intent_order)]
         places = {work_id: index + 1
                   for index, work_id in enumerate(queued)}
@@ -6353,16 +6456,21 @@ class NetworkService:
             active = work_id in running
             if intent["state"] == "paused":
                 reason = "paused"
-            elif active:
+            elif active and (intent["next_try_at"] or 0) <= now:
+                # A future next try means the attempt already ended;
+                # the active flag clears a breath later, and that
+                # breath must not blank the retry the card owes.
                 reason = None
+            elif intent["last_error_code"] == "no_space":
+                # Before the switch: switching on mends nothing
+                # here, and the card must not promise it does.
+                reason = "no_space"
+            elif intent["last_error_code"] in _INTENT_STOPPED_CODES:
+                reason = None  # stopped, and the code says why
             elif not enabled:
                 reason = "network_off"
             elif (intent["next_try_at"] or 0) > now:
                 reason = "retry"
-            elif intent["last_error_code"] == "no_space":
-                reason = "no_space"
-            elif intent["last_error_code"] in _INTENT_STOPPED_CODES:
-                reason = None  # stopped, and the code says why
             else:
                 reason = "queue"
             view[work_id] = {
@@ -7616,6 +7724,12 @@ class NetworkService:
     def stop(self) -> None:
         """App closing: stop runtime, keep the persisted choice."""
         self._stop_runtime()
+        try:
+            # Saves a sync round was still deferring land now;
+            # a refusing disk never wedges the closing itself.
+            self._flush_saves()
+        except OSError:
+            pass
 
     # -- status for the interface ----------------------------------------------
 

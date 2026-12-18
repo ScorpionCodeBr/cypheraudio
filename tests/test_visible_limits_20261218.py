@@ -47,7 +47,9 @@ NODE = unittest.skipUnless(shutil.which("node"), "node not available")
 
 
 def run(script):
-    p = subprocess.run(["node", "-e", script], capture_output=True,
+    # By stdin, not -e: the strings plus the real functions crossed
+    # the kernel's single-argument ceiling (cycle 51).
+    p = subprocess.run(["node", "-"], input=script, capture_output=True,
                        text=True, timeout=60)
     assert p.returncode == 0, p.stdout + p.stderr
 
