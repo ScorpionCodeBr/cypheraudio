@@ -500,8 +500,14 @@ def export_bundle(
             ) as archive:
                 archive.writestr("bundle.json", bundle_json)
                 for chunk_hash in ordered_hashes:
+                    # Audio is already compressed: deflating 34.8 MB
+                    # of real shelf Ogg took ~19x the stored time to
+                    # save 1%, and the importer paid the inflate too.
+                    # Chunks ride stored (uncompressed WAV makes a
+                    # WAV-sized bundle); text above/below deflates.
                     archive.writestr(
-                        f"chunks/{chunk_hash}", verified[chunk_hash]
+                        f"chunks/{chunk_hash}", verified[chunk_hash],
+                        compress_type=zipfile.ZIP_STORED,
                     )
                 for chapter_id in sorted(transcript_entries):
                     archive.writestr(

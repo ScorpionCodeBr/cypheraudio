@@ -176,6 +176,15 @@ class BundleStoragePressureTests(unittest.TestCase):
         }
         bomb = self.dir / "bomb.zip"
         export_bundle(bomb, manifest, {zeros_hash: zeros})
+        # Our exporter stores audio chunks now (cycle 43); a hostile
+        # tool deflates them, so the bomb is re-coated that way and
+        # the declared size is still what the cap must judge.
+        with zipfile.ZipFile(bomb) as z:
+            entries = [(n, z.read(n)) for n in z.namelist()]
+        with zipfile.ZipFile(bomb, "w",
+                             compression=zipfile.ZIP_DEFLATED) as z:
+            for name, data in entries:
+                z.writestr(name, data)
         self.assertLess(bomb.stat().st_size, 64 * 1024)  # really compressed
         with self.assertRaisesRegex(ValueError, "exceeds the cap"):
             import_bundle(bomb, max_total_bytes=100_000)

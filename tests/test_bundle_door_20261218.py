@@ -229,6 +229,15 @@ class Door(unittest.TestCase):
         # tool would; the door's own cap must still refuse it.
         export_bundle(bomb_path, bomb.to_dict(), {bomb_hash: bomb_chunk},
                       max_total_bytes=4_000_000_000)
+        # Our exporter stores audio chunks now (cycle 43); a hostile
+        # tool deflates them, so the bomb is re-coated the hostile way
+        # and the door must still refuse the small file.
+        with zipfile.ZipFile(bomb_path) as z:
+            entries = [(n, z.read(n)) for n in z.namelist()]
+        with zipfile.ZipFile(bomb_path, "w",
+                             compression=zipfile.ZIP_DEFLATED) as z:
+            for name, data in entries:
+                z.writestr(name, data)
         self.assertLess(bomb_path.stat().st_size, 64 * 1024)
         cases = [
             (b"isto nao e um zip", "bundle_invalid"),
@@ -521,6 +530,7 @@ const netFormError = (f, e) => form.push([f, "erro", e.codigo]);
 const renderNetwork = () => {};
 let netBundleImported = null;
 const renderBundleListen = () => {};
+const revealImportedNetWork = () => {};
 const netRefresh = () => { refreshed += 1; return Promise.resolve(); };
 const input = { disabled: false, value: "x", hidden: true, textContent: "",
   setAttribute() {}, removeAttribute() {} };

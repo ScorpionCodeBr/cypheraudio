@@ -44,6 +44,7 @@ const netFormMsg = (f, key, args) => form.push([f, key, args]);
 const netFormError = (f, e) => form.push([f, "erro", e.codigo, e.message]);
 let netBundleImported = null;
 const renderBundleListen = () => { listens += 1; };
+const revealImportedNetWork = () => {};
 const netRefresh = () => { refreshed += 1; return Promise.resolve(); };
 const netFormState = { bundle: { key: "old" } };
 const renderNetFormMsgs = () => {};

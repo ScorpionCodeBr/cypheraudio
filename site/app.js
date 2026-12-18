@@ -4531,15 +4531,43 @@ function sendBundleFile(file) {
     xhr.send(file);
   });
 }
+/* A work just imported must be where the success word points. An
+   active search that did not match it, or the page of 60, used to
+   hide it under "ready in the list above" (hidden clients, cycle
+   43). Success clears the search -- field, state and the pending
+   debounce, caps back to pages -- and, once the fresh status is
+   here, opens the work's own group far enough to hold it. Called
+   before and after the refresh; each call does what it can. */
+function revealImportedNetWork(workId) {
+  const field = $("redeSearch");
+  if (netQuery || (field && field.value)) {
+    clearTimeout(netSearchTimer);
+    netQuery = "";
+    netCardCaps = {};
+    if (field) field.value = "";
+    renderSearchClears();
+  }
+  const work = workId && netStatus ? netWorkById(workId) : null;
+  if (!work) return;
+  const group = (netStatus.works || []).filter((w) => w.trust === work.trust);
+  const at = group.findIndex((w) => w.work_id === workId);
+  if (at >= (netCardCaps[work.trust] || 60)) {
+    netCardCaps[work.trust] = Math.ceil((at + 1) / 60) * 60;
+    renderNetwork();
+  }
+}
 function importNetBundle(file) {
   if (!file || netBundleImporting) return;
+  const input = $("redeBundleFile");
   if (file.size > BUNDLE_FILE_MAX_BYTES) {
     netFormMsg("bundle", "redeBundleErrTooLarge");
+    /* The field is cleared too: choosing the same file again used
+       to fire no change at all -- a tap into silence. */
+    if (input) input.value = "";
     return;
   }
   netBundleImported = null; /* a new file retires the old offer */
   netBundleImporting = true;
-  const input = $("redeBundleFile");
   if (input) input.disabled = true;
   delete netFormState.bundle; /* the progress box speaks now */
   renderNetFormMsgs();
@@ -4557,7 +4585,11 @@ function importNetBundle(file) {
     if (typeof got.work_id === "string" && got.work_id) {
       netBundleImported = { work_id: got.work_id, seen: false };
     }
-    return netRefresh().then(renderBundleListen);
+    revealImportedNetWork(got.work_id);
+    return netRefresh().then(() => {
+      revealImportedNetWork(got.work_id);
+      renderBundleListen();
+    });
   }).catch((e) => {
     if (e && e.bundleCancelled) {
       netFormMsg("bundle", e.bundleCancelled === "checking"
