@@ -1078,6 +1078,41 @@ os limites de NAT estão declarados. Instalador sem assinatura, com o
 SmartScreen explicado em português simples no site; o Windows não
 foi rodado aqui.
 
+A versão 1.6.38 põe o disco à vista, e obra automática não trava mais
+a prateleira. O status carrega os números do próprio teto — blocos e
+manifestos guardados mais as cópias que tocam, o espaço reservado
+para o que está chegando nomeado à parte, e o limite — do total em
+cache da conta compartilhada, nunca varrendo o disco a cada
+consulta, e o painel da rede diz quanto você usa, nos dois idiomas;
+aplicativo antigo não diz nada. Obra que chega sozinha de curador que
+você segue nasce não fixada: fixar continua sendo gesto seu, quem já
+estava fixada continua, e obra que você removeu ou cancelou é
+reperguntada na porta do download. A obra de que o tocador pediu um
+capítulo por último nunca sai para abrir espaço com o programa
+aberto, reperguntada sob as travas para o toque no meio da poda
+vencer, sem fixação fingida no seu nome — e capítulo que não tocou
+devolve esse abrigo. Manuais e READMEs param de prometer pacote de
+celular para celular: o celular ainda não faz nem abre pacote, e o
+cartão do celular diz onde o .zip que chega por mensagem abre. O
+card da prateleira mostra o tamanho da faixa ao lado da duração,
+antes de o toque custar qualquer coisa num plano pré-pago. A caixa
+de diretório recusa em palavras arquivo acima de 3 MiB antes de
+ler, e limpa o campo em todo caminho. Limites honestos: ainda não
+existe rede viva de voluntários, então chegadas de curador são
+sintéticas, rotuladas; obras automáticas fixadas por versões antigas
+seguem fixadas até você desafixar; o abrigo cobre só a última obra
+pedida, neste processo; despejo fora da prévia de pacote continua
+silencioso; um download continua reservando os blocos antes da cópia
+que toca e pode falhar depois de baixar tudo — a próxima fatia
+nomeada; ainda não existe porta de arquivo no navegador do celular;
+o site público continua servindo a 1.6.34 enquanto o espelho espera
+uma decisão — esta versão está no branch main, e o instalador dela
+ainda não é o download do site. Sem áudio novo; a rede opt-in
+continua desligada por padrão, e os limites de NAT estão declarados.
+Instalador sem assinatura, com o SmartScreen explicado em português
+simples no site; o Windows não foi rodado aqui, e o reteste do autor
+no Windows 11 é a prova final.
+
 ## Versão 1.1.0: rede com opt-in
 
 O instalador agora carrega a malha com opt-in

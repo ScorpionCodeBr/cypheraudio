@@ -1004,6 +1004,38 @@ the main branch. No new audio; the opt-in network stays off by
 default, and NAT limits are declared. Unsigned installer,
 SmartScreen explained on the site; Windows was not run here.
 
+Version 1.6.38 puts the disk in sight, and automatic works no longer
+trap the shelf. Status carries the shelf cap's own numbers -- stored
+blocks and manifests plus the playable copies, room held in flight
+named apart, the limit -- from the shared account's cached total,
+never a disk walk per poll, and the network panel says how much you
+use, in both languages; an older app says nothing. A work that
+arrives by itself from a followed curator is born unpinned: pinning
+stays your gesture, one already pinned stays pinned, and a work you
+removed or cancelled is re-asked at the download door. The work the
+player last asked a chapter of is never evicted while the program is
+open, re-asked under the locks so a tap mid-prune wins, with no pin
+faked in your name -- and a chapter that did not play hands that
+shelter back. The manuals and READMEs stop promising bundles phone
+to phone: a phone can neither make nor open one yet, and the phone
+card says where a .zip that arrives by message does open. Shelf
+cards show the track's size beside its duration, before the tap
+costs a prepaid plan anything. The directory box refuses a file
+past 3 MiB in words before reading it, and clears its input in every
+path. Honest limits: there is still no live volunteer network, so
+curator arrivals are synthetic, labelled; automatic works pinned by
+older versions stay pinned until you unpin them; the shelter covers
+only the last work asked for, in this process; eviction outside a
+bundle preview is still silent; a download still reserves its
+blocks before its playable copy and can fail after fetching
+everything -- the named next slice; no file door exists in the phone
+browser yet; the public site still serves 1.6.34 while its mirror
+waits on a decision -- this version is on the main branch, and its
+installer is not the site's download yet. No new audio; the opt-in
+network stays off by default, and NAT limits are declared. Unsigned
+installer, SmartScreen explained on the site; Windows was not run
+here, and the author's Windows 11 retest is the final proof.
+
 ## Version 1.1.0: opt-in network
 
 The installer now carries the opt-in mesh (`cypheraudio/network.py`
