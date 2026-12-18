@@ -46,7 +46,7 @@ class El{constructor(){this._h="";this.hidden=false;this.textContent="";this.a={
 const els={}; const $=(id)=>(els[id] ||= new El());
 const document={createElement:()=>new El()};
 const netListenWaiting=new Set();
-const netCardMsgHtml=()=>"", renderStepControls=()=>{}, syncTranscript=()=>{},
+const netCardMsgHtml=()=>"", renderStepControls=()=>{}, syncTranscript=()=>{}, syncChapterList=()=>{},
   updateShareControl=()=>{}, title=(t)=>t.title, performer=()=>"",
   downloadName=()=>"x.ogg";
 class MediaMetadata{constructor(o){Object.assign(this,o);}}

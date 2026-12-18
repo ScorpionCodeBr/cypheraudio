@@ -157,7 +157,7 @@ const net = { enabled: true, peers_online: 1, new_works_last_sync: 1,
   works: [
     { work_id: own, title: "Minha gravação", author: "Eu", trust: "own",
       local: true, chapter_count: 1, total_size_bytes: 10, license: "CC0" },
-    { work_id: other, title: "De outra pessoa", author: "Alguém", trust: "followed",
+    { work_id: other, title: "De outra pessoa", author: "Alguém", trust: "followed", curator: "c".repeat(64), /* a catalog work always names its curator (cycle 45) */
       local: true, chapter_count: 1, total_size_bytes: 10, license: "Public domain" }] };
 p = await load({ local: true, net, confirmAnswer: false });
 const baixar = p.$("baixar").innerHTML;
