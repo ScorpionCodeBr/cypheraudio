@@ -332,6 +332,27 @@ opt-in network stays off by default, there is still no live
 volunteer network, and NAT limits are declared in the network
 docs.
 
+Version 1.6.11 is an interface patch from rigorous hidden-client
+review, with no production Python change. A transcript passage that
+claims to be past the end of the audio now says so in both languages
+-- where the passage says it is and where the audio ends -- instead
+of silently clamping to the last second; the player clock gains
+hours (2:05:30, not 125:30); adding audio successfully empties the
+form and restores the safe license default while a refusal or cancel
+keeps every choice, and choosing a file suggests its name as the
+title without overwriting typed words; and the browser WebVTT gate
+mirrors the app exactly. When audio will not play, the advice now
+follows where it came from: your own work, possibly the only copy,
+is never told to download it again, a shelf track is not treated as
+a downloadable work, and redownloading someone else's work is
+offered only if a holder still exists. Network works get their own
+accent-free search that the five-second refresh cannot interrupt,
+and each card names the chapter count and a proven transcript only
+when the local status sends them; it sends no duration for a network
+work yet, so none is invented. No new audio; the opt-in network
+stays off by default, there is still no live volunteer network, and
+NAT limits are declared in the network docs.
+
 ## Version 1.1.0: opt-in network
 
 The installer now carries the opt-in mesh (`cypheraudio/network.py`

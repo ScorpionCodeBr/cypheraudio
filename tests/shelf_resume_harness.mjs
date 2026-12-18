@@ -766,12 +766,17 @@ if (scenario === "roundtrip") {
   assert(page.$("playerError").hidden, "no error while the music is fine");
   page.audio.fire("error");
   assert(!page.$("playerError").hidden, "error visible in the player itself");
-  assert(page.$("playerError").textContent.includes("Não consegui tocar este áudio"),
+  /* A shelf card was tapped, so the advice is the shelf's own
+     (cycle 15): reload or pick another track, never "download it
+     again" -- a shelf track is not a downloadable network work. */
+  assert(page.$("playerError").textContent.includes("Não consegui tocar esta faixa"),
     "plain Portuguese: " + page.$("playerError").textContent);
-  assert(page.$("playerError").textContent.includes("escolha outra faixa"),
-    "and says what to do next");
+  assert(page.$("playerError").textContent.includes("escolha outra faixa")
+    && !page.$("playerError").textContent.includes("baixar de novo"),
+    "says what to do next, without inventing a redownload");
   page.$("langEn").click();
-  assert(page.$("playerError").textContent.includes("I could not play this audio"),
+  assert(page.$("playerError").textContent.includes("I could not play this track")
+    && !page.$("playerError").textContent.includes("downloading it again"),
     "the visible error follows the language: " + page.$("playerError").textContent);
   page.$("langPt").click();
   playFromCard(page, 1);                     // another track, playing fine

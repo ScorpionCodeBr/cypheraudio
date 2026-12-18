@@ -353,6 +353,29 @@ dela. Sem áudio novo; a rede opcional continua desligada por
 padrão, ainda não existe rede voluntária viva, e os limites de NAT
 estão declarados nos documentos da rede.
 
+A versão 1.6.11 é um conserto de interface vindo da revisão de
+clientes ocultos rigorosos, sem mudança no Python de produção. Um
+trecho de transcrição que diz estar depois do fim do áudio agora diz
+isso nos dois idiomas — onde o trecho diz estar e onde o áudio acaba
+—, em vez de parar em silêncio no último segundo; o relógio do
+tocador ganha horas (2:05:30, não 125:30); colocar um áudio com
+sucesso limpa o formulário e volta à licença segura padrão, enquanto
+uma recusa ou um cancelamento mantém todas as suas escolhas, e
+escolher um arquivo sugere o nome dele como título sem apagar o que
+você digitou; e o portão de WebVTT do navegador espelha o aplicativo
+exatamente. Quando um áudio não toca, o conselho agora segue a
+origem dele: a sua própria obra, talvez a única cópia, nunca é
+mandada baixar de novo, uma faixa da prateleira não é tratada como
+obra baixável, e baixar de novo a obra de outra pessoa só é oferecido
+se ainda houver quem a segure. As obras da rede ganham busca própria,
+sem depender de acento e que a atualização de cinco segundos não
+interrompe, e cada card diz quantos capítulos a obra tem e se há
+transcrição provada só quando o estado local manda isso; ele ainda
+não manda a duração de uma obra da rede, então nenhuma é inventada.
+Sem áudio novo; a rede opcional continua desligada por padrão, ainda
+não existe rede voluntária viva, e os limites de NAT estão declarados
+nos documentos da rede.
+
 ## Versão 1.1.0: rede com opt-in
 
 O instalador agora carrega a malha com opt-in
