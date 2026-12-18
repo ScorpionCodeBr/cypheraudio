@@ -152,7 +152,11 @@ designed for that reality first:
   your own work -- possibly the only copy -- is never told to
   download it again, a shelf track is not treated as a downloadable
   work, and redownloading someone else's work is offered only if a
-  holder still exists.
+  holder still exists. Your shelf may also carry a name you chose
+  instead of a key code -- optional, signed into your catalog for
+  peers to see, and a label only: anyone may pick the same words,
+  the key stays the identity, and cards sharing a name say which
+  key they are.
 - **Chapters, resume, speed, bookmarks.** The player core tracks
   chapters and markers, remembers your position, and supports speed
   control and bookmarks, so listening fits around real life. Both

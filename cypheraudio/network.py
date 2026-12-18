@@ -86,6 +86,7 @@ import ssl
 import struct
 import threading
 import time
+import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -94,7 +95,8 @@ from pathlib import Path
 
 from .catalog import CatalogEntry, SignedCatalog
 from .chunks import DEFAULT_CHUNK_SIZE
-from .manifest import Chapter, WorkManifest, canonical_json
+from .manifest import (Chapter, WorkManifest, _require_display_string,
+                       canonical_json)
 from .node import (MAX_CHUNK_BYTES, BoundedThreadingHTTPServer,
                    HeaderDeadlineMixin, NodeStore, _DeadlineSocket,
                    fetch_chunk, fetch_manifest)
@@ -159,6 +161,10 @@ MAX_NEW_CURATORS_PER_ROUND = 20
 MAX_CATALOG_ENTRIES_PER_ROUND = 5000
 MAX_CATALOG_BYTES_PER_ROUND = 8 * 1024 * 1024
 MAX_ANNOUNCEMENTS_PER_ROUND = 100
+# A shelf name the person chose: a label on a card, not an essay.
+# Catalogs from peers may carry up to the format's 256; what this
+# node signs for itself stays short enough to read on a cheap phone.
+MAX_SHELF_NAME_CHARS = 64
 
 # Public bootstrap addresses of the global distributed hash table used
 # for ownerless discovery. These are addresses, not dependencies:
@@ -392,6 +398,57 @@ def _read_json_typed(path: Path, kind: type, default):
         _quarantine(path)
         return default
     return data
+
+
+# The exact shapes a node generates for itself (curator_name below,
+# the blocked-curator fallback, and their English rewordings in the
+# interface). A chosen name may never wear one: "Prateleira VOX
+# deadbeef" typed by hand would read as another key's own shelf.
+_GENERATED_SHELF_NAME = re.compile(
+    r"^(prateleira vox|vox shelf) ([0-9a-f]{8}|local)$"
+    r"|^(curador|curator) [0-9a-f]{12}…$", re.IGNORECASE)
+
+
+def _checked_shelf_name(value: object) -> str:
+    """The chosen shelf name, normalized, or ``""`` for the default.
+
+    Empty (or only spaces) means "no chosen name", never an error.
+    Anything else must pass the catalog's own display rules --
+    bounded, no control, bidi or invisible characters -- so this
+    node can never sign a catalog its peers would refuse, and the
+    name a peer reads is the name that was typed, whitespace runs
+    collapsed and accents composed. Angle brackets stay legal
+    ("A <3 música"); every surface escapes or sets text, so a name
+    is words, never markup. Raises :class:`NetworkError` in plain
+    Portuguese; the caller changes nothing on a refusal.
+    """
+    if not isinstance(value, str):
+        raise NetworkError(
+            "O nome da prateleira precisa ser um texto. "
+            "Nada foi mudado.")
+    name = " ".join(unicodedata.normalize("NFC", value).split())
+    if not name:
+        return ""
+    if len(name) > MAX_SHELF_NAME_CHARS:
+        raise NetworkError(
+            f"Esse nome é longo demais: o limite é de "
+            f"{MAX_SHELF_NAME_CHARS} caracteres, para caber no card "
+            f"de qualquer celular. Nada foi mudado.")
+    try:
+        _require_display_string(name, "shelf_name", MAX_SHELF_NAME_CHARS)
+    except ValueError:
+        raise NetworkError(
+            "Esse nome tem caracteres invisíveis ou de controle, "
+            "que podem disfarçar o que as outras pessoas leem. "
+            "Escreva o nome só com letras, números e sinais "
+            "visíveis. Nada foi mudado.") from None
+    if _GENERATED_SHELF_NAME.match(name):
+        raise NetworkError(
+            "Esse é o formato do nome automático de uma prateleira "
+            "(o código da chave), então ele não pode ser escolhido "
+            "à mão — pareceria a prateleira de outra chave. "
+            "Escolha um nome seu. Nada foi mudado.")
+    return name
 
 
 def _clean_int(value: object, *, low: int = 0,
@@ -1170,6 +1227,9 @@ _DEFAULT_CONFIG = {
     "blocked_curator_names": {},
     "blocked_works": [],
     "pinned": [],
+    # The shelf name the person chose, "" for the generated one.
+    # Signed into the own catalog only; the key stays the identity.
+    "shelf_name": "",
     "bootstrap": DEFAULT_BOOTSTRAP,
 }
 
@@ -1311,6 +1371,14 @@ class NetworkService:
             if isinstance(key, str) and _HEX64.match(key)
             and isinstance(value, str)
         } if isinstance(names_map, dict) else {}
+        try:
+            self.config["shelf_name"] = _checked_shelf_name(
+                config.get("shelf_name") or "")
+        except NetworkError:
+            # A hand-mangled name never keeps the service from
+            # starting, and never gets signed: the generated name
+            # stands until the person chooses a valid one again.
+            self.config["shelf_name"] = ""
         bootstrap = config.get("bootstrap")
         if isinstance(bootstrap, list):
             self.config["bootstrap"] = [
@@ -1568,8 +1636,43 @@ class NetworkService:
         return self._identity["public_key"] if self._identity else None
 
     def curator_name(self) -> str:
+        chosen = self.config.get("shelf_name") or ""
+        if chosen:
+            return chosen
         key = self.public_key or ""
         return "Prateleira VOX " + (key[:8] if key else "local")
+
+    def set_shelf_name(self, name: object) -> str:
+        """Choose (or, empty, un-choose) this shelf's display name.
+
+        A label, never an identity: the key does not move, follow
+        and block stay keyed by it, and anyone may pick the same
+        words -- the interface shows the key fragment where that
+        choice is made. The name rides only the signed own catalog
+        (announcements carry no name, so their format and every
+        older peer stay untouched); the catalog cache key carries
+        it, so the next catalog anyone fetches already says it,
+        signed by the same key. Works with the network off and
+        touches no network: choosing a name never switches
+        anything on. A disk that refuses the save refuses the
+        change whole, never half.
+        """
+        checked = _checked_shelf_name(name)
+        with self._lock:
+            before = self.config.get("shelf_name") or ""
+            if checked == before:
+                return checked
+            self.config["shelf_name"] = checked
+            try:
+                self._save_config()
+            except OSError:
+                self.config["shelf_name"] = before
+                raise NetworkError(
+                    "Não consegui guardar o nome no disco (talvez "
+                    "ele esteja cheio). O nome de antes continua "
+                    "valendo; tente de novo.") from None
+            self._my_catalog_cache = None
+        return checked
 
     # -- own shelf ---------------------------------------------------------
 
@@ -1599,7 +1702,8 @@ class NetworkService:
             own = sorted(self.own_work_ids)
         direct_blocked = self._direct_blocked_ids()
         cache_key = (identity["public_key"], tuple(own),
-                     tuple(sorted(direct_blocked)))
+                     tuple(sorted(direct_blocked)),
+                     self.curator_name())
         cached = self._my_catalog_cache
         if cached and cached[0] == cache_key and \
                 time.monotonic() - cached[1] < 60:
@@ -5372,6 +5476,7 @@ class NetworkService:
             "my_addresses": self.my_addresses() if enabled else [],
             "public_key": self.public_key,
             "curator_name": self.curator_name(),
+            "shelf_name": self.config.get("shelf_name") or "",
             "manual_peers": list(self.config["manual_peers"]),
             "meeting_points": list(self.config["meeting_points"]),
             "works": works,
@@ -5658,6 +5763,16 @@ def handle_local_api(service: NetworkService, handler) -> bool:
             _api_send(handler, 200, {
                 "ok": True, "result": {"queued": True},
                 "status": service.status()})
+        elif path == "/api/rede/nome-prateleira":
+            # Same gate as every mutation (loopback Host, X-VOX).
+            # The raw value goes to the checker, so a missing or
+            # non-text name is a refusal, never a silent clearing;
+            # only an empty text the person sent un-chooses.
+            chosen = service.set_shelf_name(data.get("nome"))
+            if service.config["enabled"]:
+                service.sync_async()
+            _api_send(handler, 200, {"ok": True, "shelf_name": chosen,
+                                     "status": service.status()})
         elif path == "/api/rede/curador":
             service.set_curator_trust(
                 str(data.get("public_key") or ""),

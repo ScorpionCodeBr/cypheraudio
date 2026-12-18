@@ -98,7 +98,7 @@ const STR = {
     downloadSmart: "O instalador ainda não tem assinatura digital paga, então o Windows SmartScreen pode mostrar um aviso azul na primeira vez: clique em “Mais informações” e depois em “Executar assim mesmo”. A impressão digital acima confere o arquivo byte a byte: se você quiser verificar, no PowerShell rode Get-FileHash seguido do caminho do arquivo baixado — o resultado tem que ser igual a ela; se não for, não abra, baixe de novo.",
     downloadHowT: "Como funciona no seu computador",
     redeTitle: "Rede VOX: áudios de outras prateleiras",
-    redeExplain: "Ao conectar, sua prateleira fica visível para outros nós da rede, seu endereço de internet (IP) fica visível para os pares e pontos de encontro, o catálogo sincroniza sozinho e os áudios colocados por outras pessoas aparecem aqui para ouvir e baixar. Seu VOX também serve os seus áudios para os outros, dentro de limites de disco e de banda. Sem conta e sem dado pessoal. A rede vem desligada: só liga quando você aperta o botão, e desligar para de anunciar, servir e sincronizar.",
+    redeExplain: "Ao conectar, sua prateleira fica visível para outros nós da rede, seu endereço de internet (IP) fica visível para os pares e pontos de encontro, o catálogo sincroniza sozinho e os áudios colocados por outras pessoas aparecem aqui para ouvir e baixar. Seu VOX também serve os seus áudios para os outros, dentro de limites de disco e de banda. Sem conta. Dado pessoal, nenhum — a menos que você mesmo escreva um no nome opcional da prateleira, abaixo. A rede vem desligada: só liga quando você aperta o botão, e desligar para de anunciar, servir e sincronizar.",
     redeLimit: "A rede se atualiza continuamente enquanto houver nós ligados e alcançáveis: o catálogo viaja de nó em nó, mesmo que quem colocou o áudio já tenha desligado. O áudio em si baixa de quem estiver online segurando os blocos; se ninguém estiver, a obra fica no catálogo esperando um detentor voltar. Na primeira vez, o Windows pode perguntar se permite a conexão do VOX: permita em redes privadas.",
     redeConnect: "Conectar à rede", redeDisconnect: "Desconectar da rede",
     redeSyncNow: "Sincronizar agora",
@@ -173,6 +173,13 @@ const STR = {
     redeDirQueued: "Importando o diretório em segundo plano; as obras aparecem aqui em instantes.",
     redePeerDone: "Par adicionado e guardado. Com a rede ligada, a sincronização já começou; desligada, ele espera você conectar.",
     redePointDone: "Ponto de encontro adicionado e guardado. Com a rede ligada, a sincronização já começou; desligada, ele espera você conectar.",
+    redeShelfTitle: "Nome da minha prateleira",
+    redeShelfText: "Se quiser, dê um nome à sua prateleira — por exemplo, “Aulas de história”. Sem nome escolhido, ela aparece com o código da sua chave.",
+    redeShelfLabel: "Nome (opcional, até 64 caracteres)", redeShelfBtn: "Salvar nome",
+    redeShelfNote: "Com a rede ligada, esse nome vai no seu catálogo assinado e as outras pessoas o veem ao sincronizar — escreva só o que você quer mostrar. O nome não prova quem você é: qualquer pessoa pode escolher as mesmas palavras, sem conta e sem registro. Quem identifica a prateleira é a chave, e é por ela que seguir e bloquear funcionam. Deixe vazio e salve para voltar ao nome automático.",
+    redeShelfDone: (n) => "A prateleira agora se chama “" + n + "”. Com a rede ligada, as outras pessoas veem o nome quando sincronizarem com o seu catálogo; desligada, ele espera você conectar. Quem já tinha um catálogo antigo pode ver o nome velho até sincronizar de novo.",
+    redeShelfCleared: "Nome escolhido apagado: a prateleira voltou ao nome automático, com o código da chave. Quem já tinha o catálogo antigo pode ver o nome velho até sincronizar de novo.",
+    redeCuratorKey: (id) => "chave " + id,
     redeEmpty: "Nenhuma obra da rede ainda. Conecte-se e aguarde a sincronização — ou adicione um par manualmente.",
     redeChapter: (i, n) => "Capítulo " + i + " de " + n,
     downloadHow: "O VOX instalado mora na sua máquina: o tocador abre só nela, sem conta e sem servidor de uma grande empresa no meio. Desinstalar um dia remove o programa e os atalhos, mas preserva os seus dados. A prateleira completa, com 30 faixas, continua aqui no site para ouvir e baixar faixa a faixa.",
@@ -319,7 +326,7 @@ const STR = {
     downloadSmart: "The installer has no paid digital signature yet, so Windows SmartScreen may show a blue warning the first time: click “More info”, then “Run anyway”. The fingerprint above verifies the file byte for byte: to check it yourself, run Get-FileHash in PowerShell followed by the downloaded file's path — the result must match it; if it does not, do not open it, download again.",
     downloadHowT: "How it works on your computer",
     redeTitle: "VOX network: audio from other shelves",
-    redeExplain: "When you connect, your shelf becomes visible to other nodes, your internet address (IP) becomes visible to peers and meeting points, the catalog syncs by itself, and audio other people added appears here to listen and download. Your VOX also serves your audio to others, within disk and bandwidth limits. No account, no personal data. The network starts off: it only turns on when you press the button, and turning it off stops announcing, serving, and syncing.",
+    redeExplain: "When you connect, your shelf becomes visible to other nodes, your internet address (IP) becomes visible to peers and meeting points, the catalog syncs by itself, and audio other people added appears here to listen and download. Your VOX also serves your audio to others, within disk and bandwidth limits. No account. No personal data either — unless you write some yourself into the optional shelf name below. The network starts off: it only turns on when you press the button, and turning it off stops announcing, serving, and syncing.",
     redeLimit: "The network keeps updating while nodes are on and reachable: the catalog travels node to node, even after whoever added the audio switched off. The audio itself downloads from whoever is online holding the blocks; if nobody is, the work stays in the catalog waiting for a holder to return. The first time, Windows may ask whether to allow VOX connections: allow on private networks.",
     redeConnect: "Connect to the network", redeDisconnect: "Disconnect from the network",
     redeSyncNow: "Sync now",
@@ -394,6 +401,13 @@ const STR = {
     redeDirQueued: "Importing the directory in the background; works will appear here shortly.",
     redePeerDone: "Peer added and kept. With the network on, sync has already started; off, it waits until you connect.",
     redePointDone: "Meeting point added and kept. With the network on, sync has already started; off, it waits until you connect.",
+    redeShelfTitle: "My shelf's name",
+    redeShelfText: "If you like, name your shelf — “History lessons”, say. With no name chosen, it shows with your key's code.",
+    redeShelfLabel: "Name (optional, up to 64 characters)", redeShelfBtn: "Save name",
+    redeShelfNote: "With the network on, this name rides your signed catalog and other people see it when they sync — write only what you want to show. The name proves nothing about who you are: anyone may choose the same words, with no account and no registry. The key is what identifies the shelf, and following and blocking work by it. Leave it empty and save to return to the automatic name.",
+    redeShelfDone: (n) => "The shelf is now called “" + n + "”. With the network on, other people see the name when they sync with your catalog; off, it waits until you connect. Whoever already held an older catalog may see the old name until they sync again.",
+    redeShelfCleared: "Chosen name erased: the shelf is back to its automatic name, with the key's code. Whoever already held the older catalog may see the old name until they sync again.",
+    redeCuratorKey: (id) => "key " + id,
     redeEmpty: "No network works yet. Connect and wait for sync — or add a peer manually.",
     redeChapter: (i, n) => "Chapter " + i + " of " + n,
     downloadHow: "Installed VOX lives on your machine: the player opens only there, with no account and no big-company server in between. Uninstalling one day removes the program and shortcuts but preserves your data. The full 30-track shelf stays here on the site to hear and download track by track.",
@@ -2318,7 +2332,40 @@ function netMsg(text) { const el = $("redeMsg"); if (el) el.textContent = text |
    backend's own words. The top panel keeps only what belongs to the
    whole network (connect, sync, the poll's last error). */
 const NET_FORM_MSGS = { add: "redeAddMsg", peer: "redePeerMsg",
-                        point: "redePointMsg", dir: "redeDirMsg" };
+                        point: "redePointMsg", dir: "redeDirMsg",
+                        shelf: "redeShelfMsg" };
+/* Typed but not yet saved: the 5-second poll must never erase a
+   name being written, so it only fills the field while untouched. */
+let netShelfNameDirty = false;
+/* Keys whose display name another key also wears: a name is words
+   anyone may pick, so a card whose curator name is shared says
+   which key it is. Kept on the status the card already reads. */
+function sharedCuratorKeys(curators) {
+  const byName = Object.create(null); /* a peer may be __proto__ */
+  (curators || []).forEach((c) => {
+    if (!c.public_key || !c.name) return;
+    const key = fold(curatorName(c.name)).trim();
+    (byName[key] = byName[key] || []).push(c.public_key);
+  });
+  const shared = new Set();
+  Object.values(byName).forEach((keys) => {
+    if (keys.length > 1) keys.forEach((k) => shared.add(k));
+  });
+  return shared;
+}
+function renderShelfNameForm(st) {
+  const box = $("redeShelfBox");
+  if (!box) return;
+  /* An older local app sends no shelf_name: no form it cannot save. */
+  box.hidden = !("shelf_name" in st);
+  if (box.hidden) return;
+  const input = $("redeShelfNameInput");
+  if (!input) return;
+  const generated = "Prateleira VOX "
+    + (st.public_key ? String(st.public_key).slice(0, 8) : "local");
+  input.placeholder = curatorName(generated);
+  if (!netShelfNameDirty) input.value = st.shelf_name || "";
+}
 const netFormState = {};
 /* What the backend truly did about splitting, said in the person's
    language beside the success word. whole_by_choice is silence (the
@@ -2522,7 +2569,10 @@ function renderNetwork() {
       + (st.my_addresses && st.my_addresses.length
           ? " · " + st.my_addresses.join(" · ") : "");
   if (st.last_error) netMsg(st.last_error);
+  renderShelfNameForm(st);
+  st.sharedCuratorKeys = sharedCuratorKeys(st.curators);
   const key = JSON.stringify([lang, st.enabled, st.works, st.curators,
+    st.shelf_name,
     st.blocked_works, st.downloads, netCardState, netQuery,
     [...netListenWaiting]]);
   if (key === netRenderKey) return;
@@ -2595,6 +2645,7 @@ function renderNetwork() {
       ? '<div class="category-head"><h3>' + esc(d.redeCurators) + "</h3></div>"
         + '<ul class="curator-list">' + curators.map((c) =>
             '<li class="curator-row"><span class="curator-who"><strong>' + esc(curatorName(c.name)) + "</strong> · "
+            + esc(d.redeCuratorKey(String(c.public_key).slice(0, 8))) + " · "
             + esc(d.redeWorksWord(c.works)) + " · " + esc(trustWord(c))
             + '</span><span class="curator-actions">' + curatorButtons(c)
             + "</span>" + netCardMsgHtml("curador:" + c.public_key)
@@ -2675,7 +2726,11 @@ function netWorkCard(w, d) {
        line at all: the badge already says it is here, and the name
        was your node's own generated key fragment. */
     + (w.curator_name && w.trust !== "own"
-        ? '<p class="meta">' + esc(d.redeCuratedBy(curatorName(w.curator_name)))
+        ? '<p class="meta">' + esc(d.redeCuratedBy(curatorName(w.curator_name))
+            + (netStatus.sharedCuratorKeys
+                && netStatus.sharedCuratorKeys.has(w.curator)
+                ? " · " + d.redeCuratorKey(String(w.curator).slice(0, 8))
+                : ""))
           + "</p>" : "")
     + (downloading ? '<p class="meta" role="status">'
         + esc(dl.cancelling ? d.redeCancelling
@@ -3738,6 +3793,26 @@ function initNetwork() {
         return netRefresh();
       })
       .catch((e) => netFormError("point", e)));
+  $("redeShelfNameInput").addEventListener("input", () => {
+    netShelfNameDirty = true;
+  });
+  $("redeShelfBtn").addEventListener("click", () => {
+    const input = $("redeShelfNameInput");
+    $("redeShelfBtn").disabled = true;
+    netApi("/api/rede/nome-prateleira", { nome: input.value })
+      .then((data) => {
+        netShelfNameDirty = false;
+        /* What the backend truly kept, normalized -- never the raw
+           typing dressed as the result. */
+        input.value = data.shelf_name || "";
+        netFormMsg("shelf", data.shelf_name ? "redeShelfDone"
+                                            : "redeShelfCleared",
+                   data.shelf_name ? [data.shelf_name] : undefined);
+        return netRefresh();
+      })
+      .catch((e) => netFormError("shelf", e))
+      .then(() => { $("redeShelfBtn").disabled = false; });
+  });
   $("redeDirFile").addEventListener("change", (e) => {
     const file = e.target.files[0];
     if (!file) return;

@@ -93,7 +93,7 @@
       </div>
     </div>
     <div class="rede-explain">
-      <p data-i18n="redeExplain">Ao conectar, sua prateleira fica visível para outros nós da rede, seu endereço de internet (IP) fica visível para os pares e pontos de encontro, o catálogo sincroniza sozinho e os áudios colocados por outras pessoas aparecem aqui para ouvir e baixar. Seu VOX também serve os seus áudios para os outros, dentro de limites de disco e de banda. Sem conta e sem dado pessoal. A rede vem desligada: só liga quando você aperta o botão, e desligar para de anunciar, servir e sincronizar.</p>
+      <p data-i18n="redeExplain">Ao conectar, sua prateleira fica visível para outros nós da rede, seu endereço de internet (IP) fica visível para os pares e pontos de encontro, o catálogo sincroniza sozinho e os áudios colocados por outras pessoas aparecem aqui para ouvir e baixar. Seu VOX também serve os seus áudios para os outros, dentro de limites de disco e de banda. Sem conta. Dado pessoal, nenhum — a menos que você mesmo escreva um no nome opcional da prateleira, abaixo. A rede vem desligada: só liga quando você aperta o botão, e desligar para de anunciar, servir e sincronizar.</p>
       <p data-i18n="redeLimit">A rede se atualiza continuamente enquanto houver nós ligados e alcançáveis: o catálogo viaja de nó em nó, mesmo que quem colocou o áudio já tenha desligado. O áudio em si baixa de quem estiver online segurando os blocos; se ninguém estiver, a obra fica no catálogo esperando um detentor voltar. Na primeira vez, o Windows pode perguntar se permite a conexão do VOX: permita em redes privadas.</p>
     </div>
     <div id="redeObras"></div>
@@ -146,6 +146,15 @@
           <input type="file" id="redeDirFile" accept=".json,application/json"></label>
         <p id="redeDirMsg" class="rede-msg rede-form-msg" role="status" aria-live="polite"></p>
         <p><a class="btn-dl" href="/api/rede/exportar-diretorio" download data-i18n="redeDirExport">Exportar meu diretório</a></p>
+      </article>
+      <article id="redeShelfBox">
+        <h3 data-i18n="redeShelfTitle">Nome da minha prateleira</h3>
+        <p data-i18n="redeShelfText">Se quiser, dê um nome à sua prateleira — por exemplo, “Aulas de história”. Sem nome escolhido, ela aparece com o código da sua chave.</p>
+        <label><span data-i18n="redeShelfLabel">Nome (opcional, até 64 caracteres)</span>
+          <input type="text" id="redeShelfNameInput" maxlength="64" autocomplete="off"></label>
+        <p class="notes" data-i18n="redeShelfNote">Com a rede ligada, esse nome vai no seu catálogo assinado e as outras pessoas o veem ao sincronizar — escreva só o que você quer mostrar. O nome não prova quem você é: qualquer pessoa pode escolher as mesmas palavras, sem conta e sem registro. Quem identifica a prateleira é a chave, e é por ela que seguir e bloquear funcionam. Deixe vazio e salve para voltar ao nome automático.</p>
+        <p><button type="button" id="redeShelfBtn" class="btn-dl" data-i18n="redeShelfBtn">Salvar nome</button></p>
+        <p id="redeShelfMsg" class="rede-msg rede-form-msg" role="status" aria-live="polite"></p>
       </article>
     </div>
   </section>

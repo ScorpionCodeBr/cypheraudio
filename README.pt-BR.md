@@ -166,7 +166,12 @@ desenhado para essa realidade primeiro:
   origem dele: a sua própria obra — talvez a única cópia — nunca é
   mandada baixar de novo, uma faixa da prateleira não é tratada como
   obra baixável, e baixar de novo a obra de outra pessoa só é
-  oferecido se ainda houver quem a segure.
+  oferecido se ainda houver quem a segure. A sua prateleira também
+  pode ter um nome escolhido por você, em vez de um código de
+  chave — opcional, assinado no seu catálogo para os pares verem, e
+  só um rótulo: qualquer pessoa pode escolher as mesmas palavras, a
+  chave continua sendo a identidade, e cards que dividem um nome
+  dizem de qual chave são.
 - **Capítulos, retomada, velocidade, marcadores.** O núcleo do tocador
   acompanha capítulos e marcadores, lembra a sua posição e oferece
   controle de velocidade e marcadores, para ouvir caber na vida real.
