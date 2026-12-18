@@ -292,6 +292,7 @@ const base = { work_id: "a".repeat(64), title: "Aulas", author: "Maria",
 let html = netWorkCard({ ...base, duration_seconds: 7530 }, STR.pt).innerHTML;
 must(html.includes(">2:05:30</span>"), "hours once there are hours: " + html);
 must(html.includes(STR.pt.redeDuration), "measured, in Portuguese");
+must(!html.includes("≈"), "exact (Ogg granule, far moov) wears no mark");
 html = netWorkCard({ ...base, duration_seconds: 65,
   duration_estimated: true }, STR.pt).innerHTML;
 must(html.includes("≈ 1:05"), "estimated wears its mark: " + html);

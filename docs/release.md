@@ -403,6 +403,30 @@ hash proves the bytes). No new audio; the opt-in network stays off
 by default, there is still no live volunteer network, and NAT
 limits are declared in the network docs.
 
+Version 1.6.14 reads the exact clock at the end of the file and
+makes the player keep its work. A long Ogg (Vorbis or Opus) no
+longer wears an estimated duration: the final pages are read by
+offset as a CRC-checked chain of the same stream ending exactly
+at the end of the file, Opus pre-skip subtracted, and a recorder's
+M4A whose `moov` sits last finally gets its exact `mvhd` clock from
+a few small bounded reads, media never loaded. Every doubt --
+chained stream, truncated tail, junk glued on, an absurd granule
+or `mvhd`, a box flood -- keeps the honest estimate or no clock at
+all, so MP3 and AAC still wear their ≈ and an exact duration never
+does. AAC behind an ID3 tag was investigated and left out on
+evidence: the common encoder will not write one into ADTS, and no
+browser here can prove the glued result plays. In the player, a
+finished network work is now a real finished state -- Play no
+longer silently starts the first shelf track -- removing or
+blocking the work that is playing stops the sound and its resume,
+the step buttons name chapters and disable honestly at the ends,
+and AAC is pickable in both file pickers. Honest limits: container
+and chain sanity is never a decoding promise, and a sanity window
+never proves the middle of a file (the hash proves the bytes). No
+new audio; the opt-in network stays off by default, there is still
+no live volunteer network, and NAT limits are declared in the
+network docs.
+
 ## Version 1.1.0: opt-in network
 
 The installer now carries the opt-in mesh (`cypheraudio/network.py`

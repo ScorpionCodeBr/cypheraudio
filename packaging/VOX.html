@@ -302,7 +302,7 @@ input.visually-hidden:focus-visible + .file-btn{outline:3px solid var(--focus);o
     <h2 id="openTitle" data-i18n="openTitle">Ouvir um arquivo seu</h2>
     <p data-i18n="openText">Escolha um áudio do aparelho. Ele fica no aparelho: nada é enviado, nenhuma conta é pedida, e funciona sem internet.</p>
     <div class="row wrap">
-      <input id="audioFile" class="visually-hidden" type="file" accept="audio/*,.mp3,.ogg,.oga,.wav,.m4a,.opus,.flac" aria-label="Escolher arquivo de áudio">
+      <input id="audioFile" class="visually-hidden" type="file" accept="audio/*,.mp3,.ogg,.oga,.wav,.m4a,.aac,.opus,.flac" aria-label="Escolher arquivo de áudio">
       <label class="btn file-btn" for="audioFile" data-i18n="chooseAudio">Escolher áudio</label>
       <input id="transcriptFile" class="visually-hidden" type="file" accept=".vtt,.srt,text/vtt" aria-label="Escolher arquivo de transcrição">
       <label class="btn file-btn secondary" for="transcriptFile" data-i18n="chooseTranscript">Transcrição (.vtt, opcional)</label>
@@ -386,7 +386,7 @@ var STRINGS = {
     ended: "Fim da obra. Obrigado por ouvir.",
     deleteBookmark: "Remover ponto marcado em ", goTo: "Ir para ",
     chapterOf: " de ",
-    audioError: "Não consegui tocar esse arquivo. Escolha um áudio válido (MP3, Ogg, WAV, FLAC ou M4A).",
+    audioError: "Não consegui tocar esse arquivo. Escolha um áudio válido (MP3, Ogg, WAV, FLAC, M4A ou AAC).",
     cueBeyondEnd: "Esse trecho está em ", cueBeyondEndMid: ", depois do fim deste áudio (",
     cueBeyondEndEnd: "): não há áudio ali para tocar. A transcrição pode não combinar com este áudio — o VOX não inventa o pedaço que falta."
   },
@@ -433,7 +433,7 @@ var STRINGS = {
     ended: "End of the work. Thanks for listening.",
     deleteBookmark: "Remove bookmark at ", goTo: "Go to ",
     chapterOf: " of ",
-    audioError: "I could not play that file. Choose a valid audio file (MP3, Ogg, WAV, FLAC, or M4A).",
+    audioError: "I could not play that file. Choose a valid audio file (MP3, Ogg, WAV, FLAC, M4A, or AAC).",
     cueBeyondEnd: "That passage is at ", cueBeyondEndMid: ", past the end of this audio (",
     cueBeyondEndEnd: "): there is no audio there to play. The transcript may not match this audio — VOX does not invent the missing piece."
   }

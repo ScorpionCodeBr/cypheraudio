@@ -433,6 +433,32 @@ opcional continua desligada por padrão, ainda não existe rede
 voluntária viva, e os limites de NAT estão declarados nos
 documentos da rede.
 
+A versão 1.6.14 lê o relógio exato no fim do arquivo e faz o
+tocador guardar o trabalho dele. Um Ogg longo (Vorbis ou Opus) não
+usa mais duração estimada: as páginas finais são lidas por posição
+como uma cadeia com CRC conferido, do mesmo fluxo, terminando
+exatamente no fim do arquivo, com o pre-skip do Opus subtraído, e o
+M4A de um gravador, com o `moov` por último, finalmente ganha o
+relógio exato do `mvhd` com poucas leituras pequenas e limitadas,
+sem carregar a mídia. Toda dúvida — fluxo encadeado, cauda cortada,
+lixo colado, granule ou `mvhd` absurdo, enxurrada de caixas —
+mantém a estimativa honesta ou nenhum relógio, então MP3 e AAC
+continuam com o ≈ deles e uma duração exata nunca tem. AAC atrás de
+uma etiqueta ID3 foi investigado e ficou fora com prova: o
+codificador comum não escreve uma em ADTS, e nenhum navegador aqui
+prova que o resultado colado toca. No tocador, uma obra da rede que
+terminou agora é um estado de fim de verdade — o Play não começa
+mais a primeira faixa da prateleira em silêncio —, remover ou
+bloquear a obra que está tocando para o som e a retomada dela, os
+botões de passo nomeiam capítulos e desligam com honestidade nas
+pontas, e AAC pode ser escolhido nos dois seletores de arquivo.
+Limites honestos: sanidade de contêiner e de cadeia nunca é
+promessa de decodificação, e uma janela de sanidade nunca prova o
+meio de um arquivo (quem prova os bytes é a impressão digital).
+Sem áudio novo; a rede opcional continua desligada por padrão,
+ainda não existe rede voluntária viva, e os limites de NAT estão
+declarados nos documentos da rede.
+
 ## Versão 1.1.0: rede com opt-in
 
 O instalador agora carrega a malha com opt-in
