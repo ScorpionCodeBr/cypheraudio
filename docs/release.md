@@ -762,6 +762,30 @@ network stays off by default, there is still no live volunteer
 network, and NAT limits are declared. Unsigned installer,
 SmartScreen explained on the site; Windows was not run here.
 
+Version 1.6.29 shows what a network work is before its audio. One
+tap on Details fetches only the work's manifest -- at most eight
+holders and eight relays, thirty seconds of wall, 1 MiB at most --
+proven against the work's own code: description, chapter titles,
+the sizes the download will charge instead of a catalog entry's
+word, transcript declared in X of N, and the duration declared in
+the work itself, refused when physics says it cannot match the
+size and replaced by the measured length when the audio arrives.
+No catalog field changed, so older installs keep every curator; a
+full shelf never deletes audio for curiosity (session only, said
+so, and bounded); off, blocked, nobody serving and answers failing
+their hash each answer beside the card, in Portuguese and English.
+Nothing is fetched without the tap. The installed app's first
+screen now leads to "Network and bundles", an empty network says
+its true state instead of telling a connected person to connect,
+one consent line sits above the connect button, and a dropped file
+never navigates the app window away. Limits, declared: a declared
+duration is a declaration, not a measurement; name resolution is
+the operating system's clock, so a stuck resolver can outlive the
+tap's wall by its own timeout. No new audio; the opt-in network
+stays off by default, there is still no live volunteer network,
+and NAT limits are declared. Unsigned installer, SmartScreen
+explained on the site; Windows was not run here.
+
 ## Version 1.1.0: opt-in network
 
 The installer now carries the opt-in mesh (`cypheraudio/network.py`

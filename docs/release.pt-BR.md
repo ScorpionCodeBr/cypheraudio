@@ -823,6 +823,32 @@ rede viva de voluntários, e os limites de NAT estão declarados.
 Instalador sem assinatura, SmartScreen explicado no site; o
 Windows não foi executado aqui.
 
+A versão 1.6.29 mostra o que uma obra da rede é antes do áudio. Um
+toque em Detalhes busca só o manifesto da obra — no máximo oito
+detentores e oito relays, trinta segundos de parede, 1 MiB no
+máximo —, provado contra o código da própria obra: descrição,
+títulos dos capítulos, os tamanhos que o download vai cobrar em vez
+da palavra de uma entrada de catálogo, transcrição declarada em X
+de N, e a duração declarada na própria obra, recusada quando a
+física diz que ela não pode conferir com o tamanho e trocada pela
+medida quando o áudio chega. Nenhum campo do catálogo mudou, então
+instalações antigas mantêm todos os curadores; prateleira cheia
+nunca apaga áudio por curiosidade (só nesta sessão, dito na tela, e
+com teto); desligado, bloqueada, ninguém servindo e respostas que
+falham no hash respondem ao lado do card, em português e inglês.
+Nada é buscado sem o toque. A primeira tela do aplicativo instalado
+agora leva a "Rede e pacotes", a rede vazia diz o estado verdadeiro
+em vez de mandar quem já conectou conectar, uma linha de
+consentimento mora acima do botão, e um arquivo solto na janela não
+navega o aplicativo para longe. Limites, declarados: duração
+declarada é declaração, não medida; resolver nomes é relógio do
+sistema operacional, então um resolvedor travado pode passar da
+parede do toque pelo prazo dele. Nenhum áudio novo; a rede opt-in
+segue desligada por padrão, ainda não existe rede viva de
+voluntários, e os limites de NAT estão declarados. Instalador sem
+assinatura, SmartScreen explicado no site; o Windows não foi
+executado aqui.
+
 ## Versão 1.1.0: rede com opt-in
 
 O instalador agora carrega a malha com opt-in
