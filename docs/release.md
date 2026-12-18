@@ -290,6 +290,26 @@ sent. No new audio; the opt-in network stays off by default, there
 is still no live volunteer network, and NAT limits are declared in
 the network docs.
 
+Version 1.6.9 plays while it downloads, chapter by verified
+chapter: in the installed app a network work starts as soon as one
+whole chapter is here, hash-verified and real audio, the card names
+the chapters you can already hear, and a chapter still travelling is
+never played in part -- a single-chapter work waits for that chapter,
+said plainly. Four flaws rigorous clients found in 1.6.8 are fixed
+with it: a title or author with no spaces can no longer stretch the
+page off a cheap phone; the five-second refresh rebuilds nothing
+when nothing changed and gives keyboard and screen-reader focus back
+to the same work and action when something did, a chapter that just
+arrived included; adding your own audio no longer defaults to
+claiming public domain, and the license choices speak both languages
+while the stored words stay fixed; and a WebVTT transcript whose
+minutes pass 99 without hours (125:30.000, an audiobook past two
+hours) is accepted by the app as the browser already accepted it,
+with every other timing gate unchanged. The installed app also names
+its own version correctly again. No new audio; the opt-in network
+stays off by default, there is still no live volunteer network, and
+NAT limits are declared in the network docs.
+
 ## Version 1.1.0: opt-in network
 
 The installer now carries the opt-in mesh (`cypheraudio/network.py`
