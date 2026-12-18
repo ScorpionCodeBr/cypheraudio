@@ -346,11 +346,11 @@ class FairRotationTest(unittest.TestCase):
                 "allow_private": False, "public_key": "a" * 64,
                 "last_sync": 0, "last_ok": 0, "failures": 0}
             attempted = []
-            service._sync_peer = lambda record: (
+            service._sync_peer = lambda record, deadline=None: (
                 attempted.append(record["address"]) or 0)
             service._lan_query = lambda: None
-            service._discover_meeting_points = lambda: None
-            service._discover_dht = lambda: None
+            service._discover_meeting_points = lambda deadline=None: None
+            service._discover_dht = lambda deadline=None: None
             service._auto_download_followed = lambda: 0
             service.sync_now()
             self.assertIn(gossip, attempted)

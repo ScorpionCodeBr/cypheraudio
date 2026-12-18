@@ -33,9 +33,20 @@ This is gossip, not all-to-all (which would not scale):
   app says so in plain language instead of failing silently.
 - Audio itself is never bulk-downloaded: it moves on demand (you
   press listen/download) or automatically only for curators you
-  follow, byte-capped per round. Downloads verify every chunk by
+  follow, byte-capped per session. Downloads verify every chunk by
   hash, resume where they stopped, try several peers per chunk, and
   fall back to a meeting-point relay.
+- No round is a hostage. One gossip round ends by a three-minute
+  wall budget (discovery capped first, one peer at most half the
+  round); a peer the clock cut keeps its turn spent but earns no
+  failure, and peers never reached are first next round. Followed
+  audio travels after the round, outside its lock, so sync answers
+  while it downloads: a session starts no new work past its wall, a
+  work making no verified progress for three minutes is deferred
+  and said so on its card (every verified block, and a busy
+  source's pause, renew that wall), and a failed work waits,
+  doubling, before the automatic path asks again. A download you
+  asked for has none of these walls.
 
 ## Discovery without an owner
 

@@ -133,6 +133,31 @@ MAX_CATALOG_AGE_DAYS = 365
 MAX_WORK_BYTES = 4 * 1024 * 1024 * 1024
 MAX_STORE_BYTES = 2 * 1024 * 1024 * 1024     # network shelf disk cap
 AUTO_DOWNLOAD_BYTES_PER_ROUND = 256 * 1024 * 1024
+# Wall budgets, so a sync is never a hostage. Per-request deadlines
+# alone still multiplied: four dripping relay fetches a peer, eight
+# peers, discovery before them, was ~75 minutes of gossip, and the
+# automatic downloads of followed curators rode the same lock for
+# hours -- the periodic round and the person's button answered
+# "running" the whole time. Now one gossip round (discovery inside
+# it, discovery itself capped first so it cannot eat the peers)
+# ends by the clock, one peer gets at most half the round, and a
+# peer the clock cut keeps its turn spent (rotation moves on) but
+# earns no failure. Peers never reached keep their old stamp, so
+# they are first next round. Automatic downloads run after the
+# gossip lock is released, under their own lock: a session starts
+# no new work past its wall, one work that makes no verified
+# progress for its wall is deferred (a busy source's pause and
+# every verified block renew it, so a slow real download is never
+# cut for being slow), and a work that failed waits, doubling,
+# before the automatic path asks again. A download the person
+# asked for has none of these walls.
+SYNC_WALL_SECONDS = 180.0
+SYNC_DISCOVERY_WALL_SECONDS = 60.0
+SYNC_PEER_WALL_SECONDS = 90.0
+AUTO_SESSION_WALL_SECONDS = 1800.0
+AUTO_NO_PROGRESS_SECONDS = 180.0
+AUTO_RETRY_MIN_SECONDS = 900.0
+AUTO_RETRY_MAX_SECONDS = 6 * 3600.0
 MAX_UPLOAD_BYTES = 1024 * 1024 * 1024        # add-audio cap
 # A bundle file on the wire: the format cap on its contents plus
 # room for zip headers and deflate expansion, so a bundle this
@@ -320,6 +345,43 @@ class _DownloadCancelled(Exception):
     choice, not a failure, so it must never land in ``last_error``
     or wear an error line on the card.
     """
+
+
+class _SyncBudgetSpent(Exception):
+    """The round's clock ended this peer; not the peer's failure.
+
+    Carries the new works already ingested, so cutting a peer
+    between fetches never loses what did arrive.
+    """
+
+    def __init__(self, new_works: int = 0):
+        super().__init__("sync wall budget spent")
+        self.new_works = new_works
+
+
+class _AutoBudgetSpent(Exception):
+    """An automatic download made no verified progress in time.
+
+    Internal control flow, like a cancel: the blocks here stay,
+    the card says it continues by itself later, and nothing is
+    marked downloaded, pinned, or failed in the person's name.
+    """
+
+
+def _wall_timeout(deadline: float | None, normal: float) -> float | None:
+    """Socket timeout that also ends by ``deadline``, or None.
+
+    One request's total deadline is four socket timeouts (see
+    ``_http_request``), so a quarter of what remains is the timeout
+    whose whole request still fits the wall. Under a second left is
+    no honest room to ask at all.
+    """
+    if deadline is None:
+        return normal
+    remaining = deadline - time.monotonic()
+    if remaining < 1.0:
+        return None
+    return min(normal, remaining / 4.0)
 
 
 class _DiskReservation:
@@ -1155,7 +1217,8 @@ def _bdecode(data: bytes, _depth: int = 0):
 
 def dht_discover(bootstrap: list, node_id: bytes, node_port: int, *,
                  timeout: float = 3.0, max_queries: int = 24,
-                 announce: bool = True, sock=None) -> list[str]:
+                 announce: bool = True, sock=None,
+                 deadline: float | None = None) -> list[str]:
     """Find VOX peers through the public DHT; announce ourselves.
 
     Best effort by design: every failure (no UDP, bootstrap down,
@@ -1185,6 +1248,8 @@ def dht_discover(bootstrap: list, node_id: bytes, node_port: int, *,
     try:
         sock.settimeout(timeout)
         while queue and len(queried) < max_queries:
+            if deadline is not None and time.monotonic() >= deadline:
+                break  # discovery's wall; name lookups stay outside it
             target = queue.pop(0)
             if target in queried:
                 continue
@@ -1581,6 +1646,12 @@ class NetworkService:
         # it is session-only on purpose -- removal and blocking are
         # the lasting ways to say no, cancel is "not now".
         self._auto_download_declined: set[str] = set()
+        # One automatic session at a time, never the gossip lock:
+        # sync answers while followed audio travels. Works the
+        # automatic path failed or deferred, session-only:
+        # work id -> (monotonic time it may be asked again, count).
+        self._auto_lock = threading.Lock()
+        self._auto_retry: dict[str, tuple[float, int]] = {}
         self._round_budget: dict | None = None
         self._defer_saves = 0
         self._dirty_saves: set[str] = set()
@@ -3804,24 +3875,30 @@ class NetworkService:
 
     # -- discovery ----------------------------------------------------------
 
-    def _discover_meeting_points(self) -> None:
+    def _discover_meeting_points(self, deadline=None) -> None:
         for point in list(self.config["meeting_points"]):
             if self._stop.is_set() or not self.config["enabled"]:
                 return
+            timeout = _wall_timeout(deadline, 8)
+            if timeout is None:
+                return  # discovery's wall: the peers keep theirs
             try:
                 _http_post_json(point, "/announce",
                                 {"announcement": self.my_announcement(
                                     relay=point, public_only=True)},
-                                timeout=8, stop=self._stop)
+                                timeout=timeout, stop=self._stop)
+                timeout = _wall_timeout(deadline, 8)
+                if timeout is None:
+                    return
                 data = _http_get_json(point, "/announcements",
-                                      cap=1024 * 1024, timeout=8,
+                                      cap=1024 * 1024, timeout=timeout,
                                       stop=self._stop)
                 for item in (data.get("announcements") or [])[:200]:
                     self.ingest_announcement(item, source="meeting")
             except Exception:
                 continue
 
-    def _discover_dht(self) -> None:
+    def _discover_dht(self, deadline=None) -> None:
         if not self.enable_dht:
             return
         identity = self.ensure_identity()
@@ -3830,15 +3907,18 @@ class NetworkService:
         candidates = dht_discover(
             self.config.get("bootstrap") or DEFAULT_BOOTSTRAP,
             node_id, self.actual_node_port(),
-            timeout=1.5, max_queries=16)
+            timeout=1.5, max_queries=16, deadline=deadline)
         for address in candidates[:32]:
             if self._stop.is_set() or not self.config["enabled"]:
                 return
             if address in self.peers:
                 continue
+            timeout = _wall_timeout(deadline, 6)
+            if timeout is None:
+                return
             try:
                 data = _http_get_json(address, "/vox/announcement",
-                                      cap=65536, timeout=6,
+                                      cap=65536, timeout=timeout,
                                       stop=self._stop)
                 self.ingest_announcement(data, source="dht")
             except Exception:
@@ -3924,12 +4004,12 @@ class NetworkService:
     # -- sync round (gossip with several peers, round-robin) ---------------
 
     def _relay_get_json(self, relay: str, public_key: str, path: str,
-                        cap: int):
+                        cap: int, timeout: float = 35):
         body = _http_get(relay, f"/relay/fetch/{public_key}{path}",
-                         cap=cap, timeout=35, stop=self._stop)
+                         cap=cap, timeout=timeout, stop=self._stop)
         return _loads(body.decode("utf-8"))
 
-    def _sync_peer(self, record: dict) -> int:
+    def _sync_peer(self, record: dict, deadline=None) -> int:
         """Sync catalogs/announcements with one peer; new-work count.
 
         Direct when the peer is dialable; through its meeting-point
@@ -3942,6 +4022,25 @@ class NetworkService:
         if not self._relay_usable(relay):
             relay = ""
         public_key = record.get("public_key") or ""
+        new_works = 0
+
+        def bounded(ask, normal):
+            # The wall, between and inside fetches: no room left is
+            # the budget ending this peer, and a fetch the shrunken
+            # timeout killed at the wall is the budget too, never a
+            # failure the peer is backed off for. What already
+            # arrived rides the exception.
+            timeout = _wall_timeout(deadline, normal)
+            if timeout is None:
+                raise _SyncBudgetSpent(new_works)
+            try:
+                return ask(timeout)
+            except Exception:
+                if deadline is not None and \
+                        time.monotonic() >= deadline:
+                    raise _SyncBudgetSpent(new_works)
+                raise
+
         if address:
             if not address_allowed(
                     address,
@@ -3950,18 +4049,22 @@ class NetworkService:
                 raise NetworkError("endereço recusado pela política")
 
             def fetch(path, cap, timeout=8):
-                return _http_get_json(address, path, cap=cap,
-                                      timeout=timeout)
+                return bounded(
+                    lambda wall: _http_get_json(
+                        address, path, cap=cap, timeout=wall), timeout)
         elif relay and public_key:
             def fetch(path, cap, timeout=8):
-                return self._relay_get_json(relay, public_key, path,
-                                            cap)
+                # A relay answer legitimately takes longer than a
+                # direct one; its normal timeout stays 35, and the
+                # wall is what bounds the sum of the four fetches.
+                return bounded(
+                    lambda wall: self._relay_get_json(
+                        relay, public_key, path, cap, timeout=wall), 35)
         else:
             return 0
         if public_key and \
                 self.curator_trust(public_key) == "blocked":
             return 0
-        new_works = 0
         # Switching off stops the round at the next step, not only
         # between peers: no further fetch or ingest after that.
         fresh = fetch("/vox/announcement", 65536)
@@ -3995,7 +4098,11 @@ class NetworkService:
 
         Bounded fan-out (``PEERS_PER_ROUND``), least-recently-synced
         first, so over successive rounds the catalog converges with
-        the whole reachable mesh without all-to-all traffic.
+        the whole reachable mesh without all-to-all traffic. The
+        gossip ends by its wall budget (see ``SYNC_WALL_SECONDS``)
+        and the stamp is written then; followed audio travels
+        afterwards, outside this lock, so the next round and the
+        person's button are never its hostage.
         """
         if not self.config["enabled"]:
             return {"enabled": False, "peers": 0, "new_works": 0}
@@ -4005,8 +4112,12 @@ class NetworkService:
             with self._ingest_budget():
                 self.ensure_identity()
                 self._lan_query()
-                self._discover_meeting_points()
-                self._discover_dht()
+                started = time.monotonic()
+                wall = started + SYNC_WALL_SECONDS
+                discovery = min(
+                    wall, started + SYNC_DISCOVERY_WALL_SECONDS)
+                self._discover_meeting_points(deadline=discovery)
+                self._discover_dht(deadline=discovery)
                 with self._lock:
                     candidates = [
                         r for r in self.peers.values()
@@ -4041,8 +4152,16 @@ class NetworkService:
                 for record in selected:
                     if self._stop.is_set() or not self.config["enabled"]:
                         break
+                    if time.monotonic() >= wall:
+                        # Never reached: the old stamp stays, so this
+                        # peer is first in the rotation next round,
+                        # not forever behind whoever drips.
+                        break
                     try:
-                        new_works += self._sync_peer(record)
+                        new_works += self._sync_peer(
+                            record,
+                            deadline=min(wall, time.monotonic()
+                                         + SYNC_PEER_WALL_SECONDS))
                         synced += 1
                         with self._lock:
                             current = self.peers.get(keys.get(id(record)))
@@ -4050,6 +4169,17 @@ class NetworkService:
                                 current["last_sync"] = _now()
                                 current["last_ok"] = _now()
                                 current["failures"] = 0
+                    except _SyncBudgetSpent as spent:
+                        # The clock cut this peer, not the peer: what
+                        # arrived counts, its turn is spent so the
+                        # rotation moves on, and no failure or backoff
+                        # is earned. Not counted as answered either:
+                        # a round it did not finish is not a sync.
+                        new_works += spent.new_works
+                        with self._lock:
+                            current = self.peers.get(keys.get(id(record)))
+                            if current is not None:
+                                current["last_sync"] = _now()
                     except Exception:
                         with self._lock:
                             current = self.peers.get(keys.get(id(record)))
@@ -4059,17 +4189,20 @@ class NetworkService:
                                     int(current.get("failures") or 0) + 1
                     with self._lock:
                         self._save_peers()
-                auto = self._auto_download_followed()
                 with self._lock:
                     self.last_sync_at = _now()
                     self.new_works_last_sync = new_works
                     self.last_sync_peers = synced
                     self.last_error = None
                     self._save_state()
-                return {"enabled": True, "peers": synced,
-                        "new_works": new_works, "auto_downloaded": auto}
         finally:
             self._sync_lock.release()
+        # Followed audio, after the gossip lock and its stamp: hours
+        # of it can no longer answer "running" to a sync, and its
+        # own lock (inside) keeps two sessions from one catalog.
+        auto = self._auto_download_followed()
+        return {"enabled": True, "peers": synced,
+                "new_works": new_works, "auto_downloaded": auto}
 
     def sync_async(self) -> None:
         threading.Thread(target=self._sync_guarded, daemon=True,
@@ -4082,14 +4215,34 @@ class NetworkService:
             self.last_error = f"A sincronização falhou: {exc}"
 
     def _auto_download_followed(self) -> int:
-        """Audio for followed curators only, byte-capped per round."""
+        """Audio for followed curators only, byte-capped per session.
+
+        Outside the gossip lock, one session at a time. A session
+        starts no new work past its wall -- a followed catalog of
+        hundreds of works nobody reachable holds used to be walked
+        whole, every work paying its sources' deadlines, every
+        round -- and a work that failed or was deferred waits,
+        doubling to hours, so the next session reaches the works
+        behind it instead of repaying the same dead ones. Asking
+        for a work by name is never made to wait by any of this.
+        """
+        if not self._auto_lock.acquire(blocking=False):
+            return 0
+        try:
+            return self._auto_session()
+        finally:
+            self._auto_lock.release()
+
+    def _auto_session(self) -> int:
         budget = AUTO_DOWNLOAD_BYTES_PER_ROUND
         downloaded = 0
+        wall = time.monotonic() + AUTO_SESSION_WALL_SECONDS
         with self._lock:
             removed = set(self.removed_works)
         for work in self.network_works():
             if budget <= 0 or self._stop.is_set() or \
-                    not self.config["enabled"]:
+                    not self.config["enabled"] or \
+                    time.monotonic() >= wall:
                 break
             if work["trust"] != "followed" or work["local"] \
                     or work["work_id"] in removed:
@@ -4109,7 +4262,8 @@ class NetworkService:
                 # by the very sync the person just said no to.
                 declined = work["work_id"] in \
                     self._auto_download_declined
-            if declined:
+                retry = self._auto_retry.get(work["work_id"])
+            if declined or (retry and retry[0] > time.monotonic()):
                 continue
             try:
                 result = self.download_work(work["work_id"],
@@ -4117,12 +4271,28 @@ class NetworkService:
                 arrived = self._manifest_of(work["work_id"]) or \
                     self._details_manifests.get(work["work_id"])
                 budget -= arrived.total_size_bytes if arrived else size
-                if not (isinstance(result, dict)
-                        and result.get("cancelled")):
+                ending = result if isinstance(result, dict) else {}
+                if ending.get("deferred"):
+                    self._auto_wait(work["work_id"])
+                elif not ending.get("cancelled"):
                     downloaded += 1
+                    with self._lock:
+                        self._auto_retry.pop(work["work_id"], None)
             except NetworkError:
+                # A failure consumes its wait, if not the byte
+                # budget: the same unreachable work is not repaid
+                # next round, and works behind it get their turn.
+                self._auto_wait(work["work_id"])
                 continue
         return downloaded
+
+    def _auto_wait(self, work_id: str) -> None:
+        with self._lock:
+            _until, count = self._auto_retry.get(work_id, (0.0, 0))
+            delay = min(AUTO_RETRY_MAX_SECONDS,
+                        AUTO_RETRY_MIN_SECONDS * 2 ** min(count, 6))
+            self._auto_retry[work_id] = (
+                time.monotonic() + delay, count + 1)
 
     # -- works listing -------------------------------------------------------
 
@@ -4666,7 +4836,21 @@ class NetworkService:
         attempt = self._attempt_sources.get(work_id) or {}
         max_waits = 1 if attempt.get("automatic") \
             else SOURCE_BUSY_MAX_WAITS
+
+        def spent() -> bool:
+            # Automatic only: no verified progress inside its wall.
+            # Checked before asking, so one request already in
+            # flight may finish past it -- the bound is the wall
+            # plus that one request, never a catalog of them.
+            deadline = attempt.get("deadline")
+            return bool(deadline) and time.monotonic() >= deadline
+
         while pending:
+            if spent():
+                if attempt.get("optional"):
+                    # Words never defer the audio they ride beside.
+                    return None, None, busy_seen
+                raise _AutoBudgetSpent()
             now = time.monotonic()
             due = [k for k in pending if ready.get(k, 0.0) <= now]
             if not due:
@@ -4677,9 +4861,17 @@ class NetworkService:
                 self._wait_for_source(work_id, delay)
                 waits += 1
                 waited += delay
+                if attempt.get("deadline"):
+                    # A pause a source asked for is not silence:
+                    # waiting it out never spends the progress wall.
+                    attempt["deadline"] += delay
                 continue
             for key in due:
                 self._raise_if_cancelled(work_id)
+                if spent():
+                    if attempt.get("optional"):
+                        return None, None, busy_seen
+                    raise _AutoBudgetSpent()
                 started = time.monotonic()
                 try:
                     return key, ask(key), busy_seen
@@ -5001,6 +5193,12 @@ class NetworkService:
         if signal is not None and signal.is_set():
             raise _DownloadCancelled()
 
+    def _auto_progress(self, work_id: str) -> None:
+        attempt = self._attempt_sources.get(work_id)
+        if attempt is not None and attempt.get("deadline"):
+            attempt["deadline"] = time.monotonic() \
+                + AUTO_NO_PROGRESS_SECONDS
+
     def cancel_download(self, work_id: str) -> dict:
         """Ask a download in flight to stop; clean no-op otherwise.
 
@@ -5081,7 +5279,13 @@ class NetworkService:
             self._download_cancel[work_id] = threading.Event()
             self._attempt_sources[work_id] = {
                 "proven": [], "slow": set(), "optional": False,
-                "automatic": _automatic}
+                "automatic": _automatic,
+                # The no-progress wall, automatic downloads only: a
+                # work the person asked for waits as long as they do.
+                "deadline": time.monotonic()
+                + AUTO_NO_PROGRESS_SECONDS if _automatic else None}
+            if not _automatic:
+                self._auto_retry.pop(work_id, None)
             # A download that really starts outranks an earlier
             # cancel. The automatic path skips declined works before
             # calling, so this only ever clears a person's own
@@ -5091,9 +5295,11 @@ class NetworkService:
             self._downloads[work_id] = {
                 "done": 0, "total": 0, "error": None,
                 "finished": False, "cancelling": False,
-                "cancelled": False, "source_waiting": False}
+                "cancelled": False, "source_waiting": False,
+                "deferred": False}
         fetched: list[str] = []
         cancelled = False
+        deferred = False
         reservation = None
         try:
             if not self.config["enabled"] and \
@@ -5102,6 +5308,7 @@ class NetworkService:
                     "A rede está desligada. Ligue “Conectar à rede” "
                     "para baixar esta obra.")
             manifest = self._fetch_manifest_anywhere(work_id)
+            self._auto_progress(work_id)
             # A cancel tapped while the manifest was travelling
             # stops here, before a single chunk is asked for.
             self._raise_if_cancelled(work_id)
@@ -5279,6 +5486,10 @@ class NetworkService:
                         "O que já baixou ficou guardado; ligue a "
                         "rede e baixe de novo para continuar de "
                         "onde parou.")
+                attempt = self._attempt_sources.get(work_id) or {}
+                if attempt.get("deadline") and \
+                        time.monotonic() >= attempt["deadline"]:
+                    raise _AutoBudgetSpent()
                 data = self._fetch_chunk_anywhere(
                     chunk_hash, work_id, records)
                 # Cancelled while this chunk was in flight: it was
@@ -5302,6 +5513,9 @@ class NetworkService:
                 audio_seen += len(data) - replaced_bytes
                 existing_sizes[chunk_hash] = len(data)
                 done += 1
+                # A verified block is progress, however slow the
+                # link: the automatic wall starts again from here.
+                self._auto_progress(work_id)
                 with self._lock:
                     self._downloads[work_id]["done"] = done
                 chunk_here(chunk_hash)
@@ -5345,6 +5559,14 @@ class NetworkService:
                         "catálogo; tente baixar de novo mais tarde.")
         except _DownloadCancelled:
             cancelled = True
+        except _AutoBudgetSpent:
+            # No verified progress inside the automatic wall. Not
+            # an error and not the person's cancel: the blocks here
+            # stay, the card says it continues by itself, and the
+            # automatic path waits before asking again.
+            signal = self._download_cancel.get(work_id)
+            cancelled = bool(signal is not None and signal.is_set())
+            deferred = not cancelled
         except NetworkError as exc:
             signal = self._download_cancel.get(work_id)
             if signal is not None and signal.is_set():
@@ -5397,10 +5619,18 @@ class NetworkService:
                     self._downloads[work_id].update(
                         {"error": None, "finished": True,
                          "cancelling": False, "cancelled": True})
-        if cancelled:
+                elif deferred:
+                    self._downloads[work_id].update(
+                        {"error": None, "finished": True,
+                         "cancelling": False, "deferred": True})
+        if cancelled or deferred:
             with self._lock:
                 state = dict(self._downloads[work_id])
-            return {"work_id": work_id, "cancelled": True,
+            if cancelled:  # the exact ending callers already know
+                return {"work_id": work_id, "cancelled": True,
+                        "chunks": state["done"],
+                        "total": state["total"]}
+            return {"work_id": work_id, "deferred": True,
                     "chunks": state["done"], "total": state["total"]}
         with self._lock:
             self.downloaded_at[work_id] = _now()
@@ -6649,7 +6879,10 @@ class NetworkService:
                     (generation is not None
                      and generation != self._runtime_generation):
                 return
-            self._sync_guarded()
+            # Its own thread: a round whose followed audio travels
+            # for hours must not stop the clock that starts rounds.
+            # The gossip and automatic locks bound what overlaps.
+            self.sync_async()
 
     def _stop_runtime(self) -> None:
         """Stop everything now: flag first (sync/download/relay/
@@ -6721,8 +6954,9 @@ class NetworkService:
             "last_sync_at": self.last_sync_at,
             "new_works_last_sync": self.new_works_last_sync,
             "last_sync_peers": self.last_sync_peers,
-            # The round lock is the truth, automatic downloads inside
-            # it included: no second state to drift from it.
+            # The gossip lock is the truth: followed audio travels
+            # outside it and says so on its own card, so this never
+            # claims a sync that is really a download.
             "syncing": self._sync_lock.locked(),
             "own_works": own_count,
             "network_works_count": sum(

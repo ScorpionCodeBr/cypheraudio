@@ -142,6 +142,7 @@ const STR = {
     redeSourceWaiting: (d, t) => "O aparelho que tem esta obra pediu uma pausa curta, para não sobrecarregar a conexão dele — continuo sozinho quando ele liberar, sem você fazer nada." + (t > 0 ? " Blocos verificados: " + d + "/" + t + "." : "") + " Você pode cancelar quando quiser.",
     redeDownloadErrBusy: "O aparelho que tem esta obra pediu para esperar um pouco e continuou ocupado, então parei por agora. O que já baixou ficou guardado; tente de novo mais tarde e continua de onde parou.",
     redeDownloadCancelled: (d, t) => t ? "Download cancelado. Os blocos já verificados (" + d + "/" + t + ") ficaram guardados: baixe de novo quando você quiser e ele continua de onde parou." : "Download cancelado. Você pode baixar de novo quando quiser.",
+    redeDownloadDeferred: (d, t) => "Quem guarda esta obra não respondeu a tempo, então parei por agora para a sincronização não ficar presa nela. " + (t ? "Os blocos já verificados (" + d + "/" + t + ") ficaram guardados e " : "") + "eu tento de novo sozinho mais tarde — você também pode baixar agora, se quiser.",
     redePin: "Fixar (guardar e servir)", redeUnpin: "Desfixar",
     redeRemove: "Remover deste aparelho", redeBlockWork: "Bloquear obra",
     redeCurators: "Curadores", redeFollow: "Seguir", redeBlock: "Bloquear",
@@ -499,6 +500,7 @@ const STR = {
     redeSourceWaiting: (d, t) => "The device that has this work asked for a short pause, so its connection is not overloaded — I will carry on by myself when it frees up, with nothing for you to do." + (t > 0 ? " Verified blocks: " + d + "/" + t + "." : "") + " You can cancel whenever you like.",
     redeDownloadErrBusy: "The device that has this work asked us to wait a little and stayed busy, so I stopped for now. What already downloaded stays stored; try again later and it resumes where it stopped.",
     redeDownloadCancelled: (d, t) => t ? "Download canceled. The blocks already verified (" + d + "/" + t + ") stay stored: download again whenever you like and it resumes where it stopped." : "Download canceled. You can download again whenever you like.",
+    redeDownloadDeferred: (d, t) => "Whoever holds this work did not answer in time, so I stopped for now rather than let sync stay stuck on it. " + (t ? "The blocks already verified (" + d + "/" + t + ") stay stored, and " : "") + "I will try again by myself later — you can also download now, if you like.",
     redePin: "Pin (keep and serve)", redeUnpin: "Unpin",
     redeRemove: "Remove from this device", redeBlockWork: "Block work",
     redeCurators: "Curators", redeFollow: "Follow", redeBlock: "Block",
@@ -3421,7 +3423,8 @@ function renderNetwork() {
     Object.keys(downloads).sort().map((id) => {
       const dl = downloads[id] || {};
       return [id, dl.total, dl.error, !!dl.finished, !!dl.cancelling,
-              !!dl.cancelled, "cancelled" in dl, !!dl.source_waiting];
+              !!dl.cancelled, "cancelled" in dl, !!dl.source_waiting,
+              !!dl.deferred];
     }),
     netCardState, netQuery, netCardCaps,
     st.bundles, st.bundle_max_bytes, st.work_details,
@@ -3770,6 +3773,11 @@ function netWorkCard(w, d) {
         ? '<p class="meta" role="status" data-net-progress="'
           + esc(w.work_id) + '">'
         + esc(d.redeDownloadCancelled(dl.done, dl.total)) + "</p>" : "")
+    /* Deferred by the automatic wall is neither an error nor the
+       person's cancel, and an older app never sends the field. */
+    + (dl && dl.deferred && !w.local
+        ? '<p class="meta" role="status">'
+        + esc(d.redeDownloadDeferred(dl.done, dl.total)) + "</p>" : "")
     + (dl && dl.error ? '<p class="meta" role="alert">'
         + esc(netDownloadErrorText(dl)) + "</p>" : "")
     + (playable.length ? '<p class="meta" role="status">'

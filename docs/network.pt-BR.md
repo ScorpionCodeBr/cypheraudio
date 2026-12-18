@@ -37,9 +37,22 @@ escala):
   falhar em silêncio.
 - O áudio em si nunca baixa em massa: ele se move sob demanda (você
   aperta ouvir/baixar) ou automaticamente só de curadores que você
-  segue, com teto de bytes por rodada. Todo download verifica cada
+  segue, com teto de bytes por sessão. Todo download verifica cada
   bloco por hash, retoma de onde parou, tenta vários pares por
   bloco e cai para um retransmissor de ponto de encontro se preciso.
+- Nenhuma rodada fica refém. Uma rodada de catálogos termina por um
+  orçamento de parede de três minutos (a descoberta tem teto
+  próprio primeiro, um par no máximo metade da rodada); um par que
+  o relógio cortou gastou a vez dele, mas não ganha falha, e pares
+  que a rodada não alcançou são os primeiros da próxima. O áudio
+  de quem você segue viaja depois da rodada, fora da trava dela,
+  então sincronizar responde enquanto ele baixa: uma sessão não
+  começa obra nova depois da parede dela, uma obra sem progresso
+  verificado por três minutos é adiada e o card diz isso (cada
+  bloco verificado, e a pausa de uma fonte ocupada, renovam essa
+  parede), e uma obra que falhou espera, dobrando, antes de o
+  caminho automático pedir de novo. Um download que você pediu não
+  tem nenhuma dessas paredes.
 
 ## Descoberta sem dono
 
