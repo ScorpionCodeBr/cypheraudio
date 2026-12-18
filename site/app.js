@@ -161,10 +161,11 @@ const STR = {
     redeDetailsErrRefused: "Quem respondeu mandou detalhes que não conferem com o código desta obra, então nada foi guardado. Tente de novo mais tarde.",
     redeDetailsErrBlocked: "Esta obra está bloqueada por você.",
     redeDetailsErrBusy: "Os detalhes desta obra já estão sendo buscados; aguarde um instante.",
-    redeSearchLabel: "Buscar nas obras da rede",
+    redeSearchLabel: "Buscar na rede",
     redeSearchPlaceholder: "Título, autor, curador, código da chave…",
-    redeSearchResults: (n) => n === 1 ? "1 obra encontrada" : n + " obras encontradas",
-    redeSearchNone: "Nenhuma obra da rede com esse nome por aqui. Limpe a busca para ver todas as obras.",
+    redeSearchFound: (parts) => "A busca achou: " + parts.join(" · "),
+    redeBlockedWord: (n) => n + (n === 1 ? " obra bloqueada" : " obras bloqueadas"),
+    redeSearchNone: "Nada na rede com esse nome por aqui. Limpe a busca para ver tudo.",
     redeShowMore: (shown, total) => "Mostrar mais — você está vendo " + shown + " de " + total + " obras",
     redeCuratorsWord: (n) => n + (n === 1 ? " curador" : " curadores"),
     redeShowMoreCurators: (shown, total) => "Mostrar mais — você está vendo " + shown + " de " + total + " curadores",
@@ -458,10 +459,11 @@ const STR = {
     redeDetailsErrRefused: "Whoever answered sent details that do not match this work's code, so nothing was kept. Try again later.",
     redeDetailsErrBlocked: "You have blocked this work.",
     redeDetailsErrBusy: "This work's details are already being fetched; wait a moment.",
-    redeSearchLabel: "Search the network works",
+    redeSearchLabel: "Search the network",
     redeSearchPlaceholder: "Title, author, curator, key code…",
-    redeSearchResults: (n) => n === 1 ? "1 work found" : n + " works found",
-    redeSearchNone: "No network work by that name here. Clear the search to see every work.",
+    redeSearchFound: (parts) => "The search found: " + parts.join(" · "),
+    redeBlockedWord: (n) => n + (n === 1 ? " blocked work" : " blocked works"),
+    redeSearchNone: "Nothing on the network by that name here. Clear the search to see everything.",
     redeShowMore: (shown, total) => "Show more — you are seeing " + shown + " of " + total + " works",
     redeCuratorsWord: (n) => n + (n === 1 ? " curator" : " curators"),
     redeShowMoreCurators: (shown, total) => "Show more — you are seeing " + shown + " of " + total + " curators",
@@ -3146,8 +3148,22 @@ function renderNetwork() {
   const obras = $("redeObras");
   obras.innerHTML = "";
   const searching = !!netQuery.trim();
+  /* The search sees three lists, so the three are filtered before
+     any of them speaks: a search that found only a curator used to
+     announce "no network work by that name" over the row it had
+     found, the count never mentioned curators or blocked works,
+     and with zero works the box stayed hidden even when rows were
+     there to search. A query left behind when everything vanished
+     keeps the field too -- it is the only way to clear it. */
+  const curators = (st.curators || []).filter((c) => c.trust !== "own");
+  const blockedAll = st.blocked_works || [];
+  const shownCurators = curators.filter((c) => netQueryMatches(
+    [c.name, curatorName(c.name), c.public_key].join(" ")));
+  const blockedWorks = blockedAll.filter((w) =>
+    netQueryMatches([w.title, w.author, w.work_id].join(" ")));
   const searchBox = $("redeSearchBox");
-  if (searchBox) searchBox.hidden = !(st.works || []).length;
+  if (searchBox) searchBox.hidden = !((st.works || []).length
+    || curators.length || blockedAll.length || searching);
   let shown = 0;
   let anyWork = false;
   const drawn = [];
@@ -3181,21 +3197,29 @@ function renderNetwork() {
     }
     obras.appendChild(section);
   });
-  if (!anyWork) {
+  /* Nothing-found words only when nothing was found, in any list;
+     a curator or blocked hit stands below with no denial over it,
+     and the count under the field says what each list there is
+     gave, zeros included. */
+  if (!anyWork && !(searching
+        && (shownCurators.length || blockedWorks.length))) {
     obras.innerHTML = '<div class="empty-state"><p class="empty-mark" aria-hidden="true">♪</p><p>'
-      + esc(searching && (st.works || []).length ? d.redeSearchNone
+      + esc(searching ? d.redeSearchNone
             : !st.enabled ? d.redeEmpty
             : !(Number(st.peers_online) > 0) ? d.redeEmptyNoPeers
             : d.redeEmptyNoWorks) + "</p></div>";
   }
   const searchStatus = $("redeSearchStatus");
   if (searchStatus) {
-    searchStatus.textContent = searching && shown
-      ? d.redeSearchResults(shown) : "";
+    const parts = [];
+    if ((st.works || []).length) parts.push(d.redeWorksWord(shown));
+    if (curators.length) parts.push(d.redeCuratorsWord(shownCurators.length));
+    if (blockedAll.length) parts.push(d.redeBlockedWord(blockedWorks.length));
+    searchStatus.textContent = searching && parts.length
+      ? d.redeSearchFound(parts) : "";
   }
 
   const cur = $("redeCuradores");
-  const curators = (st.curators || []).filter((c) => c.trust !== "own");
   const trustWord = (c) => c.trust === "followed" ? d.redeTrustFollowed
     : c.trust === "blocked" ? d.redeTrustBlocked : d.redeTrustNew;
   const curatorButtons = (c) => {
@@ -3223,11 +3247,7 @@ function renderNetwork() {
      -- which never looked at these lists at all -- now sees every
      curator (name as signed and as shown, whole key) and blocked
      work, so the last of 2,000 is one search away. */
-  const shownCurators = curators.filter((c) => netQueryMatches(
-    [c.name, curatorName(c.name), c.public_key].join(" ")));
   const curatorPage = shownCurators.slice(0, netCardCaps.curadores || 60);
-  const blockedWorks = (st.blocked_works || []).filter((w) =>
-    netQueryMatches([w.title, w.author, w.work_id].join(" ")));
   const blockedPage = blockedWorks.slice(0, netCardCaps.bloqueadas || 60);
   const moreRows = (cap, page, total, words) => total > page.length
     ? '<button type="button" class="btn-dl rede-more" data-net-more="'

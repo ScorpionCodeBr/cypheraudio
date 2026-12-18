@@ -338,6 +338,108 @@ must(els.transcriptList.children.length === 1,
 """)
 
 
+@NODE
+class TheSearchTellsTheTruth(unittest.TestCase):
+    """Cycle 43: the two cycle-42 minors, reproduced on the real
+    renderNetwork (Node, labelled DOM stubs, synthetic status --
+    no live network yet). A search that found only a curator or a
+    blocked work still announced "no network work by that name"
+    over the row it had found, its count never mentioned those
+    lists, and with zero works the box itself stayed hidden even
+    when curators and blocked works were there to search. A query
+    left behind when everything vanished also hid the only field
+    that could clear it."""
+
+    PEOPLE = """
+const curator = (name, key, extra) => ({ name, public_key: key,
+  trust: "new", works: 3, ...extra });
+const blocked = (title, id) => ({ title, author: "Alguem",
+  work_id: id });
+const rows = () =>
+  (els.redeCuradores.innerHTML.match(/curator-row/g) || []).length;
+"""
+
+    def test_only_a_curator_or_blocked_found_is_not_nothing(self):
+        run(code() + self.PEOPLE + """
+netStatus = status(mk(1), {
+  curators: [curator("Biblioteca Central", "a".repeat(64))],
+  blocked_works: [blocked("Livro Recusado", "b".repeat(64))] });
+netQuery = "biblioteca central"; renderNetwork();
+must(els.redeCuradores.innerHTML.includes("Biblioteca Central"),
+     "the curator is found");
+must(!els.redeObras.innerHTML.includes(STR.pt.redeSearchNone)
+     && !els.redeObras.innerHTML.includes("Nenhuma obra"),
+     "no nothing-found words over a found row: "
+     + els.redeObras.innerHTML);
+must(els.redeSearchStatus.textContent
+     === "A busca achou: 0 obras · 1 curador · 0 obras bloqueadas",
+     "every list there is, counted: "
+     + els.redeSearchStatus.textContent);
+netQuery = "livro recusado"; renderNetwork();
+must(els.redeCuradores.innerHTML.includes("Livro Recusado"),
+     "the blocked work is found");
+must(!els.redeObras.innerHTML.includes("Nenhuma obra"),
+     "and not denied either");
+must(els.redeSearchStatus.textContent
+     === "A busca achou: 0 obras · 0 curadores · 1 obra bloqueada",
+     "singular where singular: " + els.redeSearchStatus.textContent);
+netQuery = "nada disso"; renderNetwork();
+must(els.redeObras.innerHTML.includes(STR.pt.redeSearchNone),
+     "nothing anywhere still says so");
+must(els.redeSearchStatus.textContent
+     === "A busca achou: 0 obras · 0 curadores · 0 obras bloqueadas",
+     "the live count says it too: "
+     + els.redeSearchStatus.textContent);
+lang = "en"; netQuery = "biblioteca"; renderNetwork();
+must(els.redeSearchStatus.textContent
+     === "The search found: 0 works · 1 curator · 0 blocked works",
+     "english too: " + els.redeSearchStatus.textContent);
+must(!els.redeObras.innerHTML.includes("No network work"),
+     "no english denial over a found row");
+""")
+
+    def test_box_appears_for_any_searchable_row_and_works(self):
+        run(code() + self.PEOPLE + """
+const many = Array.from({ length: 150 }, (_, i) =>
+  curator("Prateleira numero " + i, String(i).padStart(64, "0")));
+netStatus = status([], { curators: many,
+  blocked_works: [blocked("Livro Recusado", "b".repeat(64))] });
+renderNetwork();
+must(els.redeSearchBox.hidden === false,
+     "zero works, rows to search: the box is there");
+netQuery = "numero 149"; renderNetwork();
+must(rows() === 1
+     && els.redeCuradores.innerHTML.includes("Prateleira numero 149"),
+     "the last curator, one search away");
+must(els.redeSearchStatus.textContent
+     === "A busca achou: 1 curador · 0 obras bloqueadas",
+     "no works list exists, so none is counted: "
+     + els.redeSearchStatus.textContent);
+/* Show more still pages a search with more than a page of hits. */
+netQuery = "prateleira"; netCardCaps = {}; renderNetwork();
+must(rows() === 60
+     && els.redeCuradores.innerHTML.includes("60 de 150"),
+     "a page of hits, true total: " + rows());
+netCardCaps = { curadores: 120 }; renderNetwork();
+must(rows() === 120, "one more page of the same search");
+/* Everything vanishing under a query keeps the field that clears
+   it; nothing to search and nothing typed keeps no box at all,
+   and one's own curator row is not a searchable row. */
+netStatus = status([]); renderNetwork();
+must(els.redeSearchBox.hidden === false,
+     "the query can still be cleared");
+netQuery = ""; renderNetwork();
+must(els.redeSearchBox.hidden === true, "empty and untyped: no box");
+netStatus = status([], { curators: [curator("Eu", "c".repeat(64),
+  { trust: "own" })] });
+renderNetwork();
+must(els.redeSearchBox.hidden === true, "own row alone: no box");
+must(STR.pt.redeSearchLabel === "Buscar na rede"
+     && STR.en.redeSearchLabel === "Search the network",
+     "the label stops promising works only");
+""")
+
+
 class GeometryContract(unittest.TestCase):
     def test_clamp_and_skip_only_network_cards(self):
         for needle in (".rede-card h4{-webkit-line-clamp:3",
