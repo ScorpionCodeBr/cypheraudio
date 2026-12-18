@@ -631,6 +631,29 @@ there is still no live volunteer network, and NAT limits are
 declared in the network docs. Unsigned installer, SmartScreen
 explained on the site; Windows was not run here.
 
+Version 1.6.24 lets a long Ogg book be born in parts too, and makes
+every network card say which key it is. Ogg Vorbis and Opus now cut
+on page boundaries without re-encoding: every page is walked and
+CRC-checked, a cut lands only where no packet continues, headers are
+rebuilt with a minimal comment, and chained, multiplexed, truncated
+or lying streams go in whole. The price, declared on screen and in
+the manuals: parts carry no embedded tags or cover, and no seam is
+gapless -- Opus parts measured exact in sample count, Vorbis about
+twenty milliseconds missing per seam. Hidden-client testing of the
+shipped 1.6.23 also reproduced a hostile client signing another
+key's generated shelf name and being shown with no key at all; now a
+generated shape that is not the signing key's own is shown as that
+key's generated name, a long remote name is cut for the screen (the
+signed catalog re-served to peers is never rewritten), every card
+carries the key fragment, invisible twins count as the same words,
+and Enter saves the shelf name, peer and meeting point. Honest
+limits: words another person chose can still be imitated -- the key
+fragment is the check; FLAC, M4A and WebM still go in whole. No new
+audio; the opt-in network stays off by default, there is still no
+live volunteer network, and NAT limits are declared. Unsigned
+installer, SmartScreen explained on the site; Windows was not run
+here.
+
 ## Version 1.1.0: opt-in network
 
 The installer now carries the opt-in mesh (`cypheraudio/network.py`

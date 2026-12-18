@@ -685,6 +685,31 @@ de voluntários, e os limites de NAT estão declarados nos documentos
 da rede. Instalador sem assinatura, SmartScreen explicado no site;
 o Windows não foi rodado aqui.
 
+A versão 1.6.24 faz um livro longo em Ogg nascer em partes também, e
+faz todo card da rede dizer de que chave ele é. Ogg Vorbis e Opus
+agora cortam nas fronteiras de página, sem recodificar: cada página é
+percorrida e conferida por CRC, o corte só cai onde nenhum pacote
+continua, os cabeçalhos são refeitos com um comentário mínimo, e
+fluxo encadeado, multiplexado, truncado ou mentiroso entra inteiro. O
+preço, declarado na tela e nos manuais: as partes não carregam tags
+nem capa embutidas, e nenhuma emenda é sem costura — Opus medido
+exato na contagem de amostras, Vorbis com cerca de vinte
+milissegundos faltando por emenda. O teste de clientes ocultos da
+1.6.23 publicada também reproduziu um cliente malicioso assinando o
+nome automático de outra chave e aparecendo sem chave nenhuma; agora
+um formato automático que não é o da chave que assinou aparece como
+o nome automático daquela chave, um nome remoto longo é cortado para
+a tela (o catálogo assinado re-servido aos pares nunca é reescrito),
+todo card carrega o código da chave, gêmeos invisíveis contam como
+as mesmas palavras, e o Enter salva o nome da prateleira, o par e o
+ponto de encontro. Limites honestos: as palavras que outra pessoa
+escolheu ainda podem ser imitadas — o código da chave é a
+conferência; FLAC, M4A e WebM ainda entram inteiros. Sem áudio novo;
+a rede opcional continua desligada por padrão, ainda não existe rede
+viva de voluntários, e os limites de NAT estão declarados.
+Instalador sem assinatura, SmartScreen explicado no site; o Windows
+não foi rodado aqui.
+
 ## Versão 1.1.0: rede com opt-in
 
 O instalador agora carrega a malha com opt-in
