@@ -215,8 +215,15 @@ class Interface(unittest.TestCase):
     def test_form_cards_and_honest_words(self):
         for token in ('id="redeShelfBox"', 'id="redeShelfNameInput"',
                       'id="redeShelfBtn"', 'id="redeShelfMsg"',
-                      'data-i18n="redeShelfNote"', 'maxlength="64"'):
+                      'data-i18n="redeShelfNote"'):
             self.assertIn(token, HTML)
+        # No maxlength since cycle 33: it counts UTF-16 units (32
+        # emoji filled a 64-character name, typing cut in silence);
+        # the backend counts characters and refuses in plain words
+        # (test_ui_cycle33_phone_and_lows proves both).
+        tag = re.search(r'<input[^>]*id="redeShelfNameInput"[^>]*>',
+                        HTML).group(0)
+        self.assertNotIn("maxlength", tag)
         strings = re.search(
             r'const SITE_URL = "[^"]+";\nconst STR = \{.*?\n\};',
             APP, re.S).group(0)

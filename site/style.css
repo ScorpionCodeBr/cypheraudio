@@ -188,6 +188,8 @@ h2{font-family:var(--sans);font-weight:720;letter-spacing:-.015em;font-size:1.75
 .download-action{margin:16px 0 10px!important}
 .download-action .btn-play{text-decoration:none}
 .hash{word-break:break-all}
+.how p.card-note{margin-top:12px}
+.hash-cmd code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:.8rem}
 
 /* Player: deep plum bar over the page, in both themes */
 .player{position:fixed;left:12px;right:12px;bottom:12px;max-width:1060px;margin:0 auto;

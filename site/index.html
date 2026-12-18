@@ -88,7 +88,7 @@
       <div class="search-box rede-search" id="redeSearchBox" hidden>
         <label for="redeSearch" data-i18n="redeSearchLabel">Buscar nas obras da rede</label>
         <span class="search-field"><input id="redeSearch" type="search" autocomplete="off"
-               placeholder="Título, autor, curador…"><button id="redeSearchClear" type="button" class="search-clear" aria-label="Limpar a busca" hidden><span aria-hidden="true">×</span></button></span>
+               placeholder="Título, autor, curador, código da chave…"><button id="redeSearchClear" type="button" class="search-clear" aria-label="Limpar a busca" hidden><span aria-hidden="true">×</span></button></span>
         <p id="redeSearchStatus" class="muted search-status" role="status" aria-live="polite"></p>
       </div>
     </div>
@@ -151,7 +151,10 @@
         <h3 data-i18n="redeShelfTitle">Nome da minha prateleira</h3>
         <p data-i18n="redeShelfText">Se quiser, dê um nome à sua prateleira — por exemplo, “Aulas de história”. Sem nome escolhido, ela aparece com o código da sua chave.</p>
         <label><span data-i18n="redeShelfLabel">Nome (opcional, até 64 caracteres)</span>
-          <input type="text" id="redeShelfNameInput" maxlength="64" autocomplete="off"></label>
+          <!-- No maxlength: it counts UTF-16 units, so 32 emoji filled a
+               64-character name and typing cut off in silence. The
+               backend counts characters and refuses in plain words. -->
+          <input type="text" id="redeShelfNameInput" autocomplete="off"></label>
         <p class="notes" data-i18n="redeShelfNote">Com a rede ligada, esse nome vai no seu catálogo assinado e as outras pessoas o veem ao sincronizar — escreva só o que você quer mostrar. O nome não prova quem você é: qualquer pessoa pode escolher as mesmas palavras, sem conta e sem registro. Quem identifica a prateleira é a chave, e é por ela que seguir e bloquear funcionam. Deixe vazio e salve para voltar ao nome automático.</p>
         <p><button type="button" id="redeShelfBtn" class="btn-dl" data-i18n="redeShelfBtn">Salvar nome</button></p>
         <p id="redeShelfMsg" class="rede-msg rede-form-msg" role="status" aria-live="polite"></p>
@@ -186,7 +189,20 @@
         <p class="download-action"><a id="downloadExe" class="btn-play" href="download/CypherAudio-Setup-1.6.24.exe" download data-i18n="downloadWinBtn">Baixar o VOX para Windows · 28 MB</a></p>
         <p class="meta">CypherAudio-Setup-1.6.24.exe · 27.777.262 bytes<br>
         sha256 <span class="hash">13303a44e44ec9893324fbc1462b8330756e75de6ae41e0ecfed7f0df6b6347b</span></p>
-        <p data-i18n="downloadSmart">O instalador ainda não tem assinatura digital paga, então o Windows SmartScreen pode mostrar um aviso azul na primeira vez: clique em “Mais informações” e depois em “Executar assim mesmo”. A impressão digital acima confere o arquivo byte a byte: se você quiser verificar, no PowerShell rode Get-FileHash seguido do caminho do arquivo baixado — o resultado tem que ser igual a ela; se não for, não abra, baixe de novo.</p>
+        <p data-i18n="downloadSmart">O instalador ainda não tem assinatura digital paga, então o Windows SmartScreen pode mostrar um aviso azul na primeira vez: clique em “Mais informações” e depois em “Executar assim mesmo”. A impressão digital acima confere o arquivo byte a byte. Se você quiser verificar, abra o PowerShell, cole o comando abaixo e aperte Enter — ele supõe que o arquivo ficou na sua pasta Downloads; se você salvou em outro lugar, troque o caminho. O resultado tem que ser igual à impressão digital; se não for, não abra, baixe de novo.</p>
+        <!-- Static, like the pins above, and gated by test against the
+             real installer link, bytes, hash and sidecar file: a release
+             that moves one without the others fails the suite. All of it
+             lives inside this section, which the payload builder swaps
+             whole and the installed app rewrites, so no dead link or
+             phone promise ever rides inside the app. -->
+        <p class="meta card-note hash-cmd"><code>Get-FileHash "$env:USERPROFILE\Downloads\CypherAudio-Setup-1.6.24.exe"</code></p>
+        <p class="card-note"><span data-i18n="downloadSidecarBefore">Quem confere por automação pode usar o </span><a id="downloadSidecar" href="download/CypherAudio-Setup-1.6.24.exe.sha256" download data-i18n="downloadSidecarLink">arquivo de conferência (.sha256)</a><span data-i18n="downloadSidecarAfter">. Ele mora no mesmo site do instalador: pega arquivo corrompido ou trocado no caminho, mas não prova quem fez o VOX — se o site fosse invadido, os dois poderiam ser trocados juntos.</span></p>
+      </article>
+      <article>
+        <h3 data-i18n="downloadPhoneT">No celular</h3>
+        <p data-i18n="downloadPhone">Você ouve aqui mesmo, nesta página, sem conta e sem instalar nada. Se quiser o VOX junto dos seus aplicativos, abra o menu do navegador e escolha adicionar à tela inicial — as palavras mudam de navegador para navegador (pode ser “Adicionar à tela inicial” ou “Instalar aplicativo”), e nem todo navegador oferece isso.</p>
+        <p class="card-note" data-i18n="downloadPhoneOffline">Depois da primeira visita com internet, a página e o catálogo abrem sem internet neste navegador. A música em si não vem junto: ouvir uma faixa que você ainda não baixou precisa de internet. Já a faixa que você baixar é um arquivo seu, seu também sem internet. A rede VOX, com as prateleiras de outras pessoas, só existe no aplicativo instalado.</p>
       </article>
       <article>
         <h3 data-i18n="downloadHowT">Como funciona no seu computador</h3>
