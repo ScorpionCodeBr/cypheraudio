@@ -149,6 +149,15 @@ publicado. Aperte Ctrl+C no terminal para parar. Se alguém lhe passar
 o endereço da prateleira já publicada na web, basta abrir esse
 endereço — nenhum comando é necessário.
 
+**Teclado.** Você pode usar o VOX só pelo teclado: **Alt+P** leva
+você ao botão de tocar/pausar de qualquer lugar da página, e Alt+P
+de novo devolve você aonde estava (dentro de um campo de texto ele
+não age — saia do campo primeiro). **Espaço** toca e pausa quando o
+foco não está num botão nem num campo; **←/→** voltam 15 segundos e
+avançam 30, com algo escolhido; **Escape** fecha capítulos e
+transcrição. Os dois primeiros Tabs da página são atalhos para a
+prateleira e para o tocador.
+
 Feche a prateleira no meio de uma faixa e volte depois: "Continuar
 ouvindo" aparece no topo com onde você parou e quanto falta, a mais
 recente primeiro, e um toque retoma exatamente ali. A posição fica

@@ -11,6 +11,7 @@ const SITE_URL = "https://scorpioncodebr.github.io/cypheraudio/";
 const STR = {
   pt: {
     skip: "Ir direto à prateleira",
+    skipPlayer: "Ir direto ao tocador (Alt+P)",
     heroDownload: "Baixar o VOX · no celular",
     heroRede: "Rede e pacotes",
     badgeFree: "Domínio público e CC0", badgeNoAccount: "Sem conta",
@@ -403,6 +404,7 @@ const STR = {
   },
   en: {
     skip: "Skip to the shelf",
+    skipPlayer: "Skip to the player (Alt+P)",
     heroDownload: "Download VOX · on your phone",
     heroRede: "Network and bundles",
     badgeFree: "Public domain and CC0", badgeNoAccount: "No account",
@@ -2266,6 +2268,61 @@ function focusAfterContinueRemove(list) {
     next.focus({ preventScroll: true });
   }
 }
+
+/* Pausing from the middle of the page cost 117 Tabs in real Chromium
+   (24 network works, cycle 52; 134 from the top of an empty page,
+   worse with a full catalog), and the same road back. Alt+P -- P for
+   pausar and player, one key in both languages, never a bare letter
+   (WCAG 2.1.4, and screen-reader quick navigation owns bare keys) --
+   alternates between where the person is and Play/Pause. The fixed
+   bar is already on screen, so going never scrolls the page and the
+   visual place stays; the bar itself scrolls inside since cycle 52,
+   so only the bar is nudged when Play sits outside it at extreme
+   zoom. Coming back reuses capture/restoreFocus: a poll may redraw
+   the card while focus is in the player, and the same work's new
+   button is the destination, the shelf search the honest floor,
+   never BODY. Arriving by Tab with no place saved, Alt+P only lands
+   on Play; it invents no jump away. */
+let focusBeforePlayer = null;
+function goToPlayer() {
+  const player = $("player"), play = $("playBtn");
+  if (!player || !play) return;
+  const inside = (el) => !!(el && typeof player.contains === "function"
+    && player.contains(el));
+  const a = document.activeElement;
+  if (inside(a) && focusBeforePlayer) {
+    const back = focusBeforePlayer; focusBeforePlayer = null;
+    if (back.el && back.el.isConnected !== false && !back.el.hidden
+        && !back.el.disabled && typeof back.el.focus === "function") {
+      back.el.focus(); /* no preventScroll: the card must reappear */
+    }
+    if (document.activeElement === a && back.saved) {
+      restoreFocus(document, back.saved);
+      /* restoreFocus holds still for redraws; a deliberate return
+         shows the place (scroll-padding keeps the bar off it). */
+      const el = document.activeElement;
+      if (el && el !== a && typeof el.scrollIntoView === "function") {
+        el.scrollIntoView({ block: "nearest" });
+      }
+    }
+    if (document.activeElement === a
+        || !document.activeElement
+        || document.activeElement.tagName === "BODY") {
+      $("shelfSearch").focus();
+    }
+    return;
+  }
+  if (a && a !== document.body && a.tagName !== "BODY" && !inside(a)) {
+    focusBeforePlayer = { el: a, saved: captureFocus(document) };
+  }
+  play.focus({ preventScroll: true });
+  if (typeof play.getBoundingClientRect === "function"
+      && typeof player.getBoundingClientRect === "function") {
+    const b = play.getBoundingClientRect(), p = player.getBoundingClientRect();
+    if (b.top < p.top) player.scrollTop -= p.top - b.top;
+    else if (b.bottom > p.bottom) player.scrollTop += b.bottom - p.bottom;
+  }
+}
 let netRenderKey = "";
 /* Cards drawn per network group this session (60 until the person
    asks for more). Measured in real Chromium at 360px, CPU 4x,
@@ -3390,6 +3447,24 @@ document.addEventListener("keydown", (e) => {
      "Mais" (reproduced) -- Ctrl+arrow sought, and a bare arrow
      scrolled the page and sought at once. The offline player
      already left buttons and links their Space. */
+  if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === "KeyP"
+      && !e.repeat) {
+    /* e.code is the physical key (same place on ABNT and US);
+       !ctrlKey leaves AltGr alone; a held key must not flip back
+       and forth. A text field is the person's (Alt+P types a
+       character on some systems), so there the shortcut does not
+       act -- Escape or Tab first, a stated limit. Buttons, SELECT,
+       range and checkbox do act: a card button is exactly where
+       the person leaves from. */
+    const el0 = document.activeElement;
+    const tag0 = el0 && el0.tagName ? el0.tagName : "";
+    const typing = tag0 === "TEXTAREA" || !!(el0 && el0.isContentEditable)
+      || (tag0 === "INPUT"
+          && /^(text|search|url|email|password|number|tel|)$/
+            .test(el0.type || ""));
+    if (typing) return;
+    e.preventDefault(); goToPlayer(); return;
+  }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   const el = document.activeElement;
   const tag = el && el.tagName ? el.tagName : "";
@@ -3403,6 +3478,14 @@ document.addEventListener("keydown", (e) => {
     e.preventDefault(); skipBy(e.key === "ArrowRight" ? 30 : -15) /* the same jumps as the buttons */;
   }
 });
+/* The skip link is the sign that teaches Alt+P; without JavaScript
+   its href still reaches the player. With it, no "#player" dirties
+   the history or a shareable link. */
+if ($("skipPlayer")) {
+  $("skipPlayer").addEventListener("click", (e) => {
+    e.preventDefault(); goToPlayer();
+  });
+}
 $("langPt").addEventListener("click", () => setLang("pt"));
 $("langEn").addEventListener("click", () => setLang("en"));
 

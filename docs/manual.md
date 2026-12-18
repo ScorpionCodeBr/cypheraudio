@@ -145,6 +145,15 @@ published. Press Ctrl+C in the terminal to stop. If someone gives you
 the address of the shelf already published on the web, just open that
 address — no command is needed.
 
+**Keyboard.** You can use VOX by keyboard alone: **Alt+P** takes you
+to the play/pause button from anywhere on the page, and Alt+P again
+returns you to where you were (inside a text field it does not act
+-- leave the field first). **Space** plays and pauses when focus is
+not on a button or a field; **←/→** go back 15 seconds and forward
+30, with something chosen; **Escape** closes chapters and the
+transcript. The page's first two Tabs are shortcuts to the shelf
+and to the player.
+
 Close the shelf mid-track and come back later: "Continue listening"
 appears at the top with where you stopped and how much is left, most
 recent first, and one tap resumes exactly there. The position is
