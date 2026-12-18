@@ -126,9 +126,10 @@ desenhado para essa realidade primeiro:
 - **Prateleira da rede encontrável, e erros honestos.** As obras da
   rede têm busca própria, sem depender de acento (título, autor,
   curador), ao lado da busca da prateleira, e cada card diz quantos
-  capítulos a obra tem e se uma transcrição provada está aqui; o
-  estado local ainda não manda a duração de uma obra da rede, então
-  nenhuma é inventada. Quando um áudio não toca, o conselho segue a
+  capítulos a obra tem e se uma transcrição provada está aqui; com
+  o áudio já aqui, a duração é medida do próprio arquivo — exata
+  para WAV, FLAC, Ogg e M4A, marcada como estimativa onde só dá
+  para medir o bitrate, nunca a palavra do manifesto. Quando um áudio não toca, o conselho segue a
   origem dele: a sua própria obra — talvez a única cópia — nunca é
   mandada baixar de novo, uma faixa da prateleira não é tratada como
   obra baixável, e baixar de novo a obra de outra pessoa só é

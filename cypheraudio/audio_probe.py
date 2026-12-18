@@ -47,6 +47,7 @@ __all__ = [
     "estimate_bytes",
     "id3v2_length",
     "probe_bytes",
+    "duration_from_tail",
     "probe_file",
     "seconds_for_bytes",
 ]
@@ -503,6 +504,7 @@ def _probe_ogg(data: bytes, total_size: int) -> AudioInfo | None:
     granule_rate: int | None = None  # Rate the granule clock counts at.
     last_granule: int | None = None
     stream_serial: int | None = None
+    pre_skip = 0
     pages = 0
 
     while offset + 27 <= size and data[offset : offset + 4] == b"OggS":
@@ -544,7 +546,7 @@ def _probe_ogg(data: bytes, total_size: int) -> AudioInfo | None:
             parsed = _parse_ogg_id_header(payload)
             if parsed is None:
                 return None  # Ogg container, but not Vorbis or Opus audio.
-            channels, sample_rate, granule_rate = parsed
+            channels, sample_rate, granule_rate, pre_skip = parsed
 
         offset = payload_start + payload_size
 
@@ -559,7 +561,9 @@ def _probe_ogg(data: bytes, total_size: int) -> AudioInfo | None:
     # near-silence does not compress a speech chapter below the floor
     # in _plausible_duration; a granule claiming more is not reported.
     if last_granule and granule_rate:
-        candidate = last_granule / granule_rate
+        # Opus granules count the pre-skip samples a player discards
+        # (RFC 7845); playable time starts after them.
+        candidate = (last_granule - pre_skip) / granule_rate
         if total_size > size:
             # The last granule inside a window is not the file's
             # duration; it only measures the window's own bitrate
@@ -581,12 +585,14 @@ def _probe_ogg(data: bytes, total_size: int) -> AudioInfo | None:
     )
 
 
-def _parse_ogg_id_header(payload: bytes) -> tuple[int, int, int] | None:
+def _parse_ogg_id_header(payload: bytes):
     """Parse a Vorbis or Opus identification header.
 
-    Returns ``(channels, sample_rate, granule_rate)``. For Vorbis the
-    granule clock is the stream sample rate; for Opus it is always 48 kHz
-    even though OpusHead records the original input sample rate.
+    Returns ``(channels, sample_rate, granule_rate, pre_skip)``. For
+    Vorbis the granule clock is the stream sample rate and nothing is
+    skipped; for Opus it is always 48 kHz even though OpusHead records
+    the original input sample rate, and the pre-skip is the encoder
+    delay counted in every granule but never played.
     """
     if payload[:7] == b"\x01vorbis":
         # \x01vorbis, version u32, channels u8, sample rate u32, ...
@@ -601,7 +607,7 @@ def _parse_ogg_id_header(payload: bytes) -> tuple[int, int, int] | None:
             return None
         if not _MIN_SAMPLE_RATE <= sample_rate <= _MAX_SAMPLE_RATE:
             return None
-        return channels, sample_rate, sample_rate
+        return channels, sample_rate, sample_rate, 0
     if payload[:8] == b"OpusHead":
         # OpusHead, version u8, channels u8, pre-skip u16, input rate u32.
         if len(payload) < 16:
@@ -614,7 +620,8 @@ def _parse_ogg_id_header(payload: bytes) -> tuple[int, int, int] | None:
             return None
         if not _MIN_SAMPLE_RATE <= sample_rate <= _MAX_SAMPLE_RATE:
             return None
-        return channels, sample_rate, _OPUS_GRANULE_RATE
+        return (channels, sample_rate, _OPUS_GRANULE_RATE,
+                struct.unpack_from("<H", payload, 10)[0])
     return None
 
 
@@ -779,19 +786,9 @@ def _mvhd_duration(data: bytes, start: int, end: int) -> float | None:
         if box < header or offset + box > end:
             return None
         if data[offset + 4:offset + 8] == b"mvhd":
-            body, room = offset + header, box - header
-            if room < 4:
-                return None
-            if data[body] == 1 and room >= 32:
-                scale = struct.unpack_from(">I", data, body + 20)[0]
-                ticks = struct.unpack_from(">Q", data, body + 24)[0]
-            elif data[body] == 0 and room >= 20:
-                scale, ticks = struct.unpack_from(">II", data, body + 12)
-            else:
-                return None
-            if scale and ticks and ticks != 0xFFFFFFFF:
-                return ticks / scale
-            return None
+            room = box - header
+            return _mvhd_seconds(data[offset + header:
+                                       offset + header + room], room)
         offset += box
     return None
 
@@ -856,6 +853,203 @@ def _probe_m4a(data: bytes, total_size: int) -> AudioInfo | None:
         channels=None,
         bitrate_kbps=total_size * 8 / duration / 1000 if duration else None,
         size_bytes=total_size, estimated=False)
+
+
+# ---------------------------------------------------------------------------
+# The exact clock at the end of the file (Ogg granule, M4A moov)
+# ---------------------------------------------------------------------------
+
+# One bounded tail read: an Ogg page is at most 65,307 bytes, so this
+# always holds the last two pages whole, whatever the chapter weighs.
+_OGG_TAIL_BYTES = 132 * 1024
+# Top-level (or moov child) boxes a walk by offset will step over. A
+# recorder writes a handful; a hostile file gets no unbounded reads.
+_MAX_BOX_WALK = 128
+_OGG_CRC_TABLE: tuple[int, ...] | None = None
+
+
+def _ogg_crc_ok(page: bytes) -> bool:
+    """The Ogg page CRC (polynomial 0x04C11DB7, not reflected), with
+    the checksum field itself read as zero, as the format defines."""
+    global _OGG_CRC_TABLE
+    if _OGG_CRC_TABLE is None:
+        table = []
+        for value in range(256):
+            crc = value << 24
+            for _ in range(8):
+                crc = ((crc << 1) ^ 0x04C11DB7) & 0xFFFFFFFF \
+                    if crc & 0x80000000 else (crc << 1) & 0xFFFFFFFF
+            table.append(crc)
+        _OGG_CRC_TABLE = tuple(table)
+    crc, table = 0, _OGG_CRC_TABLE
+    for byte in page[:22] + bytes(4) + page[26:]:
+        crc = ((crc << 8) & 0xFFFFFFFF) ^ table[((crc >> 24) ^ byte) & 0xFF]
+    return crc == struct.unpack_from("<I", page, 22)[0]
+
+
+def _ogg_tail_duration(read_at, total: int, head: bytes) -> float | None:
+    """Exact seconds from the final Ogg page, or None.
+
+    The head names the stream (serial, granule clock, pre-skip); the
+    tail must then be a chain of that same stream's pages -- valid
+    CRCs, consecutive sequence numbers, granules never going
+    backwards -- ending exactly at the end of the file on an
+    end-of-stream page with a positive granule. Anything less (a
+    chained second stream, a truncated tail, junk glued on, a page
+    whose granule says no packet ends there) is not an exact clock,
+    and the caller keeps its honest estimate."""
+    if len(head) < 27 or head[:4] != b"OggS" or head[4] != 0:
+        return None
+    serial = struct.unpack_from("<I", head, 14)[0]
+    segments = head[26]
+    if 27 + segments > len(head):
+        return None
+    payload = head[27 + segments:
+                   27 + segments + sum(head[27:27 + segments])]
+    parsed = _parse_ogg_id_header(payload)
+    if parsed is None:
+        return None
+    _channels, _rate, granule_rate, pre_skip = parsed
+    start = max(0, total - _OGG_TAIL_BYTES)
+    tail = read_at(start, total - start)
+    if len(tail) != total - start:
+        return None
+    candidate = tail.find(b"OggS")
+    while candidate != -1:
+        offset, sequence, granule, last = candidate, None, None, None
+        pages = 0
+        while offset < len(tail):
+            page = tail[offset:]
+            if len(page) < 27 or page[:4] != b"OggS" or page[4] != 0 \
+                    or struct.unpack_from("<I", page, 14)[0] != serial:
+                break
+            segments = page[26]
+            if 27 + segments > len(page):
+                break
+            size = 27 + segments + sum(page[27:27 + segments])
+            seq = struct.unpack_from("<I", page, 18)[0]
+            here = struct.unpack_from("<q", page, 6)[0]
+            if size > len(page) or here < -1 \
+                    or (sequence is not None and seq != sequence + 1) \
+                    or (here >= 0 and granule is not None
+                        and here < granule) \
+                    or not _ogg_crc_ok(page[:size]):
+                break
+            sequence, last = seq, (page[5], here)
+            pages += 1
+            if here >= 0:
+                granule = here
+            offset += size
+            if page[5] & 0x04:  # End of stream: only the end may follow.
+                break
+        # Two pages at least: the tail always holds them whole, and a
+        # lone final page would vouch for itself -- a clock that went
+        # backwards, or one glued onto another stream's end.
+        if offset == len(tail) and pages >= 2 and last[0] & 0x04 \
+                and not last[0] & 0x02 and last[1] > pre_skip:
+            seconds = (last[1] - pre_skip) / granule_rate
+            return seconds if _plausible_duration(seconds, total) else None
+        candidate = tail.find(b"OggS", candidate + 1)
+    return None
+
+
+def _box_header_at(read_at, offset: int, end: int):
+    """``(kind, box_bytes, header_bytes)`` at ``offset``, reading at
+    most sixteen bytes, or None when no sane box starts there."""
+    if end - offset < 8:
+        return None
+    raw = read_at(offset, min(16, end - offset))
+    if len(raw) < 8:
+        return None
+    declared = struct.unpack_from(">I", raw, 0)[0]
+    kind = raw[4:8]
+    header = 16 if declared == 1 else 8
+    if declared == 1 and len(raw) < 16:
+        return None
+    box = (int.from_bytes(raw[8:16], "big") if declared == 1
+           else declared or end - offset)
+    if box < header or offset + box > end \
+            or any(b < 0x20 or b == 0x7F for b in kind):
+        return None
+    return kind, box, header
+
+
+def _mvhd_seconds(body: bytes, room: int) -> float | None:
+    if room < 4 or len(body) < min(room, 32):
+        return None
+    if body[0] == 1 and room >= 32:
+        scale = struct.unpack_from(">I", body, 20)[0]
+        ticks = struct.unpack_from(">Q", body, 24)[0]
+    elif body[0] == 0 and room >= 20:
+        scale, ticks = struct.unpack_from(">II", body, 12)
+    else:
+        return None
+    return ticks / scale if scale and ticks and ticks != 0xFFFFFFFF \
+        else None
+
+
+def _m4a_tail_duration(read_at, total: int) -> float | None:
+    """Exact seconds from moov/mvhd wherever the moov sits, or None.
+
+    A recorder writes the moov last, past any head window, so the
+    boxes are walked by offset -- sixteen bytes a box, the media
+    itself never read, a huge moov never loaded: its children are
+    walked the same way and only the mvhd body is read. The walk
+    must end exactly at the end of the file holding both mdat and
+    moov, the whole-file standard; a box count past any real
+    encoder's, or one insane box, means no clock, never a guess."""
+    offset, seen, moov = 0, set(), None
+    for _ in range(_MAX_BOX_WALK):
+        if offset == total:
+            break
+        found = _box_header_at(read_at, offset, total)
+        if found is None:
+            return None
+        kind, box, header = found
+        if kind == b"moov":
+            moov = (offset + header, offset + box)
+        seen.add(kind)
+        offset += box
+    if offset != total or moov is None or b"mdat" not in seen:
+        return None
+    offset, end = moov
+    for _ in range(_MAX_BOX_WALK):
+        if offset == end:
+            return None
+        found = _box_header_at(read_at, offset, end)
+        if found is None:
+            return None
+        kind, box, header = found
+        if kind == b"mvhd":
+            room = box - header
+            seconds = _mvhd_seconds(
+                read_at(offset + header, min(room, 64)), room)
+            return seconds if seconds and _plausible_duration(
+                seconds, total) else None
+        offset += box
+    return None
+
+
+def duration_from_tail(read_at, total_size: int,
+                       head: bytes) -> float | None:
+    """The exact duration a head window could not see, or None.
+
+    ``read_at(offset, count)`` reads the real file (a seek, a slice
+    of hash-proven chunks); ``head`` is the window already probed as
+    Ogg or M4A, starting at byte zero. Ogg answers from the final
+    page's granule, M4A from the moov a recorder left at the end --
+    bounded reads either way, never the whole file in memory. Every
+    doubt returns None: an honest estimate beats a false exact."""
+    try:
+        if total_size <= 0:
+            return None
+        if head[:4] == b"OggS":
+            return _ogg_tail_duration(read_at, total_size, head)
+        if head[4:8] == b"ftyp":
+            return _m4a_tail_duration(read_at, total_size)
+    except (struct.error, IndexError, OverflowError, ValueError, OSError):
+        return None
+    return None
 
 
 # ---------------------------------------------------------------------------
