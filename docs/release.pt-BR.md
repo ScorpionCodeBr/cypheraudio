@@ -557,6 +557,27 @@ viva de voluntários, e os limites de NAT estão declarados na
 documentação da rede. Instalador sem assinatura, SmartScreen
 explicado no site; Windows não rodou aqui.
 
+A versão 1.6.19 aguenta o uso longo e um relógio errado. Lugares
+guardados enquanto o relógio do celular estava muito no futuro não
+expulsam mais todos os lugares reais depois que o relógio é
+corrigido; um dia de diferença ainda é relógio, mais que isso é
+tratado como corrupção. O estado da rede local é perguntado um pedido
+de cada vez, para uma resposta lenta não pintar obras velhas por cima
+das novas, e tela escondida no bolso não deve consulta nenhuma — ela
+atualiza quando volta. Quando o temporizador para dormir para o som,
+a palavra que explica o porquê fica na tela até o som voltar. Tirar
+uma linha focada de continuar ouvindo ou trocar de parte da
+transcrição mantém o foco do teclado e do leitor de tela no lugar,
+em vez de recomeçar a página, a faixa tocando é anunciada com
+educação, e as setas continuam da página até algo ser escolhido. No
+tocador offline o relógio segue o dedo durante o arrasto, e atalhos
+do navegador com Ctrl, Meta ou Alt nunca são engolidos. Nenhum áudio
+novo e nenhuma mudança de backend nesta versão; a rede opt-in
+continua desligada por padrão, ainda não existe rede viva de
+voluntários, e os limites de NAT estão declarados na documentação da
+rede. Instalador sem assinatura, SmartScreen explicado no site;
+Windows não rodou aqui.
+
 ## Versão 1.1.0: rede com opt-in
 
 O instalador agora carrega a malha com opt-in

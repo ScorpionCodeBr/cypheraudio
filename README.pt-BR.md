@@ -165,7 +165,11 @@ desenhado para essa realidade primeiro:
   acompanha capítulos e marcadores, lembra a sua posição e oferece
   controle de velocidade e marcadores, para ouvir caber na vida real.
   Os dois tocadores também têm temporizador para dormir (5–60 minutos,
-  contando só enquanto toca), que pausa sozinho e guarda o seu lugar.
+  contando só enquanto toca), que pausa sozinho, guarda o seu lugar e,
+  desde a 1.6.19, mantém na tela a palavra que diz por que o som
+  parou; lugares guardados com o relógio muito no futuro não expulsam
+  os reais, e o foco do teclado sobrevive a tirar uma linha ou trocar
+  de parte da transcrição.
   No celular, os dois também respondem aos controles da tela de
   bloqueio e do fone (obra e capítulo na tela, tocar/pausar, voltar e
   avançar, próximo e anterior), para o aparelho ficar no bolso

@@ -515,6 +515,25 @@ live volunteer network, and NAT limits are declared in the network
 docs. Unsigned installer, SmartScreen explained on the site;
 Windows was not run here.
 
+Version 1.6.19 survives long use and a wrong clock. Places saved
+while a phone clock ran far into the future no longer evict every
+real place after the clock is corrected; a day of skew is still a
+clock, more is treated as corruption. The local network status is
+asked one request at a time, so a slow answer cannot repaint stale
+works over fresh ones, and a pocketed, hidden screen owes no polling
+-- it refreshes when it comes back. When the sleep timer stops the
+sound, the words explaining why stay on screen until sound returns.
+Removing a focused continue-listening row or switching transcript
+parts keeps keyboard and screen-reader focus in place instead of
+restarting the page, the track now playing is announced politely,
+and arrow keys stay the page's until something is chosen. In the
+offline player the clock follows the finger while dragging, and
+browser shortcuts with Ctrl, Meta or Alt are never swallowed. No
+new audio and no backend change in this version; the opt-in network
+stays off by default, there is still no live volunteer network, and
+NAT limits are declared in the network docs. Unsigned installer,
+SmartScreen explained on the site; Windows was not run here.
+
 ## Version 1.1.0: opt-in network
 
 The installer now carries the opt-in mesh (`cypheraudio/network.py`

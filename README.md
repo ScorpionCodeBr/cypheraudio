@@ -152,7 +152,10 @@ designed for that reality first:
   chapters and markers, remembers your position, and supports speed
   control and bookmarks, so listening fits around real life. Both
   players also have a sleep timer (5–60 minutes, counting only while
-  playing) that pauses by itself and keeps your place. On phones, both
+  playing) that pauses by itself, keeps your place, and since 1.6.19
+  keeps the words saying why the sound stopped; places saved under a
+  phone clock far in the future cannot evict real ones, and keyboard
+  focus survives removing a row or switching transcript parts. On phones, both
   players also answer the lock-screen and headset controls (work and
   chapter shown, play/pause, seek, next/previous), so the phone can
   stay in a pocket while your hands work. The music shelf (site and
