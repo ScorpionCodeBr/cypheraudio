@@ -385,6 +385,11 @@ button.btn-ghost:disabled:hover{border-color:var(--player-line);color:var(--play
   border-radius:999px}
 .rede-progress progress::-moz-progress-bar{background:var(--gold-soft);
   border-radius:999px}
+/* The way out stands with the progress it stops: a real touch
+   target, not stretched across the card, held once tapped. */
+.rede-progress .btn-dl{min-height:44px;padding:8px 16px;
+  justify-self:start}
+.rede-progress .btn-dl:disabled{opacity:.55;cursor:wait}
 .rede-grid .btn-play:disabled{opacity:.55;cursor:wait}
 @media (max-width:560px){
   .rede-grid{grid-template-columns:1fr}

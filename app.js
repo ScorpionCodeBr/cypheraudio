@@ -121,6 +121,11 @@ const STR = {
     redeAddBtn: "Colocar na minha prateleira",
     redeAddDone: "Áudio colocado na sua prateleira. Com a rede ligada, ele aparece para as outras pessoas na próxima sincronização.",
     redeAddMissing: "Escolha o arquivo e preencha título e autor.",
+    redeAddTranscript: "Transcrição em WebVTT (.vtt, opcional)",
+    redeAddTranscriptNote: "A transcrição só entra junto, na criação: uma obra que já está na prateleira não muda — para dar transcrição a ela, coloque o áudio de novo com o .vtt, e nasce uma obra nova. O VOX confere o arquivo e guarda os bytes exatos, verificáveis por quem baixar; só você sabe se o texto combina com o áudio.",
+    redeAddDoneTranscript: "Áudio e transcrição colocados na sua prateleira. Ao ouvir, você pode abrir a transcrição, buscar uma palavra e pular para a fala. Com a rede ligada, os dois aparecem para as outras pessoas na próxima sincronização.",
+    redeAddTranscriptInvalid: "Esse arquivo não é uma transcrição WebVTT válida (.vtt em UTF-8, começando com WEBVTT, com os tempos e o texto de cada fala). Um .srt ou um texto comum não serve aqui. Nada foi enviado: corrija, escolha outro .vtt ou retire a transcrição — o áudio escolhido continua aqui.",
+    redeAddTranscriptLarge: "A transcrição é grande demais para um capítulo (o limite é de 4 MB de texto, dias de fala). Nada foi enviado: escolha um .vtt menor ou retire a transcrição — o áudio escolhido continua aqui.",
     redeManualTitle: "Encontrar alguém manualmente",
     redeManualText: "A descoberta automática já procura pares na sua rede de casa e na rede distribuída pública. Se quiser, adicione o endereço de um par ou de um ponto de encontro que alguém te passou, ou importe um arquivo de diretório.",
     redePeerLabel: "Endereço de um par", redePeerBtn: "Adicionar par",
@@ -165,6 +170,10 @@ const STR = {
     redeAddSendingPlain: "Enviando o arquivo para o VOX neste aparelho…",
     redeAddSaving: "Arquivo enviado. O VOX está conferindo e guardando o áudio — em arquivo grande, pode levar um pouco.",
     redeAddSendFail: "Não consegui enviar o arquivo ao VOX neste aparelho. Tente de novo.",
+    redeAddCancel: "Cancelar envio",
+    redeAddCancelling: "Cancelando o envio…",
+    redeAddCancelledSending: "Envio cancelado. Um envio interrompido não entra na sua prateleira; ele só entraria se o arquivo já tivesse chegado inteiro no instante do toque, então confira a lista antes de enviar de novo.",
+    redeAddCancelledSaving: "Você parou de esperar, mas o arquivo já tinha sido enviado: o VOX pode terminar de conferir e colocar o áudio na sua prateleira, ou recusá-lo na conferência; confira a lista — ela se atualiza sozinha — antes de enviar de novo.",
     transcript: "Transcrição",
     transcriptOpenLabel: "Transcrição: buscar uma palavra e pular ao trecho",
     transcriptClose: "Fechar",
@@ -294,6 +303,11 @@ const STR = {
     redeAddBtn: "Put it on my shelf",
     redeAddDone: "Audio added to your shelf. With the network on, it appears for other people at the next sync.",
     redeAddMissing: "Choose the file and fill in title and author.",
+    redeAddTranscript: "WebVTT transcript (.vtt, optional)",
+    redeAddTranscriptNote: "A transcript only joins at creation: a work already on the shelf never changes — to give it a transcript, add the audio again with the .vtt and a new work is born. VOX checks the file and keeps its exact bytes, verifiable by whoever downloads it; only you know whether the text matches the audio.",
+    redeAddDoneTranscript: "Audio and transcript added to your shelf. While listening, you can open the transcript, search a word and jump to the passage. With the network on, both appear for other people at the next sync.",
+    redeAddTranscriptInvalid: "That file is not a valid WebVTT transcript (.vtt in UTF-8, starting with WEBVTT, with each line's times and words). An .srt or plain text will not do here. Nothing was sent: fix it, choose another .vtt, or remove the transcript — the audio you chose is still here.",
+    redeAddTranscriptLarge: "The transcript is too large for one chapter (the limit is 4 MB of text, days of speech). Nothing was sent: choose a smaller .vtt or remove the transcript — the audio you chose is still here.",
     redeManualTitle: "Find someone manually",
     redeManualText: "Automatic discovery already looks for peers on your home network and on the public distributed network. If you like, add a peer or meeting-point address someone gave you, or import a directory file.",
     redePeerLabel: "Peer address", redePeerBtn: "Add peer",
@@ -338,6 +352,10 @@ const STR = {
     redeAddSendingPlain: "Sending the file to VOX on this device…",
     redeAddSaving: "File sent. VOX is checking and storing the audio — a large file can take a little while.",
     redeAddSendFail: "I could not send the file to VOX on this device. Try again.",
+    redeAddCancel: "Cancel upload",
+    redeAddCancelling: "Canceling the upload…",
+    redeAddCancelledSending: "Upload canceled. An interrupted upload does not join your shelf; it would only join if the file had already arrived whole at the instant you tapped, so check the list before sending again.",
+    redeAddCancelledSaving: "You stopped waiting, but the file had already been sent: VOX may finish checking it and put the audio on your shelf, or refuse it in the check; check the list — it updates by itself — before sending again.",
     transcript: "Transcript",
     transcriptOpenLabel: "Transcript: search a word and jump to the passage",
     transcriptClose: "Close",
@@ -2307,6 +2325,59 @@ function parseTranscriptVtt(text) {
   });
   return cues.sort((a, b) => a.start - b.start || a.end - b.end);
 }
+/* The add-audio transcript, checked HERE before a byte is sent, so
+   the common mistakes -- an .srt, a plain text, a header with no
+   speech, a broken timing, a file too large -- cost a plain word
+   beside the form, never a whole audio upload. This only mirrors
+   the app's own gate; the app checks again and its word is the one
+   that counts. The bytes go on exactly as chosen (BOM, line
+   endings and all), because the manifest hash must prove the file
+   the person picked -- never that the text matches the audio. */
+const TRANSCRIPT_MAX_BYTES = 4 * 1024 * 1024;
+let netTranscriptChecking = false;
+function transcriptTextOk(text) {
+  let cues;
+  try { cues = parseTranscriptVtt(text); } catch (e) { return false; }
+  if (!cues.length) return false;
+  /* The player skips a block it cannot parse; a work being born
+     must not quietly carry one, so every block after the header
+     is a comment or a cue with a real timing line. */
+  const blocks = [];
+  let block = [];
+  String(text).replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n")
+    .split("\n").forEach((line) => {
+      if (line.trim()) block.push(line);
+      else if (block.length) { blocks.push(block); block = []; }
+    });
+  if (block.length) blocks.push(block);
+  return blocks.slice(1).every((b) => {
+    const head = b[0].trim();
+    if (head === "NOTE" || /^NOTE[ \t]/.test(head)
+        || head === "STYLE" || head === "REGION") return true;
+    const at = b[0].includes("-->") ? 0
+      : b.length > 1 && b[1].includes("-->") ? 1 : -1;
+    if (at < 0) return false;
+    const parts = b[at].split("-->");
+    if (parts.length !== 2) return false;
+    const start = vttSeconds(parts[0].trim());
+    const end = vttSeconds((parts[1].trim().split(/\s+/)[0]) || "");
+    return start !== null && end !== null && end >= start;
+  });
+}
+function readCheckedTranscript(file) {
+  if (!file.size) return Promise.reject("redeAddTranscriptInvalid");
+  if (file.size > TRANSCRIPT_MAX_BYTES) {
+    return Promise.reject("redeAddTranscriptLarge");
+  }
+  return file.arrayBuffer().then((bytes) => {
+    let text;
+    try {
+      text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    } catch (e) { throw "redeAddTranscriptInvalid"; }
+    if (!transcriptTextOk(text)) throw "redeAddTranscriptInvalid";
+    return bytes;
+  }, () => { throw "redeAddTranscriptInvalid"; });
+}
 $("transcriptBtn").addEventListener("click", () => {
   const st = transcriptState;
   if (!st) return;
@@ -2533,6 +2604,25 @@ function wireNetworkButtons() {
    The button is held meanwhile, so a large file cannot be sent
    twice by an impatient second tap. */
 let netUploadState = null; /* {phase:"sending", pct} | {phase:"saving"} */
+/* Stopping it, honestly by phase. Cancel aborts the request for
+   real, and what that may promise is the backend's to decide:
+   while the file is still sending, an interrupted body is thrown
+   away and never added -- except a file that had already arrived
+   whole at the instant of the tap, which throttled progress events
+   on loopback cannot rule out, so the word names it. Once the file
+   is sent and the app is checking and storing, an abort only stops
+   the waiting: the add keeps running and may land, or be refused
+   where nobody is listening. Never "nothing was added" there.
+   The phase is taken at the tap, the button is held at once, and a
+   second tap or a stray progress event changes nothing. */
+let netUploadXhr = null;
+let netUploadCancelled = null; /* phase the tap landed in, or null */
+function cancelAudioUpload() {
+  if (!netUploadXhr || !netUploadState || netUploadCancelled) return;
+  netUploadCancelled = netUploadState.phase;
+  renderNetUpload(); /* the word and the held button, before the abort */
+  netUploadXhr.abort();
+}
 function renderNetUpload() {
   const box = $("redeAddProgress");
   if (!box) return;
@@ -2551,6 +2641,11 @@ function renderNetUpload() {
     $("redeAddProgressText").textContent =
       d.redeAddSending(netUploadState.pct);
   }
+  const cancel = $("redeAddCancel");
+  if (cancel) cancel.disabled = !!netUploadCancelled;
+  if (netUploadCancelled) {
+    $("redeAddProgressText").textContent = d.redeAddCancelling;
+  }
 }
 function sendAudioFile(file, query) {
   return new Promise((resolve, reject) => {
@@ -2560,12 +2655,14 @@ function sendAudioFile(file, query) {
     xhr.setRequestHeader("Content-Type",
                          file.type || "application/octet-stream");
     xhr.upload.onprogress = (e) => {
+      if (netUploadCancelled) return; /* nothing resurrects a cancel */
       netUploadState = { phase: "sending",
         pct: e.lengthComputable && e.total
           ? Math.min(100, Math.round(100 * e.loaded / e.total)) : null };
       renderNetUpload();
     };
     xhr.upload.onload = () => {
+      if (netUploadCancelled) return;
       netUploadState = { phase: "saving" };
       renderNetUpload();
     };
@@ -2576,7 +2673,20 @@ function sendAudioFile(file, query) {
       else reject(new Error(data.erro || STR[lang].redeAddSendFail));
     };
     xhr.onerror = () => reject(new Error(STR[lang].redeAddSendFail));
-    xhr.onabort = () => reject(new Error(STR[lang].redeAddSendFail));
+    xhr.onabort = () => {
+      if (!netUploadCancelled) {
+        reject(new Error(STR[lang].redeAddSendFail));
+        return;
+      }
+      /* Tagged, not worded here: the form renders the phase's own
+         message as state, so the poll keeps it and a language
+         switch re-renders it. */
+      const err = new Error("upload canceled");
+      err.uploadCancelled = netUploadCancelled;
+      reject(err);
+    };
+    netUploadXhr = xhr;
+    netUploadCancelled = null;
     netUploadState = { phase: "sending", pct: null };
     renderNetUpload();
     xhr.send(file);
@@ -2627,28 +2737,63 @@ function initNetwork() {
       })
       .catch((err) => netFormError("dir", err));
   });
+  $("redeAddCancel").addEventListener("click", cancelAudioUpload);
   $("redeAddBtn").addEventListener("click", () => {
     const file = $("redeAddFile").files[0];
     const title = $("redeAddTitleInput").value.trim();
     const author = $("redeAddAuthorInput").value.trim();
     if (!file || !title || !author) { netFormMsg("add", "redeAddMissing"); return; }
     if (netUploadState) return; /* one file at a time */
+    if (netTranscriptChecking) return;
+    const transcriptFile = $("redeAddTranscriptFile").files[0];
     const query = "?titulo=" + encodeURIComponent(title)
       + "&autor=" + encodeURIComponent(author)
       + "&licenca=" + encodeURIComponent($("redeAddLicenseInput").value)
       + "&idioma=" + encodeURIComponent(lang === "pt" ? "pt-BR" : "en");
+    const send = (body, fullQuery, done) => {
+      $("redeAddBtn").disabled = true;
+      sendAudioFile(body, fullQuery)
+        .then(() => {
+          netFormMsg("add", done);
+          return netRefresh();
+        })
+        .catch((err) => {
+          if (err && err.uploadCancelled) {
+            netFormMsg("add", err.uploadCancelled === "saving"
+              ? "redeAddCancelledSaving" : "redeAddCancelledSending");
+            /* Re-read the list the word points at; the poll keeps it
+               fresh if the app is still storing the file. Not awaited:
+               the form must be usable again at once. The transcript,
+               when there is one, rides in this same single request,
+               so cancelling stops the whole thing the same way. */
+            netRefresh();
+          } else netFormError("add", err);
+        })
+        .then(() => {
+          netUploadState = null;
+          netUploadXhr = null;
+          netUploadCancelled = null;
+          renderNetUpload();
+          $("redeAddBtn").disabled = false;
+        });
+    };
+    if (!transcriptFile) { send(file, query, "redeAddDone"); return; }
+    /* Checked before anything is sent: a bad .vtt is a plain word
+       here, with every choice still in the form. A good one rides
+       first in the same request, its byte count declared, so the
+       real sent percentage still covers the whole thing. */
+    netTranscriptChecking = true;
     $("redeAddBtn").disabled = true;
-    sendAudioFile(file, query)
-      .then(() => {
-        netFormMsg("add", "redeAddDone");
-        return netRefresh();
-      })
-      .catch((err) => netFormError("add", err))
-      .then(() => {
-        netUploadState = null;
-        renderNetUpload();
-        $("redeAddBtn").disabled = false;
-      });
+    readCheckedTranscript(transcriptFile).then((bytes) => {
+      netTranscriptChecking = false;
+      send(new Blob([bytes, file]),
+           query + "&transcricao_bytes=" + bytes.byteLength,
+           "redeAddDoneTranscript");
+    }, (key) => {
+      netTranscriptChecking = false;
+      $("redeAddBtn").disabled = false;
+      netFormMsg("add", key);
+    });
   });
   netRefresh();
   window.setInterval(() => {
