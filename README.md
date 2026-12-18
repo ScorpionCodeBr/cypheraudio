@@ -161,7 +161,7 @@ designed for that reality first:
   you can search the text and jump straight to that minute of audio.
   Since 1.6.5 the installed app does this too, for a network work born
   with a transcript whose verified text is on your device: accent-folded
-  search, tap a passage to hear it. Your own audio can be born with
+  search, tap a passage to hear it. Since 1.6.7 your own audio can be born with
   one too: the add-audio form (and `ingest --transcript`) takes an
   optional WebVTT (.vtt) file, checked before anything is stored, its
   hash in the manifest and its exact bytes replicating with the audio.
@@ -175,7 +175,7 @@ designed for that reality first:
   nothing complete, keeps what is already verified so a new download
   resumes, and automatic sync does not undo your cancel in the same
   session.
-  Adding audio can be stopped too, beside its progress: an
+  Since 1.6.7 adding audio can be stopped too, beside its progress: an
   interrupted upload is thrown away and never added, and if the
   file had already been sent the page says so plainly instead of
   promising an undo it cannot perform.

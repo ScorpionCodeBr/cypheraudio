@@ -263,6 +263,32 @@ opcional continua desligada por padrão, ainda não existe rede viva de
 voluntários, e os limites de NAT estão declarados nos documentos da
 rede.
 
+A versão 1.6.7 deixa um áudio seu nascer com a transcrição dele e
+deixa você cancelar um envio com honestidade. O formulário de
+colocar áudio (e o `ingest --transcript`) aceita um arquivo WebVTT
+(.vtt) opcional, conferido antes de qualquer coisa ser guardada —
+UTF-8, WebVTT de verdade, pelo menos uma fala, tamanho de um
+capítulo — com o hash no manifesto e os bytes exatos replicando
+junto com o áudio, então a busca e o toque para ouvir funcionam na
+sua obra igual a uma obra baixada. A transcrição só entra na
+criação: uma obra existente nunca muda de identidade, então colocar
+o áudio de novo com o texto é uma obra nova, e o hash prova os bytes
+escolhidos, nunca que o texto combina com o áudio. O progresso do
+envio agora oferece Cancelar envio ao lado dele: enquanto o arquivo
+ainda está sendo enviado, um envio interrompido é jogado fora e
+nunca é adicionado (nomeando a única corrida que um toque não
+consegue descartar); quando o arquivo já foi enviado e o aplicativo
+está conferindo, a página diz com clareza que o áudio ainda pode
+entrar, em vez de prometer um desfazer que ela não consegue fazer. A
+transcrição vai no mesmo envio único, então cancelar para tudo do
+mesmo jeito. Um catálogo que esta prateleira já tem não é mais
+reverificado e reescrito a cada rodada de sincronização — pulado só
+pelo hash do catálogo guardado inteiro, então um byte mudado ainda
+passa pela conferência de assinatura completa. Sem áudio novo; a
+rede opcional continua desligada por padrão, ainda não existe rede
+voluntária viva, e os limites de NAT estão declarados nos documentos
+da rede.
+
 ## Versão 1.1.0: rede com opt-in
 
 O instalador agora carrega a malha com opt-in

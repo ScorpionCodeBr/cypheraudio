@@ -5,5 +5,5 @@ replicates per chapter in verifiable chunks, catalogs are signed by curators,
 and playback works offline on a cheap phone with no account.
 """
 
-__version__ = "1.6.6"
+__version__ = "1.6.7"
 __all__ = ["__version__"]

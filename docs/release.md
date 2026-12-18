@@ -249,6 +249,29 @@ installed app registers no service worker at all. No new audio; the
 opt-in network stays off by default, there is still no live volunteer
 network, and NAT limits are declared in the network docs.
 
+Version 1.6.7 lets your own audio be born with its transcript and
+lets you cancel an upload honestly. The add-audio form (and
+`ingest --transcript`) takes an optional WebVTT (.vtt) file, checked
+before anything is stored -- UTF-8, real WebVTT, at least one spoken
+line, one chapter's size -- with its hash in the manifest and its
+exact bytes replicating with the audio, so search and tap-to-hear
+work for your own work exactly like a downloaded one. A transcript
+only joins at creation: an existing work never changes identity, so
+adding the audio again with the text is a new work, and the hash
+proves the bytes chosen, never that the text matches the audio. The
+upload progress now offers Cancel upload beside it: while the file
+is still sending, an interrupted upload is thrown away and never
+added (naming the one race a tap cannot rule out); once the file is
+sent and the app is checking it, the page says plainly that the add
+may still land instead of promising an undo it cannot perform. The
+transcript rides in the same single request, so cancelling stops the
+whole thing the same way. A catalog this shelf already holds is no
+longer re-verified and rewritten every sync round -- skipped only on
+a hash of the whole stored catalog, so one changed byte still takes
+the full signature path. No new audio; the opt-in network stays off
+by default, there is still no live volunteer network, and NAT limits
+are declared in the network docs.
+
 ## Version 1.1.0: opt-in network
 
 The installer now carries the opt-in mesh (`cypheraudio/network.py`

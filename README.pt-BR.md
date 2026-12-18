@@ -178,7 +178,7 @@ desenhado para essa realidade primeiro:
   áudio. Desde a 1.6.5 o aplicativo instalado também faz isso, para uma
   obra da rede que nasceu com transcrição e cujo texto verificado está
   no seu aparelho: busca sem se importar com acentos, toque num trecho
-  para ouvi-lo. Um áudio seu também pode nascer com uma: o formulário
+  para ouvi-lo. Desde a 1.6.7 um áudio seu também pode nascer com uma: o formulário
   de colocar áudio (e o `ingest --transcript`) aceita um arquivo
   WebVTT (.vtt) opcional, conferido antes de qualquer coisa ser
   guardada, com o hash no manifesto e os bytes exatos replicando junto
@@ -192,7 +192,7 @@ desenhado para essa realidade primeiro:
   verificados, não finge nada completo, guarda o que já foi
   verificado para um novo download continuar, e a sincronização
   automática não desfaz o seu cancelamento na mesma sessão.
-  Colocar um áudio também pode parar, ao lado do progresso: um
+  Desde a 1.6.7 colocar um áudio também pode parar, ao lado do progresso: um
   envio interrompido é jogado fora e nunca é adicionado, e se o
   arquivo já tinha sido enviado a página diz isso com clareza, em
   vez de prometer um desfazer que ela não consegue fazer.
