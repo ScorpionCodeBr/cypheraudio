@@ -63,6 +63,15 @@ nenhuma. Os únicos links para fora são links de texto simples para as
 páginas de origem e de licença de cada faixa, e eles só são acessados
 se você escolher clicar.
 
+No site público, depois de uma visita com internet a página da
+prateleira abre sem conexão (a música não vem junto). A rede
+continua sendo perguntada primeiro: com uma cópia guardada, ela tem
+três segundos para responder, e uma conexão pendurada abre então a
+cópia da sua última visita em vez de uma página em branco — a cópia
+se atualiza sozinha quando a rede responde. A primeira visita
+espera a rede, por lenta que seja, e um arquivo que o site tirou
+continua tirado.
+
 Depois de baixar, a faixa é sua para guardar, copiar para outro
 aparelho e passar adiante — esse é o sentido da prateleira. O texto de
 atribuição fica como proveniência e gentileza, nunca como condição de

@@ -55,6 +55,8 @@ const STR = {
     play: "Tocar",
     count: (n, mins) => (n === 1 ? "1 música livre" : n + " músicas livres") + " · " + mins + " min no total",
     loadingAudio: "Carregando o áudio… numa conexão lenta, pode levar alguns segundos.",
+    audioStalled: "A conexão está muito lenta ou caiu no meio, e o áudio não veio. Seu lugar está guardado: quando ela voltar, toque em pausar e depois em tocar, ou recarregue a página.",
+    offlineNote: "Você está sem internet agora: a prateleira abre, mas a música em si não vem. Uma faixa que você já baixou e o VOX instalado tocam sem internet.",
     loadError: "Não consegui carregar a prateleira agora. Confira a conexão e recarregue a página.",
     audioError: "Não consegui tocar este áudio: o arquivo pode estar inválido ou incompleto. Se outra pessoa da rede ainda tiver esta obra, remover deste aparelho e baixar de novo pode ajudar; ou escolha outra obra.",
     audioErrorShelf: "Não consegui tocar esta faixa: o arquivo pode estar inválido ou incompleto. Recarregue a página ou escolha outra faixa da prateleira.",
@@ -401,6 +403,8 @@ const STR = {
     play: "Play",
     count: (n, mins) => (n === 1 ? "1 free track" : n + " free tracks") + " · " + mins + " min in total",
     loadingAudio: "Loading the audio… on a slow connection this can take a few seconds.",
+    audioStalled: "The connection is very slow or dropped midway, and the audio has not arrived. Your place is kept: when it comes back, tap pause and then play, or reload the page.",
+    offlineNote: "You are offline right now: the shelf opens, but the music itself does not arrive. A track you already downloaded and VOX installed play with no internet.",
     loadError: "I could not load the shelf right now. Check your connection and reload the page.",
     audioError: "I could not play this audio: the file may be invalid or incomplete. If someone on the network still holds this work, removing it from this device and downloading it again may help; or choose another work.",
     audioErrorShelf: "I could not play this track: the file may be invalid or incomplete. Reload the page or choose another track from the shelf.",
@@ -763,6 +767,9 @@ let playbackGeneration = 0;
 let chapterWaiting = null; /* chapter asked for before it arrived */
 let audioLoading = false; /* asked to play, no sound yet: say so */
 let audioLoadingTimer = null;
+let audioWaiting = false; /* waiting for sound, grace period included */
+let audioStalled = false; /* waiting so long the words must change */
+let audioStallTimer = null;
 let homeScrollY = null; /* where the shelf was, before an author */
 const audio = document.getElementById("audio");
 const $ = (id) => document.getElementById(id);
@@ -900,6 +907,7 @@ function applyLang() {
   renderContinue();
   renderPlayerError();
   renderPlayerLoading();
+  renderOfflineNote();
   renderNetFormMsgs();
   renderNetUpload();
   renderBundlePreview();
@@ -1946,7 +1954,8 @@ function renderSleep() {
      event afterwards, and that handler's renderSleep erased the
      only explanation of why the music stopped (reproduced). */
   $("sleepLeft").textContent = sleepRemaining !== null
-    ? (audio.paused ? d.sleepPaused(fmt(Math.ceil(sleepRemaining)))
+    ? (audio.paused || audioWaiting
+         ? d.sleepPaused(fmt(Math.ceil(sleepRemaining)))
        : d.sleepLeft + fmt(Math.ceil(sleepRemaining)))
     : sleepDoneShown ? d.sleepDone : "";
 }
@@ -1962,7 +1971,11 @@ function sleepTick() {
   /* Monotonic, never the wall clock: a phone clock corrected an
      hour back turned 15 minutes into 4,500 s (cycle 44, executed). */
   const now = performance.now();
-  if (!audio.paused && sleepRemaining !== null) {
+  /* Buffering silence is not listening: the countdown freezes
+     while the audio is loading or stalled, exactly as it freezes
+     on a hand pause (it used to burn through a stall and pause a
+     person who had heard nothing). */
+  if (!audio.paused && !audioWaiting && sleepRemaining !== null) {
     sleepRemaining -= (now - sleepLastTick) / 1000;
   }
   sleepLastTick = now;
@@ -2456,7 +2469,9 @@ audio.addEventListener("pause", () => {
 function renderPlayerLoading() {
   const el = $("playerLoading");
   if (!el) return;
-  el.textContent = audioLoading ? STR[lang].loadingAudio : "";
+  el.textContent = audioLoading
+    ? (audioStalled ? STR[lang].audioStalled : STR[lang].loadingAudio)
+    : "";
   el.hidden = !audioLoading;
   syncPlayerSpace();
 }
@@ -2466,8 +2481,32 @@ function setAudioLoading(wanted) {
     audioLoadingTimer = null;
   }
   if (!wanted || audio.paused || (!netPlay && current < 0)) {
+    audioWaiting = false;
+    audioStalled = false;
+    if (audioStallTimer !== null) {
+      clearTimeout(audioStallTimer);
+      audioStallTimer = null;
+    }
     if (audioLoading) { audioLoading = false; renderPlayerLoading(); }
     return;
+  }
+  audioWaiting = true;
+  /* "A few seconds" must not be the word forever: twelve seconds
+     of unbroken waiting changes the line to the truth -- the
+     connection is very slow or dropped, the place is kept, and
+     the remedy is named. The src is never reloaded by itself:
+     the position and the byte ranges are not bet on a guess.
+     Sound, canplay, pause, error or a new track all end it
+     through the branch above. */
+  if (audioStallTimer === null && !audioStalled) {
+    audioStallTimer = setTimeout(() => {
+      audioStallTimer = null;
+      if (!audioWaiting || audio.paused
+          || (!netPlay && current < 0)) return;
+      audioStalled = true;
+      audioLoading = true;
+      renderPlayerLoading();
+    }, 12000);
   }
   if (audioLoading) return;
   audioLoadingTimer = setTimeout(() => {
@@ -2477,6 +2516,22 @@ function setAudioLoading(wanted) {
     renderPlayerLoading();
   }, 350);
 }
+/* Offline, said once, only where it can be true. The public shelf
+   opens with no connection on purpose and every card still looks
+   tappable, so the person found out track by track. Only the
+   false side of navigator.onLine speaks -- true proves no
+   internet (a router with no way out) -- and nothing is disabled:
+   the tap stays the person's. Installed or a local file, the
+   audio is already here and the line never shows. */
+function renderOfflineNote() {
+  const el = $("offlineNote");
+  if (!el) return;
+  const off = !IS_LOCAL_PAGE && typeof navigator !== "undefined"
+    && navigator.onLine === false;
+  el.textContent = off ? STR[lang].offlineNote : "";
+  el.hidden = !off;
+}
+
 function audioErrorText() {
   const d = STR[lang];
   if (!netPlay) {
@@ -2699,6 +2754,8 @@ if (typeof window !== "undefined" && window.addEventListener) {
   window.addEventListener("pagehide", recordPosition);
   window.addEventListener("hashchange", applyDeepLink);
   window.addEventListener("popstate", onVoxPopState);
+  window.addEventListener("offline", renderOfflineNote);
+  window.addEventListener("online", renderOfflineNote);
 }
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) recordPosition();

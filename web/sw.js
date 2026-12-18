@@ -9,6 +9,7 @@
 var CACHE_PREFIX = "cypheraudio-vox-";
 var CACHE_NAME = "cypheraudio-vox-v11";
 var SELF_FILE = "sw.js";
+var NETWORK_DEADLINE_MS = 3000;
 var FILES = [
   "index.html",
   "app.js",
@@ -44,12 +45,37 @@ self.addEventListener("fetch", function (event) {
   if (url.origin !== self.location.origin) return;
   var name = url.pathname.split("/").pop() || "index.html";
   if (event.request.mode === "navigate") {
-    /* Pages: network first, the cached player only as the offline
-       fallback. Navigation responses are never put in the cache. */
+    /* Pages: network first, with a deadline once the player is
+       kept -- a hung connection opens the kept player in three
+       seconds instead of a blank page, a transient gateway error
+       (502/503/504) does the same, and a 404 stays the network's
+       answer. With nothing kept, the network is waited for, as
+       before. Navigation responses are still never put in the
+       cache: a navigation may land on any page, and only the
+       install knows which file index.html is. The deadline is on
+       the headers; a body dripping after that is a named limit. */
     event.respondWith(
-      fetch(event.request).catch(function () {
-        return caches.match("index.html");
-      })
+      caches.open(CACHE_NAME)
+        .then(function (cache) { return cache.match("index.html"); })
+        .catch(function () { return null; })
+        .then(function (cached) {
+          var answered = fetch(event.request).then(function (response) {
+            return cached
+              && [502, 503, 504].indexOf(response.status) !== -1
+              ? cached : response;
+          }).catch(function (error) {
+            if (cached) return cached;
+            throw error;
+          });
+          if (!cached) return answered;
+          var timer;
+          var deadline = new Promise(function (done) {
+            timer = setTimeout(function () { done(cached); },
+                               NETWORK_DEADLINE_MS);
+          });
+          return Promise.race([answered, deadline])
+            .then(function (won) { clearTimeout(timer); return won; });
+        })
     );
     return;
   }

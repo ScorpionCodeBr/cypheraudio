@@ -79,7 +79,8 @@ class TestSleepTimerSitePlayer(unittest.TestCase):
             self.assertIn(text, self.js, text)
 
     def test_counts_only_while_playing_and_pauses_at_zero(self):
-        self.assertIn("if (!audio.paused && sleepRemaining !== null)", self.js)
+        self.assertIn("if (!audio.paused && !audioWaiting"
+                      " && sleepRemaining !== null)", self.js)
         self.assertIn("sleepRemaining <= 0", self.js)
         self.assertIn("audio.pause();", self.js)
         self.assertIn("window.clearInterval(sleepTimerId)", self.js)

@@ -134,6 +134,7 @@ let sleepRemaining = null, sleepLastTick = 0, sleepTimerId = 0,
     sleepDoneShown = false;
 const window = { clearInterval: () => {}, setInterval: () => 1 };
 const audio = { paused: false, pause() { this.paused = true; } };
+let audioWaiting=false, audioStalled=false, audioStallTimer=null; /* cycle 47 */
 """ + fn("renderSleep") + fn("disarmSleep") + fn("sleepTick")
             + fn("armSleep") + """
 armSleep(15);

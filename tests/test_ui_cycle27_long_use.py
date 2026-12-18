@@ -57,6 +57,7 @@ class El{constructor(){this.a={};this.hidden=false;this.disabled=false;
 const els={}; const $=(id)=>(els[id] ||= new El());
 const fmt=(s)=>Math.floor(s/60)+":"+String(Math.floor(s%60)).padStart(2,"0");
 let lang="pt";
+let audioWaiting=false, audioStalled=false, audioStallTimer=null; /* cycle 47 */
 """
 
 

@@ -128,7 +128,11 @@ class DownloadCapTest(unittest.TestCase):
             with mock.patch.object(net, "MAX_STORE_BYTES", 8192):
                 with self.assertRaises(NetworkError) as caught:
                     service.download_work(manifest.work_id)
-            self.assertIn("espaço", str(caught.exception))
+            # Cycle 47: a lying size is named a lying size, never
+            # dressed as a full shelf (the old sentence blamed both).
+            self.assertIn("não confere com os blocos recebidos",
+                          str(caught.exception))
+            self.assertNotIn("espaço", str(caught.exception))
             # Partial chunks fetched in this attempt are cleaned up.
             for digest in blobs:
                 self.assertFalse(service.store.has_chunk(digest))

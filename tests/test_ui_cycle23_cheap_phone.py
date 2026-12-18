@@ -48,6 +48,7 @@ class El{constructor(){this.a={};this.hidden=false;this.disabled=false;
 const els={}; const $=(id)=>(els[id] ||= new El());
 let lang="pt", view={type:"home"}, homeScrollY=null, netPlay=null,
     current=-1, audioLoading=false, audioLoadingTimer=null;
+let audioWaiting=false, audioStalled=false, audioStallTimer=null; /* cycle 47 */
 const audio={paused:true};
 const STR={pt:{prev:"anterior",next:"próxima",
   loadingAudio:"Carregando o áudio…"},

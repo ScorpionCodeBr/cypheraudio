@@ -35,13 +35,16 @@ const response = (body, status = 200) => ({
 function makeWorker() {
   const state = {
     online: true, answers: new Map(), calls: [], failPut: false,
-    store: new Map(), listeners: {},
+    store: new Map(), listeners: {}, delays: new Map(),
+    putDelay: 0, waits: [],
   };
   const cacheOf = (name) => {
     if (!state.store.has(name)) state.store.set(name, new Map());
     const entries = state.store.get(name);
     return {
       put: async (key, res) => {
+        if (state.putDelay) await new Promise(
+          (done) => setTimeout(done, state.putDelay));
         if (state.failPut) throw new Error("quota");
         entries.set(String(key), res);
       },
@@ -49,7 +52,7 @@ function makeWorker() {
     };
   };
   const sandbox = {
-    URL, Promise, console,
+    URL, Promise, console, setTimeout, clearTimeout,
     caches: {
       open: async (name) => cacheOf(name),
       keys: async () => [...state.store.keys()],
@@ -62,6 +65,8 @@ function makeWorker() {
       const url = typeof input === "string" ? input : input.url;
       state.calls.push({ url, init });
       if (!state.online) throw new TypeError("offline");
+      const delay = state.delays.get(url) || 0;
+      if (delay) await new Promise((done) => setTimeout(done, delay));
       return state.answers.get(url) || response("net:" + url);
     },
   };
@@ -85,11 +90,15 @@ function makeWorker() {
       request: { url, method, mode,
                  headers: { get: (k) => (k === "range" ? range : null) } },
       respondWith: (p) => { answered = p; },
+      waitUntil: (p) => { state.waits.push(p); },
     });
     return answered;
   };
   const kept = (name = "vox-shelf-v1") => state.store.get(name) || new Map();
-  return { state, fire, ask, kept };
+  const settle = async () => {
+    while (state.waits.length) await state.waits.shift();
+  };
+  return { state, fire, ask, kept, settle, sandbox };
 }
 
 async function installAndOffline() {
@@ -278,12 +287,78 @@ function registrationGuard() {
          "a browser without workers just gets the plain site");
 }
 
+async function deadline() {
+  const w = makeWorker();
+  w.sandbox.NETWORK_DEADLINE_MS = 40;  // the real 3 s, scaled
+  for (const name of SHELL) w.state.answers.set(SCOPE + name, response("old:" + name));
+  await w.fire("install");
+  const timed = async (p) => {
+    const start = Date.now(); const got = await p;
+    return [got, Date.now() - start];
+  };
+  // Hung network, copy in hand: the copy opens at the deadline, and
+  // the fetch nobody aborted still replaces it for the next visit.
+  w.state.answers.set(SCOPE + "app.js", response("new:app.js"));
+  w.state.delays.set(SCOPE + "app.js", 250);
+  let [got, ms] = await timed(w.ask(SCOPE + "app.js"));
+  assert(got.body === "old:app.js" && ms < 200,
+         "hung network serves the kept copy, not a blank page: " + ms);
+  await w.settle();
+  assert(w.kept().get(SCOPE + "app.js").body === "new:app.js",
+         "the late answer still updated the kept copy");
+  w.state.delays.clear();
+  // Fast network wins, exactly as before.
+  w.state.answers.set(SCOPE + "app.js", response("fast:app.js"));
+  assert((await w.ask(SCOPE + "app.js")).body === "fast:app.js",
+         "a network in time is the answer");
+  await w.settle();
+  // Transient gateway errors serve the copy; 404 and 500 do not.
+  for (const status of [502, 503, 504]) {
+    w.state.answers.set(SCOPE + "shelf.json", response("err", status));
+    assert((await w.ask(SCOPE + "shelf.json")).body === "old:shelf.json",
+           status + " with a copy serves the copy");
+    await w.settle();
+  }
+  for (const status of [404, 500]) {
+    w.state.answers.set(SCOPE + "shelf.json", response("err", status));
+    assert((await w.ask(SCOPE + "shelf.json")).status === status,
+           status + " is still the network's answer");
+    await w.settle();
+  }
+  // A slow flash writing the cache never holds the page.
+  w.state.putDelay = 200;
+  w.state.answers.set(SCOPE + "style.css", response("new:style.css"));
+  [got, ms] = await timed(w.ask(SCOPE + "style.css"));
+  assert(got.body === "new:style.css" && ms < 150,
+         "cache.put is off the answer's path: " + ms);
+  await w.settle();
+  assert(w.kept().get(SCOPE + "style.css").body === "new:style.css",
+         "and the copy still landed");
+  w.state.putDelay = 0;
+  // No copy: a slow first visit waits for the network, whole, and a
+  // 503 with nothing kept is the honest answer it always was.
+  const fresh = makeWorker();
+  fresh.sandbox.NETWORK_DEADLINE_MS = 40;
+  fresh.state.answers.set(SCOPE + "app.js", response("first:app.js"));
+  fresh.state.delays.set(SCOPE + "app.js", 150);
+  [got, ms] = await timed(fresh.ask(SCOPE + "app.js"));
+  assert(got.body === "first:app.js" && ms >= 100,
+         "no copy means no deadline: " + ms);
+  await fresh.settle();
+  fresh.state.delays.clear();
+  fresh.state.answers.set(SCOPE + "shelf.json", response("err", 503));
+  assert((await fresh.ask(SCOPE + "shelf.json")).status === 503,
+         "503 with nothing kept stays 503");
+  await fresh.settle();
+}
+
 const scenarios = {
   install_and_offline: installAndOffline,
   network_first: networkFirst,
   never_intercepted: neverIntercepted,
   activate,
   registration_guard: registrationGuard,
+  deadline,
 };
 const name = process.argv[2];
 if (!scenarios[name]) {

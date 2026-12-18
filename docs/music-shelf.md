@@ -59,6 +59,15 @@ only outward links are plain text links to each track's source and
 license pages, and those are fetched only if you choose to click
 them.
 
+On the public site, after one online visit the shelf page itself
+opens with no connection (the music does not come along). The
+network is still asked first: with a kept copy it gets three
+seconds to answer, and a hung connection then opens the copy from
+your last visit instead of a blank page -- the copy updates itself
+as soon as the network answers. A first visit waits for the
+network however slow it is, and a file the site removed stays
+removed.
+
 After downloading, a track is yours to keep, copy to another device,
 and pass on — that is the point of the shelf. Attribution text is
 kept as provenance and courtesy, never as a license condition.
