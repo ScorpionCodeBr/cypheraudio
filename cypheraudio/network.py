@@ -1766,6 +1766,17 @@ class NetworkService:
                 if id3_tag and info.format != "mp3":
                     raise ValueError("not MP3 behind its ID3 tag")
                 duration = info.duration_seconds
+                if not duration and not id3_tag \
+                        and info.format in ("ogg", "m4a"):
+                    # The clock the window missed: the Ogg final
+                    # granule, the moov a recorder left at the end,
+                    # read by offset -- exact, not an estimate.
+                    from .audio_probe import duration_from_tail
+                    with path.open("rb") as handle:
+                        def read_at(offset, count):
+                            handle.seek(offset)
+                            return handle.read(count)
+                        duration = duration_from_tail(read_at, size, head)
                 if not duration and info.bitrate_kbps:
                     # The window measured the bitrate, so speech at
                     # 32 kbit/s is no longer born four times shorter
@@ -4387,11 +4398,13 @@ class NetworkService:
         1 MiB window ingest probes, from hash-proven chunks, once
         per process, cached by fingerprint: a poll never re-probes
         or re-hashes audio. Exact from sample counts (WAV, FLAC, a
-        chapter held whole); a longer MP3/Ogg is the real size at
-        the window's bitrate, said estimated. AAC measures by its
-        frame chain and M4A by its mvhd when the moov is in the
-        window; a moov past it stays unknown, never a 128 kbit/s
-        invention. Missing or mismatched chunks
+        chapter held whole), from the Ogg final granule, and from
+        the M4A mvhd wherever the moov sits -- the tail read by
+        offset from the same proven chunks, bounded, never the
+        whole chapter in memory; a longer MP3/AAC, or a tail that
+        proves nothing, is the real size at the window's bitrate,
+        said estimated, never a 128 kbit/s invention. Missing or
+        mismatched chunks
         are not cached, the chapter may still arrive whole. A
         poll measures only ``budget`` new chapters, so a big shelf
         fills in over polls instead of freezing the first answer.
@@ -4411,15 +4424,23 @@ class NetworkService:
                      for c in chapter.chunk_hashes]
             if sum(sizes) != chapter.size_bytes:
                 return None, False
+            reader = self._chapter_reader(chapter, sizes)
             head, head_total, audio, id3_tag = self._audio_window(
-                self._chapter_reader(chapter, sizes),
-                chapter.size_bytes, 1024 * 1024)
+                reader, chapter.size_bytes, 1024 * 1024)
             info = probe_bytes(head, total_size=head_total)
+            exact = None
+            if not info.duration_seconds and not id3_tag \
+                    and info.format in ("ogg", "m4a"):
+                from .audio_probe import duration_from_tail
+                exact = duration_from_tail(
+                    reader, chapter.size_bytes, head)
         except (ValueError, OSError):
             return None, False
         result = (None, False)
         if not (id3_tag and info.format != "mp3"):
-            if info.duration_seconds:
+            if exact:
+                result = (round(exact, 3), False)
+            elif info.duration_seconds:
                 result = (round(info.duration_seconds, 3),
                           info.estimated)
             elif info.bitrate_kbps and audio:

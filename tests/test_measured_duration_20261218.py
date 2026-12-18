@@ -136,10 +136,11 @@ class MeasuredDuration(unittest.TestCase):
             manifest, blobs = make_work(service, "Real", [raw])
             hold(service, manifest, blobs, [0])
             row = entry_of(service, manifest.work_id)
-            self.assertTrue(row["duration_estimated"])  # window, said so
+            # Cycle 18: the final granule is read by offset, so the
+            # window estimate became the exact clock.
+            self.assertFalse(row["duration_estimated"])
             self.assertAlmostEqual(row["duration_seconds"],
-                                   track["duration_seconds"],
-                                   delta=track["duration_seconds"] * 0.05)
+                                   track["duration_seconds"], delta=0.05)
 
     def test_unknown_stays_unknown_and_arrival_is_not_cached_away(self):
         with tempfile.TemporaryDirectory() as data:
@@ -165,7 +166,7 @@ class MeasuredDuration(unittest.TestCase):
             self.assertIsNone(row["duration_seconds"])
             self.assertEqual(row["chapter_durations"], [None])
 
-    def test_real_m4a_and_aac_measure_a_far_moov_stays_unknown(self):
+    def test_real_m4a_and_aac_measure_a_far_moov_included(self):
         # Hand-built ISO-BMFF and ADTS, expected numbers from the
         # declared fields: mvhd 90,000 at timescale 1,000 = 90 s;
         # 100 ADTS frames of 1,024 samples at 44,100 Hz.
@@ -184,7 +185,8 @@ class MeasuredDuration(unittest.TestCase):
             service = make_service(data)
             for title, raw, seconds, estimated in (
                     ("Rapido", faststart, 90.0, False),
-                    ("Longe", far_moov, None, False),
+                    # Cycle 18: the moov is walked by offset.
+                    ("Longe", far_moov, 90.0, False),
                     ("Quadro", frame * 100,
                      round(100 * 1024 / 44100, 3), True)):
                 manifest, blobs = make_work(service, title, [raw])
