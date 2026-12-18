@@ -943,8 +943,12 @@ def _webm_codec(codec: bytes, private: bytes):
     if codec == b"A_OPUS":
         if len(private) < 19 or private[:8] != b"OpusHead" \
                 or not 1 <= private[8] <= 15 \
-                or not 1 <= private[9] <= 8:
-            return None
+                or not 1 <= private[9] <= 8 \
+                or (private[18] == 0 and private[9] > 2) \
+                or (private[18] in (1, 255)
+                    and len(private) < 21 + private[9]) \
+                or private[18] not in (0, 1, 255):
+            return None  # A channel mapping no decoder could use.
         return private[9], _OPUS_GRANULE_RATE
     if codec == b"A_VORBIS" and private[:1] == b"\x02":
         pos, sizes = 1, []
@@ -978,8 +982,12 @@ def _webm_tracks(data: bytes, start: int, end: int):
         if fields is None:
             return None
         number = kind = codec = private = None
-        enabled, rate, channels = 1, None, None
+        enabled, rate, channels, seen = 1, None, None, set()
         for fid, b, e in fields:
+            if fid in (0xD7, 0x83, 0xB9, 0x86, 0x63A2, 0xE1):
+                if fid in seen:
+                    return None  # Two answers; players pick differently.
+                seen.add(fid)
             if fid == 0xD7:
                 number = _ebml_uint(data, b, e)
             elif fid == 0x83:
@@ -1002,11 +1010,13 @@ def _webm_tracks(data: bytes, start: int, end: int):
         proven = _webm_codec(codec, private or b"") \
             if kind == 2 and enabled else None
         if proven:
-            channels = channels or proven[0]
-            rate = round(rate) if rate else proven[1]
-            if 1 <= channels <= _MAX_CHANNELS \
-                    and _MIN_SAMPLE_RATE <= rate <= _MAX_SAMPLE_RATE:
-                audio[number] = (channels, rate)
+            # The Audio element must be sane when stated, but the
+            # codec header is what a decoder obeys: report its
+            # channels and rate, never a contradicting claim.
+            if (channels is None or 1 <= channels <= _MAX_CHANNELS) \
+                    and (not rate or _MIN_SAMPLE_RATE <= round(rate)
+                         <= _MAX_SAMPLE_RATE):
+                audio[number] = proven
     return (numbers, audio) if numbers else None
 
 
@@ -1086,12 +1096,16 @@ def _webm_cluster(data: bytes, body: int, end: int | None, seg_end: int,
             if parsed is None or parsed is _EBML_CUT:
                 return parsed
             track, offset, header_end = parsed
-            state.setdefault("first", header_end)
             when = (timestamp + offset) * scale / 1e9
-            if track not in tracks[0] or when < 0:
-                return None
+            if track not in tracks[0] or when < 0 \
+                    or when > state["total"] * 8 \
+                    / _MIN_PLAUSIBLE_BITRATE_BPS + 5:
+                return None  # A clock these bytes cannot have played.
             state["blocks"] += 1
+            if e <= len(data):
+                state["end"] = max(state["end"], when)
             if track in tracks[1]:
+                state.setdefault("first", header_end)
                 state["audio"] += 1
                 if e <= len(data) and when >= state["last"]:
                     state["last"], state["last_end"] = when, e
@@ -1128,6 +1142,8 @@ def _probe_webm(data: bytes, total_size: int) -> AudioInfo | None:
     doctype = None
     for eid, b, e in _ebml_children(data, head[1], head[2]) or ():
         if eid == 0x4282:
+            if doctype is not None:
+                return None  # Matroska, then webm, is neither.
             doctype = data[b:e]
         elif eid == 0x4285 and (_ebml_uint(data, b, e) or 0) > 2:
             return None  # A read version this probe does not speak.
@@ -1151,7 +1167,9 @@ def _probe_webm(data: bytes, total_size: int) -> AudioInfo | None:
     seg_end = total_size
     scale, claim, tracks = 1_000_000, None, None
     state = {"elements": 0, "cap": size // 4 + 1024, "blocks": 0,
-             "audio": 0, "last": 0.0, "last_end": 0}
+             "audio": 0, "last": 0.0, "last_end": 0, "end": 0.0,
+             "total": total_size}
+    info_seen = False
     pos, cut = segment[1], False
     while pos < seg_end:
         if pos >= size:
@@ -1184,7 +1202,8 @@ def _probe_webm(data: bytes, total_size: int) -> AudioInfo | None:
         if e > size:
             cut = True  # SeekHead, cover art, cues: past this window.
             break
-        if eid == 0x1549A966:  # Info: the clock scale, maybe a duration.
+        if eid == 0x1549A966 and not info_seen:  # Info, the first one.
+            info_seen = True  # A later Info cannot rescale the blocks.
             for fid, fb, fe in _ebml_children(data, b, e) or ():
                 if fid == 0x2AD7B1:
                     scale = _ebml_uint(data, fb, fe) or 0
@@ -1197,26 +1216,29 @@ def _probe_webm(data: bytes, total_size: int) -> AudioInfo | None:
             if tracks is None or not tracks[1]:
                 return None  # No tracks, or none of them playable audio.
         pos = e
-    # The first judged block must show inside 64 KiB, the smallest
-    # gate window: reserved index space or cover art pushing the
+    # The first judged AUDIO block must show inside 64 KiB, the
+    # smallest gate window: a declared track whose blocks are all
+    # video or disabled is not a recording, and one pushed past the
+    # window by a giant video block cannot be promised either;
+    # reserved index space or cover art pushing the
     # audio past it would pass a 1 MiB ingest and be born a work the
     # player gate can never promise. Refused visibly instead.
-    if tracks is None or not state["blocks"] \
+    if tracks is None or not state["audio"] \
             or state.get("first", 65537) > 65536 \
-            or (not prefix and (cut or pos != seg_end
-                                or not state["audio"])):
+            or (not prefix and (cut or pos != seg_end)):
         return None
     channels, rate = next(iter(tracks[1].values()))
     duration = bitrate = None
     estimated = False
     stated = claim * scale / 1e9 if claim and claim > 0 else None
     if stated and _plausible_duration(stated, total_size) \
-            and state["last"] <= stated + 2:
+            and state["last"] <= stated + 2 \
+            and (prefix or stated <= state["end"] + 5):
         duration = stated
     elif state["last"] > 0 and not prefix \
             and _plausible_duration(state["last"], total_size):
         duration, estimated = state["last"], True
-    elif state["last"] >= 1 and state["last_end"] \
+    elif state["last"] >= 0.2 and state["last_end"] \
             and _plausible_duration(state["last"], state["last_end"]):
         # The window's own average, headers included, for the caller
         # to estimate from the real total -- never a partial time

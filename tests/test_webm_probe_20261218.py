@@ -308,5 +308,112 @@ class RealEncoderOracle(unittest.TestCase):
                                        delta=0.01)
 
 
+
+class WebmAdversarialTests(unittest.TestCase):
+    """Independent attacks on the walk, each reproduced before its fix.
+
+    A declared audio track whose blocks were all video (or all on a
+    disabled track) passed the 64 KiB and 1 MiB gates and was born
+    silent; a whole file stating 3,600 s over 30 s of blocks, or a
+    second Info rescaling it to 3,000 s, was believed exactly; a
+    block a year in, a Matroska-then-webm DocType, an OpusHead whose
+    channel mapping was truncated, and an Audio element contradicting
+    the codec header all passed. Real encoder files (audio+video,
+    44.1 kHz-input Opus, Vorbis, 720p) still match their own probe.
+    """
+
+    def test_a_window_must_reach_an_audio_block(self):
+        video = track(1, kind=1, codec=b"V_VP9", private=None)
+        silent = webm(tracks=[video, track(2)], duration=None,
+                      clusters=[cluster(s * 1000,
+                                        [block(1, 0, bytes(50000))])
+                                for s in range(10)])
+        disabled = webm(tracks=[track(1, enabled=False), track(2)],
+                        duration=None,
+                        clusters=[cluster(s * 1000,
+                                          [block(1, 0, bytes(50000))])
+                                  for s in range(10)])
+        late = webm(tracks=[video, track(2)], duration=None, clusters=[
+            cluster(0, [block(1, 0, bytes(70000)), block(2, 0)])])
+        for data in (silent, disabled, late):
+            for window in (65536, 1024 * 1024, len(data)):
+                self.assertEqual(probe_bytes(
+                    data[:window], total_size=len(data)).format,
+                    "unknown", window)
+
+    def test_a_whole_file_duration_is_contradicted_both_ways(self):
+        for stated in (60000.0, 3600000.0):
+            info = probe_bytes(webm(duration=stated))
+            self.assertTrue(info.estimated, stated)
+            self.assertAlmostEqual(info.duration_seconds, 29.98,
+                                   delta=0.01)
+        # Audio ending before the video is not a lie: the last block
+        # of any track is the clock a stated duration answers to.
+        video = track(1, kind=1, codec=b"V_VP9", private=None)
+        both = webm(tracks=[video, track(2)], clusters=[
+            cluster(s * 1000, [block(1, 0, bytes(4000))]
+                    + ([block(2, 0)] if s < 10 else []))
+            for s in range(30)])
+        self.assertEqual(probe_bytes(both).duration_seconds, 30.0)
+        # A second Info after the clusters cannot rescale them.
+        header = el(b"\x1a\x45\xdf\xa3", uint(b"\x42\x86", 1)
+                    + el(b"\x42\x82", b"webm") + uint(b"\x42\x85", 2))
+        body = (el(b"\x15\x49\xa9\x66", uint(b"\x2a\xd7\xb1", 1000000))
+                + el(b"\x16\x54\xae\x6b", track())
+                + b"".join(long_clusters(30))
+                + el(b"\x15\x49\xa9\x66", uint(b"\x2a\xd7\xb1", 1000)
+                     + el(b"\x44\x89", struct.pack(">d", 3e9))))
+        info = probe_bytes(header + el(b"\x18\x53\x80\x67", body))
+        self.assertTrue(info.estimated)
+        self.assertAlmostEqual(info.duration_seconds, 29.98, delta=0.01)
+
+    def test_absurd_clocks_and_duplicate_answers_refused(self):
+        dup = el(b"\x1a\x45\xdf\xa3", uint(b"\x42\x86", 1)
+                 + el(b"\x42\x82", b"matroska")
+                 + el(b"\x42\x82", b"webm") + uint(b"\x42\x85", 2))
+        two_codecs = el(b"\xae", uint(b"\xd7", 1) + uint(b"\x83", 2)
+                        + el(b"\x86", b"A_AAC") + el(b"\x86", b"A_OPUS")
+                        + el(b"\x63\xa2", OPUS_HEAD))
+        family = b"OpusHead" + bytes((1, 2)) \
+            + struct.pack("<HIh", 312, 48000, 0) + b"\x01"
+        cases = {
+            "a year in": webm(duration=None, clusters=[
+                cluster(365 * 24 * 3600 * 1000, [block()])]),
+            "max uint clock": webm(duration=None, clusters=[
+                el(b"\x1f\x43\xb6\x75",
+                   el(b"\xe7", ((1 << 64) - 1).to_bytes(8, "big"))
+                   + block())]),
+            "two doctypes": dup + GOOD[GOOD.index(b"\x18\x53\x80\x67"):],
+            "two codecs": webm(tracks=[two_codecs]),
+            "mapping truncated": webm(tracks=[track(private=family)]),
+            "eight channels, family 0": webm(tracks=[track(
+                private=b"OpusHead" + bytes((1, 8))
+                + struct.pack("<HIh", 312, 48000, 0) + b"\x00")]),
+        }
+        for name, data in cases.items():
+            self.assertEqual(probe_bytes(data).format, "unknown", name)
+        for lying in (float("nan"), float("inf"), -5.0):
+            info = probe_bytes(webm(duration=lying))
+            self.assertTrue(info.estimated)
+            self.assertAlmostEqual(info.duration_seconds, 29.98,
+                                   delta=0.01)
+
+    def test_the_codec_header_outranks_the_audio_element(self):
+        info = probe_bytes(webm(tracks=[track(rate=8000.0, channels=1)]))
+        self.assertEqual((info.sample_rate, info.channels), (48000, 2))
+
+    def test_a_fast_window_still_measures_its_bitrate(self):
+        # Under a second inside 1 MiB (video beside the audio) used
+        # to measure nothing and fall to a display-only 128 kbit/s.
+        video = track(1, kind=1, codec=b"V_VP9", private=None)
+        data = webm(duration=None, tracks=[video, track(2)], clusters=[
+            cluster(0, [block(2, 0), block(1, 0, bytes(900000)),
+                        block(2, 500)])]
+            + [cluster(s * 1000, [block(1, 0, bytes(900000)),
+                                  block(2, 0)]) for s in range(1, 6)])
+        head = probe_bytes(data[:1024 * 1024], total_size=len(data))
+        self.assertEqual(head.format, "webm")
+        self.assertGreater(head.bitrate_kbps, 1000)
+
 if __name__ == "__main__":
     unittest.main()
