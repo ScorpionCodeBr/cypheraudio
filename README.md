@@ -111,6 +111,16 @@ designed for that reality first:
   is never played in part. A single-chapter work therefore waits for
   that chapter -- verified blocks alone do not make an honest
   duration or seek. Downloads run in chapter order and resume.
+- **A findable network shelf, and honest errors.** Network works
+  have their own accent-free search (title, author, curator) beside
+  the shelf search, and each card says how many chapters the work
+  has and whether a proven transcript is here; the local status
+  sends no duration for a network work yet, so none is invented.
+  When audio will not play, the advice follows where it came from:
+  your own work -- possibly the only copy -- is never told to
+  download it again, a shelf track is not treated as a downloadable
+  work, and redownloading someone else's work is offered only if a
+  holder still exists.
 - **Chapters, resume, speed, bookmarks.** The player core tracks
   chapters and markers, remembers your position, and supports speed
   control and bookmarks, so listening fits around real life. Both

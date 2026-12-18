@@ -467,3 +467,5 @@ body.installed .category{margin-top:24px}
 .badge{max-width:100%}
 .curator-who{flex:1 1 auto;min-width:0}
 .shelf{grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr))}
+
+.rede-search{margin-top:14px}

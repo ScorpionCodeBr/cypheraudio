@@ -48,7 +48,9 @@ var STRINGS = {
     ended: "Fim da obra. Obrigado por ouvir.",
     deleteBookmark: "Remover ponto marcado em ", goTo: "Ir para ",
     chapterOf: " de ",
-    audioError: "Não consegui tocar esse arquivo. Escolha um áudio válido (MP3, Ogg, WAV, FLAC ou M4A)."
+    audioError: "Não consegui tocar esse arquivo. Escolha um áudio válido (MP3, Ogg, WAV, FLAC ou M4A).",
+    cueBeyondEnd: "Esse trecho está em ", cueBeyondEndMid: ", depois do fim deste áudio (",
+    cueBeyondEndEnd: "): não há áudio ali para tocar. A transcrição pode não combinar com este áudio — o VOX não inventa o pedaço que falta."
   },
   en: {
     skip: "Skip to the player",
@@ -93,7 +95,9 @@ var STRINGS = {
     ended: "End of the work. Thanks for listening.",
     deleteBookmark: "Remove bookmark at ", goTo: "Go to ",
     chapterOf: " of ",
-    audioError: "I could not play that file. Choose a valid audio file (MP3, Ogg, WAV, FLAC, or M4A)."
+    audioError: "I could not play that file. Choose a valid audio file (MP3, Ogg, WAV, FLAC, or M4A).",
+    cueBeyondEnd: "That passage is at ", cueBeyondEndMid: ", past the end of this audio (",
+    cueBeyondEndEnd: "): there is no audio there to play. The transcript may not match this audio — VOX does not invent the missing piece."
   }
 };
 
@@ -624,6 +628,16 @@ function renderTranscript() {
     }
     btn.appendChild(at); btn.appendChild(body);
     btn.addEventListener("click", function () {
+      /* A passage past the real end (a longer edition, a wrong
+         file) used to clamp to the last instant in silence, as if
+         that were the passage. Say where it claims to be and where
+         the audio ends, and move nothing. */
+      var total = totalDuration();
+      if (total > 0 && cue.start >= total) {
+        els.transcriptCount.textContent = t("cueBeyondEnd") + fmt(cue.start) +
+          t("cueBeyondEndMid") + fmt(total) + t("cueBeyondEndEnd");
+        return;
+      }
       setPosition(cue.start + 0.01);
       if (!state.playing) play();
     });
