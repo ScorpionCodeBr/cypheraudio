@@ -1915,7 +1915,8 @@ function initMediaSession() {
   };
   on("play", () => {
     if (audioFormatRefused) { renderPlayerError(); return; }
-    if (netPlay || current >= 0) audio.play().catch(showAudioError);
+    if (placeUnloaded) startPlace();
+    else if (netPlay || current >= 0) audio.play().catch(showAudioError);
     else if (tracks.length) playTrack(queue[0] != null ? queue[0] : 0);
   });
   on("pause", () => audio.pause());
@@ -1940,7 +1941,6 @@ function setPlayingUI(playing) {
      the button's own display, so play and pause never stack. */
   $("iconPlay").hidden = playing;
   $("iconPause").hidden = !playing;
-  $("playBtn").setAttribute("aria-pressed", String(playing));
   $("playBtn").setAttribute("aria-label", playing ? STR[lang].pause : STR[lang].play);
   document.querySelectorAll(".card").forEach((c) =>
     c.classList.toggle("is-playing",
@@ -1994,6 +1994,8 @@ let resumeDismissed = null;     /* key just taken out of "Continue
                                    listening" while it sits paused in
                                    the player; closing the app must not
                                    quietly put it back */
+let placeUnloaded = false, netSettled = false;
+let resumeSettled = !IS_LOOPBACK_PAGE;
 
 function resumeStorage() {
   try { return localStorage; } catch (e) { return null; }
@@ -2253,7 +2255,8 @@ function initResumeMemory() {
       flushResumeMemory();
       renderContinue();
     })
-    .catch(() => { resumeDirty = { set: {}, delete: {} }; });
+    .catch(() => { resumeDirty = { set: {}, delete: {} }; })
+    .then(() => { resumeSettled = true; restorePlace(); });
 }
 function forgetResume(key) {
   if (!key) return;
@@ -2648,6 +2651,13 @@ function renderContinue() {
   if (!wrap || !list) return;
   const d = STR[lang];
   const map = loadResume();
+  /* A place this shelf still carries shrinks the public hero like
+     the installed app's (cycle 58): orphans count for nothing,
+     clearing history restores the page, a playing row away never
+     re-expands it mid-listen. Local pages keep their own. */
+  const body = $("page");
+  if (body && body.classList) body.classList.toggle("returning",
+    !IS_LOCAL_PAGE && tracks.some((t) => map[trackKey(t)]));
   const rows = tracks
     .map((t, i) => ({ t, i, entry: map[trackKey(t)] }))
     .filter((r) => r.entry
@@ -3030,6 +3040,7 @@ function applyDeepLink() {
   queue = tracks.map((_, j) => j);
   pendingStart = null; pendingFraction = null;
   unplayedLink = true;
+  placeUnloaded = false;
   clearAudioError();
   const refused = shelfFormatRefused(t);
   if (refused) {
@@ -3046,25 +3057,72 @@ function applyDeepLink() {
   updateNow();
   renderShelf();
   if (seconds > 0) seekWhenReady(seconds);
-  /* Show the moment at once, before metadata arrives, so pressing
-     play is never a guess about where the music will start. */
-  $("curTime").textContent = fmt(seconds);
-  if (dur > 0) {
-    $("totTime").textContent = fmt(dur);
-    $("seek").value = String(Math.round((seconds / dur) * 1000));
-  }
+  showPlace(seconds, dur);
   setPlayingUI(false);
   renderContinue();
   renderShareMsg();
   renderPlayerError();
 }
 
+/* The return in one tap (H1-57; cycle 58 tests carry the detail):
+   the newest valid place waits paused, named, at its second, no
+   src -- preload would spend a prepaid plan -- once shelf, app
+   memory and status answered or failed, never over a link or a
+   touched player; orphans, travelling/refused, nearly finished
+   are skipped. Unplayed, the pending seek rewrites nothing. */
+function showPlace(seconds, dur) {
+  $("curTime").textContent = fmt(seconds);
+  if (dur > 0) { $("totTime").textContent = fmt(dur);
+    $("seek").value = String(Math.round((seconds / dur) * 1000)); }
+  renderSeekAria(seconds, dur || 0);
+}
+function restorePlace() {
+  if (playbackGeneration || netPlay || current >= 0 || !shelfSettled
+      || !resumeSettled || (NET_LOCAL && !netSettled)
+      || (typeof window !== "undefined"
+          && parseDeepLink(String(window.location.hash || "")))) return;
+  const map = loadResume(), rows = [];
+  const done = (e, dur) => dur > 0 && e.pos >= dur - RESUME_END_SECONDS;
+  tracks.forEach((t, i) => {
+    const e = map[trackKey(t)], dur = e && (t.duration_seconds || e.dur || 0);
+    if (e && !shelfFormatRefused(t) && !done(e, dur)) rows.push({ e, i, dur });
+  });
+  if (NET_LOCAL && netStatus) Object.keys(map).forEach((key) => {
+    const e = map[key], w = key.startsWith("net:") && netWorkById(key.slice(4));
+    if (!w) return;
+    const chapters = chaptersOf(w) || e.chapters;
+    const ch = Math.min(e.chapter, chapters - 1), here = playableOf(w);
+    const dur = e.dur || Number((w.chapter_durations || [])[ch]) || 0;
+    if ((here ? !here.includes(ch) : !w.local) || done(e, dur)
+        || refusedFormat((w.chapter_formats || [])[ch])) return;
+    rows.push({ e, w, ch, chapters, dur });
+  });
+  const r = rows.sort((a, b) => b.e.at - a.e.at)[0];
+  if (!r) return;
+  placeUnloaded = true;
+  if (r.w) netPlay = { ...r.w, chapters: r.chapters, chapter: r.ch,
+                       finished: false, placeHeld: false };
+  else { current = r.i; queue = tracks.map((_, j) => j); }
+  updateNow();
+  if (r.e.pos > 0) seekWhenReady(r.e.pos);
+  showPlace(r.e.pos, r.dur);
+  setPlayingUI(false);
+}
+function startPlace() {
+  if (!netPlay) { playTrack(current); return; }
+  const pos = pendingStart, fraction = pendingFraction;
+  if (playNetChapter(netPlay.chapter, pos || 0) && fraction !== null) {
+    pendingFraction = fraction; }
+}
 /* Play inside this page: same <audio> element, no download, no new tab.
    The queue follows the author being browsed, so next/previous walk
    that author's tracks. */
 function playTrack(i, startAt) {
   const t = tracks[i];
   if (!t) return;
+  const held = placeUnloaded && !netPlay && i === current
+    ? [pendingStart, pendingFraction] : null;
+  placeUnloaded = false;
   playbackGeneration++;
   const refused = shelfFormatRefused(t);
   if (netPlay || i !== current) {
@@ -3077,7 +3135,7 @@ function playTrack(i, startAt) {
   } else if (!queue.includes(i)) {
     queue = tracks.map((_, j) => j);
   }
-  const switched = i !== current;
+  const switched = i !== current || !!held;
   if (switched || (typeof startAt === "number" && isFinite(startAt))) {
     unplayedLink = false;
     shareState = null;
@@ -3124,7 +3182,9 @@ function playTrack(i, startAt) {
   }
   if (typeof startAt === "number" && isFinite(startAt) && startAt >= 0) {
     seekWhenReady(startAt); /* an explicit chapter tap always wins */
-  } else if (reloadAt !== null && reloadAt > 0) {
+  } else if (held && held[0] !== null) seekWhenReady(held[0]);
+  else if (held && held[1] !== null) pendingFraction = held[1];
+  else if (reloadAt !== null && reloadAt > 0) {
     seekWhenReady(reloadAt);
   } else if (switched || reloadAt !== null) {
     const saved = savedPosition(t);
@@ -3166,6 +3226,7 @@ $("playBtn").addEventListener("click", () => {
   if (audioFormatRefused) { renderPlayerError(); return; }
   if (netPlay && netPlay.finished) { playNetChapter(0, 0); return; }
   if (!netPlay && current < 0) { if (tracks.length) playTrack(queue[0] != null ? queue[0] : 0); return; }
+  if (placeUnloaded) { startPlace(); return; }
   if (audio.paused) audio.play().catch(showAudioError);
   else audio.pause();
 });
@@ -3325,7 +3386,7 @@ document.querySelectorAll("#categoryChips .filter-chip").forEach((chip) =>
    kept it. This device only, only a speed the control really
    offers; corrupt or invented storage simply means 1x. */
 const SPEED_KEY = "vox:speed:v1";
-const SPEED_OPTIONS = [0.75, 1, 1.25, 1.5, 2];
+const SPEED_OPTIONS = [0.5, 0.75, 1, 1.25, 1.5, 2];
 function restoreSpeed() {
   const store = resumeStorage();
   let saved = null;
@@ -3439,7 +3500,8 @@ function setAudioLoading(wanted) {
    false side of navigator.onLine speaks -- true proves no
    internet (a router with no way out) -- and nothing is disabled:
    the tap stays the person's. Installed or a local file, the
-   audio is already here and the line never shows. */
+   audio is already here and the line never shows. It stands
+   before Continue and the shelf: truth before the promise. */
 function renderOfflineNote() {
   const el = $("offlineNote");
   if (!el) return;
@@ -3668,7 +3730,9 @@ audio.addEventListener("ended", () => {
     playTrack(queue[pos + 1], 0);
   } else setPlayingUI(false);
 });
+let clockShown = "";
 audio.addEventListener("loadedmetadata", () => {
+  clockShown = ""; /* a new file paints its own clock */
   if (pendingFraction !== null
       && isFinite(audio.duration) && audio.duration > 0) {
     const fraction = pendingFraction;
@@ -3683,11 +3747,18 @@ audio.addEventListener("seeked", () => updateMediaPosition(true));
 audio.addEventListener("ratechange", () => updateMediaPosition(true));
 audio.addEventListener("timeupdate", () => {
   if (!netPlay && current < 0) return; /* no ghost clock */
-  $("curTime").textContent = fmt(audio.currentTime);
-  if (isFinite(audio.duration) && audio.duration > 0) {
-    $("seek").value = String(Math.round((audio.currentTime / audio.duration) * 1000));
-    renderSeekAria(audio.currentTime, audio.duration);
-    $("totTime").textContent = fmt(audio.duration);
+  /* ~4 events a second, one visible second: a cheap phone pays
+     for DOM writes nobody can see. Position, transcript and the
+     saved place below keep every event. */
+  const shown = fmt(audio.currentTime) + "/" + fmt(audio.duration);
+  if (shown !== clockShown) {
+    clockShown = shown;
+    $("curTime").textContent = fmt(audio.currentTime);
+    if (isFinite(audio.duration) && audio.duration > 0) {
+      $("seek").value = String(Math.round((audio.currentTime / audio.duration) * 1000));
+      renderSeekAria(audio.currentTime, audio.duration);
+      $("totTime").textContent = fmt(audio.duration);
+    }
   }
   updateMediaPosition(false);
   updateTranscriptActive(false);
@@ -3853,6 +3924,7 @@ function loadShelf() {
       shelfLoading = false;
       applyLang();
       applyDeepLink();
+      restorePlace();
       scrollToNetworkAnchor();
     })
     .catch(() => {
@@ -3860,6 +3932,7 @@ function loadShelf() {
       shelfSettled = true;
       shelfLoading = false;
       applyLang();
+      restorePlace();
       scrollToNetworkAnchor();
     });
 }
@@ -4260,7 +4333,9 @@ function netRefresh() {
       controller ? { signal: controller.signal } : undefined)
     .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
     .then((data) => {
+      const first = !netStatus;
       netStatus = data;
+      netSettled = true;
       if (netStaleMsg) {
         netStaleMsg = false;
         /* Only our own transient line leaves; a sync or form word
@@ -4292,9 +4367,12 @@ function netRefresh() {
       if ($("heroRede")) $("heroRede").hidden = false;
       renderNetwork();
       renderContinue(); /* network rows gain fresh titles, or drop */
+      if (first) restorePlace();
       scrollToNetworkAnchor();
     })
     .catch(() => {
+      netSettled = true;
+      restorePlace();
       if (netStatus) {
         /* This tab already saw the network work: one unanswered
            poll is a hiccup, not an incomplete install. Keep the
@@ -5260,6 +5338,7 @@ function playNetChapter(chapter, startAt, onBeyondEnd) {
     renderPlayerError();
     return false;
   }
+  placeUnloaded = false;
   netPlay.chapter = chapter;
   netPlay.finished = false;
   renderStepControls();
@@ -5782,7 +5861,7 @@ function seekToCue(cue) {
     if (!wasPlaying || switching) audio.pause();
     tellCueBeyondEnd(st, cue, dur);
   };
-  if (switching) {
+  if (switching || placeUnloaded) {
     if (playNetChapter(st.chapter, cue.start, beyond)) {
       netPlay.placeHeld = false; /* a passage chosen by hand */
     }
@@ -6342,6 +6421,8 @@ function stopNetPlayback(workId) {
   playbackGeneration++;
   netPlay = null;
   current = -1;
+  placeUnloaded = false;
+  pendingStart = null; pendingFraction = null;
   audio.pause();
   if (audio.removeAttribute) audio.removeAttribute("src");
   $("curTime").textContent = fmt(0);
