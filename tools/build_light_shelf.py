@@ -223,7 +223,8 @@ def main() -> int:
                 path.unlink()
     SHELF.write_text(
         json.dumps([with_light_fields(t, kept.get(t["id"]))
-                    for t in tracks], ensure_ascii=False, indent=1) + "\n",
+                    for t in tracks], ensure_ascii=False,
+                    separators=(",", ":")) + "\n",  # compact: the cheap phone pays these bytes; data/ stays readable
         encoding="utf-8")
     for result in results:
         verdict = "light" if result["kept"] else "already light, kept original"

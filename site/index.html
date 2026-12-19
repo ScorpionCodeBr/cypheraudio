@@ -20,7 +20,7 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body id="page">
-<noscript><p style="padding:1rem">O VOX precisa do JavaScript ligado para mostrar a prateleira e tocar a música nesta página. Ligue o JavaScript do navegador e recarregue — não há conta, nem rastreamento, nem nada para instalar.</p></noscript>
+<noscript><p>O VOX precisa do JavaScript ligado para mostrar a prateleira e tocar a música nesta página. Ligue o JavaScript do navegador e recarregue — não há conta, nem rastreamento, nem nada para instalar.</p></noscript>
 <a class="skip-link" href="#shelfTitle" data-i18n="skip">Ir direto à prateleira</a>
 <a class="skip-link" id="skipPlayer" href="#player" data-i18n="skipPlayer" aria-keyshortcuts="Alt+P">Ir direto ao tocador (Alt+P)</a>
 <header class="hero">
@@ -37,13 +37,7 @@
     <p class="lede" data-i18n="lede">Escolha um autor, aperte o play e ouça aqui mesmo, nesta página — sem baixar arquivo, sem abrir outro aplicativo, sem conta.</p>
     <p class="hero-note" data-i18n="heroNote">Cada gravação desta prateleira é domínio público pleno ou CC0 — sem direito de intérprete nem de orquestra —, com fonte e licença mostradas na própria faixa.</p>
     <p class="hero-actions"><button id="playShelfBtn" type="button" class="btn-play" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><span data-i18n="playShelf">Tocar a prateleira</span></button><a id="heroDownload" class="btn-dl hero-download" href="#baixar" data-i18n="heroDownload">Baixar o VOX · no celular</a><a id="heroRede" class="btn-dl" href="#rede" hidden data-i18n="heroRede">Rede e pacotes</a></p>
-    <!-- The download and phone cards sit some nine phone screens
-         down, past the whole shelf; this is the one visible way to
-         them from the first screen. Public page only, by
-         construction: the payload builder strips this link with the
-         download section it swaps (the installed app has no phone
-         card to promise), and a raw local copy hides it with the
-         rest of the pitch. -->
+    <!-- Public page only; the payload builder strips this link. -->
     <ul class="hero-badges">
       <li data-i18n="badgeFree">Domínio público e CC0</li>
       <li data-i18n="badgeNoAccount">Sem conta</li>
@@ -81,9 +75,7 @@
         <button type="button" class="filter-chip" data-cat="classical" aria-pressed="false" data-i18n="classical">Música clássica</button>
         <button type="button" class="filter-chip" data-cat="brazilian" aria-pressed="false" data-i18n="brazilian">Música brasileira antiga</button>
       </div>
-      <!-- Public site only, and only when the shelf really carries a
-           light version: app.js unhides it. The installed app always
-           plays its local original and never shows this. -->
+      <!-- Public site only, unhidden by app.js when light files exist. -->
       <div class="quality-choice" id="qualityChoice" hidden>
         <span class="quality-label" id="qualityLabel">Qualidade do som</span>
         <div class="chip-row" role="group" aria-labelledby="qualityLabel">

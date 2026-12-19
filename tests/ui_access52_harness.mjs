@@ -311,17 +311,19 @@ if (scenario === "names_pt") {
   type(page, "shelfSearch", "Goldberg");
   const shelfHtml = page.$("shelf").allHtml();
   const t = shelf.find((x) => x.title_pt.includes("Goldberg"));
-  // With a light version on the card the original says so, sized;
-  // without one the old single word stands (cycle 56).
-  const dlWords = t.light_file ? "Baixar original" : "Baixar";
-  assert(shelfHtml.includes('aria-label="' + dlWords + ": " + t.title_pt + '"'),
+  // This scenario is the installed app (loopback API): the light
+  // files never travel in it, so even a track whose catalog entry
+  // carries one keeps the old single download, named (cycle 56;
+  // the public card's two sized downloads are proven in
+  // ui_light_version_harness.mjs).
+  assert(shelfHtml.includes('aria-label="Baixar: ' + t.title_pt + '"'),
          "shelf download named");
   assert(shelfHtml.includes('aria-label="fonte: ' + t.title_pt + '"'),
          "shelf source named");
-  assert((t.light_file ? shelfHtml.includes("Baixar original ·")
-                        : shelfHtml.includes(">Baixar</a>"))
-         && shelfHtml.includes(">fonte</a>"),
-         "shelf visible words intact");
+  assert(shelfHtml.includes(">Baixar</a>")
+         && shelfHtml.includes(">fonte</a>")
+         && !shelfHtml.includes("audio-light/"),
+         "shelf visible words intact, no light promise in the app");
 } else if (scenario === "focus_shelf") {
   const mine = JSON.parse(JSON.stringify(shelf));
   mine[0].chapters = [

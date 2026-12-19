@@ -758,7 +758,8 @@ def main():
         for track in manifest_tracks
     ]
     site_shelf.write_text(
-        json.dumps(site_tracks, ensure_ascii=False, indent=1) + "\n",
+        json.dumps(site_tracks, ensure_ascii=False,
+                   separators=(",", ":")) + "\n",  # compact: the cheap phone pays these bytes; data/ stays readable
         encoding="utf-8",
     )
     print(f"Wrote {MANIFEST} with {len(manifest_tracks)} tracks")
