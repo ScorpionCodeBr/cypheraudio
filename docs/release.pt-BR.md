@@ -1459,6 +1459,32 @@ declarados. Instalador sem assinatura, com o SmartScreen explicado
 em português simples no site; o Windows não foi rodado aqui, e o
 reteste do autor no Windows 11 é a prova final.
 
+A versão 1.6.48 deixa o lugar esperando por você, e para de vender
+a página a quem já ouve. Abrir o site ou o aplicativo instalado
+agora encontra o lugar salvo válido mais recente — uma faixa da
+prateleira, ou no aplicativo um livro da rede e capítulo que estão
+de verdade neste computador — pausado no tocador, nomeado, no
+segundo dele, sem pedir nenhum arquivo de áudio até um toque
+retomar; um link compartilhado sempre vence, nada salvo fica
+exatamente como antes, e órfãos, capítulos viajando ou recusados e
+o quase terminado são pulados. No site público, quem tem um lugar
+salvo válido ganha o topo compacto do aplicativo instalado (medido
+em 360px: Continuar de 871 para 436px, a primeira linha na primeira
+tela), e a única linha honesta de offline agora fica antes do
+Continuar, não depois da promessa dele. Ouvido e olho ganham as
+correções baratas também: velocidade 0,5×, foco pálido dentro do
+tocador escuro, o rótulo Tocar/Pausar como único estado que o leitor
+de tela ouve, e um relógio que só escreve quando o segundo visível
+muda. A casca offline tem 523.109 bytes crus de 524.288. Limites
+honestos: ainda não há rede viva de voluntários; os volumes ainda
+diferem entre gravações (medido, nomeado, fatia própria — não
+nivelado aqui); nenhum leitor de tela, celular ou sol reais foram
+observados; todo áudio é domínio público pleno ou CC0. A rede
+opt-in continua desligada por padrão, e os limites de NAT estão
+declarados. Instalador sem assinatura, SmartScreen explicado no
+site; o Windows não foi executado aqui, e o reteste do autor no
+Windows 11 é a prova final.
+
 ## Versão 1.1.0: rede com opt-in
 
 O instalador agora carrega a malha com opt-in

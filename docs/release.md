@@ -1364,6 +1364,30 @@ stays off by default, and NAT limits are declared. Unsigned
 installer, SmartScreen explained on the site; Windows was not run
 here, and the author's Windows 11 retest is the final proof.
 
+Version 1.6.48 lets the place wait for you, and stops selling the
+page to someone who already listens. Opening the site or the
+installed app now finds the newest valid saved place -- a shelf
+track, or in the app a network book and chapter really on this
+computer -- paused in the player, named, at its second, with no
+audio file asked for until one tap resumes it; a shared link always
+wins, nothing saved looks exactly as before, and orphans, travelling
+or refused chapters and the nearly finished are skipped. On the
+public site a person with a valid saved place gets the installed
+app's compact hero (measured at 360px: Continue from 871 to 436px,
+the first row on the first screen), and the one honest offline line
+now stands before Continue, not after its promise. Ears and eyes get
+the cheap fixes too: 0.5x speed, a pale focus ring inside the deep
+player, the Play/Pause label as the only state a screen reader
+hears, and a clock that writes only when the visible second
+changes. The offline shell is 523,109 raw bytes of 524,288. Honest
+limits: there is still no live volunteer network; volumes still
+differ between recordings (measured, named, a slice of its own --
+not levelled here); no real screen reader, phone or sunlight was
+observed; all audio is full public domain or CC0. The opt-in network
+stays off by default, and NAT limits are declared. Unsigned
+installer, SmartScreen explained on the site; Windows was not run
+here, and the author's Windows 11 retest is the final proof.
+
 ## Version 1.1.0: opt-in network
 
 The installer now carries the opt-in mesh (`cypheraudio/network.py`
