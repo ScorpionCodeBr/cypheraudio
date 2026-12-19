@@ -7,12 +7,20 @@
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0d0a14">
 <meta name="description" content="CypherAudio VOX — conhecimento que ninguém pode calar. Ouça músicas de domínio público direto nesta página, sem conta e sem baixar nada.">
 <title>VOX — Áudio</title>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CypherAudio VOX">
+<meta property="og:title" content="VOX — conhecimento que ninguém pode calar">
+<meta property="og:description" content="Ouça músicas de domínio público direto na página, sem conta e sem baixar nada. Com internet fraca, tem a versão leve.">
+<meta property="og:url" content="https://scorpioncodebr.github.io/cypheraudio/">
+<meta property="og:image" content="https://scorpioncodebr.github.io/cypheraudio/icon-512.png">
+<meta name="twitter:card" content="summary">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="stylesheet" href="style.css">
 </head>
 <body id="page">
+<noscript><p>O VOX precisa do JavaScript ligado para mostrar a prateleira e tocar a música nesta página. Ligue o JavaScript do navegador e recarregue — não há conta, nem rastreamento, nem nada para instalar.</p></noscript>
 <a class="skip-link" href="#shelfTitle" data-i18n="skip">Ir direto à prateleira</a>
 <a class="skip-link" id="skipPlayer" href="#player" data-i18n="skipPlayer" aria-keyshortcuts="Alt+P">Ir direto ao tocador (Alt+P)</a>
 <header class="hero">
@@ -29,13 +37,7 @@
     <p class="lede" data-i18n="lede">Escolha um autor, aperte o play e ouça aqui mesmo, nesta página — sem baixar arquivo, sem abrir outro aplicativo, sem conta.</p>
     <p class="hero-note" data-i18n="heroNote">Cada gravação desta prateleira é domínio público pleno ou CC0 — sem direito de intérprete nem de orquestra —, com fonte e licença mostradas na própria faixa.</p>
     <p class="hero-actions"><button id="playShelfBtn" type="button" class="btn-play" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><span data-i18n="playShelf">Tocar a prateleira</span></button><a id="heroDownload" class="btn-dl hero-download" href="#baixar" data-i18n="heroDownload">Baixar o VOX · no celular</a><a id="heroRede" class="btn-dl" href="#rede" hidden data-i18n="heroRede">Rede e pacotes</a></p>
-    <!-- The download and phone cards sit some nine phone screens
-         down, past the whole shelf; this is the one visible way to
-         them from the first screen. Public page only, by
-         construction: the payload builder strips this link with the
-         download section it swaps (the installed app has no phone
-         card to promise), and a raw local copy hides it with the
-         rest of the pitch. -->
+    <!-- Public page only; the payload builder strips this link. -->
     <ul class="hero-badges">
       <li data-i18n="badgeFree">Domínio público e CC0</li>
       <li data-i18n="badgeNoAccount">Sem conta</li>
@@ -72,6 +74,15 @@
         <button type="button" class="filter-chip is-active" data-cat="all" aria-pressed="true" data-i18n="catAll">Tudo</button>
         <button type="button" class="filter-chip" data-cat="classical" aria-pressed="false" data-i18n="classical">Música clássica</button>
         <button type="button" class="filter-chip" data-cat="brazilian" aria-pressed="false" data-i18n="brazilian">Música brasileira antiga</button>
+      </div>
+      <!-- Public site only, unhidden by app.js when light files exist. -->
+      <div class="quality-choice" id="qualityChoice" hidden>
+        <span class="quality-label" id="qualityLabel">Qualidade do som</span>
+        <div class="chip-row" role="group" aria-labelledby="qualityLabel">
+          <button type="button" class="filter-chip is-active" id="qualityHigh" aria-pressed="true">Qualidade</button>
+          <button type="button" class="filter-chip" id="qualityLight" aria-pressed="false">Leve (internet fraca)</button>
+        </div>
+        <p class="muted quality-note" id="qualityNote" role="status"></p>
       </div>
     </div>
     <p id="searchStatus" class="muted search-status" role="status" aria-live="polite"></p>
@@ -214,38 +225,38 @@
       </article>
       <article>
         <h3 data-i18n="how3t">Passe de aparelho em aparelho</h3>
-        <p data-i18n="how3">Com o VOX instalado, você pode conectar à rede (só se quiser: vem desligada) e os áudios de outras prateleiras aparecem no seu catálogo, sincronizando de nó em nó sem servidor central. E, também no aplicativo instalado, cada obra que você já tem vira um pacote verificado para levar a outro aparelho — pen drive, mensagem, sem internet — e quem recebe importa conferindo tudo antes de guardar.</p>
+        <p data-i18n="how3">Com o VOX instalado, a rede (só se você quiser: vem desligada) liga aparelhos que têm o VOX — os de casa, os de amigos, um endereço que alguém lhe passe — sincronizando de nó em nó, sem servidor central. Sendo direto: ainda não há uma multidão ligada nela; hoje o valor é a prateleira, os pacotes e a sua própria biblioteca. E, também no aplicativo instalado, cada obra que você já tem vira um pacote verificado para levar a outro aparelho — pen drive, mensagem, sem internet — e quem recebe importa conferindo tudo antes de guardar.</p>
       </article>
     </div>
   </section>
 
   <section class="how" id="baixar" aria-labelledby="downloadTitle">
-    <h2 id="downloadTitle" data-i18n="downloadTitle">Baixar o VOX, seu áudio descentralizado e colaborativo</h2>
+    <h2 id="downloadTitle" data-i18n="downloadTitle">Baixar o VOX para o seu computador</h2>
     <div class="how-grid">
       <article>
         <h3 data-i18n="downloadWinT">Para Windows</h3>
-        <p data-i18n="downloadWin">Instalador passo a passo em português, sem precisar ser administrador e sem instalar nenhum outro programa. Ele deixa o ícone “VOX — Áudio” na sua área de trabalho e já vem com uma prateleira inicial de 8 faixas livres para ouvir sem internet. Um clique no ícone e o VOX abre na janela própria dele — sem virar aba do navegador —, já com a prateleira inicial pronta para ouvir.</p>
-        <p class="download-action"><a id="downloadExe" class="btn-play" href="download/CypherAudio-Setup-1.6.45.exe" download data-i18n="downloadWinBtn">Baixar o VOX para Windows · 28 MB</a></p>
-        <p class="meta">CypherAudio-Setup-1.6.45.exe · 27.852.074 bytes<br>
-        sha256 <span class="hash">f5ec50e517414078d223dbb22abca640e0f3416b5b28dbfa2ec9e8bc1daf5760</span></p>
-        <p data-i18n="downloadSmart">O instalador ainda não tem assinatura digital paga, então o Windows SmartScreen pode mostrar um aviso azul na primeira vez: clique em “Mais informações” e depois em “Executar assim mesmo”. A impressão digital acima confere o arquivo byte a byte. Se você quiser verificar, abra o PowerShell, cole o comando abaixo e aperte Enter — ele supõe que o arquivo ficou na sua pasta Downloads; se você salvou em outro lugar, troque o caminho. O resultado tem que ser igual à impressão digital; se não for, não abra, baixe de novo.</p>
+        <p data-i18n="downloadWin">Instalador passo a passo em português, sem precisar ser administrador e sem instalar nenhum outro programa. Ele deixa o ícone “VOX — Áudio” na sua área de trabalho e já vem com uma prateleira inicial de 8 faixas livres para ouvir sem internet. Um clique no ícone e o VOX abre na janela própria dele — sem virar aba do navegador —, já com a prateleira inicial pronta para ouvir. Funciona no Windows 10 e 11 de 64 bits. No Mac, no Linux e no celular, você ouve aqui mesmo, nesta página.</p>
+        <p class="download-action"><a id="downloadExe" class="btn-play" href="download/CypherAudio-Setup-1.6.46.exe" download data-i18n="downloadWinBtn">Baixar o VOX para Windows · 28 MB</a></p>
+        <p class="meta">CypherAudio-Setup-1.6.46.exe · 27.857.614 bytes<br>
+        sha256 <span class="hash">657c15f058a78c9c3c1d537581176a78d879269dca168bcc11ea25c87caa2f96</span></p>
+        <p data-i18n="downloadSmart">O instalador ainda não tem assinatura digital paga, então dois avisos podem aparecer. Primeiro, o próprio navegador pode dizer que o arquivo não é baixado com frequência: escolha manter o download. Depois, o Windows SmartScreen pode mostrar um aviso azul na primeira vez: clique em “Mais informações” e depois em “Executar assim mesmo”. A impressão digital acima confere o arquivo byte a byte. Se você quiser verificar, abra o PowerShell, cole o comando abaixo e aperte Enter — ele supõe que o arquivo ficou na sua pasta Downloads; se você salvou em outro lugar, troque o caminho. O resultado tem que ser igual à impressão digital — maiúsculas e minúsculas tanto faz, o PowerShell mostra em maiúsculas. Se não for igual, não abra, baixe de novo.</p>
         <!-- Static, like the pins above, and gated by test against the
              real installer link, bytes, hash and sidecar file: a release
              that moves one without the others fails the suite. All of it
              lives inside this section, which the payload builder swaps
              whole and the installed app rewrites, so no dead link or
              phone promise ever rides inside the app. -->
-        <p class="meta card-note hash-cmd"><code>Get-FileHash "$env:USERPROFILE\Downloads\CypherAudio-Setup-1.6.45.exe"</code></p>
-        <p class="card-note"><span data-i18n="downloadSidecarBefore">Quem confere por automação pode usar o </span><a id="downloadSidecar" href="download/CypherAudio-Setup-1.6.45.exe.sha256" download data-i18n="downloadSidecarLink">arquivo de conferência (.sha256)</a><span data-i18n="downloadSidecarAfter">. Ele mora no mesmo site do instalador: pega arquivo corrompido ou trocado no caminho, mas não prova quem fez o VOX — se o site fosse invadido, os dois poderiam ser trocados juntos.</span></p>
+        <p class="meta card-note hash-cmd"><code>Get-FileHash "$env:USERPROFILE\Downloads\CypherAudio-Setup-1.6.46.exe"</code></p>
+        <p class="card-note"><span data-i18n="downloadSidecarBefore">Quem confere por automação pode usar o </span><a id="downloadSidecar" href="download/CypherAudio-Setup-1.6.46.exe.sha256" download data-i18n="downloadSidecarLink">arquivo de conferência (.sha256)</a><span data-i18n="downloadSidecarAfter">. Ele mora no mesmo site do instalador: pega arquivo corrompido ou trocado no caminho, mas não prova quem fez o VOX — se o site fosse invadido, os dois poderiam ser trocados juntos.</span></p>
       </article>
       <article>
         <h3 data-i18n="downloadPhoneT">No celular</h3>
         <p data-i18n="downloadPhone">Você ouve aqui mesmo, nesta página, sem conta e sem instalar nada. Se quiser o VOX junto dos seus aplicativos, abra o menu do navegador e escolha adicionar à tela inicial — as palavras mudam de navegador para navegador (pode ser “Adicionar à tela inicial” ou “Instalar aplicativo”), e nem todo navegador oferece isso.</p>
-        <p class="card-note" data-i18n="downloadPhoneOffline">Depois da primeira visita com internet, a página e o catálogo abrem sem internet neste navegador. A música em si não vem junto: ouvir uma faixa que você ainda não baixou precisa de internet. Já a faixa que você baixar é um arquivo seu, seu também sem internet. A rede VOX, com as prateleiras de outras pessoas, só existe no aplicativo instalado. Pacote também: se você receber um arquivo .zip do VOX por mensagem, o celular ainda não abre — guarde o arquivo e abra no VOX do computador, em “Importar um pacote”, sem descompactar.</p>
+        <p class="card-note" data-i18n="downloadPhoneOffline">Depois da primeira visita com internet, a página e o catálogo abrem sem internet neste navegador. A música em si não vem junto: ouvir uma faixa que você ainda não baixou precisa de internet. Já a faixa que você baixar é um arquivo seu, seu também sem internet. Com internet fraca, escolha “Leve” na prateleira: a mesma música, com bem menos dados. A rede VOX só existe no aplicativo instalado — e, sendo direto, ainda sem multidão: ela liga aparelhos que têm o VOX, como os de casa. Pacote também: se você receber um arquivo .zip do VOX por mensagem, o celular ainda não abre — guarde o arquivo e abra no VOX do computador, em “Importar um pacote”, sem descompactar.</p>
       </article>
       <article>
         <h3 data-i18n="downloadHowT">Como funciona no seu computador</h3>
-        <p data-i18n="downloadHow">O VOX instalado mora na sua máquina: o tocador abre só nela, sem conta e sem servidor de uma grande empresa no meio. Desinstalar um dia remove o programa e os atalhos, mas preserva os seus dados. A prateleira completa, com 30 faixas, continua aqui no site para ouvir e baixar faixa a faixa.</p>
+        <p data-i18n="downloadHow">O VOX instalado mora na sua máquina: o tocador abre só nela, sem conta e sem servidor de uma grande empresa no meio. Desinstalar um dia remove o programa e os atalhos, mas preserva os seus dados. A prateleira completa, com 30 faixas, continua aqui no site para ouvir e baixar faixa a faixa. Não há atualização automática: quando sair uma versão nova, baixe o instalador dela aqui e instale por cima — os seus dados ficam.</p>
       </article>
     </div>
   </section>

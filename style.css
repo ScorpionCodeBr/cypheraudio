@@ -95,6 +95,13 @@ h2{font-family:var(--sans);font-weight:720;letter-spacing:-.015em;font-size:1.75
 .filter-chip:hover{border-color:var(--gold);color:var(--gold)}
 .filter-chip.is-active{background:var(--plum);border-color:var(--plum);color:var(--on-plum)}
 .search-status{min-height:1.6em;margin:12px 0 0;font-weight:600}
+/* The light-version choice: its own row above the shelf, chips the
+   hand already knows, wrapping instead of ever scrolling sideways
+   on a 360px phone. */
+.quality-choice{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+.quality-label{font-weight:700;color:var(--plum-deep)}
+.quality-note{flex:1 1 100%;margin:0;font-size:.92rem;line-height:1.5}
+.quality-choice .filter-chip{padding:10px 13px}
 .empty-state{border:1.5px dashed var(--line-strong);border-radius:var(--radius);
   background:var(--bg-soft);padding:34px 24px;text-align:center;color:var(--muted);
   margin-top:22px}
