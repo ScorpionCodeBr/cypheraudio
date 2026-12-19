@@ -167,10 +167,16 @@ where you stopped. Previous/next walk that work's chapters, and
 work has them, the chapter you are in marked, one tap to any chapter
 already complete and verified on this device; one still travelling
 says so instead of pretending. The play button pauses and resumes
-what is already in the player. On reopening, the player starts empty:
-"Continue listening" is what returns you to your place, in one tap;
-pressing play with nothing chosen starts the shelf from the beginning,
-not your place. Blocking a
+what is already in the player. On reopening, your newest valid place
+is already waiting in the player, paused, named, at the second where
+you stopped -- in the app, the book and its chapter too -- and one tap
+on play resumes there. No audio is downloaded just for opening the
+page: the file is asked for only when you tap, which matters on a weak
+or prepaid connection. A shared link always wins and opens its own
+track; if the saved chapter is not on this device yet, or the place was
+nearly finished, the next valid place waits instead, and with nothing
+saved the player opens empty as before and play starts the shelf from
+the beginning. "Continue listening" still holds every place. Blocking a
 curator or a work can also be undone in the same network section.
 
 In the installed app, those places live in VOX itself, not in the
