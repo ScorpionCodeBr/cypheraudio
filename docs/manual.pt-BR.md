@@ -171,7 +171,7 @@ daquela obra, e "Capítulos" no tocador abre a lista inteira — os
 títulos quando a obra os tem, o capítulo em que você está marcado,
 um toque para qualquer capítulo já completo e verificado neste
 aparelho; o que ainda está a caminho diz isso, em vez de fingir. O
-botão de tocar sempre retoma o que você estava ouvindo. Bloquear um curador ou uma obra também pode ser desfeito
+botão de tocar pausa e continua o que já está no tocador. Ao reabrir, o tocador começa vazio: quem devolve você ao seu lugar é o "Continuar ouvindo", num toque; tocar sem nada escolhido começa a prateleira do início, não o seu lugar. Bloquear um curador ou uma obra também pode ser desfeito
 na mesma seção da rede.
 
 No aplicativo instalado, esses lugares moram no próprio VOX, não
@@ -182,7 +182,7 @@ trazidos sozinhos na primeira abertura. Nada disso sai do aparelho
 — não entra na rede, em catálogo nem em pacote. No site público e
 numa cópia em arquivo não há aplicativo para guardar, então os
 lugares ficam naquele navegador, como antes: outro navegador ou
-aparelho não os conhece. Se o capítulo em que você parou ainda não
+aparelho não os conhece. E, sendo honesto: o navegador pode apagar esses lugares se você limpar os dados do site, usar aba anônima ou se o aparelho apertar o espaço — no site não há cópia fora dali; no aplicativo instalado os lugares moram no VOX e não dependem disso. Se o capítulo em que você parou ainda não
 está neste aparelho, a linha diz isso e o seu lugar fica guardado:
 ouvir outro capítulo enquanto espera não apaga o capítulo 12, a
 não ser que você mesmo escolha um capítulo. Quem usa este

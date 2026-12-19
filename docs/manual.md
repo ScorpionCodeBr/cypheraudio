@@ -166,8 +166,11 @@ where you stopped. Previous/next walk that work's chapters, and
 "Chapters" in the player opens the whole list -- titles when the
 work has them, the chapter you are in marked, one tap to any chapter
 already complete and verified on this device; one still travelling
-says so instead of pretending. The play button always resumes what
-you were hearing. Blocking a
+says so instead of pretending. The play button pauses and resumes
+what is already in the player. On reopening, the player starts empty:
+"Continue listening" is what returns you to your place, in one tap;
+pressing play with nothing chosen starts the shelf from the beginning,
+not your place. Blocking a
 curator or a work can also be undone in the same network section.
 
 In the installed app, those places live in VOX itself, not in the
@@ -177,7 +180,7 @@ places kept by earlier versions are brought in by themselves on
 the first open. None of it leaves the device -- not into the
 network, a catalog or a bundle. On the public site and in a file
 copy there is no app to keep them, so places stay in that browser,
-as before: another browser or device does not know them. If the
+as before: another browser or device does not know them. And honestly: the browser can erase those places if you clear the site data, use a private window, or the device runs short of space -- on the site there is no copy elsewhere; in the installed app the places live in VOX and do not depend on that. If the
 chapter you stopped in is not on this device yet, the row says so
 and your place stays saved: hearing another chapter while you
 wait does not erase chapter 12, unless you choose a chapter
