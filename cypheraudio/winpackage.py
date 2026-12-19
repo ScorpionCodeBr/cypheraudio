@@ -419,7 +419,12 @@ def _starter_shelf(source: Path, site_target: Path) -> tuple[int, int]:
         destination = site_target / track["file"]
         destination.parent.mkdir(parents=True, exist_ok=True)
         destination.write_bytes(data)
-        chosen.append(track)
+        # The site's light_* copies are for weak connections and are
+        # not in this payload: local audio is already here, at the
+        # original quality, so no installed record may point at a
+        # file the installer never carried.
+        chosen.append({key: value for key, value in track.items()
+                       if not key.startswith("light_")})
         total += len(data)
     (site_target / "shelf.json").write_text(
         json.dumps(chosen, ensure_ascii=False, indent=1) + "\n",

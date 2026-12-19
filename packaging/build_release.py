@@ -100,6 +100,16 @@ def payloads(with_audio):
     data["site/index.html"] = installed_index(
         data["site/index.html"].decode("utf-8"),
         version()).encode("utf-8")
+    # Same honesty for the shelf record: the site's light_* copies
+    # (40 kbit/s, for weak connections) are in no archive -- the
+    # small one carries no audio and the -full one carries the
+    # originals -- so no archived record may point at a light file
+    # this copy does not hold.
+    data["site/shelf.json"] = (json.dumps(
+        [{key: value for key, value in track.items()
+          if not key.startswith("light_")}
+         for track in json.loads(data["site/shelf.json"])],
+        ensure_ascii=False, indent=1) + "\n").encode("utf-8")
     manifest = {
         "name": "cypheraudio-vox",
         "version": version(),

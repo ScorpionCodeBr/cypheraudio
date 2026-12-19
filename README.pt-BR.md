@@ -245,6 +245,20 @@ desenhado para essa realidade primeiro:
   não tocado nunca apaga o lugar salvo de quem recebeu, e um link
   para uma música que não está na prateleira diz isso em vez de
   tocar outra coisa.
+- **Versão leve para internet fraca.** Os originais da prateleira
+  pública rodam a uma mediana de 109 kbit/s (a pior faixa, 363), o
+  que um pré-pago estrangulado ou um 3G fraco simplesmente não
+  sustenta, então o site também carrega uma cópia Opus de 40 kbit/s
+  de cada faixa que já não era leve assim — 28 de 30, cada uma presa
+  por tamanho e SHA-256 no `site/shelf.json`, derivada só dos
+  originais conferidos por hash pelo `tools/build_light_shelf.py`
+  (só domínio público pleno ou CC0, a mesma regra). A prateleira
+  inteira cai de 127,5 MB para 45,8 MB numa conexão fraca e toda
+  faixa cabe num link de 50 kbit/s; o original continua sendo a
+  versão de qualidade, e o aplicativo instalado, cujo áudio já está
+  no aparelho, carrega só originais. A assinatura do curador em
+  `data/` continua registrando só os originais — as cópias leves são
+  derivações reproduzíveis, nunca apresentadas como assinadas.
 - **Remoção fica, sair é de verdade, celular cabe.** Obra que você
   removeu nunca volta na sincronização seguinte, estado local
   corrompido vai para quarentena (e nunca liga a rede sozinho),
