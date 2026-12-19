@@ -1431,6 +1431,34 @@ Instalador sem assinatura, com o SmartScreen explicado em
 português simples no site; o Windows não foi rodado aqui, e o
 reteste do autor no Windows 11 é a prova final.
 
+A versão 1.6.47 impede a próxima faixa de gastar um plano pré-pago
+e põe a confiança ao alcance. Só no site público — nunca numa cópia
+local ou em arquivo —, uma faixa que termina com a economia de
+dados ligada ou com a estimativa slow-2g/2g/3g do navegador, lida
+ao vivo no fim da faixa, não começa mais a próxima sem um gesto seu:
+nada é baixado, a linha do próprio tocador diz o porquê em português
+ou inglês e nomeia o botão de próxima faixa, e um toque anda pela
+mesma fila. Escolher a qualidade na mão nunca reativa a corrente
+silenciosa, porque escolher o arquivo de uma faixa que você tocou
+não é consentir com uma fila sem ninguém olhando. A casca offline
+para de guardar o ícone de instalação de 512 pixels que a página
+nunca mostra (o manifesto continua declarando; instalar é um ato
+online), então a casca fica em 518.724 bytes brutos de 524.288 mesmo
+com os acréscimos desta versão. Um rodapé pequeno agora diz com
+clareza que o VOX é grátis, sem conta e sem rastreamento, e liga o
+código-fonte, o manual no seu idioma e a licença MIT — links exatos
+e nomeados que você pode escolher abrir, nunca um pedido que a
+página faz; o aplicativo instalado também mantém o rodapé. O manual
+também para de prometer uma retomada que o tocador não faz, e nomeia
+com honestidade que o navegador pode apagar os lugares guardados do
+site. Limites honestos: ainda não existe rede viva de voluntários; a
+estimativa de conexão é do navegador, não medida aqui num celular ou
+plano real; todo o áudio é domínio público integral ou CC0. A rede
+opt-in continua desligada por padrão, e os limites de NAT estão
+declarados. Instalador sem assinatura, com o SmartScreen explicado
+em português simples no site; o Windows não foi rodado aqui, e o
+reteste do autor no Windows 11 é a prova final.
+
 ## Versão 1.1.0: rede com opt-in
 
 O instalador agora carrega a malha com opt-in

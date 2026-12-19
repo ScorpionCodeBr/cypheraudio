@@ -1338,6 +1338,32 @@ off by default, and NAT limits are declared. Unsigned installer,
 SmartScreen explained on the site; Windows was not run here, and
 the author's Windows 11 retest is the final proof.
 
+Version 1.6.47 stops the next track from spending a prepaid plan,
+and puts trust within reach. On the public site only -- never a
+local or file copy -- a track that ends under data saver or a
+slow-2g/2g/3g browser estimate, read live at the end of the track,
+no longer starts the next one with no gesture: nothing is fetched,
+the player's own line says why in Portuguese or English and names
+the next-track button, and one tap walks the same queue. A manual
+quality choice never re-arms the silent chain, because choosing a
+file for a track you tap is not consent to an unattended queue. The
+offline shell stops keeping the 512-pixel install icon the page
+never renders (the manifest still declares it; installing is an
+online act), so the shell is 518,724 raw bytes of 524,288 even with
+this version's additions. A small footer now says plainly that VOX
+is free, with no account and no tracking, and links the source
+code, the manual in your language and the MIT license -- exact
+named links a person may choose to open, never a request the page
+makes; the installed app keeps the footer too. The manual also
+stops promising a resume the player does not do, and honestly
+names that a browser can erase the site's saved places. Honest
+limits: there is still no live volunteer network; a browser's
+connection estimate is its own, not measured here on a real phone
+or plan; all audio is full public domain or CC0. The opt-in network
+stays off by default, and NAT limits are declared. Unsigned
+installer, SmartScreen explained on the site; Windows was not run
+here, and the author's Windows 11 retest is the final proof.
+
 ## Version 1.1.0: opt-in network
 
 The installer now carries the opt-in mesh (`cypheraudio/network.py`
