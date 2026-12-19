@@ -19,8 +19,10 @@ const html = readFileSync(join(root, "site/index.html"), "utf8");
 // A subpath on a shared origin, like the real publication: nothing
 // may assume a root, and the neighbours have caches of their own.
 const SCOPE = "https://shelves.example/cypheraudio/";
+// No icon-512.png (cycle 57): the page never renders the manifest's
+// install icon, so the shell neither fetches nor answers it.
 const SHELL = ["index.html", "app.js", "style.css", "shelf.json",
-  "icon.svg", "icon-192.png", "icon-512.png", "manifest.webmanifest"];
+  "icon.svg", "icon-192.png", "manifest.webmanifest"];
 let checks = 0;
 const assert = (cond, msg) => {
   checks++;
@@ -49,6 +51,7 @@ function makeWorker() {
         entries.set(String(key), res);
       },
       match: async (key) => entries.get(String(key)),
+      delete: async (key) => entries.delete(String(key)),
     };
   };
   const sandbox = {
@@ -111,6 +114,8 @@ async function installAndOffline() {
          [...w.kept().keys()].join(","));
   assert(w.state.calls.every((c) => !/\/audio\/|\/download\/|\.exe/.test(c.url)),
          "install never fetches audio or the installer");
+  assert(w.state.calls.every((c) => !c.url.endsWith("icon-512.png")),
+         "nor the install icon the page never shows");
   assert(w.state.calls.every((c) => !c.init || !c.init.cache),
          "install reuses the HTTP cache the visit just paid for, " +
          "never a forced reload of the whole shell");
@@ -206,6 +211,9 @@ async function neverIntercepted() {
     ["https://shelves.example/cypheraudio-lookalike/app.js", {}],
     ["https://elsewhere.example/cypheraudio/app.js", {}],
     [SCOPE + "sw.js", {}],
+    // The manifest's install icon: the browser fetches it from the
+    // network when a person actually installs, never this cache.
+    [SCOPE + "icon-512.png", {}],
     [SCOPE + "robots.txt", {}],
     [SCOPE + "audio/", { mode: "navigate" }],
     [SCOPE + "no-such-page.html", { mode: "navigate" }],
@@ -233,11 +241,24 @@ async function activate() {
                       "another-project-v9"]) {
     w.state.store.set(name, new Map([["k", response(name)]]));
   }
+  // An older worker kept the large install icon in this same cache,
+  // beside a neighbour's icon of the same name in theirs.
+  w.state.store.get("vox-shelf-v1").set(SCOPE + "icon-512.png", response("big"));
+  w.state.store.get("vox-shelf-v1").set(SCOPE + "app.js", response("kept"));
+  w.state.store.get("another-project-v9")
+    .set(SCOPE + "icon-512.png", response("theirs"));
   await w.fire("activate");
   assert([...w.state.store.keys()].sort().join(" ") ===
          "another-project-v9 cypheraudio-vox-v4 vox-shelf-v1",
          "only this shelf's old cache goes; the offline player and " +
          "the neighbours on the shared origin keep theirs");
+  assert(!w.kept().has(SCOPE + "icon-512.png")
+         && w.kept().get(SCOPE + "app.js").body === "kept"
+         && w.kept().has("k"),
+         "the unserved install icon leaves, the kept shell stays whole");
+  assert(w.state.store.get("another-project-v9")
+           .get(SCOPE + "icon-512.png").body === "theirs",
+         "and nobody else's cache is tidied for them");
 }
 
 function registrationGuard() {

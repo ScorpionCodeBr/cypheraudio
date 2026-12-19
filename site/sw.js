@@ -61,6 +61,21 @@
 var CACHE_PREFIX = "vox-shelf-";
 var CACHE_NAME = "vox-shelf-v1";
 var NETWORK_DEADLINE_MS = 3000;
+/* icon-512.png is deliberately not here (cycle 57). The page
+   itself never renders it -- the favicon is icon.svg and the touch
+   icon icon-192.png, both below -- so the offline page opens
+   complete without it. The large icon is the manifest's install
+   icon (and the share image outside scrapers fetch for themselves):
+   installing is an online act, the browser fetches it from the
+   network then and keeps its own installed copy, and the manifest
+   still declares it exactly as before. Keeping it here made every
+   phone store 10,419 bytes -- 8,441 gzip on the wire whenever the
+   HTTP cache did not already hold it -- for a picture the page
+   never shows, on exactly the expensive connection this worker
+   exists for, and left the whole shell 361 bytes of
+   headroom under its budget. A request for it now goes straight
+   to the network, uncached and untouched, like anything else not
+   named here. */
 var SHELL = [
   "index.html",
   "app.js",
@@ -68,7 +83,6 @@ var SHELL = [
   "shelf.json",
   "icon.svg",
   "icon-192.png",
-  "icon-512.png",
   "manifest.webmanifest"
 ];
 
@@ -110,14 +124,23 @@ self.addEventListener("install", function (event) {
 });
 
 self.addEventListener("activate", function (event) {
-  event.waitUntil(
+  event.waitUntil(Promise.all([
     caches.keys().then(function (names) {
       return Promise.all(names.map(function (name) {
         var own = name.startsWith(CACHE_PREFIX) && name !== CACHE_NAME;
         return own ? caches.delete(name) : null;
       }));
-    })
-  );
+    }),
+    /* An older worker kept the large install icon in this same
+       cache; the shell no longer names it, so it would sit there
+       unserved on a cheap phone forever. Take that one entry out
+       and nothing else -- the cache name still stays, so nobody is
+       billed a fresh shell. A cache that will not open is no
+       outage, here as everywhere in this file. */
+    caches.open(CACHE_NAME).then(function (cache) {
+      return cache.delete(shellUrl("icon-512.png"));
+    }).catch(function () { return null; })
+  ]));
 });
 
 function networkFirst(event, request, cacheKey) {
