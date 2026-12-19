@@ -227,6 +227,19 @@ designed for that reality first:
   link never overwrites the receiver's own saved place, and a link
   to a track that is not on the shelf says so instead of playing
   something else.
+- **A light version for weak connections.** The public shelf's
+  originals run at a median of 109 kbit/s (worst track 363), which a
+  throttled prepaid or weak 3G link simply cannot sustain, so the
+  site also carries a 40 kbit/s Opus copy of every track that was not
+  already that light -- 28 of 30, each pinned by size and SHA-256 in
+  `site/shelf.json`, derived only from the hash-verified originals by
+  `tools/build_light_shelf.py` (full public domain or CC0 only, same
+  policy). The whole shelf drops from 127.5 MB to 45.8 MB on a weak
+  connection and every track fits a 50 kbit/s link; the original
+  stays the quality version, and the installed app, whose audio is
+  already on the device, carries originals only. The curator
+  signature in `data/` still records the originals alone -- the light
+  copies are reproducible derivations, never claimed as signed.
 - **Removals stick, quitting is real, phones fit.** A work you
   removed never comes back on the next sync, corrupt local state
   is quarantined (and can never switch the network on), a slow
