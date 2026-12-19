@@ -506,17 +506,22 @@ button.chapter-row:hover{background:var(--bg-soft)}
 .app-version:empty{display:none}
 /* The installed app is for listening, not for selling itself: the
    pitch note and the badges step aside, the title shrinks, and the
-   search and the first authors arrive on the first screen. */
-body.installed .hero{padding-top:18px}
-body.installed .hero-text{padding:16px 0 0}
-body.installed .hero-note,body.installed .hero-badges,body.installed .hero-text .eyebrow,body.installed .hero-download{display:none}
-body.installed .shelf-tools{margin-top:12px}
-body.installed h1{font-size:clamp(1.55rem,3.6vw,2.15rem);margin-bottom:8px}
-body.installed .lede{font-size:1.02rem;margin-bottom:0}
-body.installed .hero-actions{margin-top:16px}
-body.installed .hero-rule{margin:18px 0 0}
-body.installed h2{margin-top:18px}
-body.installed .category{margin-top:24px}
+   search and the first authors arrive on the first screen. The
+   site owes a returning person (a valid saved place) the same
+   courtesy (cycle 58), except the download door, real there and
+   kept. No place, today's page whole; ears and eyes lose the same
+   pitch, keep title, lede and every action. */
+body.installed .hero,body.returning .hero{padding-top:18px}
+body.installed .hero-text,body.returning .hero-text{padding:16px 0 0}
+body.installed .hero-note,body.installed .hero-badges,body.installed .hero-text .eyebrow,body.installed .hero-download,body.returning .hero-note,body.returning .hero-badges,body.returning .hero-text .eyebrow{display:none}
+body.installed .shelf-tools,body.returning .shelf-tools{margin-top:12px}
+body.installed h1,body.returning h1{font-size:clamp(1.55rem,3.6vw,2.15rem);margin-bottom:8px}
+body.installed .lede,body.returning .lede{font-size:1.02rem;margin-bottom:0}
+body.installed .hero-actions,body.returning .hero-actions{margin-top:16px}
+body.installed .hero-rule,body.returning .hero-rule{margin:18px 0 0}
+body.installed h2,body.returning h2{margin-top:18px}
+body.installed .category,body.returning .category{margin-top:24px}
+#offlineNote{margin:18px 0 0;font-weight:600}
 
 /* Words other people chose -- a work's title and author, a curator's
    name, a license -- can be one 500-character word with no spaces.
