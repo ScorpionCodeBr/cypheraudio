@@ -49,6 +49,7 @@ const netListenWaiting=new Set();
 const netCardMsgHtml=()=>"", renderStepControls=()=>{}, syncTranscript=()=>{}, syncChapterList=()=>{},
   updateShareControl=()=>{}, title=(t)=>t.title, performer=()=>"",
   downloadName=()=>"x.ogg";
+const lightFile=()=>"", sizedWords=(w)=>w; /* no light version here */
 class MediaMetadata{constructor(o){Object.assign(this,o);}}
 const lock={metadata:{title:"ghost"},playbackState:"playing"};
 Object.defineProperty(globalThis,"navigator",

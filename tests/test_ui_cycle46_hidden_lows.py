@@ -96,6 +96,8 @@ class TrackSizeBeforeTheTap(unittest.TestCase):
     def test_card_shows_size_and_only_honest_numbers(self):
         stubs = MUST + """
 let lang = "pt", current = -1;
+const shelfQuality = "quality", shelfHasLight = false;
+const lightFile = () => "", playsLight = () => false;
 const audio = { paused: true };
 const document = { createElement: () => ({ setAttribute() {} }) };
 const esc = (s) => String(s == null ? "" : s)
@@ -107,7 +109,8 @@ const initials = () => "X", title = (t) => t.id,
   licenseWord = () => "Domínio público", notes = () => "",
   downloadName = () => "x.ogg", attribution = () => "";
 """
-        script = (stubs + fn("named") + fn("fmtBytes") + fn("trackChapters")
+        script = (stubs + fn("named") + fn("fmtBytes") + fn("honestBytes")
+                  + fn("sizedWords") + fn("trackChapters")
                   + fn("trackCard") + r"""
 const d = { cat: "Clássica", chaptersLabel: "Capítulos",
   chapterN: (n) => "Capítulo " + n, listen: "Ouvir",
