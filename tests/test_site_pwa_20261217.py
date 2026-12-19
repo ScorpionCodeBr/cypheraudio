@@ -30,8 +30,9 @@ ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "site"
 SCENARIOS = ["install_and_offline", "network_first",
              "never_intercepted", "activate", "registration_guard"]
-# The whole shell a phone is asked to keep. It is about 235 KB today;
-# the ceiling is here so nobody quietly adds audio to it.
+# The whole shell a phone is asked to keep. It lives close to the
+# ceiling today, which is exactly why the ceiling is here: nobody
+# quietly adds audio to it, and bytes are paid, never waived.
 SHELL_BUDGET = 512 * 1024
 PUBLISHED = "https://shelves.example/cypheraudio/"
 
@@ -119,8 +120,31 @@ class TestShellContract(unittest.TestCase):
         self.assertEqual(
             sorted(names),
             sorted(["index.html", "app.js", "style.css", "shelf.json",
-                    "icon.svg", "icon-192.png", "icon-512.png",
+                    "icon.svg", "icon-192.png",
                     "manifest.webmanifest"]))
+        # Said plainly, not only by the exact list: no audio in either
+        # encoding, no installer, and (cycle 57) not the large
+        # install icon the page itself never renders -- the favicon
+        # is the SVG, the touch icon the 192, both kept above.
+        self.assertFalse(
+            [n for n in names
+             if n.startswith(("audio/", "audio-light/", "download/"))
+             or n.endswith(".exe") or n == "icon-512.png"], names)
+        html = (SITE / "index.html").read_text(encoding="utf-8")
+        self.assertIn('<link rel="icon" href="icon.svg"', html)
+        self.assertIn('<link rel="apple-touch-icon" href="icon-192.png">',
+                      html)
+        self.assertNotIn('href="icon-512.png"', html)
+        # Out of the shell is not out of the product: the manifest
+        # still declares the 512 install icon, the file still exists
+        # at the size promised (checked above), and installing --
+        # an online act -- fetches it from the network.
+        manifest = json.loads(
+            (SITE / "manifest.webmanifest").read_text(encoding="utf-8"))
+        self.assertIn({"purpose": "any", "sizes": "512x512",
+                       "src": "icon-512.png", "type": "image/png"},
+                      manifest["icons"])
+        self.assertTrue((SITE / "icon-512.png").is_file())
         total = 0
         for name in names:
             path = SITE / name
