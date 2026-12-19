@@ -1392,6 +1392,45 @@ Instalador sem assinatura, com o SmartScreen explicado em
 português simples no site; o Windows não foi rodado aqui, e o
 reteste do autor no Windows 11 é a prova final.
 
+A versão 1.6.46 dá a prateleira também a quem tem internet fraca,
+e faz a primeira visita dizer a verdade. Vinte e oito das trinta
+faixas agora carregam uma versão leve em Opus a uns 40 kbit/s ao
+lado da original (43.985.324 bytes de arquivos leves; a prateleira
+que a pessoa de fato ouve cai de 127.519.373 para 45.763.289
+bytes, 35,9%, e as 30 faixas se sustentam a 50 kbit/s por
+aritmética sobre os bytes reais, sintético e rotulado). As duas
+gravações brasileiras já eram de 36-38 kbit/s, então uma versão
+leve seria maior; elas simplesmente tocam. O catálogo assinado
+continua prendendo só as originais; as leves são presas pelo
+próprio SHA-256 na lista do site e nunca são ditas assinadas, e o
+construtor é reprodutível e recusa original divergente. A escolha
+fica à vista, acima da prateleira — Qualidade, ou Leve (internet
+fraca): navegador que relata conexão fraca ou economia de dados
+começa leve, dito como estimativa dele; o toque da própria pessoa
+fica guardado no aparelho e vence tudo; o selo precifica o arquivo
+que vai tocar; os dois downloads mantêm nome e tamanho próprios;
+trocar no meio da faixa troca só o arquivo, no mesmo segundo;
+arquivo leve que não chega é nomeado, nunca trocado em silêncio
+pelo original pesado; áudio, leve ou não, nunca entra no cache da
+casca offline. O aplicativo instalado e a cópia em arquivo não têm
+o controle e sempre tocam o original local: as leves não viajam
+no instalador nem no pacote Python. Clientes ocultos na primeira
+visita acharam a página vendendo uma rede povoada que não existe;
+agora ela diz que a rede liga aparelhos que têm o VOX, ainda sem
+multidão, nomeia o requisito Windows 10/11 de 64 bits e a resposta
+para Mac/Linux/celular, avisa do aviso do navegador antes do
+SmartScreen, nota as maiúsculas do hash, diz que a atualização é
+manual e instalada por cima, e link compartilhado carrega título e
+descrição. O orçamento da casca offline foi pago em bytes, não
+dispensado: 523.927 de 524.288. Limites honestos: ainda não existe
+rede viva de voluntários; navegador com Vorbis mas sem Opus recebe
+o erro honesto, não uma troca silenciosa; música a 40 kbit/s é uma
+troca real de qualidade, escolhida à vista. A rede opt-in continua
+desligada por padrão, e os limites de NAT estão declarados.
+Instalador sem assinatura, com o SmartScreen explicado em
+português simples no site; o Windows não foi rodado aqui, e o
+reteste do autor no Windows 11 é a prova final.
+
 ## Versão 1.1.0: rede com opt-in
 
 O instalador agora carrega a malha com opt-in

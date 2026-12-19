@@ -1300,6 +1300,44 @@ stays off by default, and NAT limits are declared. Unsigned
 installer, SmartScreen explained on the site; Windows was not run
 here, and the author's Windows 11 retest is the final proof.
 
+Version 1.6.46 gives a weak connection the shelf too, and makes
+the first visit tell the truth. Twenty-eight of the thirty tracks
+now carry a light Opus version at about 40 kbit/s beside the
+original (43,985,324 bytes of light files; the shelf a person
+actually streams falls from 127,519,373 to 45,763,289 bytes,
+35.9%, and all 30 tracks are sustainable at 50 kbit/s by
+arithmetic on the real bytes, synthetic and labelled). The two
+Brazilian recordings already were 36-38 kbit/s, so a light
+version would have been bigger; they simply play. The signed
+catalog still pins only the originals; light files are pinned by
+their own SHA-256 in the site list and are never called signed,
+and the builder is reproducible and refuses a divergent original.
+The choice sits in the open above the shelf -- Quality, or Light
+(weak internet): a browser reporting a weak connection or data
+saver starts light, said as its estimate; the person's own tap is
+kept on the device and outranks everything; the badge prices the
+file that will play; both downloads keep their own names and
+sizes; switching mid-track swaps only the file at the same second;
+a light file that does not arrive is named, never silently
+replaced by the heavy original; audio, light or not, never enters
+the offline shell cache. The installed app and a file copy have no
+control and always play the local original: light files do not
+travel in the installer or the Python package. Hidden clients on
+the first visit found the page selling a populated network that
+does not exist; it now says the network connects devices that run
+VOX, with no crowd yet, names the 64-bit Windows 10/11
+requirement and the Mac/Linux/phone answer, warns about the
+browser's warning before SmartScreen, notes hash case, says
+updates are manual and installed over the top, and shared links
+carry a title and description. The offline shell gate was paid in
+bytes, not waived: 523,927 of 524,288. Honest limits: there is
+still no live volunteer network; a browser with Vorbis but no
+Opus gets the honest error, not a silent swap; 40 kbit/s music is
+a real quality trade, chosen in the open. The opt-in network stays
+off by default, and NAT limits are declared. Unsigned installer,
+SmartScreen explained on the site; Windows was not run here, and
+the author's Windows 11 retest is the final proof.
+
 ## Version 1.1.0: opt-in network
 
 The installer now carries the opt-in mesh (`cypheraudio/network.py`
