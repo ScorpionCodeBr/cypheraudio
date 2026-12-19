@@ -2652,6 +2652,13 @@ function renderContinue() {
   if (!wrap || !list) return;
   const d = STR[lang];
   const map = loadResume();
+  /* A place this shelf still carries shrinks the public hero like
+     the installed app's (cycle 58): orphans count for nothing,
+     clearing history restores the page, a playing row away never
+     re-expands it mid-listen. Local pages keep their own. */
+  const body = $("page");
+  if (body && body.classList) body.classList.toggle("returning",
+    !IS_LOCAL_PAGE && tracks.some((t) => map[trackKey(t)]));
   const rows = tracks
     .map((t, i) => ({ t, i, entry: map[trackKey(t)] }))
     .filter((r) => r.entry
@@ -3493,7 +3500,8 @@ function setAudioLoading(wanted) {
    false side of navigator.onLine speaks -- true proves no
    internet (a router with no way out) -- and nothing is disabled:
    the tap stays the person's. Installed or a local file, the
-   audio is already here and the line never shows. */
+   audio is already here and the line never shows. It stands
+   before Continue and the shelf: truth before the promise. */
 function renderOfflineNote() {
   const el = $("offlineNote");
   if (!el) return;
