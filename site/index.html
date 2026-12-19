@@ -73,6 +73,17 @@
         <button type="button" class="filter-chip" data-cat="classical" aria-pressed="false" data-i18n="classical">Música clássica</button>
         <button type="button" class="filter-chip" data-cat="brazilian" aria-pressed="false" data-i18n="brazilian">Música brasileira antiga</button>
       </div>
+      <!-- Public site only, and only when the shelf really carries a
+           light version: app.js unhides it. The installed app always
+           plays its local original and never shows this. -->
+      <div class="quality-choice" id="qualityChoice" hidden>
+        <span class="quality-label" id="qualityLabel">Qualidade do som</span>
+        <div class="chip-row" role="group" aria-labelledby="qualityLabel">
+          <button type="button" class="filter-chip is-active" id="qualityHigh" aria-pressed="true">Qualidade</button>
+          <button type="button" class="filter-chip" id="qualityLight" aria-pressed="false">Leve (internet fraca)</button>
+        </div>
+        <p class="muted quality-note" id="qualityNote" role="status"></p>
+      </div>
     </div>
     <p id="searchStatus" class="muted search-status" role="status" aria-live="polite"></p>
     <div id="shelf"></div>

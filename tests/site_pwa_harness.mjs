@@ -212,6 +212,11 @@ async function neverIntercepted() {
     [SCOPE + "app.js", { method: "POST" }],
     [SCOPE + "app.js", { range: "bytes=0-99" }],
     [SCOPE + "audio/bach-goldberg-aria.ogg", { range: "bytes=0-" }],
+    // The light encoding is audio too: never the shell's cache,
+    // ranged or not, however small it is.
+    [SCOPE + "audio-light/bach-goldberg-aria.ogg", {}],
+    [SCOPE + "audio-light/bach-goldberg-aria.ogg", { range: "bytes=0-" }],
+    [SCOPE + "audio-light/", { mode: "navigate" }],
   ];
   for (const [url, options] of untouched) {
     assert(w.ask(url, options) === undefined,

@@ -53,6 +53,18 @@ const STR = {
     choose: "Escolha o que você quer ouvir",
     speed: "Velocidade",
     download: "Baixar",
+    qualityLabel: "Qualidade do som",
+    qualityHigh: "Qualidade",
+    qualityLight: "Leve (internet fraca)",
+    qualityWhySlow: "Seu navegador acha que a conexão está fraca — é uma estimativa dele —, então comecei na versão leve. ",
+    qualityWhySaveData: "Seu aparelho está no modo de economizar dados, então comecei na versão leve. ",
+    qualityNoteLight: "A leve gasta bem menos internet; o som fica um pouco mais simples. Sem versão leve, a faixa toca no original — o card mostra o tamanho do arquivo que vai tocar.",
+    qualityNoteQuality: "Você ouve o arquivo original, com o melhor som. Se a internet estiver fraca ou cara, a versão leve gasta bem menos.",
+    qualityRemembered: " Sua escolha fica guardada neste aparelho.",
+    qualityBadgeLight: "leve", qualityBadgeQuality: "qualidade",
+    qualityBadgeOriginal: "original",
+    downloadOriginal: "Baixar original", downloadLight: "Baixar leve",
+    audioErrorLight: "Não consegui carregar a versão leve desta faixa. Não troquei sozinho para o arquivo original, que é bem maior, para não gastar a sua internet sem você pedir. Confira a conexão e toque em “Ouvir aqui” de novo, ou escolha “Qualidade” na prateleira se quiser o original.",
     listen: "Ouvir aqui",
     pause: "Pausar",
     play: "Tocar",
@@ -455,6 +467,18 @@ const STR = {
     choose: "Choose what you want to hear",
     speed: "Speed",
     download: "Download",
+    qualityLabel: "Sound quality",
+    qualityHigh: "Quality",
+    qualityLight: "Light (weak internet)",
+    qualityWhySlow: "Your browser thinks the connection is weak -- that is its estimate -- so I started with the light version. ",
+    qualityWhySaveData: "Your device is in data-saver mode, so I started with the light version. ",
+    qualityNoteLight: "Light uses far less internet; the sound is a little simpler. With no light version, a track plays the original -- the card shows the size of the file that will play.",
+    qualityNoteQuality: "You hear the original file, with the best sound. If the internet is weak or expensive, the light version uses far less.",
+    qualityRemembered: " Your choice is kept on this device.",
+    qualityBadgeLight: "light", qualityBadgeQuality: "quality",
+    qualityBadgeOriginal: "original",
+    downloadOriginal: "Download original", downloadLight: "Download light",
+    audioErrorLight: "I could not load the light version of this track. I did not switch by myself to the original file, which is far larger, so as not to spend your internet without you asking. Check the connection and tap “Listen here” again, or choose “Quality” on the shelf if you want the original.",
     listen: "Listen here",
     pause: "Pause",
     play: "Play",
@@ -886,6 +910,122 @@ let homeScrollY = null; /* where the shelf was, before an author */
 const audio = document.getElementById("audio");
 const $ = (id) => document.getElementById(id);
 
+/* ---- The light version, on the public site only -----------------------
+   A shelf track may carry a far smaller encoding beside the original
+   ("light_file", with its own bytes and hash in the catalog). On a
+   prepaid plan that is the difference between hearing a track and
+   not, so the choice sits in the open above the shelf, never behind
+   a menu: Qualidade, or Leve (internet fraca). The person's own tap
+   is kept on this device and outranks everything; with no tap yet,
+   a browser that reports a weak connection (its estimate, said as
+   one) or data saver starts light, and anything else -- no API at
+   all included -- starts with the original, as before. A default is
+   never stored as if it were a choice. The installed app and a file
+   copy have no control and always play the local original: the light
+   files do not travel in the installer, and local bytes cost no
+   internet anyway. Downloads never change behind anyone's back:
+   the original stays the original, sized, with the light file
+   offered beside it under its own name and size. The place, the
+   continue list, links and chapters all key on the work, never the
+   version, so switching mid-track swaps only the file, at the same
+   second, playing or paused as it was. */
+const QUALITY_KEY = "vox:shelf-quality:v1";
+let shelfHasLight = false;  /* some track really carries a light file */
+let loadedShelfLight = false; /* what the player holds, for errors */
+let qualityReason = "default"; /* choice | slow | save-data | default */
+let shelfQuality = (() => {
+  if (IS_LOCAL_PAGE) return "quality";
+  let kept = null;
+  try { kept = localStorage.getItem(QUALITY_KEY); } catch (e) {}
+  if (kept === "light" || kept === "quality") {
+    qualityReason = "choice";
+    return kept;
+  }
+  /* Anything else in storage is no choice at all. */
+  let c = null;
+  try { c = typeof navigator !== "undefined" ? navigator.connection : null; }
+  catch (e) {}
+  if (c && c.saveData) { qualityReason = "save-data"; return "light"; }
+  if (c && ["slow-2g", "2g", "3g"].includes(c.effectiveType)) {
+    qualityReason = "slow";
+    return "light";
+  }
+  return "quality";
+})();
+function lightFile(t) {
+  return !IS_LOCAL_PAGE && t && typeof t.light_file === "string"
+    && t.light_file ? t.light_file : "";
+}
+function playsLight(t) { return shelfQuality === "light" && !!lightFile(t); }
+function shelfFile(t) { return playsLight(t) ? t.light_file : t.file; }
+function honestBytes(n) {
+  return typeof n === "number" && isFinite(n) && n > 0 ? n : 0;
+}
+function sizedWords(words, n) {
+  return words + (honestBytes(n) ? " · " + fmtBytes(n) : "");
+}
+function renderQuality() {
+  const box = $("qualityChoice");
+  if (!box) return;
+  /* No light file on the shelf, no control promising one. */
+  box.hidden = IS_LOCAL_PAGE || !shelfHasLight;
+  if (box.hidden) return;
+  const d = STR[lang];
+  setText($("qualityLabel"), d.qualityLabel);
+  [["qualityHigh", "quality", d.qualityHigh],
+   ["qualityLight", "light", d.qualityLight]].forEach(([id, mode, words]) => {
+    const btn = $(id);
+    if (!btn) return;
+    setText(btn, words);
+    btn.setAttribute("aria-pressed", String(shelfQuality === mode));
+    if (btn.classList) btn.classList.toggle("is-active", shelfQuality === mode);
+  });
+  setText($("qualityNote"),
+    (qualityReason === "slow" ? d.qualityWhySlow
+      : qualityReason === "save-data" ? d.qualityWhySaveData : "")
+    + (shelfQuality === "light" ? d.qualityNoteLight : d.qualityNoteQuality)
+    + (qualityReason === "choice" ? d.qualityRemembered : ""));
+}
+function setQuality(next) {
+  if (IS_LOCAL_PAGE || (next !== "light" && next !== "quality")) return;
+  shelfQuality = next;
+  qualityReason = "choice";   /* even the mode already on: it was tapped */
+  try { localStorage.setItem(QUALITY_KEY, next); } catch (e) {}
+  const t = !netPlay && current >= 0 ? tracks[current] : null;
+  if (t && lightFile(t) && !audioFormatRefused && audio.src
+      && playsLight(t) !== loadedShelfLight) {
+    /* The track in the player changes file, nothing else: same
+       second (a seek still waiting for metadata included), same
+       speed, playing or paused as it was. An unplayed link stays
+       unplayed, so the saved place is still untouchable. Reloading
+       at the place does fetch the other encoding from there -- that
+       is what the tap asked for, and waiting for the next track
+       would leave a weak connection chewing the heavy file. */
+    const dur = knownDuration();
+    const pos = pendingStart !== null ? pendingStart
+      : pendingFraction !== null && dur ? pendingFraction * dur
+      : (audio.currentTime || 0);
+    const wasPlaying = !audio.paused;
+    recordPosition();
+    clearAudioError();
+    loadedShelfLight = playsLight(t);
+    audio.src = shelfFile(t);
+    audio.playbackRate = Number($("speed").value);
+    if (pos > 0) seekWhenReady(pos);
+    else { pendingStart = null; pendingFraction = null; }
+    if (wasPlaying) audio.play().catch(showAudioError);
+  }
+  renderQuality();
+  renderShelf();   /* every card reprices what its tap will cost */
+  updateNow();
+}
+if ($("qualityHigh")) {
+  $("qualityHigh").addEventListener("click", () => setQuality("quality"));
+}
+if ($("qualityLight")) {
+  $("qualityLight").addEventListener("click", () => setQuality("light"));
+}
+
 function fmt(s) {
   /* Hours once there are hours: a two-hour audiobook read "125:30"
      here while the offline player already said "2:05:30". Under an
@@ -973,8 +1113,9 @@ function setText(el, text) {
    rejects it) become spaces, trailing dots/spaces go, the name is
    capped well inside filesystem limits, and the file's own
    extension is kept exactly. */
-function downloadName(t) {
-  const found = String((t && t.file) || "").split(/[?#]/)[0]
+function downloadName(t, light) {
+  const found = String((t && (light ? t.light_file : t.file)) || "")
+    .split(/[?#]/)[0]
     .match(/\.([A-Za-z0-9]{1,8})$/);
   const ext = found ? "." + found[1].toLowerCase() : "";
   let base = [t && t.composer, (t && (title(t) || t.id)) || ""]
@@ -983,7 +1124,10 @@ function downloadName(t) {
     .replace(/\s+/g, " ")
     .replace(/^[\s.\-]+|[\s.]+$/g, "");
   if (base.length > 180) base = base.slice(0, 180).replace(/[\s.]+$/, "");
-  return (base || "VOX") + ext;
+  /* The light file must not land on the original's name in a
+     downloads folder: same work, said which encoding it is. */
+  return (base || "VOX")
+    + (light ? (lang === "pt" ? " (leve)" : " (light)") : "") + ext;
 }
 
 /* Authors of one category, alphabetical by short name, each with the
@@ -1037,6 +1181,7 @@ function applyLang() {
   renderPlayerLoading();
   renderOfflineNote();
   renderShelfError();
+  renderQuality();
   renderNetFormMsgs();
   renderNetUpload();
   renderBundlePreview();
@@ -1437,6 +1582,13 @@ function trackCard(t, i, d) {
   card.id = "card-" + t.id;
   card.setAttribute("data-index", String(i));
   const chapters = trackChapters(t);
+  const light = lightFile(t);
+  const playBadge = light
+    ? (playsLight(t) ? sizedWords(d.qualityBadgeLight, t.light_bytes)
+                     : sizedWords(d.qualityBadgeQuality, t.bytes))
+    : shelfQuality === "light" && shelfHasLight
+      ? sizedWords(d.qualityBadgeOriginal, t.bytes)
+      : (honestBytes(t.bytes) ? fmtBytes(t.bytes) : "");
   /* One discreet meta line: attribution, source, verification
      hash. The license already sits in the badge row above, so it
      is not repeated here. */
@@ -1460,9 +1612,13 @@ function trackCard(t, i, d) {
     '<span class="badge">' + fmt(t.duration_seconds) + "</span>" +
     /* What the tap costs, before the tap: the installer said its
        size and a 9.6 MB track did not -- on a prepaid plan that is
-       money. Only honest numbers from the catalog speak. */
-    (typeof t.bytes === "number" && isFinite(t.bytes) && t.bytes > 0
-      ? '<span class="badge">' + fmtBytes(t.bytes) + "</span>" : "") +
+       money. Only honest numbers from the catalog speak, and the
+       number is always the file that will play in the mode chosen
+       above: the light size when light will play (no size at all
+       rather than the original's, if the catalog has none), and a
+       track with no light version says "original" in light mode
+       instead of quietly costing the heavy file. */
+    (playBadge ? '<span class="badge">' + esc(playBadge) + "</span>" : "") +
     '<span class="badge">' + esc(licenseWord(t.license)) + "</span></p>" +
     (notes(t) ? '<p class="notes">' + esc(notes(t)) + "</p>" : "") +
     (chapters.length
@@ -1479,9 +1635,21 @@ function trackCard(t, i, d) {
     '<button type="button" class="btn-play" data-play="' + i + '" aria-label="' + esc(d.listen) + ": " + esc(title(t)) + '">' +
     '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>' +
     "<span>" + esc(d.listen) + '</span><span class="eq" aria-hidden="true"><span></span><span></span><span></span><span></span></span></button>' +
-    '<a class="btn-dl" href="' + esc(t.file) + '" download="'
-    + esc(downloadName(t)) + '"' + named(d.download, title(t))
-    + '>' + esc(d.download) + "</a></div>";
+    /* Both files, each under its own name and size, where a light
+       version exists: the original is never silently swapped, and
+       whoever keeps music on a cheap phone can keep the small one
+       on purpose. The actions wrap, so 360px gets rows, not a
+       sideways scroll. No light version, the old single button. */
+    (light
+      ? '<a class="btn-dl" href="' + esc(t.file) + '" download="'
+        + esc(downloadName(t)) + '"' + named(d.downloadOriginal, title(t))
+        + '>' + esc(sizedWords(d.downloadOriginal, t.bytes)) + "</a>"
+        + '<a class="btn-dl" href="' + esc(light) + '" download="'
+        + esc(downloadName(t, true)) + '"' + named(d.downloadLight, title(t))
+        + '>' + esc(sizedWords(d.downloadLight, t.light_bytes)) + "</a>"
+      : '<a class="btn-dl" href="' + esc(t.file) + '" download="'
+        + esc(downloadName(t)) + '"' + named(d.download, title(t))
+        + '>' + esc(d.download) + "</a>") + "</div>";
   return card;
 }
 
@@ -1648,8 +1816,10 @@ function updateNow() {
   $("nowSub").textContent = t.composer + (performer(t) ? " · " + performer(t) : "");
   $("playerInitials").textContent = initials(t.composer);
   const dl = $("downloadNow");
-  dl.href = t.file;
+  dl.href = t.file;   /* the player downloads the original, always */
   dl.setAttribute("download", downloadName(t));
+  dl.textContent = lightFile(t)
+    ? sizedWords(d.downloadOriginal, t.bytes) : d.download;
   dl.hidden = false;
   updateShareControl();
   updateMediaMetadata();
@@ -2830,10 +3000,12 @@ function applyDeepLink() {
   const refused = shelfFormatRefused(t);
   if (refused) {
     audioFormatRefused = refused;
+    loadedShelfLight = false;
     audio.pause();
     if (audio.removeAttribute) audio.removeAttribute("src");
   } else {
-    audio.src = t.file;
+    loadedShelfLight = playsLight(t);
+    audio.src = shelfFile(t);
   }
   audio.playbackRate = Number($("speed").value);
   shareState = { kind, seconds };
@@ -2886,10 +3058,12 @@ function playTrack(i, startAt) {
        file. */
     if (refused) {
       audioFormatRefused = refused; /* before the pause can save */
+      loadedShelfLight = false;
       audio.pause();
       if (audio.removeAttribute) audio.removeAttribute("src");
     } else {
-      audio.src = t.file;
+      loadedShelfLight = playsLight(t);
+      audio.src = shelfFile(t);
     }
     audio.playbackRate = Number($("speed").value);
     updateNow();
@@ -2903,9 +3077,22 @@ function playTrack(i, startAt) {
     renderPlayerError();
     return;
   }
+  /* Listen again on a track that failed really reloads its file --
+     the same version the person chose, at the place it failed --
+     instead of pressing play on a dead element. */
+  let reloadAt = null;
+  if (!switched && audioErrorShown) {
+    reloadAt = audio.currentTime || 0;
+    clearAudioError();
+    loadedShelfLight = playsLight(t);
+    audio.src = shelfFile(t);
+    audio.playbackRate = Number($("speed").value);
+  }
   if (typeof startAt === "number" && isFinite(startAt) && startAt >= 0) {
     seekWhenReady(startAt); /* an explicit chapter tap always wins */
-  } else if (switched) {
+  } else if (reloadAt !== null && reloadAt > 0) {
+    seekWhenReady(reloadAt);
+  } else if (switched || reloadAt !== null) {
     const saved = savedPosition(t);
     if (saved !== null) seekWhenReady(saved);
   }
@@ -3231,6 +3418,11 @@ function renderOfflineNote() {
 function audioErrorText() {
   const d = STR[lang];
   if (!netPlay) {
+    /* A light file that did not arrive is named as one, and the
+       heavy original is never fetched as a silent fallback: on the
+       connection the light version exists for, that would spend
+       the person's money without a tap. */
+    if (typeof loadedShelfLight !== "undefined" && loadedShelfLight) return d.audioErrorLight;
     /* The public shelf opens offline on purpose and the music does
        not come along, so a dead connection must not accuse the
        file (cycle 44). Installed or file: the audio is local and
@@ -3306,6 +3498,7 @@ function renderNetDownload() {
     ? " - " + (netPlay.chapter + 1) : "");
   dl.setAttribute("download", downloadName({ file: "vox" + known[2],
     composer: netPlay.author, title_pt: named, title_en: named }));
+  dl.textContent = STR[lang].download;   /* not a shelf original */
   dl.hidden = false;
 }
 function renderPlayerError() {
@@ -3522,6 +3715,11 @@ initResumeMemory();
    numbers kept only when finite, and a track whose file is not
    a plain relative path of this site is dropped whole, never
    handed to the player as a scheme, a host or a step outside. */
+function relativeShelfPath(value) {
+  return typeof value === "string"
+    && /^[A-Za-z0-9][A-Za-z0-9._\/-]*$/.test(value)
+    && !value.split("/").includes("..");
+}
 function cleanShelfTracks(data) {
   const list = Array.isArray(data) ? data
     : (data && Array.isArray(data.tracks) ? data.tracks : []);
@@ -3529,8 +3727,7 @@ function cleanShelfTracks(data) {
   for (const raw of list.slice(0, 2000)) {
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) continue;
     const file = typeof raw.file === "string" ? raw.file : "";
-    if (!/^[A-Za-z0-9][A-Za-z0-9._\/-]*$/.test(file)
-        || file.split("/").includes("..")) continue;
+    if (!relativeShelfPath(file)) continue;
     const track = {};
     for (const [key, value] of Object.entries(raw)) {
       if (typeof value === "string") track[key] = value.slice(0, 2000);
@@ -3539,6 +3736,22 @@ function cleanShelfTracks(data) {
       } else if (typeof value === "boolean") track[key] = value;
     }
     track.file = file;
+    /* The light encoding answers to the same allowlist as the
+       original. A light path that is a scheme, a host, a step
+       outside -- or the original itself wearing a light label --
+       costs only the light fields: the track, and its original,
+       stay. A nonsense size or bitrate is dropped the same way,
+       so no invented number ever prices a tap. */
+    if (!relativeShelfPath(raw.light_file) || raw.light_file === file) {
+      delete track.light_file;
+      delete track.light_bytes;
+      delete track.light_sha256;
+      delete track.light_kbps;
+    } else {
+      track.light_file = raw.light_file;
+      if (!honestBytes(track.light_bytes)) delete track.light_bytes;
+      if (!honestBytes(track.light_kbps)) delete track.light_kbps;
+    }
     track.chapters = (Array.isArray(raw.chapters) ? raw.chapters : [])
       .slice(0, 500)
       .filter((c) => c && typeof c === "object" && !Array.isArray(c))
@@ -3581,6 +3794,7 @@ function loadShelf() {
     .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
     .then((data) => {
       tracks = cleanShelfTracks(data);
+      shelfHasLight = tracks.some((t) => !!lightFile(t));
       shelfFailed = false;
       shelfSettled = true;
       shelfLoading = false;

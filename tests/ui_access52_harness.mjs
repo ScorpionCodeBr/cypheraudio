@@ -311,11 +311,16 @@ if (scenario === "names_pt") {
   type(page, "shelfSearch", "Goldberg");
   const shelfHtml = page.$("shelf").allHtml();
   const t = shelf.find((x) => x.title_pt.includes("Goldberg"));
-  assert(shelfHtml.includes('aria-label="Baixar: ' + t.title_pt + '"'),
+  // With a light version on the card the original says so, sized;
+  // without one the old single word stands (cycle 56).
+  const dlWords = t.light_file ? "Baixar original" : "Baixar";
+  assert(shelfHtml.includes('aria-label="' + dlWords + ": " + t.title_pt + '"'),
          "shelf download named");
   assert(shelfHtml.includes('aria-label="fonte: ' + t.title_pt + '"'),
          "shelf source named");
-  assert(shelfHtml.includes(">Baixar</a>") && shelfHtml.includes(">fonte</a>"),
+  assert((t.light_file ? shelfHtml.includes("Baixar original ·")
+                        : shelfHtml.includes(">Baixar</a>"))
+         && shelfHtml.includes(">fonte</a>"),
          "shelf visible words intact");
 } else if (scenario === "focus_shelf") {
   const mine = JSON.parse(JSON.stringify(shelf));
