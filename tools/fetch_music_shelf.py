@@ -20,6 +20,7 @@ User-Agent, as Wikimedia policy requires.
 
 import hashlib
 import json
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -606,7 +607,7 @@ def download(url, destination):
 def probe_duration(path):
     result = subprocess.run(
         [
-            "ffprobe", "-v", "error",
+            shutil.which("ffprobe") or "ffprobe", "-v", "error",
             "-show_entries", "format=duration",
             "-of", "json", str(path),
         ],
@@ -663,7 +664,7 @@ def main():
             if transcoded:
                 subprocess.run(
                     [
-                        "ffmpeg", "-v", "error", "-y", "-i", str(original),
+                        shutil.which("ffmpeg") or "ffmpeg", "-v", "error", "-y", "-i", str(original),
                         "-vn", "-c:a", "libopus", "-b:a", "96k", "-vbr", "on",
                         str(destination),
                     ],
