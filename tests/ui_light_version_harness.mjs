@@ -247,6 +247,9 @@ const scenario = process.argv[2];
 const KEY = "vox:shelf-quality:v1";
 const realTracks = Array.isArray(shelf) ? shelf : shelf.tracks;
 const base = JSON.parse(JSON.stringify(realTracks[0]));
+// The real shelf now carries light fields; synthetic tracks start without
+// them so "without light" really is without (integration, cycle 56).
+for (const k of Object.keys(base)) if (k.startsWith("light_")) delete base[k];
 const track = (over) => Object.assign(JSON.parse(JSON.stringify(base)), {
   composer: "Ana Teste", performer: "", performer_en: "",
   notes_pt: "", notes_en: "", source_page: "", format: "ogg-vorbis",
@@ -524,6 +527,40 @@ if (scenario === "defaults_and_choice_wins") {
   const html = page.$("shelf").allHtml();
   assert(html.includes(">Baixar</a>") && html.includes("1,2 MB")
          && !html.includes("original ·"), "the old card, word for word");
+} else if (scenario === "real_shelf_light") {
+  // Integration (cycle 56): the real published shelf, not a synthetic
+  // one -- the control appears, the badge prices the real light bytes,
+  // play uses audio-light/, a track with no light version plays its
+  // original, and switching keeps the place.
+  const gold = realTracks.find((t) => t.id === "bach-goldberg-aria");
+  const odeon = realTracks.find((t) => t.id === "nazareth-odeon-1913");
+  assert(gold.light_file && !odeon.light_file, "the real shelf as built");
+  const fmt = (n) => (n / 1048576).toFixed(1).replace(".", ",") + " MB";
+  const page = await loadSite({ public: true, storage: { [KEY]: "light" } });
+  assert(!page.$("qualityChoice").hidden, "real light data, visible control");
+  search(page, "Goldberg");
+  let html = page.$("shelf").allHtml();
+  assert(html.includes("leve · " + fmt(gold.light_bytes)),
+         "badge prices the real light bytes: " + fmt(gold.light_bytes));
+  assert(html.includes('href="' + gold.light_file + '"')
+         && html.includes("Baixar original · " + fmt(gold.bytes)),
+         "both real downloads named");
+  page.buttons("data-play")[0].fire("click"); await settle();
+  assert(page.audio.src === gold.light_file && !page.audio.paused,
+         "real light file plays: " + page.audio.src);
+  metadata(page, gold.duration_seconds);
+  page.audio.currentTime = 90;
+  page.$("qualityHigh").fire("click"); await settle();
+  assert(page.audio.src === gold.file, "quality swaps to the real original");
+  metadata(page, gold.duration_seconds);
+  assert(page.audio.currentTime === 90, "same second after the switch");
+  page.$("qualityLight").fire("click"); await settle();
+  search(page, "Odeon");
+  html = page.$("shelf").allHtml();
+  assert(!html.includes("audio-light/nazareth"), "no invented light for Odeon");
+  page.buttons("data-play")[0].fire("click"); await settle();
+  assert(page.audio.src === odeon.file && page.$("playerError").hidden,
+         "no light version, the original plays: " + page.audio.src);
 } else if (scenario === "switch_speed") {
   const many = Array.from({ length: 30 }, (_, i) => ({
     ...COM, id: "faixa-" + i, title_pt: "Faixa " + i,

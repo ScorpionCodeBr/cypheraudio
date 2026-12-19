@@ -72,6 +72,9 @@ class TheLightVersion(unittest.TestCase):
     def test_a_shelf_without_light_is_unchanged(self):
         self.run_scenario("no_light_shelf_unchanged")
 
+    def test_the_real_shelf_light_version_end_to_end(self):
+        self.run_scenario("real_shelf_light")
+
     def test_switching_stays_cheap(self):
         self.run_scenario("switch_speed")
 
