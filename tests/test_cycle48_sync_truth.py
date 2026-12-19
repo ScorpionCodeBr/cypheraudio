@@ -194,6 +194,7 @@ let netRefreshFlight = null, netRefreshAgain = false, netStaleMsg = false;
 const syncTranscript = () => {}, syncChapterList = () => {};
 const renderNetwork = () => { els.redeStatus.textContent = "TELA BOA"; };
 const renderContinue = () => {}, scrollToNetworkAnchor = () => {};
+const restorePlace = () => {};  /* cycle 58: the opening place */
 let mode = "fail";
 const good = { ok: true, json: async () => ({ enabled: true, works: [] }) };
 global.fetch = (url, opts) => {

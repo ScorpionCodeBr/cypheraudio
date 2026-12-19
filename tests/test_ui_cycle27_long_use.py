@@ -158,6 +158,7 @@ let netRefreshFlight=null,netRefreshAgain=false;
 let netStaleMsg=false; const NET_STATUS_DEADLINE_MS=15000; const netMsg=()=>{};
 const STR={pt:{redeUnavailable:"sem rede"}};
 const syncTranscript=()=>{},renderNetwork=()=>{},renderContinue=()=>{},scrollToNetworkAnchor=()=>{};
+const restorePlace=()=>{};  /* cycle 58: the opening place */
 let calls=0,release=[];
 const fetch=()=>{calls++;return new Promise(r=>release.push(
   ()=>r({ok:true,json:async()=>({works:[],n:calls})})));};

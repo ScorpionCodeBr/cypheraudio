@@ -171,7 +171,7 @@ daquela obra, e "Capítulos" no tocador abre a lista inteira — os
 títulos quando a obra os tem, o capítulo em que você está marcado,
 um toque para qualquer capítulo já completo e verificado neste
 aparelho; o que ainda está a caminho diz isso, em vez de fingir. O
-botão de tocar pausa e continua o que já está no tocador. Ao reabrir, o tocador começa vazio: quem devolve você ao seu lugar é o "Continuar ouvindo", num toque; tocar sem nada escolhido começa a prateleira do início, não o seu lugar. Bloquear um curador ou uma obra também pode ser desfeito
+botão de tocar pausa e continua o que já está no tocador. Ao reabrir, o seu lugar válido mais recente já espera no tocador, pausado, com o nome e o segundo onde você parou — no aplicativo, o livro e o capítulo também — e um toque no play retoma dali. Nenhum áudio é baixado só por abrir a página: o arquivo só é pedido quando você toca, o que importa numa internet fraca ou pré-paga. Um link compartilhado vence sempre e abre a faixa dele; se o capítulo guardado ainda não está neste aparelho, ou o lugar já estava quase no fim, espera o próximo lugar válido, e sem nada guardado o tocador abre vazio como antes e o play começa a prateleira do início. O "Continuar ouvindo" continua com todos os lugares. Bloquear um curador ou uma obra também pode ser desfeito
 na mesma seção da rede.
 
 No aplicativo instalado, esses lugares moram no próprio VOX, não

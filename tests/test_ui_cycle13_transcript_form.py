@@ -87,6 +87,7 @@ for (const [token, expected] of Object.entries(want)) {
 
 
 STUBS = """
+let placeUnloaded = false;  /* cycle 58: a loaded player here */
 let lang = "pt";
 const STR = { pt: { transcriptBeyondEnd: (at, dur) =>
   "alem " + at + " de " + dur } };
