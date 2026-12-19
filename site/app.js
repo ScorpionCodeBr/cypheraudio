@@ -3079,7 +3079,8 @@ function showPlace(seconds, dur) {
 function restorePlace() {
   if (playbackGeneration || netPlay || current >= 0 || !shelfSettled
       || !resumeSettled || (NET_LOCAL && !netSettled)
-      || parseDeepLink(String(window.location.hash || ""))) return;
+      || (typeof window !== "undefined"
+          && parseDeepLink(String(window.location.hash || "")))) return;
   const map = loadResume(), rows = [];
   const done = (e, dur) => dur > 0 && e.pos >= dur - RESUME_END_SECONDS;
   tracks.forEach((t, i) => {

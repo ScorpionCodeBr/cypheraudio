@@ -82,7 +82,10 @@ class HeroDownloadLink(unittest.TestCase):
                 winpackage.installed_index(broken, "9.9.9")
         # A raw local copy (no builder) hides it with the pitch.
         self.assertRegex(
-            CSS, r"body\.installed [^{]*\.hero-download\{display:none\}")
+            CSS, r"body\.installed [^{]*\.hero-download[^{]*\{display:none\}")
+        # Cycle 58: a returning site visit shares the compact hero
+        # but never hides the download door -- real there, dead here.
+        self.assertNotRegex(CSS, r"body\.returning [^{]*\.hero-download")
 
 
 # MPEG-1 Layer III, 32 kbit/s, 44,100 Hz: 104 bytes, 1,152 samples --

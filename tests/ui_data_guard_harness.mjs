@@ -326,7 +326,7 @@ if (scenario === "held_save_data_and_slow") {
            "the stop names its reason and the one tap: " + line(page));
     assert(!stored(page)["a".repeat(64)],
            "finished is finished: no resume at the credits");
-    assert(page.$("playBtn").getAttribute("aria-pressed") === null
+    assert(page.$("playBtn").getAttribute("aria-pressed") == null
            && /Tocar|Play/.test(page.$("playBtn").getAttribute("aria-label") || "")
            && !page.$("nextBtn").disabled,
            "the player is honestly paused, next within reach");
