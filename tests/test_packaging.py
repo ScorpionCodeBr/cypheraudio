@@ -118,14 +118,28 @@ class TestSiteShelf(unittest.TestCase):
     def test_zero_external_requests_in_site_code(self):
         for name in ("index.html", "app.js", "style.css"):
             text = (ROOT / "site" / name).read_text(encoding="utf-8")
-            # One exact exception: the official site's address, shown
-            # inside the installed app as a plain <a> the person may
-            # choose to open in a new tab. It is never fetched -- the
-            # fetch-target checks below still bind every request this
-            # page makes -- so only that literal link is stripped
-            # before the no-URL rule applies to everything else.
-            text = text.replace(
-                "https://scorpioncodebr.github.io/cypheraudio/", "")
+            # Exact exceptions only, each as a whole quoted URL: the
+            # official site (a plain <a> inside the installed app,
+            # plus the page's own share-preview address and icon) and
+            # the trust footer's four links -- source, manual in both
+            # languages, MIT license. A link the person may choose to
+            # open in a new tab is never fetched, and the fetch-target
+            # checks below still bind every request this page makes.
+            # Quoted and whole, so no other path under those addresses
+            # rides in; test_cycle57_trust_footer enumerates the set.
+            for url in (
+                "https://scorpioncodebr.github.io/cypheraudio/",
+                "https://scorpioncodebr.github.io/cypheraudio/"
+                "icon-512.png",
+                "https://github.com/ScorpionCodeBr/cypheraudio",
+                "https://github.com/ScorpionCodeBr/cypheraudio/"
+                "blob/main/docs/manual.pt-BR.md",
+                "https://github.com/ScorpionCodeBr/cypheraudio/"
+                "blob/main/docs/manual.md",
+                "https://github.com/ScorpionCodeBr/cypheraudio/"
+                "blob/main/LICENSE",
+            ):
+                text = text.replace(f'"{url}"', '""')
             self.assertNotRegex(text, r"https?://", name)
             self.assertNotIn("@import", text, name)
         js = (ROOT / "site/app.js").read_text(encoding="utf-8")

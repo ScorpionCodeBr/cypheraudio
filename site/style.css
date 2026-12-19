@@ -653,3 +653,18 @@ body.installed .category{margin-top:24px}
 .rede-preview p{margin:0;white-space:pre-line;overflow-wrap:anywhere}
 .rede-preview-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px!important}
 .rede-preview-actions .btn-dl{min-height:48px;padding:10px 20px}
+
+/* Trust footer: source, manual and license within reach before
+   anyone is asked to run an unsigned installer. Plain links the
+   person may choose, in a new tab so the music keeps playing;
+   never a request this page makes. */
+.site-foot{max-width:1060px;margin:0 auto;padding:20px 22px 8px;
+  border-top:1px solid var(--line-strong);color:var(--muted);
+  font-size:.92rem;text-align:center}
+.site-foot p{margin:0 0 4px}
+.site-foot strong{color:var(--plum-deep);letter-spacing:.06em}
+.foot-links{display:flex;flex-wrap:wrap;justify-content:center;gap:0 20px}
+.foot-links a{display:inline-flex;align-items:center;min-height:44px;
+  font-weight:650;text-underline-offset:3px}
+.foot-note{color:var(--faint);font-size:.86rem}
+html[lang=en] .foot-pt,html:not([lang=en]) .foot-en{display:none}

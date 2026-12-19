@@ -112,5 +112,17 @@ def test_site_download_matches_installer_bytes():
         f"{size_mb:.1f}".replace(".", ",") in index
     assert "Baixar o VOX para Windows" in index
     assert "SmartScreen" in index
-    # Zero external requests: no http(s) href/src on the page.
-    assert not re.search(r'(?:href|src)="https?://', index)
+    # Zero external requests. The only absolute href/src values on
+    # the page are the trust footer's four exact links (source,
+    # manual PT/EN, MIT license): plain <a> a person may choose to
+    # open before running an unsigned installer, never fetched.
+    # Anything else absolute -- any other path included -- fails.
+    assert set(re.findall(r'(?:href|src)="(https?://[^"]+)"', index)) == {
+        "https://github.com/ScorpionCodeBr/cypheraudio",
+        "https://github.com/ScorpionCodeBr/cypheraudio"
+        "/blob/main/docs/manual.pt-BR.md",
+        "https://github.com/ScorpionCodeBr/cypheraudio"
+        "/blob/main/docs/manual.md",
+        "https://github.com/ScorpionCodeBr/cypheraudio"
+        "/blob/main/LICENSE",
+    }
