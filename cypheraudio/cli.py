@@ -1799,10 +1799,17 @@ def cmd_rendezvous(args: argparse.Namespace) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
+    from . import __version__
+
     parser = argparse.ArgumentParser(
         prog="cypheraudio",
         description="CypherAudio (VOX): knowledge no one can silence. "
                     "LIV keeps the books; VOX speaks them.",
+    )
+    parser.add_argument(
+        "--version",
+        action="version",
+        version=f"cypheraudio {__version__}",
     )
     sub = parser.add_subparsers(dest="command", metavar="COMMAND")
 
