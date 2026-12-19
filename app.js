@@ -63,6 +63,8 @@ const STR = {
     qualityRemembered: " Sua escolha fica guardada neste aparelho.",
     qualityBadgeLight: "leve", qualityBadgeQuality: "qualidade",
     qualityBadgeOriginal: "original",
+    nextHeldSaveData: "A faixa acabou e eu parei aqui: seu aparelho está no modo de economizar dados, e a próxima gastaria internet sem você pedir. Toque em “Próxima faixa” quando quiser continuar.",
+    nextHeldSlow: "A faixa acabou e eu parei aqui: seu navegador acha que a conexão está fraca — é uma estimativa dele —, e a próxima gastaria internet sem você pedir. Toque em “Próxima faixa” quando quiser continuar.",
     downloadOriginal: "Baixar original", downloadLight: "Baixar leve",
     audioErrorLight: "Não consegui carregar a versão leve desta faixa. Não troquei sozinho para o arquivo original, que é bem maior, para não gastar a sua internet sem você pedir. Confira a conexão e toque em “Ouvir aqui” de novo, ou escolha “Qualidade” na prateleira se quiser o original.",
     listen: "Ouvir aqui",
@@ -422,6 +424,9 @@ const STR = {
     transcriptPlayingOther: (i) => "você está ouvindo o capítulo " + i + "; tocar num trecho muda para este capítulo",
     transcriptPlayingOtherPart: (i) => "você está ouvindo a parte " + i + "; tocar num trecho muda para esta parte",
     transcriptBeyondEnd: (at, dur) => "Esse trecho está em " + at + ", depois do fim deste áudio (" + dur + "): não há áudio ali para tocar. A transcrição pode não combinar com este áudio — o VOX não inventa o pedaço que falta.",
+    footFree: "grátis · sem conta · sem rastreamento",
+    footSource: "Código-fonte", footLicense: "Licença MIT",
+    footNote: "Por si só, esta página não chama nenhum outro servidor: os links acima só abrem, numa aba nova, se você escolher.",
   },
   en: {
     skip: "Skip to the shelf",
@@ -477,6 +482,8 @@ const STR = {
     qualityRemembered: " Your choice is kept on this device.",
     qualityBadgeLight: "light", qualityBadgeQuality: "quality",
     qualityBadgeOriginal: "original",
+    nextHeldSaveData: "The track ended and I stopped here: your device is in data-saver mode, and the next one would spend internet without you asking. Tap “Next track” whenever you want to carry on.",
+    nextHeldSlow: "The track ended and I stopped here: your browser thinks the connection is weak -- that is its estimate -- and the next one would spend internet without you asking. Tap “Next track” whenever you want to carry on.",
     downloadOriginal: "Download original", downloadLight: "Download light",
     audioErrorLight: "I could not load the light version of this track. I did not switch by myself to the original file, which is far larger, so as not to spend your internet without you asking. Check the connection and tap “Listen here” again, or choose “Quality” on the shelf if you want the original.",
     listen: "Listen here",
@@ -836,6 +843,9 @@ const STR = {
     transcriptPlayingOther: (i) => "you are hearing chapter " + i + "; tapping a passage switches to this chapter",
     transcriptPlayingOtherPart: (i) => "you are hearing part " + i + "; tapping a passage switches to this part",
     transcriptBeyondEnd: (at, dur) => "That passage is at " + at + ", past the end of this audio (" + dur + "): there is no audio there to play. The transcript may not match this audio — VOX does not invent the missing piece.",
+    footFree: "free · no account · no tracking",
+    footSource: "Source code", footLicense: "MIT license",
+    footNote: "On its own, this page calls no other server: the links above open, in a new tab, only if you choose them.",
   },
 };
 
@@ -933,6 +943,36 @@ const QUALITY_KEY = "vox:shelf-quality:v1";
 let shelfHasLight = false;  /* some track really carries a light file */
 let loadedShelfLight = false; /* what the player holds, for errors */
 let qualityReason = "default"; /* choice | slow | save-data | default */
+/* The one reading of the connection both decisions share, taken
+   when asked, never cached: data saver outranks any speed, a weak
+   estimate is slow-2g/2g/3g, and no API, an unknown word or a
+   connection that throws when read is no signal at all. */
+function weakConnectionReason() {
+  let c = null;
+  try { c = typeof navigator !== "undefined" ? navigator.connection : null; }
+  catch (e) {}
+  if (c && c.saveData) return "save-data";
+  if (c && ["slow-2g", "2g", "3g"].includes(c.effectiveType)) return "slow";
+  return "";
+}
+/* A track that ends must not spend a prepaid plan by itself
+   (H3-55): on the public site, under that same weak signal read
+   live at the end -- it can arrive or leave mid-track -- the
+   automatic next stops and the player says why; one tap on the
+   existing next button, or the lock screen's, carries on. The
+   decision, written down: a manual quality choice never re-arms
+   the silent chain. Choosing Qualidade picks the file for a track
+   you tap, not consent to an unattended queue, and Leve is
+   smaller, not free -- so saveData always holds and a weak
+   estimate holds too, simple and predictable, whatever the
+   quality control says. A good connection or no signal changes
+   nothing at all, and loopback or a file copy never holds: that
+   audio is already on the device (network chapters included,
+   which exist only there). */
+let nextHeldReason = ""; /* "" | "save-data" | "slow": the line up now */
+function autoAdvanceGuard() {
+  return IS_LOCAL_PAGE ? "" : weakConnectionReason();
+}
 let shelfQuality = (() => {
   if (IS_LOCAL_PAGE) return "quality";
   let kept = null;
@@ -942,14 +982,8 @@ let shelfQuality = (() => {
     return kept;
   }
   /* Anything else in storage is no choice at all. */
-  let c = null;
-  try { c = typeof navigator !== "undefined" ? navigator.connection : null; }
-  catch (e) {}
-  if (c && c.saveData) { qualityReason = "save-data"; return "light"; }
-  if (c && ["slow-2g", "2g", "3g"].includes(c.effectiveType)) {
-    qualityReason = "slow";
-    return "light";
-  }
+  const weak = weakConnectionReason();
+  if (weak) { qualityReason = weak; return "light"; }
   return "quality";
 })();
 function lightFile(t) {
@@ -3512,17 +3546,20 @@ function renderPlayerError() {
       ? (netChapterPlayable(chapterWaiting)
           ? d.redeChapterArrived(chapterWaiting + 1, netPlay.chapters)
           : d.redeChapterWaiting(chapterWaiting + 1, netPlay.chapters))
+      : nextHeldReason === "save-data" ? d.nextHeldSaveData
+      : nextHeldReason === "slow" ? d.nextHeldSlow
       : "";
   el.hidden = !el.textContent;
   syncPlayerSpace(); /* the fixed bar just grew or shrank */
 }
 function clearAudioError() {
   if (!audioErrorShown && !audioTapNeeded && !audioFormatRefused
-      && chapterWaiting === null) return;
+      && chapterWaiting === null && !nextHeldReason) return;
   audioErrorShown = false;
   audioTapNeeded = false;
   audioFormatRefused = null;
   chapterWaiting = null;
+  nextHeldReason = ""; /* sound, or a new track: the stop is history */
   renderPlayerError();
 }
 /* Play-while-downloading, chapter by verified chapter. The backend
@@ -3612,8 +3649,24 @@ audio.addEventListener("ended", () => {
      not land in the middle just because it had a saved place -- that
      sounds like half the music was skipped. The person's own taps
      (card, Continue listening) still resume exactly. */
-  if (pos >= 0 && pos < queue.length - 1) playTrack(queue[pos + 1], 0);
-  else setPlayingUI(false);
+  if (pos >= 0 && pos < queue.length - 1) {
+    const held = autoAdvanceGuard();
+    if (held) {
+      /* Nothing is fetched, the place above is already cleared
+         exactly as on any finish, and the queue, the sleep timer
+         (frozen, and saying so) and the lock screen keep this
+         track: the next button and nexttrack both walk the same
+         queue from here in one tap. The last track never lands
+         here -- nothing would have been spent, so no warning is
+         invented for it. */
+      nextHeldReason = held;
+      setPlayingUI(false);
+      renderSleep();
+      renderPlayerError();
+      return;
+    }
+    playTrack(queue[pos + 1], 0);
+  } else setPlayingUI(false);
 });
 audio.addEventListener("loadedmetadata", () => {
   if (pendingFraction !== null
