@@ -424,6 +424,9 @@ const STR = {
     transcriptPlayingOther: (i) => "você está ouvindo o capítulo " + i + "; tocar num trecho muda para este capítulo",
     transcriptPlayingOtherPart: (i) => "você está ouvindo a parte " + i + "; tocar num trecho muda para esta parte",
     transcriptBeyondEnd: (at, dur) => "Esse trecho está em " + at + ", depois do fim deste áudio (" + dur + "): não há áudio ali para tocar. A transcrição pode não combinar com este áudio — o VOX não inventa o pedaço que falta.",
+    footFree: "grátis · sem conta · sem rastreamento",
+    footSource: "Código-fonte", footLicense: "Licença MIT",
+    footNote: "Por si só, esta página não chama nenhum outro servidor: os links acima só abrem, numa aba nova, se você escolher.",
   },
   en: {
     skip: "Skip to the shelf",
@@ -840,6 +843,9 @@ const STR = {
     transcriptPlayingOther: (i) => "you are hearing chapter " + i + "; tapping a passage switches to this chapter",
     transcriptPlayingOtherPart: (i) => "you are hearing part " + i + "; tapping a passage switches to this part",
     transcriptBeyondEnd: (at, dur) => "That passage is at " + at + ", past the end of this audio (" + dur + "): there is no audio there to play. The transcript may not match this audio — VOX does not invent the missing piece.",
+    footFree: "free · no account · no tracking",
+    footSource: "Source code", footLicense: "MIT license",
+    footNote: "On its own, this page calls no other server: the links above open, in a new tab, only if you choose them.",
   },
 };
 
