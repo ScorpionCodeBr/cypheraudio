@@ -47,6 +47,7 @@ body{margin:0;background:
 a{color:var(--gold)}
 button{font:inherit;cursor:pointer}
 :focus-visible{outline:3px solid var(--gold);outline-offset:2px;border-radius:8px}
+.player :focus-visible{outline-color:var(--gold-pale)}
 .skip-link{position:absolute;left:12px;top:-64px;z-index:20;display:inline-flex;
   max-width:calc(100vw - 24px);box-sizing:border-box;
   align-items:center;min-height:48px;padding:10px 18px;border-radius:999px;

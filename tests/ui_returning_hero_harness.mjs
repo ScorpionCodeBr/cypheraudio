@@ -237,6 +237,15 @@ for (const map of [{ ["0".repeat(64)]: { pos: 61, dur: 300, at } },
                              storage: stored(place) });
   assert(returning(p), "a valid place: the hero steps aside");
   assert(!p.$("continueWrap").hidden, "Continue is there to reach");
+  // Integrated (cycle 58 A+B): the place also waits in the player,
+  // named at its second, paused, no audio source -- compact hero
+  // and waiting place live together, still one fetch below.
+  assert(p.$("nowTitle").textContent.length > 3
+         && p.$("curTime").textContent === "1:01"
+         && p.audio.paused && !p.audio.src,
+         "waiting place under the compact hero: "
+         + p.$("nowTitle").textContent + " " + p.$("curTime").textContent
+         + " src=" + p.audio.src);
   assert(JSON.stringify(p.fetches) === '["shelf.json"]',
          "returning costs no extra fetch: " + p.fetches);
   nav.onLine = false; fire(p, "offline");

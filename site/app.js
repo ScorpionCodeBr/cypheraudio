@@ -1941,7 +1941,6 @@ function setPlayingUI(playing) {
      the button's own display, so play and pause never stack. */
   $("iconPlay").hidden = playing;
   $("iconPause").hidden = !playing;
-  $("playBtn").setAttribute("aria-pressed", String(playing));
   $("playBtn").setAttribute("aria-label", playing ? STR[lang].pause : STR[lang].play);
   document.querySelectorAll(".card").forEach((c) =>
     c.classList.toggle("is-playing",
@@ -3386,7 +3385,7 @@ document.querySelectorAll("#categoryChips .filter-chip").forEach((chip) =>
    kept it. This device only, only a speed the control really
    offers; corrupt or invented storage simply means 1x. */
 const SPEED_KEY = "vox:speed:v1";
-const SPEED_OPTIONS = [0.75, 1, 1.25, 1.5, 2];
+const SPEED_OPTIONS = [0.5, 0.75, 1, 1.25, 1.5, 2];
 function restoreSpeed() {
   const store = resumeStorage();
   let saved = null;
@@ -3730,7 +3729,9 @@ audio.addEventListener("ended", () => {
     playTrack(queue[pos + 1], 0);
   } else setPlayingUI(false);
 });
+let clockShown = "";
 audio.addEventListener("loadedmetadata", () => {
+  clockShown = ""; /* a new file paints its own clock */
   if (pendingFraction !== null
       && isFinite(audio.duration) && audio.duration > 0) {
     const fraction = pendingFraction;
@@ -3745,11 +3746,18 @@ audio.addEventListener("seeked", () => updateMediaPosition(true));
 audio.addEventListener("ratechange", () => updateMediaPosition(true));
 audio.addEventListener("timeupdate", () => {
   if (!netPlay && current < 0) return; /* no ghost clock */
-  $("curTime").textContent = fmt(audio.currentTime);
-  if (isFinite(audio.duration) && audio.duration > 0) {
-    $("seek").value = String(Math.round((audio.currentTime / audio.duration) * 1000));
-    renderSeekAria(audio.currentTime, audio.duration);
-    $("totTime").textContent = fmt(audio.duration);
+  /* ~4 events a second, one visible second: a cheap phone pays
+     for DOM writes nobody can see. Position, transcript and the
+     saved place below keep every event. */
+  const shown = fmt(audio.currentTime) + "/" + fmt(audio.duration);
+  if (shown !== clockShown) {
+    clockShown = shown;
+    $("curTime").textContent = fmt(audio.currentTime);
+    if (isFinite(audio.duration) && audio.duration > 0) {
+      $("seek").value = String(Math.round((audio.currentTime / audio.duration) * 1000));
+      renderSeekAria(audio.currentTime, audio.duration);
+      $("totTime").textContent = fmt(audio.duration);
+    }
   }
   updateMediaPosition(false);
   updateTranscriptActive(false);

@@ -285,7 +285,7 @@
     <div class="controls">
       <button id="prevBtn" type="button" class="ctl" aria-label="Faixa anterior"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2v14H6zM20 5v14L9.5 12z"/></svg></button>
       <button id="backBtn" type="button" class="ctl ctl-text" aria-label="Voltar 15 segundos">-15s</button>
-      <button id="playBtn" type="button" class="play" aria-label="Tocar" aria-pressed="false" aria-keyshortcuts="Alt+P">
+      <button id="playBtn" type="button" class="play" aria-label="Tocar" aria-keyshortcuts="Alt+P">
         <svg id="iconPlay" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
         <svg id="iconPause" viewBox="0 0 24 24" aria-hidden="true" hidden><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>
       </button>
@@ -303,6 +303,7 @@
   <div class="player-side" id="playerSide">
     <label class="speed"><span data-i18n="speed">Velocidade</span>
       <select id="speed" aria-label="Velocidade de reprodução">
+        <option value="0.5">0.5×</option>
         <option value="0.75">0.75×</option>
         <option value="1" selected>1×</option>
         <option value="1.25">1.25×</option>
