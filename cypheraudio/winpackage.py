@@ -424,7 +424,7 @@ def _starter_shelf(source: Path, site_target: Path) -> tuple[int, int]:
         # original quality, so no installed record may point at a
         # file the installer never carried.
         chosen.append({key: value for key, value in track.items()
-                       if not key.startswith("light_")})
+                       if not key.startswith("light_") and key != "gain_db_light"})
         total += len(data)
     (site_target / "shelf.json").write_text(
         json.dumps(chosen, ensure_ascii=False, indent=1) + "\n",

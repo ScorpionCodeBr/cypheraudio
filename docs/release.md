@@ -1417,6 +1417,32 @@ declared. Unsigned installer, SmartScreen explained on the site;
 Windows was not run here, and the author's Windows 11 retest is
 the final proof.
 
+Version 1.6.50 levels the volume between shelf tracks. The 30
+recordings span 19.8 dB of measured loudness (-32.44 to -12.61
+LUFS, median -20.87), and hidden clients in cycle 58 measured a
++16.0 dB jump on auto-advance: the next track started with a
+startling blast. Each track now carries a measured gain in the
+shelf record (gain_db, and gain_db_light for the light copy),
+built by tools/build_shelf_gains.py from the exact pinned bytes
+and verified against an independent second measurement with zero
+divergences: attenuation only, down to a common -21 LUFS target,
+applied through the player element's own volume -- never above
+1, so nothing is amplified, nothing clips, and the audio files
+themselves are untouched (a downloaded track sounds exactly as
+recorded). The loudest track (Grieg) comes down 8.4 dB; the
+worst upward jump falls from 19.8 dB to 11.4 dB, the distance
+from the quietest recording to the target, which no
+attenuation-only scheme can remove. Network works carry no
+measured gain and always play at full volume. The offline shell
+is 524,163 raw bytes of 524,288 (gains are omitted when zero, so
+they fit the budget). Honest limits: there is still no live
+volunteer network; the declarative sync-policy module from
+PR #8 is a library, not yet wired into the app; all audio is
+full public domain or CC0. The opt-in network stays off by
+default, and NAT limits are declared. Unsigned installer,
+SmartScreen explained on the site; Windows was not run here,
+and the author's Windows 11 retest is the final proof.
+
 ## Version 1.1.0: opt-in network
 
 The installer now carries the opt-in mesh (`cypheraudio/network.py`

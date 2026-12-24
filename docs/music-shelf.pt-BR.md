@@ -77,6 +77,14 @@ aparelho e passar adiante — esse é o sentido da prateleira. O texto de
 atribuição fica como proveniência e gentileza, nunca como condição de
 licença.
 
+As gravações foram feitas a décadas e continentes de distância, e os
+volumes delas diferem em quase 20 dB: o tocador nivela entre as
+faixas só atenuando, com uma medição de volume de cada arquivo exato
+guardada no registro da prateleira (`gain_db`, gerada por
+`tools/build_shelf_gains.py`), para a próxima faixa não começar com
+um salto que assusta. Nada é amplificado, e os arquivos nunca são
+alterados — a faixa baixada soa exatamente como foi gravada.
+
 ## Como verificar o hash de um arquivo
 
 Cada faixa do catálogo traz o hash SHA-256 e o tamanho exato do seu

@@ -72,6 +72,15 @@ After downloading, a track is yours to keep, copy to another device,
 and pass on — that is the point of the shelf. Attribution text is
 kept as provenance and courtesy, never as a license condition.
 
+The recordings were made decades and continents apart, and their
+volumes differ by almost 20 dB: the player levels between tracks by
+attenuation only, using a loudness measurement of each exact file
+pinned in the shelf record (`gain_db`, built by
+`tools/build_shelf_gains.py`), so the next track no longer starts
+with a startling jump. Nothing is ever amplified, and the files
+themselves are never altered — a downloaded track sounds exactly
+as recorded.
+
 ## Verifying a file's hash
 
 Every track in the catalog carries the SHA-256 hash and the exact

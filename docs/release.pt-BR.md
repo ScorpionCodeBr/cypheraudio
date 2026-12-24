@@ -1517,6 +1517,34 @@ Instalador sem assinatura, SmartScreen explicado no site; o
 Windows não foi executado aqui, e o reteste do autor no
 Windows 11 é a prova final.
 
+A versão 1.6.50 nivela o volume entre as faixas da prateleira.
+As 30 gravações cobrem 19,8 dB de volume medido (−32,44 a
+−12,61 LUFS, mediana −20,87), e os clientes ocultos do ciclo 58
+mediram um salto de +16,0 dB no avanço automático: a faixa
+seguinte começava com um estrondo que assustava. Cada faixa
+agora carrega um ganho medido no registro da prateleira
+(gain_db, e gain_db_light para a cópia leve), gerado por
+tools/build_shelf_gains.py a partir dos bytes exatos fixados e
+conferido contra uma segunda medição independente com zero
+divergências: só atenuação, até um alvo comum de −21 LUFS,
+aplicada pelo volume do próprio elemento do tocador — nunca
+acima de 1, então nada é amplificado, nada distorce, e os
+arquivos de áudio nunca são alterados (a faixa baixada soa
+exatamente como foi gravada). A faixa mais alta (Grieg) desce
+8,4 dB; o pior salto para cima cai de 19,8 dB para 11,4 dB, a
+distância da gravação mais baixa até o alvo, que nenhum esquema
+só de atenuação consegue remover. Obras da rede não têm ganho
+medido e sempre tocam em volume cheio. A casca offline tem
+524.163 bytes brutos de 524.288 (o ganho é omitido quando é
+zero, e por isso cabe no orçamento). Limites honestos: ainda
+não há rede viva de voluntários; o módulo declarativo de
+política de sincronização do PR #8 é uma biblioteca, ainda não
+ligado ao aplicativo; todo o áudio é domínio público pleno ou
+CC0. A rede com opt-in segue desligada por padrão, e os limites
+de NAT são declarados. Instalador sem assinatura, SmartScreen
+explicado no site; o Windows não foi executado aqui, e o reteste
+do autor no Windows 11 é a prova final.
+
 ## Versão 1.1.0: rede com opt-in
 
 O instalador agora carrega a malha com opt-in
