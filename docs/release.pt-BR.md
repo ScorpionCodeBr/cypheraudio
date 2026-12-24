@@ -1485,6 +1485,38 @@ declarados. Instalador sem assinatura, SmartScreen explicado no
 site; o Windows não foi executado aqui, e o reteste do autor no
 Windows 11 é a prova final.
 
+A versão 1.6.49 faz toda recusa do servidor do tocador ser
+legível. A porta /api/rede já drenava o corpo não lido antes de
+recusar (ciclo 54), mas as recusas do próprio servidor do
+tocador -- um Host que não é deste aparelho, a porta de saída
+sem o cabeçalho, um caminho POST desconhecido -- respondiam e
+fechavam com o corpo sem ler, então o TCP derrubava a conexão
+enquanto quem chamava ainda enviava, e a pessoa via um cano
+quebrado em vez da recusa em palavras simples. Era a falha que
+voltava no CI do GitHub no teste da porta dos pacotes (rodadas
+de 2026-12-19 e 2026-12-24, sempre esse teste): quem envia
+rápido no aparelho local termina antes da queda, uma máquina
+carregada não. Reproduzido de forma determinística com um corpo
+lento de 2 MB; as três recusas agora drenam primeiro uma parte
+limitada do corpo (8 MiB, o mesmo teto da porta da API), com
+testes de regressão que falham no código antigo. Este ciclo
+também verifica o trabalho que chegou de outra frente (PRs
+#7-#11, já mergeados): o CI do GitHub daquela cabeça está
+verde, `cypheraudio --version` responde, e a nova construção
+reprodutível do .pyz roda e reconstrói byte a byte. Um oráculo
+de teste foi corrigido, não o produto: o ffprobe 9.x estima a
+duração de ADTS cru pelo bitrate do primeiro quadro (um arquivo
+de 65 s "media" 123 s), então as partes fatiadas agora são
+julgadas pelas amostras decodificadas, que provam exatamente
+20,016 s por parte. Limites honestos: ainda não há rede viva de
+voluntários; o módulo declarativo de política de sincronização
+do PR #8 é biblioteca, ainda não ligado ao aplicativo; todo o
+áudio é domínio público pleno ou CC0. A rede opt-in continua
+desligada por padrão, e os limites de NAT estão declarados.
+Instalador sem assinatura, SmartScreen explicado no site; o
+Windows não foi executado aqui, e o reteste do autor no
+Windows 11 é a prova final.
+
 ## Versão 1.1.0: rede com opt-in
 
 O instalador agora carrega a malha com opt-in

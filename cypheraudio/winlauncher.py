@@ -287,9 +287,11 @@ class _PlayerHandler(_HeaderDeadlineMixin,
             return True
         if path == SHUTDOWN_PATH:
             if self.command != "POST":
+                self._drain_unread_body()
                 self.send_error(405)
                 return True
             if self.headers.get("X-VOX") != "1":
+                self._drain_unread_body()
                 self._send_json(403, {"erro": "Acesso recusado."})
                 return True
             self._send_json(200, {"ok": True,
@@ -313,7 +315,38 @@ class _PlayerHandler(_HeaderDeadlineMixin,
             host = host.split(":", 1)[0]
         return host in self._LOOPBACK_HOSTS
 
+    def _drain_unread_body(self) -> None:
+        """Read a bounded part of a body this handler will not use.
+
+        Answering a POST refusal without reading the body and then
+        closing makes TCP reset the connection while the caller is
+        still sending, so the caller sees a broken pipe and never
+        the plain refusal -- the same failure network._api_refuse
+        fixed for the /api/rede gate, reproduced here through the
+        player server's own refusals (bad Host, lifecycle gate,
+        unknown POST path) with a slow 2 MB body (cycle 64; it was
+        the recurring GitHub CI failure of test_bundle_door). Past
+        the bound the connection simply closes, which a hostile
+        giant upload deserves anyway; the socket timeout bounds a
+        trickling sender.
+        """
+        import contextlib
+
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except (TypeError, ValueError):
+            length = 0
+        remaining = min(max(length, 0), 8 * 1024 * 1024)
+        with contextlib.suppress(OSError):
+            while remaining > 0:
+                chunk = self.rfile.read(min(remaining, 65536))
+                if not chunk:
+                    break
+                remaining -= len(chunk)
+        self.close_connection = True
+
     def _refuse_host(self) -> None:
+        self._drain_unread_body()
         body = b'{"error":"host recusado"}'
         self.send_response(403)
         self.send_header("Content-Type", "application/json")
@@ -335,6 +368,7 @@ class _PlayerHandler(_HeaderDeadlineMixin,
         if self._lifecycle():
             return
         if not self._api():
+            self._drain_unread_body()
             self.send_error(404)
 
     def do_GET(self):

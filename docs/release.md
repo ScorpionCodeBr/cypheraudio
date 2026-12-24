@@ -1388,6 +1388,35 @@ stays off by default, and NAT limits are declared. Unsigned
 installer, SmartScreen explained on the site; Windows was not run
 here, and the author's Windows 11 retest is the final proof.
 
+Version 1.6.49 makes every refusal of the player server readable.
+The /api/rede gate already drained an unread request body before
+refusing (cycle 54), but the player server's own refusals -- a
+non-loopback Host, the exit gate without its header, an unknown
+POST path -- answered and closed with the body unread, so TCP
+reset the connection while a slow caller was still sending and
+the caller saw a broken pipe instead of the plain refusal. That
+was the recurring GitHub CI failure of the bundle-door gate test
+(2026-12-19 and 2026-12-24 runs, always that one test): a fast
+local sender finishes before the reset, a loaded machine does
+not. Reproduced deterministically with a slow 2 MB body; all
+three refusals now drain a bounded part of the body first (8 MiB,
+the same bound as the API gate), with regression tests that fail
+on the old code. This cycle also verifies the work that arrived
+from another front (PRs #7-#11, already merged): the GitHub CI
+of that head is green, `cypheraudio --version` answers, and the
+new reproducible .pyz build runs and rebuilds byte-identically.
+One test oracle was corrected, not the product: ffprobe 9.x
+estimates raw ADTS duration from the first frame's bitrate (a
+65 s file "measured" 123 s), so split parts are now judged by
+their decoded sample count, which proves exactly 20.016 s per
+part. Honest limits: there is still no live volunteer network;
+the declarative sync-policy module from PR #8 is a library, not
+yet wired into the app; all audio is full public domain or CC0.
+The opt-in network stays off by default, and NAT limits are
+declared. Unsigned installer, SmartScreen explained on the site;
+Windows was not run here, and the author's Windows 11 retest is
+the final proof.
+
 ## Version 1.1.0: opt-in network
 
 The installer now carries the opt-in mesh (`cypheraudio/network.py`
