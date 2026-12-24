@@ -426,14 +426,21 @@ class RealAudioOracleTests(unittest.TestCase):
                          "-f", "null", "-"], capture_output=True)
                     self.assertEqual(done.returncode, 0,
                                      (name, index, done.stderr))
-                    shown = float(json.loads(subprocess.run(
-                        ["ffprobe", "-v", "error", "-show_entries",
-                         "format=duration", "-of", "json", str(piece)],
-                        capture_output=True, text=True,
-                        check=True).stdout)["format"]["duration"])
-                    # A player's clock, not ours: within a second of
-                    # the counted samples (a Xing-less VBR part was
-                    # out by more than that).
+                    wav = root / f"{index}-{name}.wav"
+                    subprocess.run(
+                        ["ffmpeg", "-v", "error", "-y", "-i", str(piece),
+                         "-f", "wav", str(wav)], check=True)
+                    with wave.open(str(wav), "rb") as handle:
+                        shown = (handle.getnframes()
+                                 / handle.getframerate())
+                    # A player's clock, not ours: the decoded sample
+                    # count, within a second of the counted samples
+                    # (a Xing-less VBR part was out by more than that).
+                    # ffprobe's format=duration is NOT used: for raw
+                    # ADTS it is a bitrate estimate, and ffprobe 9.x
+                    # derives that bitrate from the first frame, so a
+                    # 65 s file reports 123 s while decoding proves
+                    # 65.04 s (measured 2026-12-24, cycle 64).
                     self.assertAlmostEqual(shown, seconds, delta=1.0,
                                            msg=(name, index))
 
