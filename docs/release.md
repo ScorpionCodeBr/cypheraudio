@@ -1668,3 +1668,22 @@ the wait for the shelf to appear; the wait from your tap to the
 first sound is unchanged, because the music itself still only
 starts when you ask for it. Nothing else changes: same files,
 same shelf, same network.
+
+Version 1.6.64: the public page no longer carries the network
+panel. The whole "Network" section of the page -- the connect
+button, the peer and curator panels, the add-audio and package
+forms -- only ever appears inside the installed app, yet every
+visitor of the public site used to download its roughly 13,600
+bytes of markup before the music, on connections where every
+kilobyte counts. That markup now travels inside the network
+script, which only the installed app ever loads, and the app
+builds the section in exactly the same place, with the same
+buttons and words, the moment that script arrives. The public
+page is about 13,600 bytes lighter (about 3,400 fewer bytes
+compressed); the installed app works exactly as before, and the
+network still ships off by default. The shelf manual also says
+plainly now what the offline copy's three seconds mean: three
+seconds for the network to START answering -- if an answer
+starts and then drips in slowly, the page waits for the network,
+not for the kept copy. Nothing else changes: same files, same
+shelf, same network.

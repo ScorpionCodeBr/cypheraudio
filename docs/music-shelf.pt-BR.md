@@ -66,9 +66,11 @@ se você escolher clicar.
 No site público, depois de uma visita com internet a página da
 prateleira abre sem conexão (a música não vem junto). A rede
 continua sendo perguntada primeiro: com uma cópia guardada, ela tem
-três segundos para responder, e uma conexão pendurada abre então a
-cópia da sua última visita em vez de uma página em branco — a cópia
-se atualiza sozinha quando a rede responde. A primeira visita
+três segundos para começar a responder; se nada começa nesse prazo,
+a cópia da sua última visita abre em vez de uma página em branco —
+mas se a resposta começa e depois vem devagar, a página espera a
+rede, não a cópia — e a cópia se atualiza sozinha quando a rede
+responde. A primeira visita
 espera a rede, por lenta que seja, e um arquivo que o site tirou
 continua tirado.
 

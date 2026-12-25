@@ -1783,3 +1783,22 @@ lentas, isso tira cerca de um segundo da espera para a prateleira
 aparecer; a espera entre o seu toque e o primeiro som não muda,
 porque a música em si continua só começando quando você pede.
 Nada mais muda: mesmos arquivos, mesma prateleira, mesma rede.
+
+A versão 1.6.64: a página pública não carrega mais o painel da
+rede. A seção "Rede" inteira da página — o botão de conectar, os
+painéis de pares e curadores, os formulários de colocar áudio e
+de pacotes — só aparece dentro do aplicativo instalado, mas todo
+visitante do site público baixava os cerca de 13.600 bytes dessa
+marcação antes da música, em conexões em que cada kilobyte conta.
+Essa marcação agora viaja dentro do script da rede, que só o
+aplicativo instalado carrega, e o aplicativo monta a seção
+exatamente no mesmo lugar, com os mesmos botões e as mesmas
+palavras, no momento em que esse script chega. A página pública
+ficou cerca de 13.600 bytes mais leve (cerca de 3.400 bytes a
+menos comprimida); o aplicativo instalado funciona exatamente
+como antes, e a rede continua desligada por padrão. O manual da
+prateleira também diz agora, sem rodeio, o que significam os três
+segundos da cópia offline: três segundos para a rede COMEÇAR a
+responder — se a resposta começa e depois vem devagar, a página
+espera a rede, não a cópia guardada. Nada mais muda: mesmos
+arquivos, mesma prateleira, mesma rede.

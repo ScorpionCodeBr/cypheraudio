@@ -62,9 +62,11 @@ them.
 On the public site, after one online visit the shelf page itself
 opens with no connection (the music does not come along). The
 network is still asked first: with a kept copy it gets three
-seconds to answer, and a hung connection then opens the copy from
-your last visit instead of a blank page -- the copy updates itself
-as soon as the network answers. A first visit waits for the
+seconds to start answering; if nothing starts in that time, the
+copy from your last visit opens instead of a blank page -- but if
+the answer starts and then drips in slowly, the page waits for the
+network, not the copy -- and the copy updates itself as soon as
+the network answers. A first visit waits for the
 network however slow it is, and a file the site removed stays
 removed.
 
