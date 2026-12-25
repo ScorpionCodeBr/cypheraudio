@@ -27,7 +27,7 @@ from pathlib import Path
 from cypheraudio.bundle import export_bundle, import_bundle
 
 ROOT = Path(__file__).resolve().parent.parent
-APP = (ROOT / "site/app.js").read_text(encoding="utf-8")
+APP = ((ROOT / "site/app.js").read_text(encoding="utf-8") + "\n" + (ROOT / "site/net.js").read_text(encoding="utf-8"))  # cycle 81: app.js + net.js, load order
 NODE = unittest.skipUnless(shutil.which("node"), "node not available")
 
 

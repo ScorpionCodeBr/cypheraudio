@@ -32,7 +32,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SHELF = json.loads((ROOT / "site/shelf.json").read_text(encoding="utf-8"))
-APP = (ROOT / "site/app.js").read_text(encoding="utf-8")
+APP = ((ROOT / "site/app.js").read_text(encoding="utf-8") + "\n" + (ROOT / "site/net.js").read_text(encoding="utf-8"))  # cycle 81: app.js + net.js, load order
 
 
 def _load(name, rel):

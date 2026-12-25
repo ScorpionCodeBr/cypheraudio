@@ -22,7 +22,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-APP = (ROOT / "site/app.js").read_text(encoding="utf-8")
+APP = ((ROOT / "site/app.js").read_text(encoding="utf-8") + "\n" + (ROOT / "site/net.js").read_text(encoding="utf-8"))  # cycle 81: app.js + net.js, load order
 NODE = unittest.skipUnless(shutil.which("node"), "node not available")
 
 
@@ -193,7 +193,7 @@ class ImportProgress(unittest.TestCase):
                        'id="redeBundleBar"', 'id="redeBundleCancel"',
                        'data-i18n="redeBundleCancel"'):
             self.assertIn(needle, html)
-        self.assertIn("renderNetBundleProgress();\n  renderShelf();", APP)
+        self.assertIn("renderNetBundleProgress();\n  }\n  renderShelf();", APP)  # cycle 81: the call is behind the netUi() guard now
 
 
 if __name__ == "__main__":
