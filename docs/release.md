@@ -1499,3 +1499,12 @@ and rolled back whole if the disk refuses it. Budgets, measured:
 the package source step is 992 KiB (990,889 bytes of source) and
 the offline shell step is 528 KiB (534,344 bytes), each one
 documented step, no quality cut to fit.
+
+Version 1.6.53 makes dragging the seek bar safe for a trembling
+hand. While the finger or the key is still dragging, the bar only
+previews the place: the clock and the spoken position follow the
+drag, but the audio does not jump, no place is saved and a shared
+link's hold is not cleared. Letting go is what seeks — one jump, to
+the place you chose. Keyboard arrows keep working as before,
+because they preview and commit in the same gesture. Nothing else
+changes: same files, same shelf, same network.

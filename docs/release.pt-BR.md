@@ -1605,3 +1605,13 @@ com palavras codificadas no seu idioma quando um valor não é são, e
 degrau do código-fonte do pacote é 992 KiB (990.889 bytes de código)
 e o da casca offline é 528 KiB (534.344 bytes), um degrau
 documentado de cada, sem corte de qualidade para caber.
+
+A versão 1.6.53 deixa arrastar a barra de posição seguro para uma
+mão que treme. Enquanto o dedo ou a tecla ainda arrasta, a barra só
+mostra uma prévia do lugar: o relógio e a posição falada acompanham
+o arrasto, mas o áudio não pula, nenhum lugar é guardado e o lugar
+de um link compartilhado não é apagado. Soltar é o que busca — um
+pulo só, para o lugar que você escolheu. As setas do teclado
+continuam como antes, porque elas mostram a prévia e confirmam no
+mesmo gesto. Nada mais muda: mesmos arquivos, mesma prateleira,
+mesma rede.
