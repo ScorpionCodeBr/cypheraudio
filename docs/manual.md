@@ -479,6 +479,26 @@ audio check runs when the manifest sits inside its node directory
 even without `--root`. Verifying a manifest copied on its own,
 with no `chunks/` beside it and no `--root`, checks only the
 manifest — the command says plainly that the audio was not checked.
+## 9. Plan a selective sync before downloading anything
+
+A catalog can hold far more than a cheap phone can keep. Before
+fetching anything, you can ask which works a policy of yours would
+replicate — by language, by a largest single work, and by a total
+storage budget:
+
+```sh
+python3 -m cypheraudio sync-plan catalog.json --language pt-BR --max-total-bytes 500000000
+```
+
+The command downloads nothing. It prints the works it would take,
+each skipped work with its reason (another language, over the
+per-work limit, over the total budget), and a `plan sha256:` line:
+two people with the same catalog and the same policy get the same
+hash, so plans can be compared exactly. A catalog whose signature
+does not verify is refused, exactly as in `catalog-search`; an
+unsigned catalog is labelled as unsigned. `--order` chooses
+`smallest_first` (the default), `fewest_chapters` or `work_id`.
+
 ## The network in the installed app (opt-in)
 
 Open VOX and use **"Rede e pacotes"** ("Network and bundles") at the

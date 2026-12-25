@@ -1569,3 +1569,20 @@ tetos. O firewall do Windows pode perguntar na primeira conexão
   instala como aplicativo; a pasta `web/` servida localmente, sim.
 - Sem assinatura de instalador: os códigos provam que os bytes batem
   com o lançamento publicado, não quem publicou.
+
+A versão 1.6.51 dá uma superfície real à política de sincronização
+seletiva: o novo comando `sync-plan`. Até agora,
+`cypheraudio.sync_policy` era uma biblioteca que só os próprios
+testes importavam. `sync-plan catalog.json --language pt-BR
+--max-total-bytes 500000000` mostra quais obras a política
+replicaria, cada obra pulada com o motivo dela (outro idioma, acima
+do limite por obra, acima do orçamento total) e uma linha
+`plan sha256:`, para duas prateleiras com o mesmo catálogo e a mesma
+política compararem os planos com exatidão. Ele não baixa nada. Um
+catálogo cuja assinatura não confere é recusado, igual ao
+`catalog-search`; um catálogo sem assinatura é rotulado como sem
+assinatura. Medido: planejar sobre 200.000 entradas sintéticas leva
+cerca de 1,1 s nesta máquina (linear), e um catálogo JSON
+profundamente aninhado é recusado em milissegundos pela guarda que o
+carregador já tinha. O manual (EN e pt-BR) documenta o comando como
+passo 9.

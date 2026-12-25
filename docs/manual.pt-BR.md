@@ -487,6 +487,27 @@ roda quando o manifesto está dentro da pasta do nó, mesmo sem o
 `--root`. Verificar um manifesto copiado sozinho, sem a pasta
 `chunks/` ao lado e sem `--root`, confere só o manifesto — o comando
 avisa claramente que o áudio não foi conferido.
+## 9. Planeje uma sincronização seletiva antes de baixar qualquer coisa
+
+Um catálogo pode ter muito mais do que um celular barato consegue
+guardar. Antes de baixar qualquer coisa, você pode perguntar quais
+obras uma política sua replicaria — por idioma, por maior obra
+individual e por um orçamento total de armazenamento:
+
+```sh
+python3 -m cypheraudio sync-plan catalog.json --language pt-BR --max-total-bytes 500000000
+```
+
+O comando não baixa nada. Ele mostra as obras que ele pegaria, cada
+obra pulada com o motivo dela (outro idioma, acima do limite por
+obra, acima do orçamento total) e uma linha `plan sha256:`: duas
+pessoas com o mesmo catálogo e a mesma política recebem o mesmo
+hash, então os planos podem ser comparados com exatidão. Um catálogo
+cuja assinatura não confere é recusado, igual ao `catalog-search`;
+um catálogo sem assinatura é rotulado como sem assinatura. O
+`--order` escolhe `smallest_first` (o padrão), `fewest_chapters` ou
+`work_id`.
+
 ## A rede no aplicativo instalado (opt-in)
 
 Abra o VOX e use **"Rede e pacotes"** no topo, ou encontre

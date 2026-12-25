@@ -1466,3 +1466,18 @@ private networks). Design and limits: [`network.md`](network.md).
   install as an app; the `web/` folder served locally does.
 - No installer signing: checksums prove the bytes match the published
   release, not who published them.
+
+Version 1.6.51 gives the selective-sync policy a real surface: the
+new `sync-plan` command. Until now `cypheraudio.sync_policy` was a
+library only its own tests imported. `sync-plan catalog.json
+--language pt-BR --max-total-bytes 500000000` prints which works the
+policy would replicate, each skipped work with its reason (another
+language, over the per-work limit, over the total budget) and a
+`plan sha256:` line, so two shelves with the same catalog and policy
+can compare plans exactly. It downloads nothing. A catalog whose
+signature does not verify is refused, exactly as in `catalog-search`;
+an unsigned catalog is labelled as unsigned. Measured: planning over
+200,000 synthetic entries takes about 1.1 s on this machine (linear),
+and a deeply nested JSON catalog is refused in milliseconds by the
+existing loader guard. The manual (EN and pt-BR) documents the
+command as step 9.

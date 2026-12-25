@@ -1780,6 +1780,57 @@ def cmd_catalog_search(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_sync_plan(args: argparse.Namespace) -> int:
+    """Plan a selective sync from a catalog: which works a policy
+    would replicate, which it skips and why. Downloads nothing; the
+    plan's SHA-256 lets two shelves compare plans exactly."""
+    from .catalog import SignedCatalog
+    from .sync_policy import SyncPolicy, select_works
+
+    data = load_json_file(args.catalog, "catalog")
+    catalog = SignedCatalog.from_dict(data)
+    # Same discipline as catalog-search: a present-but-invalid
+    # signature is forgery evidence, never a plan source.
+    if getattr(catalog, "signature", ""):
+        try:
+            valid = bool(catalog.verify())
+        except Exception:
+            valid = False
+        if not valid:
+            raise ValueError(
+                "catalog signature does not verify; refusing to "
+                "plan from a forged or tampered catalog")
+        signed = "signature OK"
+    else:
+        signed = "unsigned catalog"
+    plan = select_works(catalog.entries, SyncPolicy(
+        languages=tuple(args.language or ()),
+        max_work_bytes=args.max_work_bytes,
+        max_total_bytes=args.max_total_bytes,
+        order=args.order))
+    by_id = {e.work_id: e for e in catalog.entries}
+    print(f"Catalog by {clean_terminal(catalog.curator_name)} "
+          f"({signed}).")
+    for work_id in plan["selected_work_ids"]:
+        e = by_id[work_id]
+        print(f"- {clean_terminal(e.title)} — "
+              f"{clean_terminal(e.author)} "
+              f"[{clean_terminal(e.language)}] "
+              f"({e.chapter_count} chapter(s), "
+              f"{format_bytes(e.total_size_bytes)})")
+    reasons = {"language": "another language",
+               "max_work_bytes": "over the per-work limit",
+               "max_total_bytes": "over the total budget"}
+    for item in plan["skipped"]:
+        e = by_id[item["work_id"]]
+        print(f"  skipped: {clean_terminal(e.title)} — "
+              f"{reasons[item['reason']]}")
+    print(f"{plan['selected_count']} work(s) selected, "
+          f"{format_bytes(plan['selected_total_bytes'])} total.")
+    print(f"plan sha256: {plan['sha256']}")
+    return 0
+
+
 def cmd_rendezvous(args: argparse.Namespace) -> int:
     """Run a meeting point (announcements + relay); see rendezvous.py."""
     from .rendezvous import serve_rendezvous
@@ -1925,6 +1976,23 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("catalog", help="catalog JSON file")
     p.add_argument("query", nargs="+", help="word or phrase to find")
     p.set_defaults(func=cmd_catalog_search)
+
+    p = sub.add_parser(
+        "sync-plan",
+        help="plan a selective sync: which works of a catalog a "
+             "policy would replicate, and why the rest are skipped")
+    p.add_argument("catalog", help="catalog JSON file")
+    p.add_argument("--language", action="append",
+                   help="accepted language (repeatable; default: all)")
+    p.add_argument("--max-work-bytes", type=int,
+                   help="largest single work to replicate, in bytes")
+    p.add_argument("--max-total-bytes", type=int,
+                   help="total storage budget, in bytes")
+    p.add_argument("--order", default="smallest_first",
+                   choices=("smallest_first", "fewest_chapters",
+                            "work_id"),
+                   help="selection order (default: smallest_first)")
+    p.set_defaults(func=cmd_sync_plan)
 
     return parser
 
