@@ -76,6 +76,14 @@ var NETWORK_DEADLINE_MS = 3000;
    headroom under its budget. A request for it now goes straight
    to the network, uncached and untouched, like anything else not
    named here. */
+/* net.js is deliberately NOT in the shell below (cycle 81). It
+   carries the whole opt-in network section, which only the
+   installed app's loopback page ever loads -- app.js asks for it
+   there and nowhere else -- so keeping it here would bill every
+   public phone for a script the public page never runs, undoing
+   the split. The installed app needs no worker at all (its page
+   is local by construction, and registration is public-only), so
+   no offline copy of net.js is owed anywhere. */
 var SHELL = [
   "index.html",
   "app.js",
