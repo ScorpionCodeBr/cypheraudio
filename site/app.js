@@ -1356,7 +1356,10 @@ function renderInstalled() {
    behind it, so the space is measured from the player itself. On a
    narrow screen the secondary controls (speed, sleep timer, copy
    link, download) live behind "Mais" instead of running off the
-   edge of a 360px phone, as they measurably did. */
+   edge of a 360px phone, as they measurably did. The sleep timer's
+   countdown is the one exception: it sits in the player's centre,
+   always visible while armed -- a timer you cannot see is a timer
+   you think you never set. */
 let playerOpen = false;
 function renderMore() {
   const btn = $("moreBtn");

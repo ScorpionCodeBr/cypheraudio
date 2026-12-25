@@ -315,6 +315,7 @@
       <input id="seek" type="range" min="0" max="1000" value="0" step="1" aria-label="Posição no áudio">
       <span id="totTime" class="time">0:00</span>
     </div>
+    <span id="sleepLeft" class="sleep-left"></span>
     <span class="player-sheets"><button id="chapterBtn" type="button" class="btn-ghost transcript-btn" aria-expanded="false" aria-controls="chapterPanel" hidden>Capítulos</button>
     <button id="transcriptBtn" type="button" class="btn-ghost transcript-btn" aria-expanded="false" aria-controls="transcriptPanel" hidden>Transcrição</button></span>
   </div>
@@ -340,7 +341,6 @@
         <option value="60">60 min</option>
       </select>
     </label>
-    <span id="sleepLeft" class="sleep-left"></span>
     <span id="sleepMsg" class="visually-hidden" role="status" aria-live="polite"></span>
     <button id="shareBtn" type="button" class="btn-ghost" disabled aria-label="Copiar link desta música neste momento">Copiar link</button>
     <a id="downloadNow" class="btn-ghost" href="#" download hidden data-i18n="download">Baixar</a>
