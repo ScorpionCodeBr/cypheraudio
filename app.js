@@ -161,6 +161,7 @@ const STR = {
     redeNewNote: "Curadores novos aparecem aqui primeiro: nada baixa sozinho deles. Ouça, baixe se quiser e, se confiar, siga o curador para as próximas obras chegarem direto.",
     redeLocal: "neste aparelho", redeAvailable: "disponível na rede",
     redeListen: "Ouvir", redeDownloadWork: "Baixar", redeDownloading: (d, t) => t > 0 ? "Baixando blocos verificados: " + d + "/" + t + " · " + (d >= t ? 100 : Math.max(0, Math.floor(100 * d / t))) + "%" : "Procurando quem guarda esta obra… pode levar um pouco se ninguém estiver ligado.",
+    redeEta: (m) => " · no ritmo de agora, falta cerca de " + m,
     redePlayableNow: (text, count, n, busy) => "Já dá para ouvir " + (count === 1 ? "o capítulo " : "os capítulos ") + text + " de " + n + " — " + (busy ? "o resto continua baixando enquanto você ouve." : "o resto ainda não baixou por completo."),
     redeChapterWaiting: (i, n) => "O capítulo " + i + " de " + n + " ainda não baixou por completo e verificado, então não toquei nada dele. Você pode continuar daqui quando ele chegar.",
     redeChapterArrived: (i, n) => "O capítulo " + i + " de " + n + " já chegou e foi verificado: ele já pode tocar.",
@@ -638,6 +639,7 @@ const STR = {
     redeNewNote: "New curators appear here first: nothing downloads from them by itself. Listen, download if you like, and follow the curator if you trust them.",
     redeLocal: "on this device", redeAvailable: "available on the network",
     redeListen: "Listen", redeDownloadWork: "Download", redeDownloading: (d, t) => t > 0 ? "Downloading verified blocks: " + d + "/" + t + " · " + (d >= t ? 100 : Math.max(0, Math.floor(100 * d / t))) + "%" : "Looking for whoever holds this work… it can take a while if nobody is on.",
+    redeEta: (m) => " · at the current pace, about " + m + " left",
     redePlayableNow: (text, count, n, busy) => "You can already hear " + (count === 1 ? "chapter " : "chapters ") + text + " of " + n + " — " + (busy ? "the rest keeps downloading while you listen." : "the rest has not downloaded in full yet."),
     redeChapterWaiting: (i, n) => "Chapter " + i + " of " + n + " has not downloaded complete and verified yet, so I played none of it. You can carry on from here when it arrives.",
     redeChapterArrived: (i, n) => "Chapter " + i + " of " + n + " has arrived and been verified: it can play now.",
@@ -4846,11 +4848,76 @@ function waitingAsksOf(st) {
         || a.why_hidden === "not_in_catalogs"
         || a.why_hidden === "unknown"));
 }
+/* Download pace, measured here and never stored: each render notes
+   {when, blocks done} per work still downloading, in memory only,
+   and the estimate below exists only while those notes earn it --
+   a real earlier sample, at least ten seconds of measured interval,
+   progress within the last twenty seconds, and a remaining time
+   between 45 seconds and six hours. Anything else says nothing:
+   an invented or stale estimate is worse than none. */
+const dlRateSamples = new Map();
+function noteDownloadSamples(downloads, now) {
+  const t = typeof now === "number" ? now : Date.now();
+  const live = downloads || {};
+  dlRateSamples.forEach((list, id) => {
+    const dl = live[id];
+    if (!dl || dl.finished || dl.error || dl.cancelled) {
+      dlRateSamples.delete(id);
+    }
+  });
+  Object.keys(live).forEach((id) => {
+    const dl = live[id] || {};
+    if (dl.finished || dl.error || dl.cancelled) return;
+    if (!Number.isFinite(dl.done)) return;
+    let list = dlRateSamples.get(id);
+    if (!list) { list = []; dlRateSamples.set(id, list); }
+    const last = list[list.length - 1];
+    if (!last || last.done !== dl.done || t - last.t >= 4000) {
+      list.push({ t: t, done: dl.done });
+    }
+    while (list.length && (list.length > 12 || t - list[0].t > 120000)) {
+      list.shift();
+    }
+    if (!list.length) dlRateSamples.delete(id);
+  });
+  while (dlRateSamples.size > 64) {
+    dlRateSamples.delete(dlRateSamples.keys().next().value);
+  }
+}
+function downloadEtaSeconds(workId, dl, now) {
+  if (!dl || dl.finished || dl.error || dl.cancelled || dl.cancelling
+      || dl.source_waiting) return null;
+  if (!(dl.total > 0) || !(dl.done > 0) || dl.done >= dl.total) {
+    return null;
+  }
+  const list = dlRateSamples.get(workId);
+  if (!list || list.length < 2) return null;
+  const t = typeof now === "number" ? now : Date.now();
+  let end = null;
+  for (let i = list.length - 1; i > 0 && !end; i--) {
+    if (list[i].done > list[i - 1].done) end = list[i];
+  }
+  if (!end || t - end.t > 20000) return null;
+  let base = null;
+  for (let i = 0; i < list.length && list[i].t < end.t; i++) {
+    if (list[i].done < end.done) { base = list[i]; break; }
+  }
+  if (!base) return null;
+  const span = (end.t - base.t) / 1000;
+  if (span < 10) return null;
+  const eta = (dl.total - dl.done) / ((end.done - base.done) / span);
+  return eta >= 45 && eta <= 21600 ? eta : null;
+}
+function downloadEtaSuffix(workId, dl, d, now) {
+  const eta = downloadEtaSeconds(workId, dl, now);
+  return eta === null ? "" : d.redeEta(fmtLong(eta));
+}
 function renderNetwork() {
   const box = $("rede");
   if (!box || !netStatus) return;
   const d = STR[lang];
   const st = netStatus;
+  noteDownloadSamples(st.downloads);
   const toggle = $("redeToggle");
   toggle.disabled = false;
   toggle.textContent = st.enabled ? d.redeDisconnect : d.redeConnect;
@@ -4946,7 +5013,9 @@ function renderNetwork() {
           ? d.redeDownloadCancelled(dl.done, dl.total)
           : dl.cancelling ? d.redeCancelling
           : dl.source_waiting ? d.redeSourceWaiting(dl.done, dl.total)
-          : d.redeDownloading(dl.done, dl.total));
+          : d.redeDownloading(dl.done, dl.total)
+            + downloadEtaSuffix(el.getAttribute("data-net-progress"),
+                                dl, d));
       });
     }
     return;
@@ -5300,7 +5369,8 @@ function waitingAskCard(a, d) {
         + esc(a.work_id) + '">'
         + esc(dl.cancelling ? d.redeCancelling
               : dl.source_waiting ? d.redeSourceWaiting(dl.done, dl.total)
-              : d.redeDownloading(dl.done, dl.total)) + "</p>" : "")
+              : d.redeDownloading(dl.done, dl.total)
+                + downloadEtaSuffix(a.work_id, dl, d)) + "</p>" : "")
     + (!blocked && intentStill
         ? '<p class="meta" role="status">'
           + esc(intentLineOf(intentStill, null, d)) + "</p>" : "")
@@ -5499,7 +5569,8 @@ function netWorkCard(w, d) {
         + esc(w.work_id) + '">'
         + esc(dl.cancelling ? d.redeCancelling
               : dl.source_waiting ? d.redeSourceWaiting(dl.done, dl.total)
-              : d.redeDownloading(dl.done, dl.total)) + "</p>" : "")
+              : d.redeDownloading(dl.done, dl.total)
+                + downloadEtaSuffix(w.work_id, dl, d)) + "</p>" : "")
     /* Stopped by choice is backend state, re-rendered with every
        poll like the progress line: it neither vanishes before it
        is read nor wears an error's clothes, and the Download
