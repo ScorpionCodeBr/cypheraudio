@@ -103,6 +103,7 @@ from .node import (MAX_CHUNK_BYTES, MAX_MANIFEST_BYTES,
                    HeaderDeadlineMixin, NodeStore, _DeadlineSocket,
                    fetch_chunk, fetch_manifest)
 from .signing import generate_keypair, public_from_private, sign, verify
+from .sync_policy import VALID_ORDERS as _SYNC_POLICY_ORDERS
 from .transcript import (MAX_TRANSCRIPT_BYTES, WebVTTError,
                          checked_transcript)
 
@@ -738,6 +739,142 @@ def _checked_shelf_name(value: object) -> str:
             "Escolha um nome seu. Nada foi mudado.",
             code="shelf_name_generated")
     return name
+
+
+# -- selective sync policy (cycle 74) -------------------------------------
+# The declarative policy from sync_policy.py, persisted here so the
+# automatic download path honours it, not only the CLI sync-plan.
+_SYNC_POLICY_DEFAULT: dict = {
+    "languages": [], "max_work_bytes": None,
+    "max_total_bytes": None, "order": "smallest_first"}
+_SYNC_POLICY_LIMIT_MAX = 2 ** 62
+
+
+def _checked_sync_policy(value: object) -> dict:
+    """A normalized sync policy, or a coded refusal (PT, plain).
+
+    Unknown keys are ignored on purpose (forward compatibility: a
+    newer interface may send a field this version does not know,
+    and ignoring it beats refusing the whole choice). Missing keys
+    fall back to the default for that field. Raises NetworkError
+    with a stable code; the caller changes nothing on a refusal.
+    """
+    if not isinstance(value, dict):
+        raise NetworkError(
+            "A política de sincronização precisa ser um conjunto "
+            "de escolhas. Nada foi mudado.",
+            code="sync_policy_not_object")
+    languages_raw = value.get("languages", [])
+    if not isinstance(languages_raw, (list, tuple)):
+        raise NetworkError(
+            "Os idiomas da política precisam ser uma lista de "
+            "textos, como [\"pt\"]. Nada foi mudado.",
+            code="sync_policy_language")
+    languages: list[str] = []
+    seen: set[str] = set()
+    for item in languages_raw:
+        if not isinstance(item, str):
+            raise NetworkError(
+                "Cada idioma da política precisa ser um texto, "
+                "como \"pt\". Nada foi mudado.",
+                code="sync_policy_language")
+        lang = item.strip().lower()
+        if not lang or len(lang) > 64 or lang in seen:
+            raise NetworkError(
+                "Os idiomas da política não podem ficar vazios, "
+                "passar de 64 caracteres nem se repetir. "
+                "Nada foi mudado.", code="sync_policy_language")
+        seen.add(lang)
+        languages.append(lang)
+    if len(languages) > 32:
+        raise NetworkError(
+            "A política aceita no máximo 32 idiomas. "
+            "Nada foi mudado.", code="sync_policy_language")
+    normalized: dict = {"languages": languages}
+    for field in ("max_work_bytes", "max_total_bytes"):
+        limit = value.get(field, None)
+        if limit is not None and (
+                isinstance(limit, bool) or not isinstance(limit, int)
+                or not 0 <= limit <= _SYNC_POLICY_LIMIT_MAX):
+            raise NetworkError(
+                "Os limites da política precisam ser um número "
+                "inteiro de bytes (ou nenhum). Nada foi mudado.",
+                code="sync_policy_limit", params=(field,))
+        normalized[field] = limit
+    order = value.get("order", "smallest_first")
+    if order not in _SYNC_POLICY_ORDERS:
+        raise NetworkError(
+            "A ordem da política não é uma das conhecidas. "
+            "Nada foi mudado.", code="sync_policy_order")
+    normalized["order"] = order
+    return normalized
+
+
+def _sanitized_sync_policy(value: object) -> dict:
+    """The stored policy for service start: whole-or-default.
+
+    A corrupt or hand-mangled policy on disk falls back entirely
+    to the default -- never half-applied, never signed, and never
+    a reason the service cannot open."""
+    if value is None:
+        return {"languages": [], "max_work_bytes": None,
+                "max_total_bytes": None, "order": "smallest_first"}
+    try:
+        return _checked_sync_policy(value)
+    except NetworkError:
+        return {"languages": [], "max_work_bytes": None,
+                "max_total_bytes": None, "order": "smallest_first"}
+
+
+def _apply_sync_policy(candidates: list, policy: dict) -> list:
+    """Filter/reorder auto-download candidates per ``policy``.
+
+    Semantics mirror sync_policy.select_works exactly: language
+    filter, per-work cap, deterministic order, then a total budget
+    where an over-budget work is skipped and later smaller works
+    may still fit (continue, not break). O(n log n): one pass plus
+    one sort, no per-work scan of the candidate list.
+
+    Decision of this slice (cycle 74): a policy exactly equal to
+    the declared default returns the candidates untouched, so a
+    shelf that never chose a policy keeps today's network_works()
+    order byte for byte. Any non-default field activates the whole
+    policy, including its deterministic order -- that order is the
+    library contract since the sync-policy cycle.
+    """
+    if policy == _SYNC_POLICY_DEFAULT:
+        return list(candidates)
+    accepted = {lang.strip().lower() for lang in policy["languages"]}
+    kept: list = []
+    for work in candidates:
+        lang = str(work.get("language") or "").strip().lower()
+        if accepted and lang not in accepted:
+            continue
+        size = work.get("total_size_bytes") or 0
+        if policy["max_work_bytes"] is not None \
+                and size > policy["max_work_bytes"]:
+            continue
+        kept.append(work)
+    if policy["order"] == "fewest_chapters":
+        kept.sort(key=lambda w: (w.get("chapter_count") or 0,
+                                 w.get("total_size_bytes") or 0,
+                                 w["work_id"]))
+    elif policy["order"] == "work_id":
+        kept.sort(key=lambda w: w["work_id"])
+    else:  # smallest_first
+        kept.sort(key=lambda w: (w.get("total_size_bytes") or 0,
+                                 w["work_id"]))
+    if policy["max_total_bytes"] is not None:
+        selected: list = []
+        total = 0
+        for work in kept:
+            size = work.get("total_size_bytes") or 0
+            if total + size > policy["max_total_bytes"]:
+                continue
+            selected.append(work)
+            total += size
+        kept = selected
+    return kept
 
 
 def _display_curator_name(name: str, public_key: str) -> str:
@@ -1889,6 +2026,11 @@ _DEFAULT_CONFIG = {
     # The shelf name the person chose, "" for the generated one.
     # Signed into the own catalog only; the key stays the identity.
     "shelf_name": "",
+    # Selective sync policy for automatic downloads (cycle 74);
+    # the default means "no policy chosen" and changes nothing.
+    "sync_policy": {"languages": [], "max_work_bytes": None,
+                    "max_total_bytes": None,
+                    "order": "smallest_first"},
     "bootstrap": DEFAULT_BOOTSTRAP,
 }
 
@@ -2088,6 +2230,11 @@ class NetworkService:
             # starting, and never gets signed: the generated name
             # stands until the person chooses a valid one again.
             self.config["shelf_name"] = ""
+        # Same rule as the shelf name: a corrupt policy on disk
+        # falls back whole to the default and never keeps the
+        # service from starting (see _sanitized_sync_policy).
+        self.config["sync_policy"] = _sanitized_sync_policy(
+            config.get("sync_policy"))
         bootstrap = config.get("bootstrap")
         if isinstance(bootstrap, list):
             self.config["bootstrap"] = [
@@ -2532,6 +2679,44 @@ class NetworkService:
                     code="shelf_name_disk") from None
             self._my_catalog_cache = None
         return checked
+
+    def sync_policy_dict(self) -> dict:
+        """The current sync policy, normalized, as a fresh copy."""
+        with self._lock:
+            return _sanitized_sync_policy(self.config.get("sync_policy"))
+
+    def set_sync_policy(self, value: object) -> dict:
+        """Persist the selective sync policy for automatic downloads.
+
+        Unknown keys in ``value`` are ignored (forward
+        compatibility). The policy applies from the next automatic
+        round onward; it never starts a sync by itself and never
+        touches a download the person asked for by name. A disk
+        that refuses the save refuses the change whole.
+        """
+        checked = _checked_sync_policy(value)
+        with self._lock:
+            before = self.config.get("sync_policy")
+            before_copy = _sanitized_sync_policy(before)
+            if checked == before_copy:
+                return {"languages": list(checked["languages"]),
+                        "max_work_bytes": checked["max_work_bytes"],
+                        "max_total_bytes": checked["max_total_bytes"],
+                        "order": checked["order"]}
+            self.config["sync_policy"] = checked
+            try:
+                self._save_config()
+            except OSError:
+                self.config["sync_policy"] = before
+                raise NetworkError(
+                    "Não consegui guardar a política no disco "
+                    "(talvez ele esteja cheio). A política de "
+                    "antes continua valendo; tente de novo.",
+                    code="sync_policy_disk") from None
+        return {"languages": list(checked["languages"]),
+                "max_work_bytes": checked["max_work_bytes"],
+                "max_total_bytes": checked["max_total_bytes"],
+                "order": checked["order"]}
 
     # -- own shelf ---------------------------------------------------------
 
@@ -4913,7 +5098,19 @@ class NetworkService:
         wall = time.monotonic() + AUTO_SESSION_WALL_SECONDS
         with self._lock:
             removed = set(self.removed_works)
-        for work in self.network_works():
+        # First collect the candidates that already passed today's
+        # filters, then let the person's sync policy (cycle 74)
+        # filter/reorder/budget them BEFORE any download starts.
+        # The live checks inside the loop below (declined/asked/
+        # retry, the real-byte round budget, the wall, the manual
+        # queue) are unchanged and still apply per work.
+        candidates = [
+            work for work in self.network_works()
+            if work["trust"] == "followed" and not work["local"]
+            and work["work_id"] not in removed]
+        candidates = _apply_sync_policy(
+            candidates, self.sync_policy_dict())
+        for work in candidates:
             if self._manual_queue_busy():
                 # The person's queue first: the automatic path
                 # starts nothing new while an ask runs or waits its
@@ -4925,11 +5122,10 @@ class NetworkService:
                     not self.config["enabled"] or \
                     time.monotonic() >= wall:
                 break
-            if work["trust"] != "followed" or work["local"] \
-                    or work["work_id"] in removed:
-                # Removed on purpose stays removed, however often
-                # a followed curator keeps announcing it.
-                continue
+            # Removed on purpose stays removed, however often a
+            # followed curator keeps announcing it: that filter
+            # (and trust/local) already ran when the candidates
+            # above were collected.
             # The hash-proven manifest, when here, outranks a
             # catalog word that may lie or err by megabytes.
             size = work.get("manifest_size_bytes") \
@@ -8365,6 +8561,7 @@ class NetworkService:
             "public_key": self.public_key,
             "curator_name": self.curator_name(),
             "shelf_name": self.config.get("shelf_name") or "",
+            "sync_policy": self.sync_policy_dict(),
             "manual_peers": list(self.config["manual_peers"]),
             "meeting_points": list(self.config["meeting_points"]),
             "works": works,
@@ -8776,6 +8973,25 @@ def handle_local_api(service: NetworkService, handler) -> bool:
             if service.config["enabled"]:
                 service.sync_async()
             _api_send(handler, 200, {"ok": True, "shelf_name": chosen,
+                                     "status": service.status()})
+        elif path == "/api/rede/politica-sync":
+            # Same gate as every mutation (loopback Host, X-VOX).
+            # The body may carry {"politica": {...}} or the flat
+            # fields directly. This does NOT start a sync: the
+            # policy applies from the next automatic round onward.
+            if isinstance(data.get("politica"), dict):
+                policy_value = data.get("politica")
+            elif "politica" in data:
+                policy_value = data.get("politica")
+            else:
+                policy_value = {
+                    key: data[key]
+                    for key in ("languages", "max_work_bytes",
+                                "max_total_bytes", "order")
+                    if key in data}
+            applied = service.set_sync_policy(policy_value)
+            _api_send(handler, 200, {"ok": True,
+                                     "sync_policy": applied,
                                      "status": service.status()})
         elif path == "/api/rede/curador":
             service.set_curator_trust(
