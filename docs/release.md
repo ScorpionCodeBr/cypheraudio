@@ -1481,3 +1481,21 @@ an unsigned catalog is labelled as unsigned. Measured: planning over
 and a deeply nested JSON catalog is refused in milliseconds by the
 existing loader guard. The manual (EN and pt-BR) documents the
 command as step 9.
+
+Version 1.6.52 makes the selective-sync policy govern what VOX
+downloads on its own. The policy from 1.6.51's `sync-plan` is now a
+setting of the app itself: in the network panel you choose the
+languages you want, the largest single work and the total per
+automatic round (in the app's own MB), and the download order.
+Automatic downloads from curators you follow obey it — a work in
+another language, over the per-work cap or past the round's budget
+is skipped with its reason kept, and the round moves on. A manual
+download is never the policy's to refuse: tapping Ouvir always
+means you. A shelf that never chose a policy keeps exactly the
+behaviour it had, because the default policy leaves the candidate
+list untouched. The setting is stored with the network config,
+refused in coded words in your language when a value is not sane,
+and rolled back whole if the disk refuses it. Budgets, measured:
+the package source step is 992 KiB (990,889 bytes of source) and
+the offline shell step is 528 KiB (534,344 bytes), each one
+documented step, no quality cut to fit.

@@ -1586,3 +1586,22 @@ cerca de 1,1 s nesta máquina (linear), e um catálogo JSON
 profundamente aninhado é recusado em milissegundos pela guarda que o
 carregador já tinha. O manual (EN e pt-BR) documenta o comando como
 passo 9.
+
+A versão 1.6.52 faz a política de sincronização seletiva mandar no
+que o VOX baixa sozinho. A política do `sync-plan` da 1.6.51 agora é
+uma configuração do próprio aplicativo: no painel da rede você
+escolhe os idiomas que quer, o tamanho da maior obra e o total por
+rodada automática (nos MB do próprio aplicativo) e a ordem de
+download. Os downloads automáticos dos curadores que você segue
+obedecem a ela — uma obra em outro idioma, acima do limite por obra
+ou além do orçamento da rodada é pulada com o motivo guardado, e a
+rodada continua. Um download manual nunca é a política que recusa:
+tocar em Ouvir é sempre você quem manda. Uma prateleira que nunca
+escolheu política mantém exatamente o comportamento que tinha,
+porque a política padrão deixa a lista de candidatas intocada. A
+configuração fica guardada com a configuração da rede, é recusada
+com palavras codificadas no seu idioma quando um valor não é são, e
+é desfeita por inteiro se o disco a recusar. Orçamentos, medidos: o
+degrau do código-fonte do pacote é 992 KiB (990.889 bytes de código)
+e o da casca offline é 528 KiB (534.344 bytes), um degrau
+documentado de cada, sem corte de qualidade para caber.
