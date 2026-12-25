@@ -62,7 +62,7 @@ class TestCardMessagesBehaviour(unittest.TestCase):
 class TestCardMessagePlacement(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.js = read("site", "app.js")
+        cls.js = read("site", "app.js") + "\n" + read("site", "net.js")  # cycle 81 split
         cls.html = read("site", "index.html")
         cls.css = read("site", "style.css")
 
@@ -114,7 +114,7 @@ class TestCardMessagePlacement(unittest.TestCase):
 class TestUploadProgressHonesty(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.js = read("site", "app.js")
+        cls.js = read("site", "app.js") + "\n" + read("site", "net.js")  # cycle 81 split
         cls.html = read("site", "index.html")
 
     def test_progress_lives_with_the_add_form(self):

@@ -16,7 +16,8 @@ erased the resume place it was meant to keep.
 import re, shutil, subprocess, unittest
 from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
-APP = (ROOT / "site/app.js").read_text(encoding="utf-8")
+APP = ((ROOT / "site/app.js").read_text(encoding="utf-8") + "\n"
+       + (ROOT / "site/net.js").read_text(encoding="utf-8"))  # cycle 81: app.js + net.js, the two scripts in load order
 WEB = (ROOT / "web/app.js").read_text(encoding="utf-8")
 NODE = unittest.skipUnless(shutil.which("node"), "node not available")
 

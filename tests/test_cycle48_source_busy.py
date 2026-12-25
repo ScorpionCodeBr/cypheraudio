@@ -43,8 +43,10 @@ from tests.test_attempt_sources_20261218 import (
     World, audio, make_service, make_work, serving, vtt, wired,
     words_of)
 
-APP = (Path(__file__).parent.parent / "site" / "app.js").read_text(
-    encoding="utf-8")
+APP = ((Path(__file__).parent.parent / "site" / "app.js").read_text(
+    encoding="utf-8") + "\n"
+    + (Path(__file__).parent.parent / "site" / "net.js").read_text(
+    encoding="utf-8"))  # cycle 81: app.js + net.js, in load order
 
 
 @contextmanager

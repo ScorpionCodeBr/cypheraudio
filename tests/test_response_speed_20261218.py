@@ -136,7 +136,7 @@ if __name__ == "__main__":
 class PlayerTranscriptSpeedTests(unittest.TestCase):
     """The same freeze lived in the player: 80,000 ``<`` in one cue
     measured past 20 s in Node. The real ``vttWords`` from
-    ``site/app.js`` is judged against the original regexes and timed
+    ``site/net.js`` (its home since the cycle 81 split) is judged against the original regexes and timed
     on the hostile cues."""
 
     def test_vtt_words_linear_and_equivalent(self):
@@ -191,7 +191,7 @@ console.log(JSON.stringify({ bad, times,
   normal: vttWords(["<v Ana>ola <b>mundo</b>"]) }));
 """
         done = subprocess.run(
-            [node, "-e", program, str(root / "site" / "app.js")],
+            [node, "-e", program, str(root / "site" / "net.js")],
             capture_output=True, text=True, timeout=60)
         self.assertEqual(done.returncode, 0, done.stderr)
         result = json.loads(done.stdout)

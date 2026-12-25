@@ -16,7 +16,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from cypheraudio.transcript import WebVTTError, decode_transcript  # noqa: E402
-APP = (ROOT / "site/app.js").read_text(encoding="utf-8")
+APP = ((ROOT / "site/app.js").read_text(encoding="utf-8") + "\n"
+       + (ROOT / "site/net.js").read_text(encoding="utf-8"))  # cycle 81: app.js + net.js, the two scripts in load order
 
 def fn(name):
     m = re.search(r"function %s\([^)]*\) \{.*?\n\}" % name, APP, re.S)

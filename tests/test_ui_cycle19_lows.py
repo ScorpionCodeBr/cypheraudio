@@ -20,7 +20,8 @@ CSS read as shipped. No browser was run for this front.
 import re, shutil, subprocess, unittest
 from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
-APP = (ROOT / "site/app.js").read_text(encoding="utf-8")
+APP = ((ROOT / "site/app.js").read_text(encoding="utf-8") + "\n"
+       + (ROOT / "site/net.js").read_text(encoding="utf-8"))  # cycle 81: app.js + net.js, the two scripts in load order
 NODE = unittest.skipUnless(shutil.which("node"), "node not available")
 
 def fn(name):
@@ -54,6 +55,7 @@ class El{constructor(){this._h="";this.hidden=false;this.textContent="";this.a={
 const els={}; const $=(id)=>(els[id] ||= new El());
 const document={createElement:()=>new El()};
 const netListenWaiting=new Set();
+const netUi=()=>false; /* cycle 81: no net.js in this extraction */
 const netCardMsgHtml=()=>"", renderStepControls=()=>{}, syncTranscript=()=>{}, syncChapterList=()=>{},
   updateShareControl=()=>{}, title=(t)=>t.title, performer=()=>"",
   downloadName=()=>"x.ogg";

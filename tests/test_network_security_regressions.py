@@ -254,7 +254,7 @@ class BlockCuratorTest(unittest.TestCase):
                 service.my_catalog().entries, [])
             # The interface offers removal for own works too.
             app_js = (Path(__file__).parent.parent / "site"
-                      / "app.js").read_text(encoding="utf-8")
+                      / "app.js").read_text(encoding="utf-8") + "\n" + (Path(__file__).parent.parent / "site" / "net.js").read_text(encoding="utf-8")  # cycle 81 split
             self.assertIn("data-net-remove", app_js)
             card = app_js.split("function netWorkCard")[1].split(
                 "function netWorkById")[0]
@@ -450,7 +450,7 @@ class InvalidAudioTest(unittest.TestCase):
 
     def test_player_surfaces_audio_error(self):
         app_js = (Path(__file__).parent.parent / "site"
-                  / "app.js").read_text(encoding="utf-8")
+                  / "app.js").read_text(encoding="utf-8") + "\n" + (Path(__file__).parent.parent / "site" / "net.js").read_text(encoding="utf-8")  # cycle 81 split
         self.assertIn('audio.addEventListener("error"', app_js)
         self.assertIn("audioError", app_js)
 
@@ -636,7 +636,7 @@ class LinuxLauncherNetworkTest(unittest.TestCase):
 
     def test_unavailable_network_api_warns_visibly_in_portuguese(self):
         app_js = (Path(__file__).parent.parent / "site"
-                  / "app.js").read_text(encoding="utf-8")
+                  / "app.js").read_text(encoding="utf-8") + "\n" + (Path(__file__).parent.parent / "site" / "net.js").read_text(encoding="utf-8")  # cycle 81 split
         self.assertIn("redeUnavailable", app_js)
         self.assertIn("não está disponível", app_js)
         refresh = app_js.split("function netRefresh")[1].split(
@@ -752,7 +752,7 @@ class LicenseFormAndCardTest(unittest.TestCase):
 
     def test_card_meta_is_one_line_without_duplicated_license(self):
         app_js = (Path(__file__).parent.parent / "site"
-                  / "app.js").read_text(encoding="utf-8")
+                  / "app.js").read_text(encoding="utf-8") + "\n" + (Path(__file__).parent.parent / "site" / "net.js").read_text(encoding="utf-8")  # cycle 81 split
         card = app_js.split("function trackCard")[1].split(
             "function wireTrackButtons")[0]
         self.assertNotIn('esc(d.license) + ": " + esc(t.license)',

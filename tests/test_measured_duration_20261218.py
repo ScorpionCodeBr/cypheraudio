@@ -259,7 +259,8 @@ class MeasuredDuration(unittest.TestCase):
             self.assertEqual(row["duration_seconds"], 20.0)
 
 
-APP = (ROOT / "site/app.js").read_text(encoding="utf-8")
+APP = ((ROOT / "site/app.js").read_text(encoding="utf-8") + "\n"
+       + (ROOT / "site/net.js").read_text(encoding="utf-8"))  # cycle 81: app.js + net.js, the two scripts in load order
 
 
 def fn(name):

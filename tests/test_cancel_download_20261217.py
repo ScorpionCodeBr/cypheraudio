@@ -509,7 +509,8 @@ class CancelCardShapeTest(unittest.TestCase):
         # No new layout to break at 360px: Cancel is a real .btn-dl
         # button in the same wrapping flex row Download already
         # lived in, and it replaces Download instead of joining it.
-        js = (ROOT / "site/app.js").read_text(encoding="utf-8")
+        js = ((ROOT / "site/app.js").read_text(encoding="utf-8") + "\n"
+              + (ROOT / "site/net.js").read_text(encoding="utf-8"))  # cycle 81 split
         css = (ROOT / "site/style.css").read_text(encoding="utf-8")
         self.assertIn(
             '\'<button type="button" class="btn-dl" data-net-cancel="\'',

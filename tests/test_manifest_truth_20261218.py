@@ -96,7 +96,8 @@ class ManifestTruthTests(unittest.TestCase):
                          ("Titulo Verdadeiro", "Autora Real",
                           "Todos os direitos reservados"))
         self.assertTrue(row["description"].endswith("…"))
-        app = (ROOT / "site" / "app.js").read_text()
+        app = ((ROOT / "site" / "app.js").read_text() + "\n"
+               + (ROOT / "site" / "net.js").read_text())  # cycle 81 split
         fns = "".join(re.search(rf"function {name}\(work\) \{{.*?\n\}}",
                                 app, re.S).group(0) + "\n"
                       for name in ("chaptersOf", "playableOf"))

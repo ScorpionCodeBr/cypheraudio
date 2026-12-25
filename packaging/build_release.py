@@ -28,7 +28,7 @@ ROOT_FILES = ["README.md", "README.pt-BR.md", "LICENSE", "pyproject.toml",
               "CONTRIBUTING.md", "SECURITY.md", ".gitignore"]
 DIRS = [("cypheraudio", "*.py"), ("web", "*"), ("docs", "*.md"),
         ("packaging", "*"), ("tests", "*.py"), ("tests", "*.mjs"), ("tools", "*.py")]
-SITE_FILES = ["index.html", "app.js", "style.css", "icon.svg", "shelf.json"]
+SITE_FILES = ["index.html", "app.js", "net.js", "style.css", "icon.svg", "shelf.json"]
 FORBIDDEN_PARTS = {".git", "__pycache__", "dist", "node-data", ".venv"}
 
 

@@ -11,7 +11,8 @@ import vm from "node:vm";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const shelf = JSON.parse(readFileSync(join(root, "site/shelf.json"), "utf8"));
-const appJs = readFileSync(join(root, "site/app.js"), "utf8");
+const appJs = readFileSync(join(root, "site/app.js"), "utf8")
+  + "\n" + readFileSync(join(root, "site/net.js"), "utf8");
 const RESUME_KEY = "vox:shelf-resume:v1";
 let checks = 0;
 const assert = (cond, msg) => {

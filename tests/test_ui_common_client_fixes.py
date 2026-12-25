@@ -34,7 +34,8 @@ import { join } from "node:path";
 import vm from "node:vm";
 const root = process.argv[2];
 const shelf = JSON.parse(readFileSync(join(root, "site/shelf.json"), "utf8"));
-const appJs = readFileSync(join(root, "site/app.js"), "utf8");
+const appJs = readFileSync(join(root, "site/app.js"), "utf8")
+  + "\n" + readFileSync(join(root, "site/net.js"), "utf8");
 let checks = 0;
 const assert = (c, m) => { checks++; if (!c) { console.error("FAIL:", m); process.exit(1); } };
 

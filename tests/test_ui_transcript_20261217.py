@@ -64,7 +64,7 @@ class TestTranscriptBehaviour(unittest.TestCase):
 class TestTranscriptContracts(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.js = read("site", "app.js")
+        cls.js = read("site", "app.js") + "\n" + read("site", "net.js")  # cycle 81 split
         cls.html = read("site", "index.html")
         cls.css = read("site", "style.css")
         cls.section = cls.js.split(

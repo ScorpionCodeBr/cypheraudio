@@ -47,6 +47,7 @@ def test_payload_layout_and_starter_shelf(tmp_path):
                 "app/cypheraudio/cli.py",
                 "app/web/index.html",
                 "app/site/index.html", "app/site/app.js",
+                "app/site/net.js",
                 "app/site/shelf.json",
                 "python/pythonw.exe", "python/python.exe",
                 "python/LICENSE.txt", "python/python312._pth"):

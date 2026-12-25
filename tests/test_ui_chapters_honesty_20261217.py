@@ -56,7 +56,7 @@ class TestChaptersAndFormsBehaviour(unittest.TestCase):
 class TestChapterHonesty(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.js = read("site", "app.js")
+        cls.js = read("site", "app.js") + "\n" + read("site", "net.js")  # cycle 81 split
         cls.html = read("site", "index.html")
         cls.css = read("site", "style.css")
         cls.shelf = json.loads(read("site", "shelf.json"))
@@ -102,7 +102,7 @@ class TestChapterHonesty(unittest.TestCase):
 class TestFormMessagePlacement(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.js = read("site", "app.js")
+        cls.js = read("site", "app.js") + "\n" + read("site", "net.js")  # cycle 81 split
         cls.html = read("site", "index.html")
 
     def test_each_message_sits_after_its_own_action(self):

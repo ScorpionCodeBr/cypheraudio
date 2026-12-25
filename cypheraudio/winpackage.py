@@ -456,7 +456,10 @@ def build_payload(source: str | Path, out: str | Path,
     files += _copy_tree(source / "web", app / "web")
     site_target = app / "site"
     site_target.mkdir(parents=True)
-    for name in ("app.js", "style.css", "icon.svg"):
+    # net.js must travel: app.js loads it on the loopback page the
+    # installed app serves, and an install without it has no network
+    # section at all (cycle 81 split it out of app.js).
+    for name in ("app.js", "net.js", "style.css", "icon.svg"):
         shutil.copyfile(source / "site" / name, site_target / name)
         files += 1
     (site_target / "index.html").write_text(installed_index(

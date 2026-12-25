@@ -46,7 +46,7 @@ class TestAddTranscriptBehaviour(unittest.TestCase):
 class TestAddTranscriptPlacement(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.js = read("site", "app.js")
+        cls.js = read("site", "app.js") + "\n" + read("site", "net.js")  # cycle 81 split
         cls.html = read("site", "index.html")
 
     def test_the_field_and_its_contract_live_with_the_form(self):

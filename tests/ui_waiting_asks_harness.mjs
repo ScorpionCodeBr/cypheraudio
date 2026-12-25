@@ -16,7 +16,10 @@ import vm from "node:vm";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const shelf = JSON.parse(readFileSync(join(root, "site/shelf.json"), "utf8"));
-const siteJs = readFileSync(process.env.VOX_APP_JS || join(root, "site/app.js"), "utf8");
+const siteJs = process.env.VOX_APP_JS
+  ? readFileSync(process.env.VOX_APP_JS, "utf8")
+  : readFileSync(join(root, "site/app.js"), "utf8")
+    + "\n" + readFileSync(join(root, "site/net.js"), "utf8");
 let checks = 0;
 const assert = (cond, msg) => {
   checks++;

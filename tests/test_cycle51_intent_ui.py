@@ -64,7 +64,8 @@ class RememberedAskOnTheCard(unittest.TestCase):
     def test_buttons_reuse_the_wrapping_card_actions(self):
         css = (ROOT / "site/style.css").read_text(encoding="utf-8")
         self.assertIn(".card-actions{display:flex;flex-wrap:wrap", css)
-        app = (ROOT / "site/app.js").read_text(encoding="utf-8")
+        app = ((ROOT / "site/app.js").read_text(encoding="utf-8") + "\n"
+               + (ROOT / "site/net.js").read_text(encoding="utf-8"))  # cycle 81 split
         # The pause door mirrors cancel's own route and payload.
         self.assertIn('netApi("/api/rede/pausar-download", '
                       "{ work_id: workId })", app)

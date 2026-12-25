@@ -33,7 +33,8 @@ from cypheraudio.network import NetworkError
 from tests.test_cycle46_disk_visible import followed, make_service, real_work
 
 ROOT = Path(__file__).resolve().parent.parent
-APP = (ROOT / "site/app.js").read_text(encoding="utf-8")
+APP = ((ROOT / "site/app.js").read_text(encoding="utf-8") + "\n"
+       + (ROOT / "site/net.js").read_text(encoding="utf-8"))  # cycle 81: app.js + net.js, the two scripts in load order
 
 
 def quiet(service):
