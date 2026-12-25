@@ -2023,6 +2023,13 @@ let lastResumeSave = 0;
 let pendingFraction = null;     /* a seek dragged before metadata, when
                                    no duration is known yet to turn the
                                    bar's fraction into seconds */
+let seekPreviewing = false;     /* cycle 75 (H3-58): the finger/key is
+                                   still dragging the seek bar -- "input"
+                                   only previews the place, "change"
+                                   commits it, so a trembling hand does
+                                   not make the audio jump on every
+                                   tremor, save a place or clear the
+                                   link hold before the person lets go */
 let resumeCache = null;         /* the app's places, once it answered;
                                    null = browser storage is in charge */
 let resumeGone = {};            /* tombstones: key -> taken out at (ms),
@@ -2453,6 +2460,28 @@ function skipBy(delta) {
   if (pendingStart !== null || audio.readyState < 1) seekWhenReady(target);
   else audio.currentTime = target;
   renderSeekAria(target, dur || knownDuration());
+}
+/* Cycle 75 (H3-58): preview a seek while the bar is being dragged.
+   Only the words move -- the current-time text and the bar's spoken
+   value follow the fraction over the known duration. The audio does
+   NOT move, no place is recorded and the link hold is NOT cleared:
+   all of that belongs to the commit on "change" (seekToFraction).
+   With no known duration there is no honest time to show, so the
+   preview says the fraction itself and leaves the clock alone; the
+   commit then takes the existing pendingFraction path. */
+function previewSeekFraction(fraction) {
+  if (!isFinite(fraction)) return;
+  fraction = Math.min(1, Math.max(0, fraction));
+  seekPreviewing = true;
+  const dur = knownDuration();
+  if (dur > 0) {
+    const pos = fraction * dur;
+    $("curTime").textContent = fmt(pos);
+    renderSeekAria(pos, dur);
+  } else {
+    $("seek").setAttribute("aria-valuetext",
+      Math.round(fraction * 100) + "%");
+  }
 }
 function seekToFraction(fraction) {
   if (audioFormatRefused) { renderPlayerError(); return; }
@@ -3452,8 +3481,14 @@ $("speed").addEventListener("change", (e) => {
   catch (e) { /* full or blocked: the speed still works this session */ }
 });
 $("sleep").addEventListener("change", (e) => armSleep(Number(e.target.value) || 0));
+/* Cycle 75 (H3-58): dragging only previews; letting go commits.
+   Keyboard arrows fire input+change together, so they still seek. */
 $("seek").addEventListener("input", (e) =>
-  seekToFraction(Number(e.target.value) / 1000));
+  previewSeekFraction(Number(e.target.value) / 1000));
+$("seek").addEventListener("change", (e) => {
+  seekPreviewing = false;
+  seekToFraction(Number(e.target.value) / 1000);
+});
 audio.addEventListener("play", () => {
   playbackGeneration++;
   clearAudioError(); /* it plays: any older failure is history */
@@ -3797,7 +3832,11 @@ audio.addEventListener("timeupdate", () => {
      for DOM writes nobody can see. Position, transcript and the
      saved place below keep every event. */
   const shown = fmt(audio.currentTime) + "/" + fmt(audio.duration);
-  if (shown !== clockShown) {
+  if (shown !== clockShown && !seekPreviewing) {
+    /* Cycle 75 (H3-58): while a seek preview is up, the real position
+       must not fight the finger -- neither the bar nor the clock is
+       overwritten here; clockShown stays stale on purpose so the
+       first timeupdate after the commit repaints from the new place. */
     clockShown = shown;
     $("curTime").textContent = fmt(audio.currentTime);
     if (isFinite(audio.duration) && audio.duration > 0) {
