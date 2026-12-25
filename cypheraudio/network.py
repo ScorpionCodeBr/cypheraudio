@@ -2922,10 +2922,17 @@ class NetworkService:
                 "no_cues": "A transcrição não tem nenhuma fala com "
                            "texto dentro dela.",
             }[exc.reason]
+            code = {
+                "empty": "transcript_empty",
+                "too_large": "transcript_too_large",
+                "not_utf8": "transcript_not_text",
+                "malformed": "transcript_malformed",
+                "no_cues": "transcript_no_cues",
+            }[exc.reason]
             raise NetworkError(
                 words + " Nada foi guardado: corrija a transcrição "
                 "ou retire-a e tente de novo — o áudio escolhido "
-                "continua o mesmo.") from None
+                "continua o mesmo.", code=code) from None
         return stored
 
     def _ingest_audio_file(self, path: Path, *, title: str, author: str,
@@ -2965,7 +2972,8 @@ class NetworkService:
         from .audio_probe import probe_bytes
         size = path.stat().st_size
         if size <= 0:
-            raise NetworkError("O arquivo de áudio está vazio.")
+            raise NetworkError("O arquivo de áudio está vazio.",
+                       code="audio_empty")
         # Probe only a window, past any cover-art tag: reading a
         # whole (up to 1 GiB) upload into memory just to learn its
         # format would freeze a cheap machine.
@@ -2977,7 +2985,8 @@ class NetworkService:
                 "Esse arquivo não parece um áudio válido (formatos "
                 "aceitos: MP3, OGG, WAV, FLAC, M4A, AAC ou WebM). "
                 "Confira "
-                "se você escolheu o arquivo certo e tente de novo.")
+                "se você escolheu o arquivo certo e tente de novo.",
+                code="audio_not_audio")
         if duration is None or duration <= 0:
             try:
                 info = probe_bytes(head, total_size=head_total)
@@ -3076,7 +3085,7 @@ class NetworkService:
                 if piece_bytes != expected or not hashes:
                     raise NetworkError(
                         "O arquivo mudou enquanto era lido; "
-                        "tente de novo.")
+                        "tente de novo.", code="audio_changed_reading")
                 hashed.append((hashes, piece_bytes))
         stored_size = sum(n for _h, n in hashed)
         lang = language.strip() or "pt-BR"
@@ -3118,7 +3127,8 @@ class NetworkService:
             raise NetworkError(
                 "Os dados desse áudio não são válidos: título, autor "
                 "ou licença longos demais ou com caracteres que não "
-                "dá para guardar. Encurte e tente de novo.")
+                "dá para guardar. Encurte e tente de novo.",
+                code="manifest_fields_invalid")
         work_id = manifest.work_id
         # Real new bytes only: chunks already held (the same audio
         # added again, a shared chapter) cost nothing.
@@ -3186,7 +3196,7 @@ class NetworkService:
                 "prateleira da rede (o limite é de 2 GB, contando "
                 "os blocos e a cópia que toca). Nada foi guardado. "
                 "Remova obras baixadas que você não quer guardar e "
-                "tente de novo.")
+                "tente de novo.", code="add_no_space")
         written: list[str] = []
         try:
             with path.open("rb") as handle:
@@ -3198,7 +3208,8 @@ class NetworkService:
                     if hashlib.sha256(chunk).hexdigest() != digest:
                         raise NetworkError(
                             "O arquivo mudou enquanto era guardado; "
-                            "nada foi guardado. Tente de novo.")
+                            "nada foi guardado. Tente de novo.",
+                            code="audio_changed_storing")
                     if digest not in written and \
                             not self.store.has_chunk(digest):
                         with reservation.landing(len(chunk)):
@@ -3277,7 +3288,8 @@ class NetworkService:
         if not title.strip() or not author.strip() or \
                 not license_text.strip():
             raise NetworkError(
-                "Preencha título, autor e licença do áudio.")
+                "Preencha título, autor e licença do áudio.",
+                code="missing_fields")
         if transcript is not None:
             transcript = self._checked_transcript(transcript)
         work_id, reservation = self._ingest_audio_file(
@@ -3448,7 +3460,7 @@ class NetworkService:
 
     def set_curator_trust(self, public_key: str, action: str) -> None:
         if not _HEX64.match(public_key or ""):
-            raise NetworkError("Curador inválido.")
+            raise NetworkError("Curador inválido.", code="curator_invalid")
         with self._lock:
             followed = set(self.config["followed"])
             blocked = set(self.config["blocked_curators"])
@@ -3492,7 +3504,7 @@ class NetworkService:
                 blocked_works.pop(public_key, None)
                 self.config["blocked_curator_names"].pop(public_key, None)
             else:
-                raise NetworkError("Ação desconhecida.")
+                raise NetworkError("Ação desconhecida.", code="action_unknown")
             self.config["followed"] = sorted(followed)
             self.config["blocked_curators"] = sorted(blocked)
             self.config["blocked_curator_works"] = blocked_works
@@ -3511,7 +3523,7 @@ class NetworkService:
 
     def block_work(self, work_id: str) -> None:
         if not _HEX64.match(work_id or ""):
-            raise NetworkError("Obra inválida.")
+            raise NetworkError("Obra inválida.", code="work_invalid")
         with self._lock:
             blocked = set(self.config["blocked_works"])
             blocked.add(work_id)
@@ -3531,7 +3543,7 @@ class NetworkService:
     def unblock_work(self, work_id: str) -> None:
         """The way back: a blocked work returns to the catalog."""
         if not _HEX64.match(work_id or ""):
-            raise NetworkError("Obra inválida.")
+            raise NetworkError("Obra inválida.", code="work_invalid")
         with self._lock:
             blocked = set(self.config["blocked_works"])
             blocked.discard(work_id)
@@ -3591,7 +3603,7 @@ class NetworkService:
         next removal's sweep.
         """
         if not _HEX64.match(work_id or ""):
-            raise NetworkError("Obra inválida.")
+            raise NetworkError("Obra inválida.", code="work_invalid")
         with self._materialize_lock(work_id), self._lock:
             if _unless_protected and (
                     work_id == self._playing_work
@@ -4605,16 +4617,19 @@ class NetworkService:
             data = _loads(text)
         except (ValueError, TypeError):
             raise NetworkError(
-                "Esse arquivo de diretório não é um JSON válido.")
+                "Esse arquivo de diretório não é um JSON válido.",
+                code="directory_not_json")
         if not isinstance(data, dict):
-            raise NetworkError("Arquivo de diretório inválido.")
+            raise NetworkError("Arquivo de diretório inválido.",
+                       code="directory_invalid")
         announcements = data.get("announcements") or []
         catalogs = data.get("catalogs") or []
         peers = data.get("peers") or []
         if not isinstance(announcements, list) or \
                 not isinstance(catalogs, list) or \
                 not isinstance(peers, list):
-            raise NetworkError("Arquivo de diretório inválido.")
+            raise NetworkError("Arquivo de diretório inválido.",
+                       code="directory_invalid")
         accepted_announcements = 0
         new_works = 0
         accepted_catalogs = 0
@@ -5589,7 +5604,7 @@ class NetworkService:
                 "Não há espaço reservado para esta obra na "
                 "prateleira da rede (o limite é de 2 GB). Remova "
                 "obras baixadas que você não quer guardar e tente "
-                "de novo.")
+                "de novo.", code="manifest_no_space")
         with reservation:
             with reservation.landing(size - held):
                 self.store.put_manifest(work_id, manifest.to_dict())
@@ -5612,7 +5627,7 @@ class NetworkService:
         when the person asked.
         """
         if not _HEX64.match(work_id or ""):
-            raise NetworkError("Obra inválida.")
+            raise NetworkError("Obra inválida.", code="work_invalid")
         if work_id in self._serving_blocked_ids():
             raise NetworkError(
                 "Esta obra está bloqueada por você.",
@@ -6205,7 +6220,7 @@ class NetworkService:
         resurrect it -- cancel always wins the race.
         """
         if not _HEX64.match(work_id or ""):
-            raise NetworkError("Obra inválida.")
+            raise NetworkError("Obra inválida.", code="work_invalid")
         with self._lock:
             asked = self._download_intents.pop(work_id, None)
             signal = self._download_cancel.get(work_id)
@@ -6239,7 +6254,7 @@ class NetworkService:
         retry. A work nobody asked for answers cleanly.
         """
         if not _HEX64.match(work_id or ""):
-            raise NetworkError("Obra inválida.")
+            raise NetworkError("Obra inválida.", code="work_invalid")
         with self._lock:
             intent = self._download_intents.get(work_id)
             if intent is None:
@@ -6282,7 +6297,7 @@ class NetworkService:
         work is never presented as complete.
         """
         if not _HEX64.match(work_id or ""):
-            raise NetworkError("Obra inválida.")
+            raise NetworkError("Obra inválida.", code="work_invalid")
 
         def ask_still_stands() -> None:
             # An attempt the queue started runs only for the exact
@@ -6806,7 +6821,7 @@ class NetworkService:
         A work already whole on disk needs no network and no ask.
         """
         if not _HEX64.match(work_id or ""):
-            raise NetworkError("Obra inválida.")
+            raise NetworkError("Obra inválida.", code="work_invalid")
         origin = "listen" if origin == "listen" else "person"
         if work_id in self._serving_blocked_ids():
             raise NetworkError("Esta obra está bloqueada por você.",
@@ -8791,21 +8806,25 @@ def handle_local_api(service: NetworkService, handler) -> bool:
             if not re.fullmatch(r"[0-9]{1,7}", declared):
                 raise NetworkError(
                     "O tamanho declarado da transcrição não é um "
-                    "número válido; nada foi guardado. Tente de novo.")
+                    "número válido; nada foi guardado. Tente de novo.",
+                    code="upload_transcript_size_invalid")
             transcript_length = int(declared)
             if transcript_length > MAX_TRANSCRIPT_BYTES:
                 raise NetworkError(
                     "A transcrição é grande demais para um capítulo "
                     "(o limite é de 4 MB de texto, dias de fala). "
-                    "Nada foi guardado.")
+                    "Nada foi guardado.",
+                    code="upload_transcript_too_large")
             if transcript_length and transcript_length >= length:
                 raise NetworkError(
                     "A transcrição declarada não deixa áudio nenhum "
-                    "no envio; nada foi guardado. Tente de novo.")
+                    "no envio; nada foi guardado. Tente de novo.",
+                    code="upload_transcript_no_audio")
             if length - transcript_length <= 0 or \
                     length - transcript_length > MAX_UPLOAD_BYTES:
                 raise NetworkError(
-                    "O arquivo de áudio é grande demais ou está vazio.")
+                    "O arquivo de áudio é grande demais ou está vazio.",
+                    code="upload_size_invalid")
             transcript = None
             if transcript_length:
                 pieces = []
@@ -8819,7 +8838,8 @@ def handle_local_api(service: NetworkService, handler) -> bool:
                 if remaining > 0:
                     raise NetworkError(
                         "O envio da transcrição foi interrompido; "
-                        "nada foi guardado. Tente de novo.")
+                        "nada foi guardado. Tente de novo.",
+                        code="upload_transcript_interrupted")
                 transcript = b"".join(pieces)
             tmp = service.root / f".upload-{os.getpid()}-" \
                 f"{threading.get_ident()}.tmp"
@@ -8838,7 +8858,8 @@ def handle_local_api(service: NetworkService, handler) -> bool:
                     "Não há espaço reservado para receber este áudio "
                     "na prateleira da rede (o limite é de 2 GB). "
                     "Nada foi guardado. Remova obras baixadas que "
-                    "você não quer guardar e tente de novo.")
+                    "você não quer guardar e tente de novo.",
+                    code="upload_no_space")
             try:
                 # The cleanup covers the read loop too: a person
                 # cancelling mid-upload can reset the connection
@@ -8854,7 +8875,7 @@ def handle_local_api(service: NetworkService, handler) -> bool:
                 if remaining > 0:
                     raise NetworkError(
                         "O envio do áudio foi interrompido; tente "
-                        "de novo.")
+                        "de novo.", code="upload_interrupted")
                 work_id, room = service._add_audio_ingest(
                     tmp, title=title, author=author,
                     license_text=license_text, language=language,
@@ -8932,7 +8953,7 @@ def handle_local_api(service: NetworkService, handler) -> bool:
             if not service.config["enabled"]:
                 raise NetworkError(
                     "A rede está desligada. Ligue “Conectar à rede” "
-                    "para sincronizar.")
+                    "para sincronizar.", code="network_off_sync")
             service.sync_async()
             _api_send(handler, 200, {"ok": True,
                                      "status": service.status()})
@@ -8957,9 +8978,12 @@ def handle_local_api(service: NetworkService, handler) -> bool:
                 parsed = _loads(text)
             except ValueError:
                 raise NetworkError(
-                    "Esse arquivo de diretório não é um JSON válido.")
+                    "Esse arquivo de diretório não é um JSON válido.",
+                    code="directory_not_json")
             if not isinstance(parsed, dict):
-                raise NetworkError("Arquivo de diretório inválido.")
+                raise NetworkError(
+                    "Arquivo de diretório inválido.",
+                    code="directory_invalid")
             service.import_directory_async(text)
             _api_send(handler, 200, {
                 "ok": True, "result": {"queued": True},
