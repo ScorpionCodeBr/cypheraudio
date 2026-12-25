@@ -487,7 +487,7 @@ class _DiskReservation:
                 "Não há espaço reservado para esta obra na "
                 "prateleira da rede (o limite é de 2 GB). Remova "
                 "obras baixadas que você não quer guardar e tente "
-                "de novo.")
+                "de novo.", code="reserve_no_space")
         with service._disk_lock:
             generation = service._disk_scan_generation
         yield
@@ -4554,7 +4554,8 @@ class NetworkService:
         if not address_allowed(address, allow_private=True):
             raise NetworkError(
                 "Endereço inválido. Use algo como "
-                "http://192.168.0.10:8770 ou http://exemplo.org:8770.")
+                "http://192.168.0.10:8770 ou http://exemplo.org:8770.",
+                code="address_invalid")
         with self._lock:
             manual = list(self.config["manual_peers"])
             if address not in manual:
@@ -4578,7 +4579,8 @@ class NetworkService:
         if not address_allowed(address, allow_private=True):
             raise NetworkError(
                 "Endereço do ponto de encontro inválido. Use algo "
-                "como https://exemplo.org:8772.")
+                "como https://exemplo.org:8772.",
+                code="rendezvous_invalid")
         with self._lock:
             points = list(self.config["meeting_points"])
             if address not in points:
@@ -5935,7 +5937,8 @@ class NetworkService:
             "Nenhum aparelho ligado está servindo esta obra agora. "
             "O catálogo dela já chegou até você; o áudio baixa quando "
             "alguém que o guarda estiver online. Tente de novo mais "
-            "tarde ou peça para a pessoa ligar o VOX dela.")
+            "tarde ou peça para a pessoa ligar o VOX dela.",
+            code="download_no_source_catalog")
 
     def _fetch_chunk_anywhere(self, chunk_hash: str, work_id: str,
                               records: list[dict]) -> bytes:
@@ -6011,7 +6014,8 @@ class NetworkService:
             raise NetworkError(
                 "Nenhum aparelho ligado está servindo esta obra "
                 "agora. O que já baixou ficou guardado e a próxima "
-                "tentativa continua de onde parou.")
+                "tentativa continua de onde parou.",
+                code="download_no_source_partial")
         if attempt is not None:
             slow.discard(key)
             if key in proven:
@@ -6325,7 +6329,8 @@ class NetworkService:
                 # Removed or cancelled while the round was walking:
                 # the person's word, re-asked at this door, not
                 # only in the round's snapshot.
-                raise NetworkError("Obra recusada neste aparelho.")
+                raise NetworkError("Obra recusada neste aparelho.",
+                                   code="work_refused_here")
         else:
             # Asking for it by name outranks an earlier removal.
             self._clear_removed(work_id)
@@ -6338,7 +6343,8 @@ class NetworkService:
             if _automatic and work_id in self._download_intents:
                 # Asked for while the round was walking here: the
                 # person's queue carries it, with their consent.
-                raise NetworkError("Obra pedida neste aparelho.")
+                raise NetworkError("Obra pedida neste aparelho.",
+                                   code="work_asked_here")
             self._downloading.add(work_id)
             self._download_cancel[work_id] = threading.Event()
             self._attempt_sources[work_id] = {
@@ -6684,7 +6690,7 @@ class NetworkService:
             with self._lock:
                 self._downloads[work_id].update(
                     {"error": message, "finished": True})
-            raise NetworkError(message)
+            raise NetworkError(message, code="download_failed")
         finally:
             if reservation is not None:
                 reservation.release()
@@ -7548,7 +7554,8 @@ class NetworkService:
         """
         manifest = self._manifest_of(work_id)
         if manifest is None:
-            raise NetworkError("Obra desconhecida neste aparelho.")
+            raise NetworkError("Obra desconhecida neste aparelho.",
+                                   code="work_unknown")
         if indexes is None:
             indexes = tuple(range(len(manifest.chapters)))
         indexes = tuple(i for i in indexes
@@ -7561,7 +7568,8 @@ class NetworkService:
             # rebuild its folder from the stale manifest above.
             manifest = self._manifest_of(work_id)
             if manifest is None:
-                raise NetworkError("Obra desconhecida neste aparelho.")
+                raise NetworkError("Obra desconhecida neste aparelho.",
+                                       code="work_unknown")
             indexes = tuple(i for i in indexes
                             if i < len(manifest.chapters))
             out_dir.mkdir(parents=True, exist_ok=True)
@@ -7645,7 +7653,8 @@ class NetworkService:
                         "Não há espaço na prateleira da rede para a "
                         "cópia que toca desta obra (o limite é de "
                         "2 GB). Remova obras baixadas que você não "
-                        "quer guardar e tente de novo.")
+                        "quer guardar e tente de novo.",
+                        code="playable_no_space")
                 tmp = out_dir / f".{index}.{secrets.token_hex(6)}.tmp"
                 written = 0
                 head = b""
@@ -7659,7 +7668,7 @@ class NetworkService:
                             if data is None:
                                 raise NetworkError(
                                     "Esta obra ainda não baixou por "
-                                    "completo.")
+                                    "completo.", code="work_not_complete")
                             if not head:
                                 head = data[:16]
                             if written + len(data) > \
@@ -7667,7 +7676,8 @@ class NetworkService:
                                 raise NetworkError(
                                     "O tamanho anunciado desta obra "
                                     "não confere com os blocos dela; "
-                                    "ele foi recusado.")
+                                    "ele foi recusado.",
+                                    code="work_size_mismatch")
                             handle.write(data)
                             whole.update(data)
                             written += len(data)
@@ -7676,7 +7686,8 @@ class NetworkService:
                     if written != chapter.size_bytes:
                         raise NetworkError(
                             "O áudio baixado não confere com o tamanho "
-                            "anunciado; ele foi recusado.")
+                            "anunciado; ele foi recusado.",
+                            code="audio_size_mismatch")
                 except BaseException:
                     tmp.unlink(missing_ok=True)
                     if own_room:
@@ -8210,7 +8221,8 @@ class NetworkService:
         raise NetworkError(
             "Não consegui abrir a porta da rede "
             f"({self.node_port}). Outro programa pode estar usando "
-            "as portas vizinhas; feche-o e tente de novo.") \
+            "as portas vizinhas; feche-o e tente de novo.",
+            code="node_port_busy", params=(self.node_port,)) \
             from last_error
 
     # -- relay client (meeting point carries fetches for NATted nodes) ------
