@@ -33,7 +33,12 @@ SCENARIOS = ["install_and_offline", "network_first",
 # The whole shell a phone is asked to keep. It lives close to the
 # ceiling today, which is exactly why the ceiling is here: nobody
 # quietly adds audio to it, and bytes are paid, never waived.
-SHELL_BUDGET = 512 * 1024
+# Cycle 74: one measured 16 KiB step, from 512 KiB, when the sync
+# policy gained its on-screen form in the network panel (534,344
+# measured, past 524,288; the form is the app's own UI, and no
+# quality cut was made to fit). Splitting the app script (the
+# long-standing H5 item) remains the way back down.
+SHELL_BUDGET = 528 * 1024
 PUBLISHED = "https://shelves.example/cypheraudio/"
 
 

@@ -39,6 +39,18 @@ ROOT = Path(__file__).resolve().parent.parent
 APP = (ROOT / "site/app.js").read_text(encoding="utf-8")
 
 
+def _run_node(code_text):
+    # Cycle 74: the program rides in a temp file, not ``node -e`` --
+    # the grown STR dictionary pushed these harnesses past the OS
+    # argument limit (131072 bytes) without any behaviour changing.
+    with tempfile.NamedTemporaryFile(
+            "w", suffix=".js", delete=False, encoding="utf-8") as fh:
+        fh.write(code_text)
+        path = fh.name
+    return subprocess.run(["node", path], capture_output=True,
+                          text=True, timeout=60)
+
+
 def digest(text):
     return hashlib.sha256(text.encode()).hexdigest()
 
@@ -339,7 +351,7 @@ const netListenWaiting = new Set(); const netBundleBusy = new Set();
                             "curatorName", "fmtBytes", "chaptersOf", "playableOf",
                             "chapterRanges", "partialHeldOf", "saneWhen", "firstSeenWhen", "arrivedWords",
                             "downloadIntentOf", "intentTryWhen", "intentLineOf", "netWorkCard"))
-        proc = subprocess.run(["node", "-e", code + """
+        proc = _run_node(code + """
 const base = { work_id: "a".repeat(64), title: "Aulas", author: "Maria",
   license: "CC0", total_size_bytes: 1000, trust: "followed", local: false,
   chapter_count: 2, transcript_chapters: [], playable_chapters: [],
@@ -396,7 +408,7 @@ html = netWorkCard(known, STR.en).innerHTML;
 must(html.includes(STR.en.redeDeclaredDuration)
   && html.includes(STR.en.redeDeclaredTranscript(1, 2)), "english too");
 console.log("ok");
-"""], capture_output=True, text=True, timeout=60)
+""")
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
 
     def test_details_wrap_on_a_cheap_phone(self):

@@ -50,6 +50,18 @@ from cypheraudio.network import NetworkError, NetworkService
 
 ROOT = Path(__file__).resolve().parent.parent
 APP = (ROOT / "site/app.js").read_text(encoding="utf-8")
+
+
+def _run_node(code_text):
+    # Cycle 74: the program rides in a temp file, not ``node -e`` --
+    # the grown STR dictionary pushed these harnesses past the OS
+    # argument limit (131072 bytes) without any behaviour changing.
+    with tempfile.NamedTemporaryFile(
+            "w", suffix=".js", delete=False, encoding="utf-8") as fh:
+        fh.write(code_text)
+        path = fh.name
+    return subprocess.run(["node", path], capture_output=True,
+                          text=True, timeout=60)
 VTT = ("WEBVTT\n\n00:00.000 --> 00:02.000\n"
        "Olá, conhecimento que ninguém pode calar.\n").encode()
 
@@ -463,7 +475,7 @@ const splitReasonText = () => "";
                             "netMsgText", "netErrorState", "netCardMsgHtml",
                             "chapterRanges", "partialHeldOf", "saneWhen", "firstSeenWhen", "arrivedWords",
                             "downloadIntentOf", "intentTryWhen", "intentLineOf", "netWorkCard"))
-        proc = subprocess.run(["node", "-e", code + """
+        proc = _run_node(code + """
 const base = { work_id: "a".repeat(64), title: "Aulas", author: "Maria",
   license: "CC0", total_size_bytes: 12 * 1024 * 1024, trust: "bundle",
   local: true, pinned: true, chapter_count: 1, transcript_chapters: [],
@@ -510,7 +522,7 @@ must(STR.pt.redeBundleText.includes("não liga a rede")
 must(STR.pt.redeBundleText.includes("512 MB")
   && STR.pt.redeBundleGroup.length > 0, "cap and group named");
 console.log("ok");
-"""], capture_output=True, text=True, timeout=60)
+""")
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
 
     def test_flows_post_under_the_gate_and_answer_beside_the_action(self):
@@ -570,7 +582,7 @@ const fetch = (path, opts) => { calls.push([path, opts]);
                             "let netBundleXhr = null;\n"
                             "let netBundleCancelled = null;\n"
                             "function importNetBundle", 1)
-        proc = subprocess.run(["node", "-e", code + """
+        proc = _run_node(code + """
 (async () => {
   answer = { ok: true, headers: { get: () =>
       'attachment; filename="vox-Aula-12345678.zip"' },
@@ -611,7 +623,7 @@ const fetch = (path, opts) => { calls.push([path, opts]);
        "tampered answers beside the form");
   console.log("ok");
 })();
-"""], capture_output=True, text=True, timeout=60)
+""")
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
 
     def test_public_page_promises_only_the_installed_door(self):

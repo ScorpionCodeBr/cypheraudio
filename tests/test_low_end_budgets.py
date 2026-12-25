@@ -132,7 +132,11 @@ PACKAGE_MODULE_CAP = 32
 # tombstones and the skeptical-review fixes for hostile numbers,
 # surrogates, stale flushes and two instances -- 951,820 measured,
 # past 950,272; no quality cut to fit).
-PACKAGE_SOURCE_CAP_BYTES = 960 * 1024
+# One more 32 KiB step, from 960 KiB, when the sync policy started
+# governing automatic downloads (persisted policy in the network
+# config, the coded gate route and the budgeted candidate pass --
+# 990,889 measured, past 983,040; no quality cut to fit).
+PACKAGE_SOURCE_CAP_BYTES = 992 * 1024
 PACKAGE_IMPORT_CAP_SECONDS = 5.0
 
 

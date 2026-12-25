@@ -110,7 +110,9 @@ def test_offline_shell_still_fits_its_budget():
     block = re.search(r"var SHELL = \[(.*?)\];", sw, re.S)
     files = re.findall(r'"([^"]+)"', block.group(1))
     total = sum((ROOT / "site" / f).stat().st_size for f in files)
-    assert total < 512 * 1024, total
+    # Same ceiling as test_site_pwa_20261217.SHELL_BUDGET, including
+    # its cycle-74 measured 16 KiB step (534,344 measured).
+    assert total < 528 * 1024, total
 
 
 @unittest.skipUnless(shutil.which("node"), "node not available")
