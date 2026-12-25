@@ -992,6 +992,14 @@ function lightFile(t) {
 }
 function playsLight(t) { return shelfQuality === "light" && !!lightFile(t); }
 function shelfFile(t) { return playsLight(t) ? t.light_file : t.file; }
+/* Shelf gain_db: level between tracks, attenuation only (cycle 66). */
+function shelfGainDb(t) {
+  const g = t ? (playsLight(t) ? t.gain_db_light : t.gain_db) : null;
+  return typeof g === "number" && isFinite(g) && g < 0 ? g : 0;
+}
+function applyShelfVolume(t) {
+  try { audio.volume = Math.pow(10, shelfGainDb(t) / 20); } catch (e) {}
+}
 function honestBytes(n) {
   return typeof n === "number" && isFinite(n) && n > 0 ? n : 0;
 }
@@ -1044,6 +1052,7 @@ function setQuality(next) {
     clearAudioError();
     loadedShelfLight = playsLight(t);
     audio.src = shelfFile(t);
+    applyShelfVolume(t);
     audio.playbackRate = Number($("speed").value);
     if (pos > 0) seekWhenReady(pos);
     else { pendingStart = null; pendingFraction = null; }
@@ -3051,6 +3060,7 @@ function applyDeepLink() {
   } else {
     loadedShelfLight = playsLight(t);
     audio.src = shelfFile(t);
+    applyShelfVolume(t);
   }
   audio.playbackRate = Number($("speed").value);
   shareState = { kind, seconds };
@@ -3156,6 +3166,7 @@ function playTrack(i, startAt) {
     } else {
       loadedShelfLight = playsLight(t);
       audio.src = shelfFile(t);
+      applyShelfVolume(t);
     }
     audio.playbackRate = Number($("speed").value);
     updateNow();
@@ -3178,6 +3189,7 @@ function playTrack(i, startAt) {
     clearAudioError();
     loadedShelfLight = playsLight(t);
     audio.src = shelfFile(t);
+    applyShelfVolume(t);
     audio.playbackRate = Number($("speed").value);
   }
   if (typeof startAt === "number" && isFinite(startAt) && startAt >= 0) {
@@ -5382,6 +5394,7 @@ function playNetChapter(chapter, startAt, onBeyondEnd) {
   }
   $("downloadNow").hidden = true;
   audio.src = "/api/rede/audio/" + netPlay.work_id + "/" + chapter;
+  try { audio.volume = 1; } catch (e) {} /* no measured gain off the shelf */
   audio.playbackRate = Number($("speed").value);
   updateMediaMetadata();
   if (typeof startAt === "number" && isFinite(startAt) && startAt > 0) {
