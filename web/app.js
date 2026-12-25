@@ -47,6 +47,7 @@ var STRINGS = {
     cuesFound: " trecho(s) encontrado(s). Toque para ir ao minuto.",
     cuesBounded: function (shown, total) { return "Mostrando os primeiros " + shown + " de " + total + " trechos — busque uma palavra para chegar ao resto."; },
     cuesBoundedFound: function (shown, total) { return "Mostrando os primeiros " + shown + " de " + total + " trechos encontrados — refine a busca para chegar ao resto."; },
+    cuesWindow: function (from, to, total) { return "Mostrando os trechos " + from + "–" + to + " de " + total + " trechos — a lista acompanha o que você está ouvindo; busque uma palavra para chegar a qualquer trecho."; },
     noTranscript: "Sem transcrição para esta obra. Você pode escolher um arquivo .vtt acima.",
     ended: "Fim da obra. Obrigado por ouvir.",
     deleteBookmark: "Remover ponto marcado em ", goTo: "Ir para ",
@@ -97,6 +98,7 @@ var STRINGS = {
     cuesFound: " passage(s) found. Tap to jump to that minute.",
     cuesBounded: function (shown, total) { return "Showing the first " + shown + " of " + total + " passages — search a word to reach the rest."; },
     cuesBoundedFound: function (shown, total) { return "Showing the first " + shown + " of " + total + " passages found — narrow the search to reach the rest."; },
+    cuesWindow: function (from, to, total) { return "Showing passages " + from + "–" + to + " of " + total + " passages — the list follows what you are hearing; search a word to reach any passage."; },
     noTranscript: "No transcript for this work. You can choose a .vtt file above.",
     ended: "End of the work. Thanks for listening.",
     deleteBookmark: "Remove bookmark at ", goTo: "Go to ",
@@ -142,6 +144,15 @@ var DEMO_CUES = [
    must not be asked to hold or render unbounded transcript DOM. */
 var MAX_TRANSCRIPT_BYTES = 5 * 1024 * 1024;
 var MAX_CUES = 5000;
+/* Cycle 77: with no search running, a transcript longer than one
+   window is drawn as a window around the passage being heard, not
+   pinned to the opening passages forever. transcriptWindowStart is
+   the first drawn passage; the window moves only when the heard
+   passage leaves it. transcriptRendering guards the one redraw
+   markCurrentCue may ask for: renderTranscript ends by marking, and
+   that closing mark must never ask again. */
+var transcriptWindowStart = 0;
+var transcriptRendering = false;
 /* Passages drawn at once; the search still sees them all, and the
    line above the list says the true total either way. The same
    ceiling as the shelf player's transcript: 5,000 buttons stood
@@ -623,17 +634,49 @@ function renderTranscript() {
   var query = foldText(els.transcriptSearch.value.trim());
   els.transcriptList.innerHTML = "";
   if (!state.cues.length) {
+    transcriptWindowStart = 0;
     els.transcriptCount.textContent = t("noTranscript");
     return;
   }
+  var total = state.cues.length;
+  /* No search and more passages than one window: draw the window
+     around the passage being heard (cycle 77). The window stays
+     where it is while the heard passage is inside it; when the
+     heard passage leaves it, the window re-centres with the heard
+     passage about 60 passages in. With a search, the first matches
+     are drawn exactly as before. */
+  var windowed = !query && total > TRANSCRIPT_CAP;
+  var winStart = 0, winEnd = total;
+  if (windowed) {
+    /* The passage being heard: the last one whose start the
+       position has reached, or -1 before the first passage. */
+    var heard = -1, heardPos = getPosition();
+    state.cues.forEach(function (cue, i) {
+      if (heardPos >= cue.start) heard = i;
+    });
+    if (heard < transcriptWindowStart ||
+        heard >= transcriptWindowStart + TRANSCRIPT_CAP) {
+      transcriptWindowStart = heard < 0 ? 0
+        : Math.min(Math.max(heard - 60, 0), total - TRANSCRIPT_CAP);
+    }
+    winStart = transcriptWindowStart;
+    winEnd = Math.min(winStart + TRANSCRIPT_CAP, total);
+  } else if (!query) {
+    transcriptWindowStart = 0;
+  }
   var matched = 0;
+  transcriptRendering = true;
   state.cues.forEach(function (cue, i) {
     var text = cueText(cue);
-    if (query && foldText(text).indexOf(query) === -1) return;
-    matched++;
-    /* Counted, never lost: past the ceiling a passage is not
-       drawn, but it stays in the true total and in every search. */
-    if (matched > TRANSCRIPT_CAP) return;
+    if (query) {
+      if (foldText(text).indexOf(query) === -1) return;
+      matched++;
+      /* Counted, never lost: past the ceiling a passage is not
+         drawn, but it stays in the true total and in every search. */
+      if (matched > TRANSCRIPT_CAP) return;
+    } else if (i < winStart || i >= winEnd) {
+      return;
+    }
     var li = document.createElement("li");
     var btn = document.createElement("button");
     btn.type = "button"; btn.className = "cue"; btn.dataset.cueIndex = String(i);
@@ -670,14 +713,30 @@ function renderTranscript() {
     li.appendChild(btn);
     els.transcriptList.appendChild(li);
   });
-  els.transcriptCount.textContent = matched > TRANSCRIPT_CAP
-    ? t(query ? "cuesBoundedFound" : "cuesBounded")(TRANSCRIPT_CAP, matched)
-    : query ? (matched ? matched + t("cuesFound") : t("noCues")) : "";
+  els.transcriptCount.textContent = windowed
+    ? t("cuesWindow")(winStart + 1, winEnd, total)
+    : matched > TRANSCRIPT_CAP
+      ? t(query ? "cuesBoundedFound" : "cuesBounded")(TRANSCRIPT_CAP, matched)
+      : query ? (matched ? matched + t("cuesFound") : t("noCues")) : "";
   markCurrentCue(getPosition());
+  transcriptRendering = false;
 }
 function markCurrentCue(pos) {
   var current = -1;
   state.cues.forEach(function (cue, i) { if (pos >= cue.start) current = i; });
+  /* The heard passage left the drawn window: redraw once around
+     it. renderTranscript ends by calling this again, but by then
+     the heard passage is inside the new window (and the rendering
+     guard is up), so this cannot loop. A running search keeps its
+     own first-matches list, exactly as before. */
+  if (!transcriptRendering && current >= 0 &&
+      state.cues.length > TRANSCRIPT_CAP &&
+      !foldText(els.transcriptSearch.value.trim()) &&
+      (current < transcriptWindowStart ||
+       current >= transcriptWindowStart + TRANSCRIPT_CAP)) {
+    renderTranscript();
+    return;
+  }
   var nodes = els.transcriptList.querySelectorAll(".cue");
   nodes.forEach(function (node) {
     var isCurrent = Number(node.dataset.cueIndex) === current;
