@@ -287,6 +287,23 @@ const STR = {
     redeShelfErrInvisible: "Esse nome tem caracteres invisíveis ou de controle, que podem disfarçar o que as outras pessoas leem. Escreva o nome só com letras, números e sinais visíveis. Nada foi mudado.",
     redeShelfErrGenerated: "Esse é o formato do nome automático de uma prateleira (o código da chave), então ele não pode ser escolhido à mão — pareceria a prateleira de outra chave. Escolha um nome seu. Nada foi mudado.",
     redeShelfErrDisk: "Não consegui guardar o nome no disco (talvez ele esteja cheio). O nome de antes continua valendo; tente de novo.",
+    redeSyncPolTitle: "O que baixar sozinho",
+    redeSyncPolText: "Isto vale só para o download automático de curadores que você segue; o que você pede pelo nome baixa sempre, e a política fica guardada só neste aparelho.",
+    redeSyncPolLangLabel: "Idiomas aceitos (separados por vírgula; vazio = todos)",
+    redeSyncPolMaxWorkLabel: "Tamanho máximo por obra, em MB (vazio = sem teto)",
+    redeSyncPolMaxTotalLabel: "Total máximo por rodada automática, em MB (vazio = sem teto)",
+    redeSyncPolOrderLabel: "Ordem de baixar",
+    redeSyncPolOrderSmallest: "Menor primeiro",
+    redeSyncPolOrderFewest: "Menos capítulos primeiro",
+    redeSyncPolOrderId: "Pelo código da obra",
+    redeSyncPolBtn: "Salvar política",
+    redeSyncPolDone: "Política guardada neste aparelho. Ela passa a valer na próxima rodada automática de download dos curadores que você segue; o que você pedir pelo nome continua baixando sempre.",
+    redeSyncPolErrInvalid: "Confira os tamanhos: escreva só números de zero para cima (por exemplo 50 ou 12,5), sem letras. Nada foi enviado e nada mudou.",
+    redeSyncPolErrNotObject: "A política precisa ser uma lista de escolhas. Nada foi mudado.",
+    redeSyncPolErrLanguage: "Um dos idiomas escritos não é um código de idioma que o VOX entende. Confira a lista, separada por vírgulas. Nada foi mudado.",
+    redeSyncPolErrLimit: "Um dos limites não é um tamanho válido: use zero ou mais, ou deixe vazio para não ter teto. Nada foi mudado.",
+    redeSyncPolErrOrder: "Essa ordem de baixar não existe. Escolha uma das três ordens da lista. Nada foi mudado.",
+    redeSyncPolErrDisk: "Não consegui guardar a política no disco (talvez ele esteja cheio). A política de antes continua valendo; tente de novo.",
     redeErrInvalidRequest: "Pedido inválido. Nada foi mudado.",
     redeBundleGroup: "De pacotes que você importou",
     redeBundleBtn: (n) => "Pacote para outro aparelho · ≈ " + fmtBytes(n),
@@ -706,6 +723,23 @@ const STR = {
     redeShelfErrInvisible: "That name has invisible or control characters, which can disguise what other people read. Write the name only with visible letters, numbers and signs. Nothing was changed.",
     redeShelfErrGenerated: "That is the shape of a shelf's automatic name (the key's code), so it cannot be chosen by hand — it would look like another key's shelf. Choose a name of your own. Nothing was changed.",
     redeShelfErrDisk: "I could not save the name to disk (it may be full). The name from before still stands; please try again.",
+    redeSyncPolTitle: "What to fetch on its own",
+    redeSyncPolText: "This applies only to the automatic downloading of curators you follow; what you ask for by name always downloads, and the policy stays on this device only.",
+    redeSyncPolLangLabel: "Accepted languages (comma-separated; empty = all)",
+    redeSyncPolMaxWorkLabel: "Largest work, in MB (empty = no limit)",
+    redeSyncPolMaxTotalLabel: "Most per automatic round, in MB (empty = no limit)",
+    redeSyncPolOrderLabel: "Download order",
+    redeSyncPolOrderSmallest: "Smallest first",
+    redeSyncPolOrderFewest: "Fewest chapters first",
+    redeSyncPolOrderId: "By the work's code",
+    redeSyncPolBtn: "Save policy",
+    redeSyncPolDone: "Policy saved on this device. It takes effect at the next automatic download round for the curators you follow; what you ask for by name still always downloads.",
+    redeSyncPolErrInvalid: "Check the sizes: write only numbers from zero up (for example 50 or 12.5), no letters. Nothing was sent and nothing changed.",
+    redeSyncPolErrNotObject: "The policy needs to be a set of choices. Nothing was changed.",
+    redeSyncPolErrLanguage: "One of the languages written is not a language code VOX understands. Check the comma-separated list. Nothing was changed.",
+    redeSyncPolErrLimit: "One of the limits is not a valid size: use zero or more, or leave it empty for no limit. Nothing was changed.",
+    redeSyncPolErrOrder: "That download order does not exist. Pick one of the three orders in the list. Nothing was changed.",
+    redeSyncPolErrDisk: "I could not save the policy to disk (it may be full). The policy from before still stands; please try again.",
     redeErrInvalidRequest: "Invalid request. Nothing was changed.",
     redeBundleGroup: "From bundles you imported",
     redeBundleBtn: (n) => "Bundle for another device · ≈ " + fmtBytes(n),
@@ -3975,7 +4009,8 @@ function netMsg(text) { const el = $("redeMsg"); if (el) el.textContent = text |
    The top panel keeps only what belongs to the whole network (connect, sync, the poll's last error). */
 const NET_FORM_MSGS = { add: "redeAddMsg", peer: "redePeerMsg",
                         point: "redePointMsg", dir: "redeDirMsg",
-                        shelf: "redeShelfMsg", bundle: "redeBundleMsg" };
+                        shelf: "redeShelfMsg", bundle: "redeBundleMsg",
+                        syncpol: "redeSyncPolMsg" };
 /* Typed but not yet saved: the 5-second poll must never erase a
    name being written, so it only fills the field while untouched. */
 let netShelfNameDirty = false;
@@ -4011,6 +4046,104 @@ function renderShelfNameForm(st) {
     + (st.public_key ? String(st.public_key).slice(0, 8) : "local");
   input.placeholder = curatorName(generated);
   if (!netShelfNameDirty) input.value = st.shelf_name || "";
+}
+/* The sync policy form (cycle 74): what the automatic round may
+   fetch from followed curators. MB on screen is the app's own MB:
+   fmtBytes divides by 1024, so the form converts with 1024*1024
+   too -- the number a person types is the number the cards print.
+   Typed but not yet saved: the 5-second poll fills the fields only
+   while untouched, exactly like the shelf name above. */
+let netSyncPolDirty = false;
+const SYNC_POL_MB = 1024 * 1024;
+const SYNC_POL_ORDERS = ["smallest_first", "fewest_chapters", "work_id"];
+function syncPolBytesToMbText(bytes) {
+  if (bytes == null) return "";
+  const n = Number(bytes);
+  if (!Number.isFinite(n) || n < 0) return "";
+  const mb = n / SYNC_POL_MB;
+  if (Number.isInteger(mb)) return String(mb);
+  /* At most one decimal place, like fmtBytes: never invent
+     precision the stored bytes do not have. */
+  return String(Math.round(mb * 10) / 10);
+}
+function syncPolMbFieldToBytes(raw) {
+  const text = String(raw == null ? "" : raw).trim().replace(",", ".");
+  if (!text) return { ok: true, value: null };
+  if (!/^\d+(\.\d+)?$/.test(text)) return { ok: false, value: null };
+  const mb = Number(text);
+  if (!Number.isFinite(mb) || mb < 0) return { ok: false, value: null };
+  const bytes = Math.round(mb * SYNC_POL_MB);
+  if (!Number.isSafeInteger(bytes)) return { ok: false, value: null };
+  return { ok: true, value: bytes };
+}
+function syncPolLanguagesFromText(raw) {
+  const seen = new Set(); const out = [];
+  String(raw == null ? "" : raw).split(",").forEach((part) => {
+    const word = part.trim().toLowerCase();
+    if (word && !seen.has(word)) { seen.add(word); out.push(word); }
+  });
+  return out;
+}
+function fillSyncPolicyForm(pol) {
+  const p = pol || {};
+  const langInput = $("redeSyncPolLangInput");
+  if (langInput) langInput.value = Array.isArray(p.languages)
+    ? p.languages.join(", ") : "";
+  const workInput = $("redeSyncPolMaxWorkInput");
+  if (workInput) workInput.value = syncPolBytesToMbText(p.max_work_bytes);
+  const totalInput = $("redeSyncPolMaxTotalInput");
+  if (totalInput) totalInput.value = syncPolBytesToMbText(p.max_total_bytes);
+  const orderInput = $("redeSyncPolOrderInput");
+  if (orderInput) orderInput.value = SYNC_POL_ORDERS.includes(p.order)
+    ? p.order : "smallest_first";
+}
+function renderSyncPolicyForm(st) {
+  const box = $("redeSyncPolBox");
+  if (!box) return;
+  /* An older local app sends no sync_policy: no form it cannot save. */
+  box.hidden = !("sync_policy" in st);
+  if (box.hidden) return;
+  if (!netSyncPolDirty) fillSyncPolicyForm(st.sync_policy);
+}
+function buildSyncPolicyFromForm() {
+  const work = syncPolMbFieldToBytes(
+    ($("redeSyncPolMaxWorkInput") || {}).value);
+  const total = syncPolMbFieldToBytes(
+    ($("redeSyncPolMaxTotalInput") || {}).value);
+  if (!work.ok || !total.ok) return null;
+  const orderEl = $("redeSyncPolOrderInput");
+  const order = orderEl && SYNC_POL_ORDERS.includes(orderEl.value)
+    ? orderEl.value : "smallest_first";
+  return {
+    languages: syncPolLanguagesFromText(
+      ($("redeSyncPolLangInput") || {}).value),
+    max_work_bytes: work.value,
+    max_total_bytes: total.value,
+    order,
+  };
+}
+function saveSyncPolicy() {
+  const policy = buildSyncPolicyFromForm();
+  if (!policy) {
+    /* A bad size is refused here, beside the form: nothing is sent. */
+    netFormMsg("syncpol", "redeSyncPolErrInvalid");
+    return Promise.resolve(false);
+  }
+  const btn = $("redeSyncPolBtn");
+  if (btn) btn.disabled = true;
+  return netApi("/api/rede/politica-sync", { politica: policy })
+    .then((data) => {
+      netSyncPolDirty = false;
+      /* What the backend truly kept, normalized -- never the raw
+         typing dressed as the result. */
+      if (data && data.sync_policy) fillSyncPolicyForm(data.sync_policy);
+      netFormMsg("syncpol", "redeSyncPolDone");
+      if (typeof netRefresh === "function") return netRefresh()
+        .then(() => true);
+      return true;
+    })
+    .catch((e) => { netFormError("syncpol", e); return false; })
+    .then((done) => { if (btn) btn.disabled = false; return done; });
 }
 const netFormState = {};
 /* What the backend truly did about splitting, said in the person's
@@ -4259,6 +4392,11 @@ const NET_ERROR_KEYS = {
   shelf_name_invisible: "redeShelfErrInvisible",
   shelf_name_generated: "redeShelfErrGenerated",
   shelf_name_disk: "redeShelfErrDisk",
+  sync_policy_not_object: "redeSyncPolErrNotObject",
+  sync_policy_language: "redeSyncPolErrLanguage",
+  sync_policy_limit: "redeSyncPolErrLimit",
+  sync_policy_order: "redeSyncPolErrOrder",
+  sync_policy_disk: "redeSyncPolErrDisk",
   invalid_request: "redeErrInvalidRequest",
   bundle_invalid: "redeBundleErrInvalid",
   bundle_too_large: "redeBundleErrTooLarge",
@@ -4572,6 +4710,11 @@ function renderNetwork() {
   setText($("redeDisk"), diskLine(st));
   if (st.last_error) netMsg(st.last_error);
   renderShelfNameForm(st);
+  /* Guarded: older extracted-function harnesses run renderNetwork
+     without the cycle-74 form renderer and must not crash. */
+  if (typeof renderSyncPolicyForm === "function") {
+    renderSyncPolicyForm(st);
+  }
   /* An older local app has no bundle door: no form it cannot serve.
      The public site never reaches here at all (loopback only). */
   const bundleBox = $("redeBundleBox");
@@ -7195,6 +7338,17 @@ function initNetwork() {
     }));
   $("redeShelfNameInput").addEventListener("input", () => {
     netShelfNameDirty = true;
+  });
+  ["redeSyncPolLangInput", "redeSyncPolMaxWorkInput",
+   "redeSyncPolMaxTotalInput", "redeSyncPolOrderInput"].forEach((id) => {
+    const el = $(id);
+    if (!el) return;
+    el.addEventListener("input", () => { netSyncPolDirty = true; });
+    el.addEventListener("change", () => { netSyncPolDirty = true; });
+  });
+  const syncPolBtn = $("redeSyncPolBtn");
+  if (syncPolBtn) syncPolBtn.addEventListener("click", () => {
+    saveSyncPolicy();
   });
   $("redeShelfBtn").addEventListener("click", () => {
     const input = $("redeShelfNameInput");

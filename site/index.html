@@ -209,6 +209,24 @@
         <p><button type="button" id="redeShelfBtn" class="btn-dl" data-i18n="redeShelfBtn">Salvar nome</button></p>
         <p id="redeShelfMsg" class="rede-msg rede-form-msg" role="status" aria-live="polite"></p>
       </article>
+      <article id="redeSyncPolBox">
+        <h3 data-i18n="redeSyncPolTitle">O que baixar sozinho</h3>
+        <p data-i18n="redeSyncPolText">Isto vale só para o download automático de curadores que você segue; o que você pede pelo nome baixa sempre, e a política fica guardada só neste aparelho.</p>
+        <label><span data-i18n="redeSyncPolLangLabel">Idiomas aceitos (separados por vírgula; vazio = todos)</span>
+          <input type="text" id="redeSyncPolLangInput" autocomplete="off" placeholder="pt, en"></label>
+        <label><span data-i18n="redeSyncPolMaxWorkLabel">Tamanho máximo por obra, em MB (vazio = sem teto)</span>
+          <input type="number" id="redeSyncPolMaxWorkInput" min="0" step="any" inputmode="decimal"></label>
+        <label><span data-i18n="redeSyncPolMaxTotalLabel">Total máximo por rodada automática, em MB (vazio = sem teto)</span>
+          <input type="number" id="redeSyncPolMaxTotalInput" min="0" step="any" inputmode="decimal"></label>
+        <label><span data-i18n="redeSyncPolOrderLabel">Ordem de baixar</span>
+          <select id="redeSyncPolOrderInput">
+            <option value="smallest_first" data-i18n="redeSyncPolOrderSmallest" selected>Menor primeiro</option>
+            <option value="fewest_chapters" data-i18n="redeSyncPolOrderFewest">Menos capítulos primeiro</option>
+            <option value="work_id" data-i18n="redeSyncPolOrderId">Pelo código da obra</option>
+          </select></label>
+        <p><button type="button" id="redeSyncPolBtn" class="btn-dl" data-i18n="redeSyncPolBtn">Salvar política</button></p>
+        <p id="redeSyncPolMsg" class="rede-msg rede-form-msg" role="status" aria-live="polite"></p>
+      </article>
     </div>
   </section>
 
