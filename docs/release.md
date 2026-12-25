@@ -1533,3 +1533,19 @@ the list follows what you are hearing; search a word to reach any
 passage"). Searching is unchanged: it still sees every passage
 and draws the first 250 matches. Nothing else changes: same
 files, same shelf, same network.
+
+Version 1.6.56 lets the network panel's refusals speak your
+language. Twenty-six refusals that reach the forms and cards --
+adding audio (empty or unreadable file, a file that changed while
+it was read or saved, missing title/author/license, a transcript
+that is empty, too large, not text, malformed or without a single
+line, an upload cut short or without room), following or blocking
+(curator, work and action checks), syncing while the network is
+off, and directory files that are not JSON -- used to arrive with
+Portuguese words only, so an interface set to English showed
+Portuguese it could not reword. Each now carries a stable code
+beside the same Portuguese words, and the interface rewords it in
+the person's language, rewording again when the language changes.
+An older interface, or a refusal without a code, shows exactly
+the words it showed before. Nothing else changes: same files,
+same shelf, same network.

@@ -1643,3 +1643,20 @@ lista acompanha o que você está ouvindo; busque uma palavra para
 chegar a qualquer trecho"). A busca não muda: continua vendo
 todos os trechos e desenhando os primeiros 250 que casam. Nada
 mais muda: mesmos arquivos, mesma prateleira, mesma rede.
+
+A versão 1.6.56 deixa as recusas do painel da rede falarem a sua
+língua. Vinte e seis recusas que chegam aos formulários e cartões
+-- adicionar áudio (arquivo vazio ou ilegível, arquivo que mudou
+enquanto era lido ou guardado, título/autor/licença faltando,
+transcrição vazia, grande demais, que não é texto, malformada ou
+sem nenhuma fala, envio interrompido ou sem espaço), seguir ou
+bloquear (conferências de curador, obra e ação), sincronizar com
+a rede desligada e arquivos de diretório que não são JSON --
+chegavam só com as palavras em português, então a interface em
+inglês mostrava um português que ela não conseguia reformular.
+Cada uma agora carrega um código estável ao lado das mesmas
+palavras em português, e a interface a reformula na língua da
+pessoa, reformulando de novo quando a língua muda. Uma interface
+antiga, ou uma recusa sem código, mostra exatamente as palavras
+de antes. Nada mais muda: mesmos arquivos, mesma prateleira,
+mesma rede.

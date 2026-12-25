@@ -38,7 +38,12 @@ SCENARIOS = ["install_and_offline", "network_first",
 # measured, past 524,288; the form is the app's own UI, and no
 # quality cut was made to fit). Splitting the app script (the
 # long-standing H5 item) remains the way back down.
-SHELL_BUDGET = 528 * 1024
+# Cycle 78: one more measured 16 KiB step, to 544 KiB, when the
+# backend's form refusals gained their English wordings in the
+# interface (26 refusals x 2 languages; 548,612 measured, past
+# 540,672). The wordings are the app's own UI; H5 remains the
+# way back down.
+SHELL_BUDGET = 544 * 1024
 PUBLISHED = "https://shelves.example/cypheraudio/"
 
 

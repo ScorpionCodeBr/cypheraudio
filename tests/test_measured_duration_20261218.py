@@ -287,7 +287,14 @@ const netListenWaiting = new Set();
             fn(n) for n in ("esc", "named", "setText", "fmt", "initials", "licenseWord", "curatorName",
                             "fmtBytes", "chaptersOf", "playableOf", "chapterRanges", "partialHeldOf", "saneWhen", "firstSeenWhen", "arrivedWords",
                             "downloadIntentOf", "intentTryWhen", "intentLineOf", "netWorkCard"))
-        proc = subprocess.run(["node", "-e", code + """
+        # Cycle 78: the program rides in a temp file, not ``node -e``
+        # -- the STR dictionary grew by the refusal wordings in two
+        # languages and pushed this harness past the OS argument
+        # limit, the same fix as the cycle-74 harnesses.
+        with tempfile.NamedTemporaryFile(
+                "w", suffix=".js", delete=False,
+                encoding="utf-8") as fh:
+            fh.write(code + """
 const base = { work_id: "a".repeat(64), title: "Aulas", author: "Maria",
   license: "CC0", total_size_bytes: 2048, trust: "own", local: true,
   chapter_count: 3, transcript_chapters: [], playable_chapters: [0, 1, 2] };
@@ -310,7 +317,10 @@ html = netWorkCard({ ...base, duration_seconds: 7530 }, STR.en).innerHTML;
 must(html.includes(">2:05:30</span>")
      && html.includes(STR.en.redeDuration), "english too");
 console.log("ok");
-"""], capture_output=True, text=True, timeout=60)
+""")
+            harness_path = fh.name
+        proc = subprocess.run(["node", harness_path],
+                              capture_output=True, text=True, timeout=60)
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
 
     def test_badge_row_still_wraps_on_a_cheap_phone(self):
