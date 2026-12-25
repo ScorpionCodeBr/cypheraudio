@@ -246,7 +246,12 @@ h2{font-family:var(--sans);font-weight:720;letter-spacing:-.015em;font-size:1.75
 input[type=range]{flex:1;min-width:0;accent-color:var(--gold-soft);height:48px;cursor:pointer}
 .player-side{display:flex;align-items:center;gap:10px 14px;flex:0 1 auto;min-width:0;max-width:396px;flex-wrap:wrap;justify-content:flex-end}
 .player .player-more{display:none;flex:none;background:transparent;font:inherit}
-.sleep-left{font-variant-numeric:tabular-nums;font-weight:700;color:var(--gold-pale);font-size:.9rem}
+.sleep-left{font-variant-numeric:tabular-nums;font-weight:700;color:var(--gold-pale);font-size:.9rem;align-self:center;text-align:center}
+/* The countdown lives in the always-visible centre of the player,
+   not behind "Mais": on a phone the side row only exists while
+   Mais is open, so an armed timer used to vanish the moment the
+   person closed it. Empty means no timer: no line, no height. */
+.sleep-left:empty{display:none}
 .visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .speed{display:flex;align-items:center;gap:8px;color:var(--player-sub);font-size:.9rem;font-weight:600}
 .player select{background:var(--player-1);color:var(--player-ink);
