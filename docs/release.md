@@ -1570,6 +1570,25 @@ whole and exact rather than the rule bending. An older interface,
 or a refusal without a code, shows exactly the words it showed
 before. Nothing else changes: same files, same shelf, same network.
 
+Version 1.6.60: when the music stalls, the light version is
+offered right there in the player. A browser's own estimate of
+the connection can call a weak, throttled connection "4g", so a
+track could start in the original file -- the shelf median is
+about 109 kbit/s -- on a connection that cannot carry it, and
+when the sound had not arrived after twelve unbroken seconds
+the player only said the connection was slow and named a remedy
+that meant starting over. Now, in exactly that moment, if the
+track playing carries a light version and is not already
+playing it, a button appears beside those words: "Hear the
+light version of this track". One tap swaps only the file, at
+the same second, playing or waiting as it was -- the place,
+the speed and the saved position do not move. The offer never
+appears in the installed app (its audio is already on the
+device), for a track with no light version, or once the light
+version is the one playing, and nothing ever switches by
+itself: the tap stays the person's. Nothing else changes:
+same files, same shelf, same network.
+
 Version 1.6.59: the public page no longer downloads the installed
 app's network script. The page's script is now two files: the
 shelf and player everyone uses, and a second file carrying the

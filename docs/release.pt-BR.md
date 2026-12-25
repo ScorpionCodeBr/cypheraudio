@@ -1682,6 +1682,25 @@ Uma interface antiga, ou uma recusa sem código, mostra exatamente
 as palavras de antes. Nada mais muda: mesmos arquivos, mesma
 prateleira, mesma rede.
 
+A versão 1.6.60: quando a música trava, a versão leve é
+oferecida ali mesmo, no tocador. A estimativa do próprio
+navegador pode chamar de "4g" uma conexão fraca e estrangulada,
+e aí uma faixa podia começar no arquivo original — a mediana da
+prateleira é de cerca de 109 kbit/s — numa conexão que não
+aguenta, e quando o som não chegava depois de doze segundos
+seguidos de espera o tocador só dizia que a conexão estava
+lenta e nomeava um remédio que era começar de novo. Agora,
+nesse exato momento, se a faixa que está tocando tem versão
+leve e não é ela que está tocando, aparece um botão ao lado
+daquelas palavras: "Ouvir a versão leve desta faixa". Um toque
+troca só o arquivo, no mesmo segundo, tocando ou esperando como
+estava — o lugar, a velocidade e a posição guardada não se
+mexem. A oferta nunca aparece no aplicativo instalado (o áudio
+dele já está no aparelho), numa faixa sem versão leve, ou
+quando a leve já é a que está tocando, e nada troca sozinho: o
+toque continua sendo da pessoa. Nada mais muda: mesmos
+arquivos, mesma prateleira, mesma rede.
+
 A versão 1.6.59: a página pública não baixa mais o script de rede
 do aplicativo instalado. O script da página agora são dois
 arquivos: a prateleira e o tocador que todo mundo usa, e um
