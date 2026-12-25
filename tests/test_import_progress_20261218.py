@@ -34,6 +34,8 @@ def fn(name):
 
 STRINGS = re.search(r'const SITE_URL = "[^"]+";\nconst STR = \{.*?\n\};',
                     APP, re.S).group(0)
+STRINGS += ("\n" + re.search(r"const NET_STR = \{.*?\n\};", APP, re.S).group(0)
+            + "\nfor (const l of Object.keys(NET_STR))" " Object.assign(STR[l], NET_STR[l]);")  # cycle 84: rede* words live in net.js (NET_STR), merged in load order
 CAP = re.search(r"const BUNDLE_FILE_MAX_BYTES = [^;]+;", APP).group(0)
 
 STUBS = """

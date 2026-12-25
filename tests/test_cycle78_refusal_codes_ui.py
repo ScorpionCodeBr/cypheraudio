@@ -191,6 +191,8 @@ class Interface(unittest.TestCase):
         strings = re.search(
             r'const SITE_URL = "[^"]+";\nconst STR = \{.*?\n\};',
             APP, re.S).group(0)
+        strings += ("\n" + re.search(r"const NET_STR = \{.*?\n\};", APP, re.S).group(0)
+                    + "\nfor (const l of Object.keys(NET_STR))" " Object.assign(STR[l], NET_STR[l]);")  # cycle 84: rede* words live in net.js (NET_STR), merged in load order
         err_keys = re.search(r"const NET_ERROR_KEYS = \{.*?\n\};",
                              APP, re.S).group(0)
         program = strings + "\n" + err_keys + r"""
@@ -218,8 +220,11 @@ const unknown = netErrorState({ codigo: "future_code",
 must(netMsgText(unknown) === "palavras do backend", "unknown fallback");
 console.log("ok");
 """
-        out = subprocess.run(["node", "-e", program], capture_output=True,
-                             text=True, timeout=30)
+        # By stdin, not -e: since cycle 84 the strings carry the
+        # NET_STR dictionary too, past the OS argument limit
+        # (the same move cycles 19/51 made for their harnesses).
+        out = subprocess.run(["node", "-"], input=program,
+                             capture_output=True, text=True, timeout=30)
         self.assertEqual(out.returncode, 0, out.stderr + out.stdout)
 
 

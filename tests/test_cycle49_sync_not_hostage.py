@@ -335,7 +335,12 @@ class DeferredWords(unittest.TestCase):
     def test_card_says_deferred_in_both_languages(self):
         self.assertIn("dl.deferred && !w.local", APP)
         self.assertIn("!!dl.deferred", APP)  # the repaint key sees it
-        strings = re.search(r"const STR = \{.*?\n\};", APP, re.S).group(0)
+        strings = re.search(r"const STR = \{.*?\n\};", APP, re.S).group(0) \
+            + "\n" + re.search(r"const NET_STR = \{.*?\n\};", APP,
+                               re.S).group(0) \
+            + "\nfor (const l of Object.keys(NET_STR))" \
+            " Object.assign(STR[l], NET_STR[l]);"
+        # cycle 84: rede* words live in net.js (NET_STR), merged in load order
         script = "const SITE_URL='x';\n" + strings + """
 const must=(c,m)=>{if(!c){console.error(m);process.exit(1);}};
 let s=STR.pt.redeDownloadDeferred(3,9);

@@ -110,7 +110,12 @@ def fn(name):
 @NODE
 class CardWords(unittest.TestCase):
     def test_ranges_percent_and_partial_both_languages(self):
-        strings = re.search(r"const STR = \{.*?\n\};", APP, re.S).group(0)
+        strings = re.search(r"const STR = \{.*?\n\};", APP, re.S).group(0) \
+            + "\n" + re.search(r"const NET_STR = \{.*?\n\};", APP,
+                               re.S).group(0) \
+            + "\nfor (const l of Object.keys(NET_STR))" \
+            " Object.assign(STR[l], NET_STR[l]);"
+        # cycle 84: rede* words live in net.js (NET_STR), merged in load order
         script = ("const SITE_URL='x';\n" + strings + "\n"
                   + fn("chapterRanges") + fn("partialHeldOf") + r"""
 const must=(c,m)=>{if(!c){console.error(m);process.exit(1);}};

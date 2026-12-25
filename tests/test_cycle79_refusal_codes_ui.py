@@ -149,6 +149,8 @@ class Interface(unittest.TestCase):
         strings = re.search(
             r'const SITE_URL = "[^"]+";\nconst STR = \{.*?\n\};',
             APP, re.S).group(0)
+        strings += ("\n" + re.search(r"const NET_STR = \{.*?\n\};", APP, re.S).group(0)
+                    + "\nfor (const l of Object.keys(NET_STR))" " Object.assign(STR[l], NET_STR[l]);")  # cycle 84: rede* words live in net.js (NET_STR), merged in load order
         err_keys = re.search(r"const NET_ERROR_KEYS = \{.*?\n\};",
                              APP, re.S).group(0)
         return (strings + "\n" + err_keys + r"""

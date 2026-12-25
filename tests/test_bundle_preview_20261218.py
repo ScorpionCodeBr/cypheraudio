@@ -324,6 +324,11 @@ def fn(name):
 
 STRINGS = re.search(r'const SITE_URL = "[^"]+";\nconst STR = \{.*?\n\};',
                     APP, re.S).group(0)
+# cycle 84: the rede* words live in net.js (NET_STR); merge them into
+# STR in load order, exactly as net.js itself does when it loads.
+STRINGS += ("\n" + re.search(r"const NET_STR = \{.*?\n\};", APP, re.S).group(0)
+            + "\nfor (const l of Object.keys(NET_STR))"
+            " Object.assign(STR[l], NET_STR[l]);")
 CAP = re.search(r"const BUNDLE_FILE_MAX_BYTES = [^;]+;", APP).group(0)
 STUBS = """
 let lang = "pt";

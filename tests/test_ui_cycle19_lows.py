@@ -31,7 +31,11 @@ def fn(name):
 
 def strings():
     m = re.search(r'const SITE_URL = "[^"]+";\nconst STR = \{.*?\n\};', APP, re.S)
-    assert m; return m.group(0)
+    assert m
+    # cycle 84: rede* words live in net.js (NET_STR),
+    # merged into STR in load order, as net.js does.
+    return (m.group(0) + "\n" + re.search(r"const NET_STR = \{.*?\n\};", APP, re.S).group(0)
+            + "\nfor (const l of Object.keys(NET_STR))" " Object.assign(STR[l], NET_STR[l]);")
 
 def run(script):
     # Cycle 74: the program rides in a temp file, not ``node -e`` --

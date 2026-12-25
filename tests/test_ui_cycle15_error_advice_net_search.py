@@ -42,7 +42,10 @@ def strings():
     m = re.search(r'const SITE_URL = "[^"]+";\nconst STR = \{.*?\n\};',
                   APP, re.S)
     assert m, "STR"
-    return m.group(0)
+    # cycle 84: rede* words live in net.js (NET_STR),
+    # merged into STR in load order, as net.js does.
+    return (m.group(0) + "\n" + re.search(r"const NET_STR = \{.*?\n\};", APP, re.S).group(0)
+            + "\nfor (const l of Object.keys(NET_STR))" " Object.assign(STR[l], NET_STR[l]);")
 
 
 def run_node(script):

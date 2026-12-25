@@ -43,7 +43,8 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-APP = (ROOT / "site/app.js").read_text(encoding="utf-8")
+APP = ((ROOT / "site/app.js").read_text(encoding="utf-8") + "\n"
+       + (ROOT / "site/net.js").read_text(encoding="utf-8"))  # cycle 81/84: app.js + net.js, in load order (rede* words live in net.js)
 
 
 @unittest.skipUnless(shutil.which("node"), "node not available")
