@@ -1660,3 +1660,24 @@ pessoa, reformulando de novo quando a língua muda. Uma interface
 antiga, ou uma recusa sem código, mostra exatamente as palavras
 de antes. Nada mais muda: mesmos arquivos, mesma prateleira,
 mesma rede.
+
+A versão 1.6.57 termina o trabalho que a 1.6.56 começou: as recusas
+que ainda chegavam só com palavras em português agora também têm
+códigos estáveis, e a interface as reformula na língua da pessoa.
+Isso cobre o download que não encontra ninguém servindo a obra
+(com o catálogo já aqui, ou com parte da obra já guardada), o
+download que falha por outro motivo, o download que não consegue
+ser guardado no disco, a obra que já está baixando, a prateleira
+sem espaço reservado e sem espaço para a cópia que toca, a obra
+que este aparelho não conhece, ainda não baixou por completo, ou
+cujo tamanho anunciado não confere com os blocos ou com o áudio, e
+a porta da rede já usada por outro programa (a mensagem nomeia a
+porta). Duas recusas são a exceção honesta: as de endereço de par
+ou de ponto de encontro digitado errado mantêm na interface as
+palavras em português do próprio backend, porque as frases delas
+nomeiam endereços de exemplo e a regra de zero endereços externos
+da página fixa cada endereço absoluto que a página pode conter --
+os exemplos ficam inteiros e exatos em vez de a regra se dobrar.
+Uma interface antiga, ou uma recusa sem código, mostra exatamente
+as palavras de antes. Nada mais muda: mesmos arquivos, mesma
+prateleira, mesma rede.

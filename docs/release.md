@@ -1549,3 +1549,23 @@ the person's language, rewording again when the language changes.
 An older interface, or a refusal without a code, shows exactly
 the words it showed before. Nothing else changes: same files,
 same shelf, same network.
+
+Version 1.6.57 finishes the job 1.6.56 started: the refusals that
+were still arriving with Portuguese words only now carry stable
+codes too, and the interface rewords them in the person's language.
+That covers a download that finds nobody serving the work (with the
+catalog already here, or with part of the work already kept), a
+download that fails for another reason, a download that cannot be
+saved to disk, a work that is already downloading, a shelf with no
+room reserved and no room for the copy that plays, a work this
+device does not know, has not finished downloading, or whose
+announced size does not match its blocks or its audio, and the
+network port already in use by another program (the message names
+the port). Two refusals are the honest exception: the ones for a
+mistyped peer or meeting-point address keep the backend's own
+Portuguese words in the interface, because their sentences name
+example addresses and the page's zero-external-address rule pins
+every absolute address the page may contain -- the examples stay
+whole and exact rather than the rule bending. An older interface,
+or a refusal without a code, shows exactly the words it showed
+before. Nothing else changes: same files, same shelf, same network.
