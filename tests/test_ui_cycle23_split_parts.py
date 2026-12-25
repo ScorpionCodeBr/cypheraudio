@@ -23,6 +23,7 @@ ROOT = Path(__file__).resolve().parent.parent
 APP = ((ROOT / "site/app.js").read_text(encoding="utf-8") + "\n"
        + (ROOT / "site/net.js").read_text(encoding="utf-8"))  # cycle 81: app.js + net.js, the two scripts in load order
 HTML = (ROOT / "site/index.html").read_text(encoding="utf-8")
+PAGE = (HTML + "\n" + (ROOT / "site/net.js").read_text(encoding="utf-8"))  # cycle 86: the page in load order -- the #rede section is net.js's injected template now
 CSS = (ROOT / "site/style.css").read_text(encoding="utf-8")
 NODE = unittest.skipUnless(shutil.which("node"), "node not available")
 
@@ -164,7 +165,7 @@ must(/part 1 of 6/.test(STR.en.redePlayableNowParts("1",1,6,true)),"playable par
 
     def test_markup_ticked_hidden_and_phone_sized(self):
         row = re.search(r'<div id="redeAddSplitRow" hidden>.*?</div>',
-                        HTML, re.S)
+                        PAGE, re.S)
         self.assertTrue(row, "row starts hidden")
         self.assertIn('type="checkbox" id="redeAddSplit" checked', row.group(0))
         self.assertIn('data-i18n="redeAddSplit"', row.group(0))

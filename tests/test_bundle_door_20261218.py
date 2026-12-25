@@ -637,7 +637,9 @@ const fetch = (path, opts) => { calls.push([path, opts]);
 
     def test_public_page_promises_only_the_installed_door(self):
         html = (ROOT / "site/index.html").read_text(encoding="utf-8")
-        self.assertIn('id="redeBundleBox" hidden', html)
+        page = (html + "\n" + (ROOT / "site/net.js").read_text(
+            encoding="utf-8"))  # cycle 86: #rede is net.js's injected template, in load order
+        self.assertIn('id="redeBundleBox" hidden', page)
         self.assertIn("também no aplicativo instalado, cada obra", html)
         # The section itself is loopback-only; the box also waits for
         # the local app to say it has the door.

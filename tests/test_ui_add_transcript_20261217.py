@@ -47,7 +47,8 @@ class TestAddTranscriptPlacement(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.js = read("site", "app.js") + "\n" + read("site", "net.js")  # cycle 81 split
-        cls.html = read("site", "index.html")
+        cls.html = (read("site", "index.html") + "\n"
+                    + read("site", "net.js"))  # cycle 86: #rede is net.js's injected template, in load order
 
     def test_the_field_and_its_contract_live_with_the_form(self):
         field = self.html.index('id="redeAddTranscriptFile"')

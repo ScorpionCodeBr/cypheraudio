@@ -297,7 +297,9 @@ must(diskLine({shelf_disk:{used_bytes:0,limit_bytes:2*gib}})
         p = subprocess.run(["node", "-e", script], capture_output=True,
                            text=True, timeout=90)
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
-        html = (ROOT / "site/index.html").read_text(encoding="utf-8")
+        html = ((ROOT / "site/index.html").read_text(encoding="utf-8")
+                + "\n" + (ROOT / "site/net.js").read_text(
+                    encoding="utf-8"))  # cycle 86: #rede is net.js's injected template, in load order
         self.assertIn('id="redeDisk"', html)
         render = APP[APP.index("function renderNetwork()"):]
         # Written with the header, before the repaint key: a moving

@@ -41,6 +41,7 @@ NODE = unittest.skipUnless(shutil.which("node"), "node not available")
 APP = ((ROOT / "site/app.js").read_text(encoding="utf-8") + "\n"
        + (ROOT / "site/net.js").read_text(encoding="utf-8"))  # cycle 81: app.js + net.js, the two scripts in load order
 HTML = (ROOT / "site/index.html").read_text(encoding="utf-8")
+PAGE = (HTML + "\n" + (ROOT / "site/net.js").read_text(encoding="utf-8"))  # cycle 86: the page in load order -- the #rede section is net.js's injected template now, so section assertions read index + net.js
 CSS = (ROOT / "site/style.css").read_text(encoding="utf-8")
 
 
@@ -99,7 +100,7 @@ class ThePlayerIsAPlace(unittest.TestCase):
     def test_named_region_quiet_addresses_and_the_clear_door(self):
         self.assertIn('id="player" role="region" aria-label="Tocador"',
                       HTML)
-        addresses = re.search(r'<p id="redeAddresses"[^>]*>', HTML)
+        addresses = re.search(r'<p id="redeAddresses"[^>]*>', PAGE)
         self.assertIsNotNone(addresses)
         self.assertNotIn("role=", addresses.group(0))
         self.assertNotIn("aria-live", addresses.group(0))

@@ -742,8 +742,10 @@ class LicenseFormAndCardTest(unittest.TestCase):
     the shelf card repeated the license above the hash."""
 
     def test_form_offers_only_public_domain_cc0_or_own_work(self):
-        index = (Path(__file__).parent.parent / "site"
-                 / "index.html").read_text(encoding="utf-8")
+        index = ((Path(__file__).parent.parent / "site"
+                  / "index.html").read_text(encoding="utf-8")
+                 + "\n" + (Path(__file__).parent.parent / "site"
+                  / "net.js").read_text(encoding="utf-8"))  # cycle 86: #rede is net.js's injected template, in load order
         self.assertNotIn("<option>CC BY</option>", index)
         self.assertNotIn("CC BY-SA", index)
         self.assertIn('value="Domínio público"', index)

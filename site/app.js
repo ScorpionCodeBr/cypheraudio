@@ -2922,7 +2922,13 @@ function showWholeShelf() {
 }
 SEARCH_FIELDS.forEach(([inputId, clearId]) => {
   const btn = $(clearId);
-  if (btn) btn.addEventListener("click", () => clearSearch(inputId));
+  if (btn) {
+    /* Cycle 86: net.js stamps the network field's clear the same
+       way when it wires it (the #rede section is injected there,
+       after this loop has run), so no button is ever bound twice. */
+    if (btn.dataset) btn.dataset.voxClearWired = "1";
+    btn.addEventListener("click", () => clearSearch(inputId));
+  }
 });
 $("shelfSearch").addEventListener("input", (e) => {
   query = e.target.value;
@@ -2942,13 +2948,13 @@ function applyNetQuery(value) {
   netQuery = value;
   if (netUi()) renderNetwork();
 }
-if ($("redeSearch")) $("redeSearch").addEventListener("input", (e) => {
-  renderSearchClears();
-  clearTimeout(netSearchTimer);
-  const apply = () => applyNetQuery(e.target.value);
-  if (!e.target.value) apply();
-  else netSearchTimer = setTimeout(apply, 150);
-});
+/* The redeSearch input listener itself is wired in net.js
+   (wireRedeSectionControls, cycle 86): the #rede section is
+   injected as that script loads, so a binding attempted here --
+   before net.js is even requested -- would find no field and
+   the installed app's network search would never answer. The
+   timer and applyNetQuery above stay here, shared state and a
+   shared road, exactly as the shelf's own handlers use theirs. */
 /* Author order, or what arrived last -- the question a person
    back after a week actually asks. Session only, outside the list
    the poll rebuilds, and hidden until a status really carries an
@@ -2969,16 +2975,11 @@ function renderNetSort() {
   const row = $("redeSortRow");
   if (row) row.setAttribute("aria-label", d.redeSortLabel);
 }
-[["redeSortAuthor", false], ["redeSortRecent", true]]
-  .forEach(([id, recent]) => {
-    const b = $(id);
-    if (b) b.addEventListener("click", () => {
-      if (netSortRecent === recent) return;
-      netSortRecent = recent;
-      renderNetSort();
-      if (netUi()) renderNetwork();
-    });
-  });
+/* The sort chips' click bindings also live in net.js's
+   wireRedeSectionControls (cycle 86), for the same reason as
+   the search field's: the chips are born with the injected
+   section. renderNetSort above only paints them, at call time,
+   so it stays here and works before and after they exist. */
 document.querySelectorAll("#categoryChips .filter-chip").forEach((chip) =>
   chip.addEventListener("click", () => {
     catFilter = chip.getAttribute("data-cat");

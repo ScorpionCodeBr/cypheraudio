@@ -25,6 +25,7 @@ ROOT = Path(__file__).resolve().parent.parent
 APP = ((ROOT / "site/app.js").read_text(encoding="utf-8") + "\n"
        + (ROOT / "site/net.js").read_text(encoding="utf-8"))  # cycle 81: app.js + net.js, the two scripts in load order
 HTML = (ROOT / "site/index.html").read_text(encoding="utf-8")
+PAGE = (HTML + "\n" + (ROOT / "site/net.js").read_text(encoding="utf-8"))  # cycle 86: the page in load order -- the #rede section is net.js's injected template now, so section assertions read index + net.js
 
 
 def svc(data):
@@ -217,13 +218,13 @@ class Interface(unittest.TestCase):
         for token in ('id="redeShelfBox"', 'id="redeShelfNameInput"',
                       'id="redeShelfBtn"', 'id="redeShelfMsg"',
                       'data-i18n="redeShelfNote"'):
-            self.assertIn(token, HTML)
+            self.assertIn(token, PAGE)
         # No maxlength since cycle 33: it counts UTF-16 units (32
         # emoji filled a 64-character name, typing cut in silence);
         # the backend counts characters and refuses in plain words
         # (test_ui_cycle33_phone_and_lows proves both).
         tag = re.search(r'<input[^>]*id="redeShelfNameInput"[^>]*>',
-                        HTML).group(0)
+                        PAGE).group(0)
         self.assertNotIn("maxlength", tag)
         strings = re.search(
             r'const SITE_URL = "[^"]+";\nconst STR = \{.*?\n\};',

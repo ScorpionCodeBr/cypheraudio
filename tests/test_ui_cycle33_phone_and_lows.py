@@ -31,6 +31,7 @@ from cypheraudio.network import NetworkError, _checked_shelf_name
 
 ROOT = Path(__file__).resolve().parent.parent
 HTML = (ROOT / "site" / "index.html").read_text(encoding="utf-8")
+PAGE = (HTML + "\n" + (ROOT / "site" / "net.js").read_text(encoding="utf-8"))  # cycle 86: the page in load order -- the #rede section is net.js's injected template now
 APP = ((ROOT / "site" / "app.js").read_text(encoding="utf-8") + "\n"
        + (ROOT / "site" / "net.js").read_text(encoding="utf-8"))  # cycle 81: app.js + net.js, in load order
 SW = (ROOT / "site" / "sw.js").read_text(encoding="utf-8")
@@ -125,7 +126,7 @@ class PinsCommandSidecar(unittest.TestCase):
 class ShelfNameInput(unittest.TestCase):
     def test_no_utf16_maxlength_backend_counts_characters(self):
         tag = re.search(r'<input[^>]*id="redeShelfNameInput"[^>]*>',
-                        HTML).group(0)
+                        PAGE).group(0)
         self.assertNotIn("maxlength", tag)
         # 64 emoji are 128 UTF-16 units: the old input allowed 32.
         self.assertEqual(len(_checked_shelf_name("\U0001f3a7" * 64)), 64)

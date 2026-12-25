@@ -166,7 +166,9 @@ class CancelUploadBehaviourTest(unittest.TestCase):
 
 class CancelUploadPlacementTest(unittest.TestCase):
     def test_cancel_stands_with_the_progress_it_stops(self):
-        html = (ROOT / "site/index.html").read_text(encoding="utf-8")
+        html = ((ROOT / "site/index.html").read_text(encoding="utf-8")
+                + "\n" + (ROOT / "site/net.js").read_text(
+                    encoding="utf-8"))  # cycle 86: #rede is net.js's injected template, in load order
         css = (ROOT / "site/style.css").read_text(encoding="utf-8")
         progress = html.split('id="redeAddProgress"')[1].split("</p>")[0]
         self.assertIn('id="redeAddBar"', progress)

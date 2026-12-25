@@ -30,6 +30,7 @@ ROOT = Path(__file__).resolve().parent.parent
 APP = ((ROOT / "site/app.js").read_text(encoding="utf-8") + "\n"
        + (ROOT / "site/net.js").read_text(encoding="utf-8"))  # cycle 81: app.js + net.js, the two scripts in load order
 HTML = (ROOT / "site/index.html").read_text(encoding="utf-8")
+PAGE = (HTML + "\n" + (ROOT / "site/net.js").read_text(encoding="utf-8"))  # cycle 86: the page in load order -- the #rede section is net.js's injected template now, so section assertions read index + net.js
 
 KEYS = ("redeSyncPolTitle", "redeSyncPolText", "redeSyncPolLangLabel",
         "redeSyncPolMaxWorkLabel", "redeSyncPolMaxTotalLabel",
@@ -45,8 +46,8 @@ CODES = ("sync_policy_not_object", "sync_policy_language",
 
 class StaticContract(unittest.TestCase):
     def test_form_lives_beside_the_shelf_name_form(self):
-        shelf = HTML.index('id="redeShelfBox"')
-        pol = HTML.index('id="redeSyncPolBox"')
+        shelf = PAGE.index('id="redeShelfBox"')
+        pol = PAGE.index('id="redeSyncPolBox"')
         self.assertGreater(pol, shelf)
         for token in ('id="redeSyncPolLangInput"',
                       'id="redeSyncPolMaxWorkInput"',
@@ -55,12 +56,12 @@ class StaticContract(unittest.TestCase):
                       'id="redeSyncPolBtn"', 'id="redeSyncPolMsg"',
                       'value="smallest_first"', 'value="fewest_chapters"',
                       'value="work_id"'):
-            self.assertIn(token, HTML)
+            self.assertIn(token, PAGE)
         # The honest sentence rides the markup in Portuguese; the
         # dictionary rewords it (checked below in both languages).
-        self.assertIn("download automático", HTML)
-        self.assertIn("pede pelo nome baixa sempre", HTML)
-        self.assertIn("neste aparelho", HTML)
+        self.assertIn("download automático", PAGE)
+        self.assertIn("pede pelo nome baixa sempre", PAGE)
+        self.assertIn("neste aparelho", PAGE)
 
     def test_every_new_word_exists_in_both_languages(self):
         for key in KEYS:
@@ -72,7 +73,7 @@ class StaticContract(unittest.TestCase):
                     "redeSyncPolMaxTotalLabel", "redeSyncPolOrderLabel",
                     "redeSyncPolOrderSmallest", "redeSyncPolOrderFewest",
                     "redeSyncPolOrderId", "redeSyncPolBtn"):
-            self.assertIn('data-i18n="%s"' % key, HTML, key)
+            self.assertIn('data-i18n="%s"' % key, PAGE, key)
 
     def test_honest_sentence_in_both_languages(self):
         self.assertIn("só para o download automático", APP)

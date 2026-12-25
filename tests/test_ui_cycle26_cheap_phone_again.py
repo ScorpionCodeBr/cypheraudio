@@ -37,6 +37,7 @@ ROOT = Path(__file__).resolve().parent.parent
 APP = (ROOT / "site/app.js").read_text(encoding="utf-8")
 CSS = (ROOT / "site/style.css").read_text(encoding="utf-8")
 HTML = (ROOT / "site/index.html").read_text(encoding="utf-8")
+PAGE = (HTML + "\n" + (ROOT / "site/net.js").read_text(encoding="utf-8"))  # cycle 86: the page in load order -- the #rede section is net.js's injected template now
 NODE = unittest.skipUnless(shutil.which("node"), "node not available")
 
 
@@ -135,13 +136,17 @@ clearSearch("nao-existe");   /* a missing field is not a crash */
                                    ("redeSearch", "redeSearchClear"),
                                    ("transcriptSearch",
                                     "transcriptSearchClear")):
-            self.assertIn('id="%s"' % clear_id, HTML)
+            # Cycle 86: the network field's clear is born with the
+            # section net.js injects, so it is read on PAGE (the
+            # page in load order); the other two still ride HTML.
+            where = PAGE if input_id == "redeSearch" else HTML
+            self.assertIn('id="%s"' % clear_id, where)
             self.assertIn('"%s", "%s"' % (input_id, clear_id), APP)
         # The 5-second poll rebuilds #redeObras; the network field and
         # its clear live before it in the panel, so neither focus nor
         # words can be dropped by a refresh.
-        self.assertLess(HTML.index('id="redeSearchClear"'),
-                        HTML.index('id="redeObras"'))
+        self.assertLess(PAGE.index('id="redeSearchClear"'),
+                        PAGE.index('id="redeObras"'))
         self.assertIn(".search-clear{position:absolute", CSS)
         self.assertIn("width:44px;height:44px", CSS)
         self.assertIn("::-webkit-search-cancel-button{display:none}", CSS)

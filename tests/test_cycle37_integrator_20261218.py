@@ -26,6 +26,7 @@ ROOT = Path(__file__).resolve().parent.parent
 APP = ((ROOT / "site/app.js").read_text(encoding="utf-8") + "\n"
        + (ROOT / "site/net.js").read_text(encoding="utf-8"))  # cycle 81: app.js + net.js, the two scripts in load order
 HTML = (ROOT / "site/index.html").read_text(encoding="utf-8")
+PAGE = (HTML + "\n" + (ROOT / "site/net.js").read_text(encoding="utf-8"))  # cycle 86: the page in load order -- the #rede section is net.js's injected template now, so section assertions read index + net.js
 
 
 def service_in(data):
@@ -120,11 +121,11 @@ class FirstFiveMinutes(unittest.TestCase):
         self.assertIn("Number(st.peers_online) > 0,", APP)
 
     def test_consent_line_above_the_button_manual_true(self):
-        self.assertLess(HTML.index('data-i18n="redeConsent"'),
-                        HTML.index('id="redeToggle"'))
+        self.assertLess(PAGE.index('data-i18n="redeConsent"'),
+                        PAGE.index('id="redeToggle"'))
         self.assertEqual(APP.count('redeConsent: "'), 2)
         self.assertIn("sua prateleira e seu endereço de internet "
-                      "(IP) ficam visíveis", HTML)
+                      "(IP) ficam visíveis", PAGE)
         pt = (ROOT / "docs/manual.pt-BR.md").read_text(encoding="utf-8")
         en = (ROOT / "docs/manual.md").read_text(encoding="utf-8")
         self.assertIn("a linha acima do botão", pt)

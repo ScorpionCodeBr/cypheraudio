@@ -427,7 +427,9 @@ class Interface(unittest.TestCase):
 """)
 
     def test_page_carries_the_preview_box(self):
-        html = (ROOT / "site/index.html").read_text(encoding="utf-8")
+        html = ((ROOT / "site/index.html").read_text(encoding="utf-8")
+                + "\n" + (ROOT / "site/net.js").read_text(
+                    encoding="utf-8"))  # cycle 86: #rede is net.js's injected template, in load order
         for needle in ('id="redeBundlePreview"', 'id="redeBundleImport"',
                        'id="redeBundlePreviewCancel"', "prévia"):
             self.assertIn(needle, html)

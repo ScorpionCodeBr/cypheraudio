@@ -63,7 +63,8 @@ class TestCardMessagePlacement(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.js = read("site", "app.js") + "\n" + read("site", "net.js")  # cycle 81 split
-        cls.html = read("site", "index.html")
+        cls.html = (read("site", "index.html") + "\n"
+                    + read("site", "net.js"))  # cycle 86: #rede is net.js's injected template, in load order
         cls.css = read("site", "style.css")
 
     def test_no_card_action_writes_to_the_top_panel(self):
@@ -115,7 +116,8 @@ class TestUploadProgressHonesty(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.js = read("site", "app.js") + "\n" + read("site", "net.js")  # cycle 81 split
-        cls.html = read("site", "index.html")
+        cls.html = (read("site", "index.html") + "\n"
+                    + read("site", "net.js"))  # cycle 86: #rede is net.js's injected template, in load order
 
     def test_progress_lives_with_the_add_form(self):
         at = self.html.index('id="redeAddProgress"')

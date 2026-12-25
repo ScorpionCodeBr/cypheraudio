@@ -683,6 +683,272 @@ for (const netLang of Object.keys(NET_STR)) {
   if (STR[netLang]) Object.assign(STR[netLang], NET_STR[netLang]);
 }
 
+/* Cycle 86: the #rede section itself left the public page.
+   Measured on 1.6.63: the section was 13,578 raw bytes
+   (~4,094 gzipped) of site/index.html, born hidden and only
+   ever shown on the installed app's loopback page -- the one
+   page that loads this script. Every public visitor downloaded
+   and parsed it for nothing. It lives here now, as the one
+   template string below, and injectRedeSection() puts it into
+   the DOM as this script loads: same ids, classes, data-i18n
+   keys, hidden flag and order, in the same place (inside
+   <main>, right before the "how" section it used to precede).
+   That is BEFORE initNetwork() at the end of this file and
+   before any render in here asks for one of its elements.
+   app.js code that reads the section is all call-time and
+   guarded (applyLang's redeSearch placeholder, renderNetSort,
+   renderSearchClears, scrollToNetworkAnchor), EXCEPT three
+   listener bindings that used to sit at app.js top level --
+   they ran before this script was even requested, so they
+   would have missed the injected elements forever. Those
+   three live in wireRedeSectionControls() below now. */
+const REDE_SECTION_HTML = `  <section class="how rede" id="rede" aria-labelledby="redeTitle" hidden>
+    <div class="rede-head">
+      <div>
+        <p class="eyebrow" data-i18n="redeEyebrow">Opcional · vem desligada</p>
+        <h2 id="redeTitle" data-i18n="redeTitle">Rede VOX: áudios de outras prateleiras</h2>
+      </div>
+      <p class="rede-state" id="redeState" data-state="off" role="status">
+        <span class="rede-dot" aria-hidden="true"></span><span id="redeStateText" data-i18n="redeStateOff">Rede desligada</span>
+      </p>
+    </div>
+    <div class="rede-panel">
+      <p class="notes" data-i18n="redeConsent">Ao conectar, sua prateleira e seu endereço de internet (IP) ficam visíveis para os pares — detalhes logo abaixo. A rede vem desligada.</p>
+      <p class="rede-actions">
+        <button type="button" id="redeToggle" class="btn-play" aria-pressed="false" data-i18n="redeConnect">Conectar à rede</button>
+        <button type="button" id="redeSync" class="btn-dl" hidden data-i18n="redeSyncNow">Sincronizar agora</button>
+      </p>
+      <p id="redeStatus" class="rede-status" role="status"></p>
+      <p id="redeAddresses" class="notes"></p>
+      <p id="redeDisk" class="notes"></p>
+      <p id="redeMsg" class="rede-msg" role="status" aria-live="polite"></p>
+      <div class="search-box rede-search" id="redeSearchBox" hidden>
+        <label for="redeSearch" data-i18n="redeSearchLabel">Buscar na rede</label>
+        <span class="search-field"><input id="redeSearch" type="search" autocomplete="off"
+               placeholder="Título, autor, curador, código da chave…"><button id="redeSearchClear" type="button" class="search-clear" aria-label="Limpar a busca" hidden><span aria-hidden="true">×</span></button></span>
+        <div class="chip-row rede-sort" id="redeSortRow" role="group" aria-label="Ordem das obras" hidden>
+          <button type="button" class="filter-chip is-active" id="redeSortAuthor" aria-pressed="true" data-i18n="redeSortAuthor">Por autor</button>
+          <button type="button" class="filter-chip" id="redeSortRecent" aria-pressed="false" data-i18n="redeSortRecent">Chegaram por último</button>
+        </div>
+        <p id="redeSearchStatus" class="muted search-status" role="status" aria-live="polite"></p>
+      </div>
+    </div>
+    <div class="rede-explain">
+      <p data-i18n="redeExplain">Ao conectar, sua prateleira fica visível para outros nós da rede, seu endereço de internet (IP) fica visível para os pares e pontos de encontro, o catálogo sincroniza sozinho e os áudios colocados por outras pessoas aparecem aqui para ouvir e baixar. Seu VOX também serve os seus áudios para os outros, dentro de limites de disco e de banda. Sem conta. Dado pessoal, nenhum — a menos que você mesmo escreva um no nome opcional da prateleira, abaixo. A rede vem desligada: só liga quando você aperta o botão, e desligar para de anunciar, servir e sincronizar.</p>
+      <p data-i18n="redeLimit">A rede se atualiza continuamente enquanto houver nós ligados e alcançáveis: o catálogo viaja de nó em nó, mesmo que quem colocou o áudio já tenha desligado. O áudio em si baixa de quem estiver online segurando os blocos; se ninguém estiver, a obra fica no catálogo esperando um detentor voltar. Na primeira vez, o Windows pode perguntar se permite a conexão do VOX: permita em redes privadas.</p>
+    </div>
+    <div id="redeObras"></div>
+    <div id="redeAvisos"></div>
+    <div id="redeCuradores"></div>
+    <div class="rede-grid">
+      <article>
+        <h3 data-i18n="redeAddTitle">Colocar um áudio na minha prateleira</h3>
+        <p data-i18n="redeAddText">Escolha um áudio seu, livre para compartilhar. Ele entra na sua prateleira e, com a rede ligada, aparece no catálogo das outras pessoas.</p>
+        <label><span data-i18n="redeAddFile">Arquivo de áudio</span>
+          <input type="file" id="redeAddFile" accept="audio/*,.mp3,.ogg,.oga,.wav,.m4a,.aac,.opus,.flac,.webm"></label>
+        <label><span data-i18n="redeAddWorkTitle">Título</span>
+          <input type="text" id="redeAddTitleInput" maxlength="500"></label>
+        <label><span data-i18n="redeAddAuthor">Autor</span>
+          <input type="text" id="redeAddAuthorInput" maxlength="500"></label>
+        <label><span data-i18n="redeAddLicense">Licença</span>
+          <select id="redeAddLicenseInput">
+            <option value="Minha obra, compartilho livremente" data-i18n="redeAddLicenseOwn" selected>Minha obra, compartilho livremente</option>
+            <option value="Domínio público" data-i18n="licensePublicDomain">Domínio público</option>
+            <option value="CC0">CC0</option>
+          </select></label>
+        <label><span data-i18n="redeAddTranscript">Transcrição (.vtt ou .srt, opcional)</span>
+          <input type="file" id="redeAddTranscriptFile" accept=".vtt,.srt,text/vtt,application/x-subrip"></label>
+        <p class="notes" data-i18n="redeAddTranscriptNote">A transcrição só entra junto, na criação: uma obra que já está na prateleira não muda — para dar transcrição a ela, coloque o áudio de novo com a transcrição, e nasce uma obra nova. De um .vtt o VOX guarda os bytes exatos; um .srt ele converte para WebVTT ao criar a obra, e o hash prova a transcrição convertida guardada, verificável por quem baixar — nunca que o texto combina com o áudio. Só você sabe se o texto combina com o áudio.</p>
+        <div id="redeAddSplitRow" hidden>
+          <label id="redeAddSplitLabel" class="split-check"><input type="checkbox" id="redeAddSplit" checked>
+            <span data-i18n="redeAddSplit">Dividir em partes (áudios com mais de 25 minutos) para começar a ouvir antes de baixar tudo (recomendado). A obra guarda as partes, não o arquivo único original; desmarque para guardar o arquivo inteiro, byte a byte.</span></label>
+          <p id="redeAddSplitNote" class="notes" data-i18n="redeAddSplitTranscriptNote" hidden>A transcrição é cortada junto, cada parte com as palavras dela no relógio da parte; palavras, quem fala e tempos sobrevivem, comentários e formatação não. Desmarque para guardar áudio e transcrição inteiros, byte a byte.</p>
+        </div>
+        <p class="notes" data-i18n="redeAddCheckNote">Confira título e autor antes de colocar: eles ficam como estão na obra — corrigir depois é remover e colocar de novo, e nasce uma obra nova. Depois de um envio certo, autor e licença ficam preenchidos para o próximo arquivo; confira se servem para ele.</p>
+        <p><button type="button" id="redeAddBtn" class="btn-play" data-i18n="redeAddBtn">Colocar na minha prateleira</button></p>
+        <p id="redeAddProgress" class="rede-progress" hidden>
+          <progress id="redeAddBar" max="100"></progress>
+          <span id="redeAddProgressText" role="status" aria-live="polite"></span>
+          <button type="button" id="redeAddCancel" class="btn-dl" data-i18n="redeAddCancel">Cancelar envio</button>
+        </p>
+        <p id="redeAddMsg" class="rede-msg rede-form-msg" role="status" aria-live="polite"></p>
+      </article>
+      <article id="redeBundleBox" hidden>
+        <h3 data-i18n="redeBundleTitle">Importar um pacote de outro aparelho</h3>
+        <p data-i18n="redeBundleText">Alguém passou um pacote do VOX (.zip) para você? Escolha o arquivo: primeiro você vê uma prévia — obra, tamanho real e o que sairia para caber — e decide; ao importar, o VOX confere cada bloco do áudio, a transcrição e o manifesto antes de guardar qualquer coisa — pacote danificado ou adulterado não entra. Funciona sem internet, não liga a rede e não anuncia nada. Um pacote leva uma obra, até cerca de 512 MB. Para fazer um, use “Pacote para outro aparelho” no card de uma obra que já está aqui.</p>
+        <label><span data-i18n="redeBundleFile">Arquivo do pacote (.zip)</span>
+          <input type="file" id="redeBundleFile" accept=".zip,application/zip"></label>
+        <p id="redeBundleProgress" class="rede-progress" hidden>
+          <progress id="redeBundleBar" max="100"></progress>
+          <span id="redeBundleProgressText" role="status" aria-live="polite"></span>
+          <button type="button" id="redeBundleCancel" class="btn-dl" data-i18n="redeBundleCancel">Cancelar importação</button>
+        </p>
+        <div id="redeBundlePreview" class="rede-preview" hidden>
+          <p id="redeBundlePreviewText" role="status" aria-live="polite"></p>
+          <p class="rede-preview-actions">
+            <button type="button" id="redeBundleImport" class="btn-dl">Importar</button>
+            <button type="button" id="redeBundlePreviewCancel" class="btn-dl">Cancelar</button>
+          </p>
+        </div>
+        <p id="redeBundleMsg" class="rede-msg rede-form-msg" role="status" aria-live="polite"></p>
+        <p><button type="button" id="redeBundleListen" class="btn-dl" data-i18n="redeBundleListen" hidden>Ouvir agora</button></p>
+      </article>
+      <article>
+        <h3 data-i18n="redeManualTitle">Encontrar alguém manualmente</h3>
+        <p data-i18n="redeManualText">A descoberta automática já procura pares na sua rede de casa e na rede distribuída pública. Se quiser, adicione o endereço de um par ou de um ponto de encontro que alguém te passou, ou importe um arquivo de diretório.</p>
+        <label><span data-i18n="redePeerLabel">Endereço de um par</span>
+          <input type="text" id="redePeerInput" placeholder="192.168.0.10:8770"></label>
+        <p><button type="button" id="redePeerBtn" class="btn-dl" data-i18n="redePeerBtn">Adicionar par</button></p>
+        <p id="redePeerMsg" class="rede-msg rede-form-msg" role="status" aria-live="polite"></p>
+        <label><span data-i18n="redePointLabel">Ponto de encontro (opcional, substituível)</span>
+          <input type="text" id="redePointInput" placeholder="exemplo.org:8772"></label>
+        <p><button type="button" id="redePointBtn" class="btn-dl" data-i18n="redePointBtn">Adicionar ponto de encontro</button></p>
+        <p id="redePointMsg" class="rede-msg rede-form-msg" role="status" aria-live="polite"></p>
+        <label><span data-i18n="redeDirLabel">Arquivo de diretório</span>
+          <input type="file" id="redeDirFile" accept=".json,application/json"></label>
+        <p id="redeDirMsg" class="rede-msg rede-form-msg" role="status" aria-live="polite"></p>
+        <p><a class="btn-dl" href="/api/rede/exportar-diretorio" download data-i18n="redeDirExport">Exportar meu diretório</a></p>
+      </article>
+      <article id="redeShelfBox">
+        <h3 data-i18n="redeShelfTitle">Nome da minha prateleira</h3>
+        <p data-i18n="redeShelfText">Se quiser, dê um nome à sua prateleira — por exemplo, “Aulas de história”. Sem nome escolhido, ela aparece com o código da sua chave.</p>
+        <label><span data-i18n="redeShelfLabel">Nome (opcional, até 64 caracteres)</span>
+          <!-- No maxlength: it counts UTF-16 units, so 32 emoji filled a
+               64-character name and typing cut off in silence. The
+               backend counts characters and refuses in plain words. -->
+          <input type="text" id="redeShelfNameInput" autocomplete="off"></label>
+        <p class="notes" data-i18n="redeShelfNote">Com a rede ligada, esse nome vai no seu catálogo assinado e as outras pessoas o veem ao sincronizar — escreva só o que você quer mostrar. O nome não prova quem você é: qualquer pessoa pode escolher as mesmas palavras, sem conta e sem registro. Quem identifica a prateleira é a chave, e é por ela que seguir e bloquear funcionam. Deixe vazio e salve para voltar ao nome automático.</p>
+        <p><button type="button" id="redeShelfBtn" class="btn-dl" data-i18n="redeShelfBtn">Salvar nome</button></p>
+        <p id="redeShelfMsg" class="rede-msg rede-form-msg" role="status" aria-live="polite"></p>
+      </article>
+      <article id="redeSyncPolBox">
+        <h3 data-i18n="redeSyncPolTitle">O que baixar sozinho</h3>
+        <p data-i18n="redeSyncPolText">Isto vale só para o download automático de curadores que você segue; o que você pede pelo nome baixa sempre, e a política fica guardada só neste aparelho.</p>
+        <label><span data-i18n="redeSyncPolLangLabel">Idiomas aceitos (separados por vírgula; vazio = todos)</span>
+          <input type="text" id="redeSyncPolLangInput" autocomplete="off" placeholder="pt, en"></label>
+        <label><span data-i18n="redeSyncPolMaxWorkLabel">Tamanho máximo por obra, em MB (vazio = sem teto)</span>
+          <input type="number" id="redeSyncPolMaxWorkInput" min="0" step="any" inputmode="decimal"></label>
+        <label><span data-i18n="redeSyncPolMaxTotalLabel">Total máximo por rodada automática, em MB (vazio = sem teto)</span>
+          <input type="number" id="redeSyncPolMaxTotalInput" min="0" step="any" inputmode="decimal"></label>
+        <label><span data-i18n="redeSyncPolOrderLabel">Ordem de baixar</span>
+          <select id="redeSyncPolOrderInput">
+            <option value="smallest_first" data-i18n="redeSyncPolOrderSmallest" selected>Menor primeiro</option>
+            <option value="fewest_chapters" data-i18n="redeSyncPolOrderFewest">Menos capítulos primeiro</option>
+            <option value="work_id" data-i18n="redeSyncPolOrderId">Pelo código da obra</option>
+          </select></label>
+        <p><button type="button" id="redeSyncPolBtn" class="btn-dl" data-i18n="redeSyncPolBtn">Salvar política</button></p>
+        <p id="redeSyncPolMsg" class="rede-msg rede-form-msg" role="status" aria-live="polite"></p>
+      </article>
+    </div>
+  </section>`;
+function injectRedeSection() {
+  if (typeof document === "undefined" || !document
+      || typeof document.getElementById !== "function") return;
+  let existing = null;
+  try { existing = document.getElementById("rede"); } catch (e) {}
+  if (existing && existing.tagName === "SECTION") return;
+  let host = null;
+  try {
+    host = document.querySelector
+      ? document.querySelector("main") : null;
+  } catch (e) {}
+  if (!host || typeof host.appendChild !== "function") return;
+  let node = null;
+  try {
+    const tpl = document.createElement("template");
+    if (tpl && "content" in tpl) {
+      tpl.innerHTML = REDE_SECTION_HTML;
+      node = tpl.content ? tpl.content.firstElementChild : null;
+    }
+    if (!node) {
+      const wrap = document.createElement("div");
+      wrap.innerHTML = REDE_SECTION_HTML;
+      node = wrap.firstElementChild
+        || (wrap.children && wrap.children[0]) || null;
+    }
+  } catch (e) { return; }
+  if (!node) return;
+  let anchor = null;
+  try {
+    const kids = host.children || [];
+    for (let i = 0; i < kids.length; i += 1) {
+      if (kids[i].getAttribute
+          && kids[i].getAttribute("aria-labelledby") === "howTitle") {
+        anchor = kids[i]; break;
+      }
+    }
+  } catch (e) {}
+  if (anchor && typeof host.insertBefore === "function") {
+    host.insertBefore(node, anchor);
+  } else host.appendChild(node);
+  /* The language pass for the new nodes only: applyLang() may
+     already have run (the shelf can settle before this script
+     arrives), and its whole-page pass is the only other painter
+     of these words. Same rule it uses -- a data-i18n key paints
+     only a string value -- plus the placeholder and the two
+     state renders that touch this section. A later applyLang()
+     repaints everything anyway. */
+  try {
+    const d = STR[lang];
+    if (node.querySelectorAll) {
+      node.querySelectorAll("[data-i18n]").forEach((el) => {
+        const k = el.getAttribute("data-i18n");
+        if (k && typeof d[k] === "string") el.textContent = d[k];
+      });
+    }
+    const field = document.getElementById("redeSearch");
+    if (field && field.setAttribute) {
+      field.setAttribute("placeholder", d.redeSearchPlaceholder);
+    }
+    if (typeof renderNetSort === "function") renderNetSort();
+    if (typeof renderSearchClears === "function") {
+      renderSearchClears();
+    }
+  } catch (e) {}
+}
+injectRedeSection();
+/* The section's own listeners, wired here because the elements
+   only exist from the injection above (see the note there).
+   The network search input and the sort chips are the exact
+   handlers app.js used to bind at its top level; the search
+   clear is the SEARCH_FIELDS road, bound here for this one
+   field -- app.js's own loop ran too early to find it, and the
+   data attribute it now stamps keeps a stub DOM (whose
+   getElementById invents the button early) from binding twice. */
+function wireRedeSectionControls() {
+  if (typeof document === "undefined" || !document
+      || typeof document.getElementById !== "function") return;
+  const field = document.getElementById("redeSearch");
+  if (field && field.addEventListener) {
+    field.addEventListener("input", (e) => {
+      renderSearchClears();
+      clearTimeout(netSearchTimer);
+      const apply = () => applyNetQuery(e.target.value);
+      if (!e.target.value) apply();
+      else netSearchTimer = setTimeout(apply, 150);
+    });
+  }
+  [["redeSortAuthor", false], ["redeSortRecent", true]]
+    .forEach(([id, recent]) => {
+      const b = document.getElementById(id);
+      if (b && b.addEventListener) {
+        b.addEventListener("click", () => {
+          if (netSortRecent === recent) return;
+          netSortRecent = recent;
+          renderNetSort();
+          if (netUi()) renderNetwork();
+        });
+      }
+    });
+  const clear = document.getElementById("redeSearchClear");
+  if (clear && clear.addEventListener
+      && !(clear.dataset && clear.dataset.voxClearWired)) {
+    if (clear.dataset) clear.dataset.voxClearWired = "1";
+    clear.addEventListener("click", () => clearSearch("redeSearch"));
+  }
+}
+wireRedeSectionControls();
+
 /* ---- Rede VOX (opt-in mesh) -------------------------------------------
    Only in the installed app: the section stays hidden unless the local
    loopback API answers, so the public site never shows it and never

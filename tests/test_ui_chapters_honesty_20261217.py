@@ -103,7 +103,8 @@ class TestFormMessagePlacement(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.js = read("site", "app.js") + "\n" + read("site", "net.js")  # cycle 81 split
-        cls.html = read("site", "index.html")
+        cls.html = (read("site", "index.html") + "\n"
+                    + read("site", "net.js"))  # cycle 86: #rede is net.js's injected template, in load order
 
     def test_each_message_sits_after_its_own_action(self):
         pairs = [("redeAddBtn", "redeAddMsg"),

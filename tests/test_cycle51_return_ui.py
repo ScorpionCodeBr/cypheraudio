@@ -85,7 +85,9 @@ class TheReturningPerson(unittest.TestCase):
         print(self.run_scenario("return_cost"))
 
     def test_the_control_is_real_html_and_the_doors_are_tappable(self):
-        html = (ROOT / "site/index.html").read_text(encoding="utf-8")
+        html = ((ROOT / "site/index.html").read_text(encoding="utf-8")
+                + "\n" + (ROOT / "site/net.js").read_text(
+                    encoding="utf-8"))  # cycle 86: #rede is net.js's injected template, in load order
         self.assertIn('id="redeSortRow"', html)
         self.assertIn('id="redeSortRecent"', html)
         self.assertIn("hidden>", html.split('id="redeSortRow"')[1][:120])

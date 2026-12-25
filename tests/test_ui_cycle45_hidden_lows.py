@@ -67,7 +67,9 @@ must(STR.pt.redeRemovedLocal("X").includes("pacote original"),"way back");
         block2 = APP[APP.index("[data-net-block]"):APP.index("[data-net-unblock]")]
         self.assertNotIn("forgetResume", block2)  # unblock finds the place
         self.assertIn('data-i18n="redeAddCheckNote"',
-                      (ROOT / "site/index.html").read_text(encoding="utf-8"))
+                      (ROOT / "site/index.html").read_text(encoding="utf-8")
+                      + "\n" + (ROOT / "site/net.js").read_text(
+                          encoding="utf-8"))  # cycle 86: #rede is net.js's injected template, in load order
 
     def test_arrow_matches_button_and_field_borders_pass_3_to_1(self):
         self.assertIn('skipBy(e.key === "ArrowRight" ? 30 : -15)', APP)

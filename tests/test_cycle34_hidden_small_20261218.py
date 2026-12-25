@@ -40,6 +40,7 @@ ROOT = Path(__file__).resolve().parent.parent
 APP = ((ROOT / "site/app.js").read_text(encoding="utf-8") + "\n"
        + (ROOT / "site/net.js").read_text(encoding="utf-8"))  # cycle 81: app.js + net.js, the two scripts in load order
 HTML = (ROOT / "site/index.html").read_text(encoding="utf-8")
+PAGE = (HTML + "\n" + (ROOT / "site/net.js").read_text(encoding="utf-8"))  # cycle 86: the page in load order -- the #rede section is net.js's injected template now
 CSS = (ROOT / "site/style.css").read_text(encoding="utf-8")
 NODE = unittest.skipUnless(shutil.which("node"), "node not available")
 
@@ -143,7 +144,7 @@ class DurationDecidesTheSplit(unittest.TestCase):
         # Code comments may name the old line as history; the live
         # constant is the floor the backend uses.
         self.assertIn("const SPLIT_MIN_BYTES = 2 * 1024 * 1024;", APP)
-        self.assertIn("mais de 25 minutos", HTML)
+        self.assertIn("mais de 25 minutos", PAGE)
         self.assertIn("over 25 minutes", APP)
 
     @NODE

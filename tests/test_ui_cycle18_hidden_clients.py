@@ -110,8 +110,13 @@ must($("curTime").textContent==="0:00" && $("seek").value==="0", "clock cleared"
 
 class AacIsPickable(unittest.TestCase):
     def test_both_pickers_and_web_advice(self):
-        for f in ("site/index.html", "web/index.html"):
-            t = (ROOT / f).read_text(encoding="utf-8")
+        pages = [("site/index.html",
+                  (ROOT / "site/index.html").read_text(encoding="utf-8")
+                  + "\n" + (ROOT / "site/net.js").read_text(
+                      encoding="utf-8")),  # cycle 86: #rede is net.js's injected template, in load order
+                 ("web/index.html",
+                  (ROOT / "web/index.html").read_text(encoding="utf-8"))]
+        for f, t in pages:
             accepts = re.findall(r'accept="([^"]*audio[^"]*)"', t)
             self.assertTrue(accepts, f)
             for a in accepts:

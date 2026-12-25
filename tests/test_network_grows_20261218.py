@@ -250,7 +250,11 @@ class TypingWaitsForAPause(unittest.TestCase):
 const renderSearchClears = () => {};
 const netUi = () => true; /* cycle 81: net.js is loaded in this page */
 let renders = 0; const renderNetwork = () => { renders++; };
-""" + block("let netSearchTimer") + """
+""" + "let netSearchTimer = null;\n" + fn("applyNetQuery") + """
+document.getElementById = (id) => $(id);
+const clearSearch = () => {};
+""" + fn("wireRedeSectionControls") + """
+wireRedeSectionControls();
 (async () => {
   const fire = (v) => { els.redeSearch.value = v;
     els.redeSearch.listeners.input[0]({ target: els.redeSearch }); };

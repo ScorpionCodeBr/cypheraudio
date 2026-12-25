@@ -25,6 +25,7 @@ ROOT = Path(__file__).resolve().parent.parent
 APP = ((ROOT / "site/app.js").read_text(encoding="utf-8") + "\n"
        + (ROOT / "site/net.js").read_text(encoding="utf-8"))  # cycle 81: app.js + net.js, the two scripts in load order
 HTML = (ROOT / "site/index.html").read_text(encoding="utf-8")
+PAGE = (HTML + "\n" + (ROOT / "site/net.js").read_text(encoding="utf-8"))  # cycle 86: the page in load order -- the #rede section is net.js's injected template now, so section assertions read index + net.js
 CSS = (ROOT / "site/style.css").read_text(encoding="utf-8")
 
 
@@ -70,7 +71,7 @@ console.log("ok");"""
 class LicenseDefault(unittest.TestCase):
     def test_safe_default_stable_values_translated_labels(self):
         select = re.search(
-            r'<select id="redeAddLicenseInput">(.*?)</select>', HTML,
+            r'<select id="redeAddLicenseInput">(.*?)</select>', PAGE,
             re.S).group(1)
         options = re.findall(r"<option([^>]*)>", select)
         self.assertEqual(len(options), 3)
