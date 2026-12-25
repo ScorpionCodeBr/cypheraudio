@@ -184,8 +184,11 @@ const body = cuesDrawn()[0].children[1];
 must(!body.innerHTML.includes("<img"), "never markup: " + body.innerHTML);
 must(body.innerHTML.includes("&lt;img"), "the words themselves survive");
 state.lang = "en"; els.transcriptSearch.value = ""; renderTranscript();
+/* Cycle 77: with no search the list is a window around the heard
+   passage, so the line names the drawn interval instead of
+   claiming the first 250. */
 must(els.transcriptCount.textContent
-       .includes("Showing the first 250 of 3000 passages"),
+       .includes("Showing passages 1–250 of 3000 passages"),
      els.transcriptCount.textContent);
 """)
 
