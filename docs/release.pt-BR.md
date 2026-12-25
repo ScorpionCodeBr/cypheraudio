@@ -1747,3 +1747,23 @@ está enviando de verdade para a espera no prazo — e só então
 responde, com as mesmas palavras simples de antes. Os tetos em
 si não mudam, e um corpo que cabe é tratado exatamente como era.
 Nada mais muda: mesmos arquivos, mesma prateleira, mesma rede.
+
+A versão 1.6.62: a página pública não baixa mais as palavras da
+rede que ela nunca mostra. Os dois dicionários da seção de rede —
+uns 78 mil bytes de texto em português e inglês sobre conectar,
+sincronizar e baixar de outras prateleiras — viajavam dentro do
+script principal, então o celular de cada visitante baixava e
+lia tudo isso antes de a primeira faixa poder tocar, mesmo a
+página pública não tendo seção de rede nenhuma. Essas palavras
+agora moram no próprio script da rede, que só o aplicativo
+instalado carrega, e entram no dicionário do tocador no momento
+em que esse script chega — o aplicativo instalado lê exatamente
+as mesmas palavras de antes, conferidas chave por chave contra
+a versão anterior. Um conjunto pequeno de palavras de rede que a
+própria prateleira pode falar (o nome de um curador, as palavras
+da sua própria obra) continua no script principal, para nada na
+página pública encontrar uma palavra faltando. O script da
+página pública ficou uns 80 mil bytes mais leve — cerca de um
+quinto a menos para uma primeira visita numa conexão lenta
+carregar antes de a música começar. Nada mais muda: mesmos
+arquivos, mesma prateleira, mesma rede.

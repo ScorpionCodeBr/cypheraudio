@@ -1633,3 +1633,22 @@ only then answers, in the same plain words as before. The caps
 themselves do not move, and a body that fits is handled exactly
 as it was. Nothing else changes: same files, same shelf, same
 network.
+
+Version 1.6.62: the public page no longer downloads the words of
+the network it never shows. The network section's two
+dictionaries -- some 78,000 bytes of Portuguese and English text
+about connecting, syncing and downloading from other shelves --
+used to travel inside the main script, so every visitor's phone
+downloaded and parsed them before the first track could play,
+even though the public page has no network section at all. Those
+words now live in the network script itself, which only the
+installed app loads, and they join the player's dictionary the
+moment that script arrives -- the installed app reads exactly
+the same words as before, checked key by key against the
+previous release. A small set of network words the shelf itself
+can speak (a curator's name, the words for your own work) stays
+in the main script, so nothing on the public page can meet a
+missing word. The public page's script is about 80,000 bytes
+lighter -- roughly a fifth less for a first visit on a slow
+connection to carry before the music starts. Nothing else
+changes: same files, same shelf, same network.
