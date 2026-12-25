@@ -103,6 +103,7 @@ const restoreFocus = () => {};
 const renderBundleListen = () => {};
 const reconcileNetWaits = () => {}; /* cycle 42: proved in the real-script harness */
 let netSortRecent = false, tracks = [];  /* cycle 51: arrivals order */
+const dlRateSamples = new Map();  /* cycle 80: proved in its own harness */
 const renderNetSort = () => {};  /* cycle 51: chips outside the list */
 const flat = (e) => [e, ...e.children.flatMap(flat)];
 const cards = () => flat(els.redeObras)
@@ -127,6 +128,7 @@ def code(wire=False):
         "sharedCuratorKeys", "renderShelfNameForm", "chapterRanges", "partialHeldOf", "saneWhen", "firstSeenWhen", "arrivedWords",
         "recentFirst", "downloadIntentOf", "intentTryWhen", "intentLineOf", "netWorkCard",
         "diskLine", "syncWhen", "syncLine", "clockLine",
+        "noteDownloadSamples", "downloadEtaSeconds", "downloadEtaSuffix", "fmtLong",
         "waitingAsksOf", "waitingAskCard", "renderNetwork")]
     parts.append(fn("wireNetworkButtons") if wire
                  else "const wireNetworkButtons = () => {};")

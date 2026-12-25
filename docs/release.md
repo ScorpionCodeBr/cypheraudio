@@ -1569,3 +1569,17 @@ every absolute address the page may contain -- the examples stay
 whole and exact rather than the rule bending. An older interface,
 or a refusal without a code, shows exactly the words it showed
 before. Nothing else changes: same files, same shelf, same network.
+
+Version 1.6.58: a download in progress now says how long is left,
+measured, never guessed. While a network work downloads, the card
+keeps the verified-block count it always had, and once this device
+has watched the download move for at least ten seconds it adds,
+at the current pace, about how many minutes remain. The pace is
+measured on this device only, from the download's own progress,
+and it is never stored. If the download stalls, the estimate
+leaves on its own -- a number from a pace that stopped would be a
+lie -- and it also leaves while the serving device has asked for
+a pause, while the download is being cancelled, and when less
+than about a minute, or more than about six hours, would remain:
+in those places a plain count of blocks is the honest sentence.
+Nothing else changes: same files, same shelf, same network.

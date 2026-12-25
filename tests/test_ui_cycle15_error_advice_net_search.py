@@ -84,6 +84,7 @@ const renderBundleListen = () => {};  /* cycle 38 */
 const reconcileNetWaits = () => {};  /* cycle 42: real-script harness */
 let netCardCaps = {};  /* cycle 40: cards drawn per group */
 let netSortRecent = false, tracks = [];  /* cycle 51: arrivals order */
+const dlRateSamples = new Map();  /* cycle 80: proved in its own harness */
 const renderNetSort = () => {};  /* cycle 51: chips outside the list */
 """
 
@@ -149,6 +150,8 @@ class NetworkCardAndSearch(unittest.TestCase):
                                  "intentTryWhen", "intentLineOf",
                                  "renderShelfNameForm", "diskLine", "syncWhen",
                                  "syncLine", "clockLine", "waitingAsksOf",
+                                 "noteDownloadSamples", "downloadEtaSeconds",
+                                 "downloadEtaSuffix", "fmtLong",
                                  "waitingAskCard", "renderNetwork"))
 
     def test_card_says_chapters_and_transcript_only_when_true(self):

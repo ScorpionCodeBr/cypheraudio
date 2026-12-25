@@ -1681,3 +1681,17 @@ os exemplos ficam inteiros e exatos em vez de a regra se dobrar.
 Uma interface antiga, ou uma recusa sem código, mostra exatamente
 as palavras de antes. Nada mais muda: mesmos arquivos, mesma
 prateleira, mesma rede.
+
+A versão 1.6.58: um download em andamento agora diz quanto tempo
+falta, medido, nunca chutado. Enquanto uma obra da rede baixa, o
+cartão mantém a contagem de blocos verificados de sempre e, depois
+que este aparelho viu o download andar por pelo menos dez
+segundos, acrescenta, no ritmo de agora, cerca de quantos minutos
+faltam. O ritmo é medido só neste aparelho, pelo próprio andar do
+download, e nunca é guardado. Se o download parar, a estimativa
+sai sozinha — um número de um ritmo que parou seria mentira — e
+também sai enquanto o aparelho que serve pediu uma pausa,
+enquanto o download está sendo cancelado, e quando faltaria
+menos de cerca de um minuto, ou mais de cerca de seis horas:
+nesses lugares, a contagem simples de blocos é a frase honesta.
+Nada mais muda: mesmos arquivos, mesma prateleira, mesma rede.
