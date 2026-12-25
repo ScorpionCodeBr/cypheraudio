@@ -1615,3 +1615,16 @@ pulo só, para o lugar que você escolheu. As setas do teclado
 continuam como antes, porque elas mostram a prévia e confirmam no
 mesmo gesto. Nada mais muda: mesmos arquivos, mesma prateleira,
 mesma rede.
+
+A versão 1.6.54 mantém o temporizador à vista. No celular, os
+controles secundários do tocador (velocidade, temporizador, copiar
+link, baixar) ficam atrás do "Mais", e a contagem do temporizador
+morava lá também: você ligava o temporizador, fechava o "Mais" e a
+contagem -- e depois a frase "pausei para você descansar" --
+sumia, como se nenhum temporizador estivesse ligado. Agora a
+contagem fica no centro do tocador, sempre visível enquanto um
+temporizador está armado ou acabou de pausar, e não ocupa espaço
+nenhum quando nenhum temporizador está rodando. A escolha do
+tempo continua atrás do "Mais", com os outros controles
+secundários. Nada mais muda: mesmos arquivos, mesma prateleira,
+mesma rede.

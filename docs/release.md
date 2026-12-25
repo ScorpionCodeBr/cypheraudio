@@ -1508,3 +1508,14 @@ link's hold is not cleared. Letting go is what seeks — one jump, to
 the place you chose. Keyboard arrows keep working as before,
 because they preview and commit in the same gesture. Nothing else
 changes: same files, same shelf, same network.
+
+Version 1.6.54 keeps the sleep timer in sight. On a phone the
+player's secondary controls (speed, sleep timer, copy link,
+download) live behind "Mais", and the timer's countdown used to
+live there too: arm the timer, close "Mais", and the countdown --
+and later the "I paused so you can rest" line -- vanished, as if
+no timer were set. The countdown now sits in the player's centre,
+always visible while a timer is armed or has just fired, and takes
+no space at all while no timer runs. The setting itself stays
+behind "Mais" with the other secondary controls. Nothing else
+changes: same files, same shelf, same network.
