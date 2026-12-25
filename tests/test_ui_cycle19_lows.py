@@ -33,7 +33,15 @@ def strings():
     assert m; return m.group(0)
 
 def run(script):
-    p = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=60)
+    # Cycle 74: the program rides in a temp file, not ``node -e`` --
+    # the grown STR dictionary pushed two harnesses past the OS
+    # argument limit (131072 bytes) without any behaviour changing.
+    import tempfile
+    with tempfile.NamedTemporaryFile(
+            "w", suffix=".js", delete=False, encoding="utf-8") as fh:
+        fh.write(script)
+        path = fh.name
+    p = subprocess.run(["node", path], capture_output=True, text=True, timeout=60)
     assert p.returncode == 0, p.stdout + p.stderr
 
 STUBS = """

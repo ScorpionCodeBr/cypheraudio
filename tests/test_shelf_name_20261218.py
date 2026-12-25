@@ -301,7 +301,14 @@ const giant="n".repeat(256);
 html=netWorkCard({...base,curator:k3,curator_name:giant},STR.pt).innerHTML;
 must(html.includes(giant), "giant peer name whole");
 """
-        p = subprocess.run(["node", "-e", code], capture_output=True,
+        # Cycle 74: temp file instead of ``node -e`` (argument
+        # limit; see test_ui_cycle19_lows.run).
+        import tempfile
+        with tempfile.NamedTemporaryFile(
+                "w", suffix=".js", delete=False, encoding="utf-8") as fh:
+            fh.write(code)
+            code_path = fh.name
+        p = subprocess.run(["node", code_path], capture_output=True,
                            text=True, timeout=60)
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
         # The curator row always carries the key fragment (where
