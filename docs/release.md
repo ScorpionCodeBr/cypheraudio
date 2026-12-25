@@ -1570,6 +1570,20 @@ whole and exact rather than the rule bending. An older interface,
 or a refusal without a code, shows exactly the words it showed
 before. Nothing else changes: same files, same shelf, same network.
 
+Version 1.6.59: the public page no longer downloads the installed
+app's network script. The page's script is now two files: the
+shelf and player everyone uses, and a second file carrying the
+whole optional network -- the mesh panel, downloads, bundles,
+chapter lists and transcripts of network works -- which only the
+installed app's own page ever loads. A visit to the public site
+now transfers 164,145 fewer bytes (45,555 fewer after compression,
+about 37% less script) before the first sound, which is exactly
+the visit on a cheap phone and a weak connection this project
+exists for. The installed app is unchanged to use: it loads the
+second file from its own folder, its starter shelf, network and
+saved places work exactly as before. Nothing else changes: same
+files, same shelf, same network.
+
 Version 1.6.58: a download in progress now says how long is left,
 measured, never guessed. While a network work downloads, the card
 keeps the verified-block count it always had, and once this device

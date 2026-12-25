@@ -1682,6 +1682,22 @@ Uma interface antiga, ou uma recusa sem código, mostra exatamente
 as palavras de antes. Nada mais muda: mesmos arquivos, mesma
 prateleira, mesma rede.
 
+A versão 1.6.59: a página pública não baixa mais o script de rede
+do aplicativo instalado. O script da página agora são dois
+arquivos: a prateleira e o tocador que todo mundo usa, e um
+segundo arquivo com a rede opcional inteira — o painel da rede, os
+downloads, os pacotes, as listas de capítulos e as transcrições
+das obras da rede —, que só a página do próprio aplicativo
+instalado carrega. Uma visita ao site público agora transfere
+164.145 bytes a menos (45.555 a menos depois da compressão, cerca
+de 37% menos script) antes do primeiro som, que é justamente a
+visita no celular barato e na conexão fraca para a qual este
+projeto existe. O aplicativo instalado não muda em nada para usar:
+ele carrega o segundo arquivo da própria pasta, e a prateleira
+inicial, a rede e os lugares guardados funcionam exatamente como
+antes. Nada mais muda: mesmos arquivos, mesma prateleira, mesma
+rede.
+
 A versão 1.6.58: um download em andamento agora diz quanto tempo
 falta, medido, nunca chutado. Enquanto uma obra da rede baixa, o
 cartão mantém a contagem de blocos verificados de sempre e, depois
