@@ -493,6 +493,113 @@ if (scenario === "transcript_flow") {
   assert(cues.length === 1 && cues[0].textContent.includes("agulha"),
          "the search covers cues beyond the bounded list");
   console.log("PASS transcript_long " + checks);
+} else if (scenario === "transcript_window") {
+  // Cycle 77: without a search, a chapter longer than the drawn cap
+  // shows a window of 250 cues around the passage being heard, so
+  // listening past cue 250 keeps the heard passage drawn and marked.
+  const stamp = (s) => String(Math.floor(s / 60)).padStart(2, "0") + ":"
+    + String(s % 60).padStart(2, "0") + ".000";
+  const blocks = ["WEBVTT", ""];
+  for (let i = 0; i < 900; i++) {
+    blocks.push(stamp(i * 3) + " --> " + stamp(i * 3 + 3),
+                "Trecho número " + i + ".", "");
+  }
+  const status = statusOf([
+    work("longa900", { transcript_chapters: [0] }),
+  ]);
+  const api = (url) => url === "/api/rede/status"
+    ? reply(true, JSON.parse(JSON.stringify(status)))
+    : vttReply(blocks.join("\n"));
+  const openAt = async (seconds) => {
+    const page = await loadSite({ api });
+    listen(page, "longa900");
+    page.audio.currentTime = seconds;
+    page.$("transcriptBtn").click();
+    await settle();
+    return page;
+  };
+  const texts = (page) => page.$("transcriptList").children
+    .map((c) => c.textContent);
+  const activeRow = (page) => page.$("transcriptList").children
+    .find((c) => c.getAttribute("aria-current") === "true");
+
+  // (a) Position at cue ~600 before opening: the drawn window holds
+  // that cue (re-anchored ~60 cues back), cue 0 is not drawn, and
+  // the status line names the shown interval honestly.
+  {
+    const page = await openAt(600 * 3 + 1);
+    const { $ } = page;
+    const rows = texts(page);
+    assert(rows.length === 250, "window draws the cap: " + rows.length);
+    assert(rows.some((t) => t.includes("número 540.")),
+           "window starts 60 cues before the active one");
+    assert(rows.some((t) => t.includes("número 600.")),
+           "the cue being heard is drawn");
+    assert(!rows.some((t) => t.includes("número 0.")),
+           "cue 0 is outside the window and not drawn");
+    assert($("transcriptStatus").textContent
+             .includes("trechos 541–790 de 900")
+           && $("transcriptStatus").textContent.includes("acompanha"),
+           "status names the window: " + $("transcriptStatus").textContent);
+    const active = activeRow(page);
+    assert(active && active.textContent.includes("número 600.")
+           && active.classList.contains("is-active"),
+           "the heard cue is marked inside the window");
+  }
+
+  // (b) Position at the start: the window is the first 250, as before.
+  {
+    const page = await openAt(1);
+    const { $ } = page;
+    const rows = texts(page);
+    assert(rows.length === 250 && rows[0].includes("número 0.")
+           && rows.some((t) => t.includes("número 249."))
+           && !rows.some((t) => t.includes("número 250.")),
+           "the opening window is cues 1-250");
+    assert($("transcriptStatus").textContent
+             .includes("trechos 1–250 de 900"),
+           "status names the first window: "
+             + $("transcriptStatus").textContent);
+  }
+
+  // (c) Listening crosses the window's edge: the window moves once,
+  // the new active cue is marked, and further ticks inside the new
+  // window redraw nothing.
+  {
+    const page = await openAt(1);
+    const { $, audio } = page;
+    audio.currentTime = 250 * 3 + 1;
+    audio.fire("timeupdate");
+    const rows = texts(page);
+    assert(rows.some((t) => t.includes("número 250."))
+           && !rows.some((t) => t.includes("número 0.")),
+           "crossing the edge moved the window");
+    assert($("transcriptStatus").textContent
+             .includes("trechos 191–440 de 900"),
+           "status follows the moved window: "
+             + $("transcriptStatus").textContent);
+    const active = activeRow(page);
+    assert(active && active.textContent.includes("número 250."),
+           "the cue that crossed the edge is marked aria-current");
+    assert($("transcriptList").scrollTop
+             === Math.max(0, active.offsetTop
+                            - $("transcriptList").clientHeight / 3),
+           "the list itself scrolled to the active cue");
+    const kept = $("transcriptList").children[0];
+    audio.currentTime = 251 * 3 + 1;
+    audio.fire("timeupdate");
+    assert($("transcriptList").children[0] === kept,
+           "a tick inside the window redraws nothing");
+    const now = activeRow(page);
+    assert(now && now.textContent.includes("número 251."),
+           "the mark still follows inside the window");
+    $("langEn").click();
+    assert($("transcriptStatus").textContent
+             .includes("Showing passages 191–440 of 900"),
+           "the window line speaks English too: "
+             + $("transcriptStatus").textContent);
+  }
+  console.log("PASS transcript_window " + checks);
 } else {
   console.error("unknown scenario " + scenario);
   process.exit(2);

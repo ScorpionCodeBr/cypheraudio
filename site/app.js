@@ -438,6 +438,7 @@ const STR = {
     transcriptCues: (n) => (n === 1 ? "1 trecho" : n + " trechos") + " · toque num trecho para ouvir dali",
     transcriptFound: (n) => (n === 1 ? "1 trecho encontrado" : n + " trechos encontrados") + " · toque num trecho para ouvir dali",
     transcriptBounded: (shown, total) => "Mostrando os primeiros " + shown + " de " + total + " trechos — busque uma palavra para chegar ao resto.",
+    transcriptWindow: (from, to, total) => "Mostrando os trechos " + from + "–" + to + " de " + total + " — a lista acompanha o que você está ouvindo; busque uma palavra para chegar a qualquer trecho.",
     transcriptPlayingOther: (i) => "você está ouvindo o capítulo " + i + "; tocar num trecho muda para este capítulo",
     transcriptPlayingOtherPart: (i) => "você está ouvindo a parte " + i + "; tocar num trecho muda para esta parte",
     transcriptBeyondEnd: (at, dur) => "Esse trecho está em " + at + ", depois do fim deste áudio (" + dur + "): não há áudio ali para tocar. A transcrição pode não combinar com este áudio — o VOX não inventa o pedaço que falta.",
@@ -874,6 +875,7 @@ const STR = {
     transcriptCues: (n) => (n === 1 ? "1 passage" : n + " passages") + " · tap a passage to hear it from there",
     transcriptFound: (n) => (n === 1 ? "1 passage found" : n + " passages found") + " · tap a passage to hear it from there",
     transcriptBounded: (shown, total) => "Showing the first " + shown + " of " + total + " passages — search a word to reach the rest.",
+    transcriptWindow: (from, to, total) => "Showing passages " + from + "–" + to + " of " + total + " — the list follows what you are hearing; search a word to reach any passage.",
     transcriptPlayingOther: (i) => "you are hearing chapter " + i + "; tapping a passage switches to this chapter",
     transcriptPlayingOtherPart: (i) => "you are hearing part " + i + "; tapping a passage switches to this part",
     transcriptBeyondEnd: (at, dur) => "That passage is at " + at + ", past the end of this audio (" + dur + "): there is no audio there to play. The transcript may not match this audio — VOX does not invent the missing piece.",
@@ -5862,7 +5864,8 @@ function syncTranscript(follow) {
   if (!transcriptState || transcriptState.work_id !== netPlay.work_id) {
     transcriptState = { work_id: netPlay.work_id, open: false,
       chapter: transcriptPick(chapters), cues: null, loading: false,
-      error: "", query: "", request: 0, active: -1, els: new Map() };
+      error: "", query: "", request: 0, active: -1, windowStart: 0,
+      els: new Map() };
     $("transcriptSearch").value = "";
     renderTranscript();
     return;
@@ -5890,7 +5893,7 @@ function loadTranscript(chapter) {
   if (!st) return;
   st.chapter = chapter;
   st.cues = null; st.error = ""; st.notice = null; st.loading = true;
-  st.query = ""; st.active = -1;
+  st.query = ""; st.active = -1; st.windowStart = 0;
   $("transcriptSearch").value = "";
   const request = ++st.request;
   const stale = () => !transcriptState || transcriptState !== st
@@ -6006,12 +6009,50 @@ function renderTranscriptList() {
   const matched = st.cues
     .map((cue, i) => [cue, i])
     .filter(([cue]) => words.every((w) => cue.hay.includes(w)));
-  $("transcriptStatus").textContent = !matched.length ? d.transcriptNone
-    : matched.length > TRANSCRIPT_CAP
-      ? d.transcriptBounded(TRANSCRIPT_CAP, matched.length)
-      : words.length ? d.transcriptFound(matched.length)
-      : d.transcriptCues(matched.length);
-  list.replaceChildren(...matched.slice(0, TRANSCRIPT_CAP).map(([cue, i]) => {
+  let shown = matched.slice(0, TRANSCRIPT_CAP);
+  if (!words.length && matched.length > TRANSCRIPT_CAP) {
+    /* No search: the drawn rows are a window of TRANSCRIPT_CAP cues
+       that follows the passage being heard, so the later cues of a
+       long chapter are reached by listening, not only by searching.
+       The window starts at the top; when the active cue sits outside
+       it, the window re-anchors with that cue about 60 cues in. A
+       different chapter being read, or no active cue, starts at the
+       top. With a search, the first matches are drawn, as before. */
+    const total = matched.length;
+    let start = Number.isInteger(st.windowStart) ? st.windowStart : 0;
+    start = Math.min(Math.max(start, 0), total - TRANSCRIPT_CAP);
+    /* The cue being heard, by the same binary search the active
+       mark uses; -1 when the chapter read is not the one playing
+       or no cue covers this second. Kept inside this function:
+       tests lift renderTranscriptList out of the file on its own. */
+    let active = -1;
+    if (netPlay && st.chapter === netPlay.chapter) {
+      const t = audio.currentTime || 0;
+      let lo = 0, hi = st.cues.length - 1, found = -1;
+      while (lo <= hi) {
+        const mid = (lo + hi) >> 1;
+        if (st.cues[mid].start <= t) { found = mid; lo = mid + 1; }
+        else hi = mid - 1;
+      }
+      if (found >= 0 && t < st.cues[found].end) active = found;
+    }
+    if (active < 0) start = 0;
+    else if (active < start || active >= start + TRANSCRIPT_CAP) {
+      start = Math.min(Math.max(active - 60, 0),
+                       total - TRANSCRIPT_CAP);
+    }
+    st.windowStart = start;
+    shown = matched.slice(start, start + TRANSCRIPT_CAP);
+    $("transcriptStatus").textContent = d.transcriptWindow(
+      start + 1, start + shown.length, total);
+  } else {
+    $("transcriptStatus").textContent = !matched.length ? d.transcriptNone
+      : matched.length > TRANSCRIPT_CAP
+        ? d.transcriptBounded(TRANSCRIPT_CAP, matched.length)
+        : words.length ? d.transcriptFound(matched.length)
+        : d.transcriptCues(matched.length);
+  }
+  list.replaceChildren(...shown.map(([cue, i]) => {
     const row = document.createElement("button");
     row.type = "button";
     row.className = "transcript-cue";
@@ -6072,8 +6113,11 @@ function seekToCue(cue) {
 }
 /* The passage being heard, marked without jank: a binary search on
    the cue starts, and the page is touched only when the passage
-   actually changes. No auto-scroll while listening -- the sheet is
-   for reading, and reading must not be dragged around. */
+   actually changes. No auto-scroll while the passage stays inside
+   the drawn window -- the sheet is for reading, and reading must
+   not be dragged around; only when listening carries the passage
+   out of the window does the window (and the list's own scroll)
+   follow it, once. */
 function updateTranscriptActive(force) {
   const st = transcriptState;
   if (!st || !st.open || !st.cues) return;
@@ -6089,6 +6133,20 @@ function updateTranscriptActive(force) {
     if (found >= 0 && t < st.cues[found].end) index = found;
   }
   if (!force && index === st.active) return;
+  if (index >= 0 && st.cues.length > TRANSCRIPT_CAP
+      && !fold(st.query.trim()).split(/\s+/).filter(Boolean).length) {
+    const start = Number.isInteger(st.windowStart) ? st.windowStart : 0;
+    if (index < start || index >= start + TRANSCRIPT_CAP) {
+      /* The passage being heard left the drawn window: redraw the
+         window around it and bring its row into the list's own
+         view (the list scrolls, never the page). The redraw ends
+         by calling this again with the active cue inside the new
+         window, so it marks the cue there and cannot loop. */
+      renderTranscriptList();
+      scrollTranscriptToActive();
+      return;
+    }
+  }
   const old = st.els.get(st.active);
   if (old) { old.classList.remove("is-active"); old.removeAttribute("aria-current"); }
   st.active = index;
