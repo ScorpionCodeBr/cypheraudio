@@ -357,6 +357,7 @@ if (scenario === "roundtrip") {
   page2.audio.duration = shelf[0].duration_seconds;
   const seek = page2.$("seek"); seek.value = "500";
   seek.fire("input", { target: seek });      // person drags to the middle
+  seek.fire("change", { target: seek });     // and lets go: the seek lands (cycle 75)
   page2.audio.readyState = 1;
   page2.audio.fire("loadedmetadata");
   assert(Math.abs(page2.audio.currentTime - shelf[0].duration_seconds / 2) < 1,
@@ -571,6 +572,7 @@ if (scenario === "roundtrip") {
   metadata(page, shelf[1].duration_seconds);
   const seek = page.$("seek"); seek.value = "500";
   seek.fire("input", { target: seek });
+  seek.fire("change", { target: seek });     // release commits the seek (cycle 75)
   (page.winListeners.pagehide || []).forEach((f) => f());
   assert(Math.abs(stored(storage)[keyOf(shelf[1])].pos
     - shelf[1].duration_seconds / 2) < 1, "seeked place is saved");

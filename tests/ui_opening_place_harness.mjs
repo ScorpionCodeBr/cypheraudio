@@ -436,6 +436,7 @@ if (scenario === "shelf_place_waits_paused") {
   page = await open({ storage: places });
   const seek = page.$("seek"); seek.value = "250";
   seek.fire("input", { target: seek });
+  seek.fire("change", { target: seek });     // release commits the drag (cycle 75)
   assert(page.audio.srcWrites === 0, "dragging fetches nothing");
   page.$("playBtn").click(); await settle(); metadata(page);
   assert(page.audio.currentTime === 150, "the drag is where play lands");
@@ -537,6 +538,7 @@ if (scenario === "shelf_place_waits_paused") {
     storage: { [RESUME]: { ["net:" + BOOK]: bookPlace(NOW) } } });
   const bar = page.$("seek"); bar.value = "500";
   bar.fire("input", { target: bar });
+  bar.fire("change", { target: bar });       // release commits the drag (cycle 75)
   assert(page.audio.srcWrites === 0, "dragging a book fetches nothing");
   page.$("playBtn").click(); await settle(); metadata(page);
   assert(page.audio.currentTime === 300,
