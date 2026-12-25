@@ -1767,3 +1767,19 @@ página pública ficou uns 80 mil bytes mais leve — cerca de um
 quinto a menos para uma primeira visita numa conexão lenta
 carregar antes de a música começar. Nada mais muda: mesmos
 arquivos, mesma prateleira, mesma rede.
+
+A versão 1.6.63: o catálogo não espera mais pelo script. Numa
+primeira visita, o catálogo da prateleira era o último elo de uma
+cadeia estritamente em série: a página, depois o estilo, depois o
+script inteiro do tocador — baixar e ler — e só então o arquivo
+pequeno do catálogo que diz o que dá para tocar, então numa
+conexão fraca a prateleira em si chegava segundos depois de todo
+o resto. Agora a página pede o catálogo ao mesmo tempo que o
+script, em paralelo, e o tocador aproveita essa resposta
+antecipada quando fica pronto, em vez de pedir duas vezes; o
+catálogo continua conferido do mesmo jeito antes de qualquer
+faixa aparecer, e nada é baixado duas vezes. Nas conexões mais
+lentas, isso tira cerca de um segundo da espera para a prateleira
+aparecer; a espera entre o seu toque e o primeiro som não muda,
+porque a música em si continua só começando quando você pede.
+Nada mais muda: mesmos arquivos, mesma prateleira, mesma rede.

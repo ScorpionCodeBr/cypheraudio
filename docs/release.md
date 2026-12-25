@@ -1652,3 +1652,19 @@ missing word. The public page's script is about 80,000 bytes
 lighter -- roughly a fifth less for a first visit on a slow
 connection to carry before the music starts. Nothing else
 changes: same files, same shelf, same network.
+
+Version 1.6.63: the catalog no longer waits for the script. On a
+first visit, the shelf's catalog used to be the last link in a
+strictly serial chain: the page, then the style, then the whole
+player script -- download and parse -- and only then the small
+catalog file that says what can be played, so on a weak connection
+the shelf itself arrived seconds after everything else. The page
+now asks for the catalog at the same time as the script, in
+parallel, and the player reuses that early answer when it is ready
+instead of asking twice; the catalog is still checked the same
+way before a single track is shown, and nothing is downloaded
+twice. On the slowest connections this takes roughly a second off
+the wait for the shelf to appear; the wait from your tap to the
+first sound is unchanged, because the music itself still only
+starts when you ask for it. Nothing else changes: same files,
+same shelf, same network.
