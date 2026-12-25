@@ -1730,3 +1730,20 @@ enquanto o download está sendo cancelado, e quando faltaria
 menos de cerca de um minuto, ou mais de cerca de seis horas:
 nesses lugares, a contagem simples de blocos é a frase honesta.
 Nada mais muda: mesmos arquivos, mesma prateleira, mesma rede.
+
+A versão 1.6.61: uma recusa grande demais para aceitar agora é
+uma recusa que quem chamou consegue ler de verdade. Quando um
+pedido chegava com o corpo maior que o teto pequeno do lugar que
+guarda os seus lugares de escuta (ou que o teto geral dos outros
+formulários do painel local), o aplicativo respondia "pedido
+inválido" sem ler um byte sequer e fechava a conexão — enquanto
+quem chamou ainda estava enviando. Quem enviava devagar, ou de
+uma máquina mais ocupada, nunca via a recusa em palavras simples:
+a conexão quebrava no meio do envio, e o pedido parecia uma
+falha, não um "não". Agora o aplicativo primeiro lê o corpo que
+não vai usar, com limite e sob uma espera total curta — um corpo
+que ainda está chegando é lido, um tamanho declarado que ninguém
+está enviando de verdade para a espera no prazo — e só então
+responde, com as mesmas palavras simples de antes. Os tetos em
+si não mudam, e um corpo que cabe é tratado exatamente como era.
+Nada mais muda: mesmos arquivos, mesma prateleira, mesma rede.

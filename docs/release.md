@@ -1616,3 +1616,20 @@ a pause, while the download is being cancelled, and when less
 than about a minute, or more than about six hours, would remain:
 in those places a plain count of blocks is the honest sentence.
 Nothing else changes: same files, same shelf, same network.
+
+Version 1.6.61: a refusal too big to accept is now a refusal the
+caller can actually read. When a request body arrived larger
+than the small cap of the place that stores your listening
+places (or the general cap of the local panel's other forms),
+the app answered "invalid request" without reading a single
+byte and closed the connection -- while the caller was still
+sending. Whoever sent slowly, or from a busier machine, never
+saw the plain refusal: the connection broke mid-send, and the
+request looked like a crash instead of a "no". The app now
+first reads the body it will not use, bounded and under a short
+total grace -- a body still arriving is read, a declared size
+nobody is actually sending stops the wait at the grace -- and
+only then answers, in the same plain words as before. The caps
+themselves do not move, and a body that fits is handled exactly
+as it was. Nothing else changes: same files, same shelf, same
+network.

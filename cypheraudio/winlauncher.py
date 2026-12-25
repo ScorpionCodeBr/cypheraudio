@@ -327,22 +327,35 @@ class _PlayerHandler(_HeaderDeadlineMixin,
         unknown POST path) with a slow 2 MB body (cycle 64; it was
         the recurring GitHub CI failure of test_bundle_door). Past
         the bound the connection simply closes, which a hostile
-        giant upload deserves anyway; the socket timeout bounds a
-        trickling sender.
+        giant upload deserves anyway. The whole drain gets a short
+        total grace (2 s) through the header-deadline slot the
+        deadline reader already honours, exactly as in
+        network._drain_unread_body: a declared length nobody is
+        actually sending stops the drain at the grace instead of
+        holding the refusal hostage (cycle 83).
         """
         import contextlib
+        import time
 
         try:
             length = int(self.headers.get("Content-Length") or 0)
         except (TypeError, ValueError):
             length = 0
         remaining = min(max(length, 0), 8 * 1024 * 1024)
-        with contextlib.suppress(OSError):
-            while remaining > 0:
-                chunk = self.rfile.read(min(remaining, 65536))
-                if not chunk:
-                    break
-                remaining -= len(chunk)
+        has_deadline = hasattr(self, "_header_deadline")
+        old_deadline = getattr(self, "_header_deadline", None)
+        if has_deadline:
+            self._header_deadline = time.monotonic() + 2.0
+        try:
+            with contextlib.suppress(OSError):
+                while remaining > 0:
+                    chunk = self.rfile.read(min(remaining, 65536))
+                    if not chunk:
+                        break
+                    remaining -= len(chunk)
+        finally:
+            if has_deadline:
+                self._header_deadline = old_deadline
         self.close_connection = True
 
     def _refuse_host(self) -> None:

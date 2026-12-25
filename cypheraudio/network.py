@@ -8647,6 +8647,45 @@ def _api_send(handler, status: int, payload: object) -> None:
 
 
 
+def _drain_unread_body(handler, bound: int = 8 * 1024 * 1024) -> None:
+    """Read a bounded part of a body this handler will not use.
+
+    Answering a refusal without reading the body and then closing
+    makes TCP reset the connection while the caller is still
+    sending, so the caller sees a broken pipe and never the plain
+    refusal. Past the bound the connection simply closes, which a
+    hostile giant upload deserves anyway. The whole drain gets a
+    short total grace (2 s) through the header-deadline slot the
+    server's deadline reader already honours on every recv: a
+    sender still sending is drained, a declared length nobody is
+    actually sending (a hostile header naming a gigabyte over a
+    two-byte body) stops the drain at the grace instead of holding
+    the refusal hostage until some far per-read timeout -- the
+    refusal itself is the answer, promptly. A handler without that
+    machinery keeps its ordinary per-read timeout, as before.
+    """
+    try:
+        length = int(handler.headers.get("Content-Length") or 0)
+    except (TypeError, ValueError):
+        length = 0
+    remaining = min(max(length, 0), bound)
+    has_deadline = hasattr(handler, "_header_deadline")
+    old_deadline = getattr(handler, "_header_deadline", None)
+    if has_deadline:
+        handler._header_deadline = time.monotonic() + 2.0
+    try:
+        with contextlib.suppress(OSError):
+            while remaining > 0:
+                chunk = handler.rfile.read(min(remaining, 65536))
+                if not chunk:
+                    break
+                remaining -= len(chunk)
+    finally:
+        if has_deadline:
+            handler._header_deadline = old_deadline
+    handler.close_connection = True
+
+
 def _api_refuse(handler, status: int, message: str) -> None:
     """A gate refusal the caller can actually read.
 
@@ -8654,28 +8693,25 @@ def _api_refuse(handler, status: int, message: str) -> None:
     socket makes TCP reset the connection, and the 403 is lost with
     it -- the caller sees a broken pipe, never the plain refusal
     (reproduced with a half-megabyte bundle). Drain a bounded part
-    of the unread body first; past the bound the connection simply
-    closes, which a hostile giant upload deserves anyway. The
-    handler's own socket timeout bounds a trickling sender.
+    of the unread body first (see _drain_unread_body).
     """
-    try:
-        length = int(handler.headers.get("Content-Length") or 0)
-    except (TypeError, ValueError):
-        length = 0
-    remaining = min(max(length, 0), 8 * 1024 * 1024)
-    with contextlib.suppress(OSError):
-        while remaining > 0:
-            chunk = handler.rfile.read(min(remaining, 65536))
-            if not chunk:
-                break
-            remaining -= len(chunk)
-    handler.close_connection = True
+    _drain_unread_body(handler)
     _api_send(handler, status, {"erro": message})
 
 
 def _api_read_json(handler, cap: int = 4 * 1024 * 1024) -> dict:
     length = int(handler.headers.get("Content-Length") or 0)
-    if length <= 0 or length > cap:
+    if length <= 0:
+        raise NetworkError("Pedido inválido.", code="invalid_request")
+    if length > cap:
+        # Same broken-pipe trap as the gate refusals, one layer
+        # down: raising here without reading the body lost the 400
+        # whenever the caller was still sending (a ~600 KB body
+        # over the listener-memory cap, sent slowly, broke the
+        # sender's pipe on the CI runner while loopback-fast local
+        # runs finished sending first -- cycle 83). Drain the
+        # bounded body, then refuse in plain words.
+        _drain_unread_body(handler)
         raise NetworkError("Pedido inválido.", code="invalid_request")
     raw = handler.rfile.read(length)
     data = _loads(raw.decode("utf-8"))
