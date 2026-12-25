@@ -73,6 +73,7 @@ const STR = {
     count: (n, mins) => (n === 1 ? "1 música livre" : n + " músicas livres") + " · " + mins + " min no total",
     loadingAudio: "Carregando o áudio… numa conexão lenta, pode levar alguns segundos.",
     audioStalled: "A conexão está muito lenta ou caiu no meio, e o áudio não veio. Seu lugar está guardado: quando ela voltar, toque em pausar e depois em tocar, ou recarregue a página.",
+    stallLightBtn: "Ouvir a versão leve desta faixa",
     offlineNote: "Você está sem internet agora: a prateleira abre, mas a música em si não vem. Uma faixa que você já baixou e o VOX instalado tocam sem internet.",
     loadError: "Não consegui carregar a prateleira agora. Confira a conexão e tente de novo — só a lista de músicas é buscada outra vez, a página não recarrega.",
     shelfRetry: "Tentar de novo",
@@ -551,6 +552,7 @@ const STR = {
     count: (n, mins) => (n === 1 ? "1 free track" : n + " free tracks") + " · " + mins + " min in total",
     loadingAudio: "Loading the audio… on a slow connection this can take a few seconds.",
     audioStalled: "The connection is very slow or dropped midway, and the audio has not arrived. Your place is kept: when it comes back, tap pause and then play, or reload the page.",
+    stallLightBtn: "Hear the light version of this track",
     offlineNote: "You are offline right now: the shelf opens, but the music itself does not arrive. A track you already downloaded and VOX installed play with no internet.",
     loadError: "I could not load the shelf right now. Check your connection and try again -- only the track list is fetched again, the page does not reload.",
     shelfRetry: "Try again",
@@ -3624,6 +3626,21 @@ audio.addEventListener("pause", () => {
    reads as broken, not loading -- exactly on the cheap phones and
    weak connections this player is for. A short grace keeps a fast
    local start from flashing; sound, pause or error ends the line. */
+/* The stalled words gain a door, not just advice (cycle 82): when
+   the wait has already proven the connection cannot carry the
+   original and this track has a light version the person is not
+   already hearing, the light version is offered right beside the
+   stalled line -- one tap, in the player, at the same second. The
+   public page only: installed, the audio is already here and no
+   light file travels with it. A refused format is not retried
+   under a lighter name, and a network work has no shelf light
+   version to offer. */
+function stallLightOffered() {
+  if (!audioStalled || netPlay || current < 0 || IS_LOCAL_PAGE
+      || audioFormatRefused) return false;
+  const t = tracks[current];
+  return !!t && !!lightFile(t) && !playsLight(t);
+}
 function renderPlayerLoading() {
   const el = $("playerLoading");
   if (!el) return;
@@ -3631,7 +3648,21 @@ function renderPlayerLoading() {
     ? (audioStalled ? STR[lang].audioStalled : STR[lang].loadingAudio)
     : "";
   el.hidden = !audioLoading;
+  const stallBtn = $("stallLightBtn");
+  if (stallBtn) {
+    if (typeof setText === "function") setText(stallBtn, STR[lang].stallLightBtn);
+    else if (STR[lang].stallLightBtn) stallBtn.textContent = STR[lang].stallLightBtn;
+    stallBtn.hidden = !(typeof stallLightOffered === "function"
+                        && stallLightOffered());
+  }
   syncPlayerSpace();
+}
+if ($("stallLightBtn")) {
+  $("stallLightBtn").addEventListener("click", () => {
+    audioStalled = false;
+    setQuality("light");
+    renderPlayerLoading();
+  });
 }
 function setAudioLoading(wanted) {
   if (audioLoadingTimer !== null) {

@@ -266,6 +266,7 @@ button.btn-ghost:disabled:hover{border-color:var(--player-line);color:var(--play
 .share-msg{margin:3px 0 0;color:var(--gold-pale);font-size:.85rem;line-height:1.35;overflow-wrap:anywhere}
 .share-msg:empty{display:none}
 .player-loading{margin:3px 0 0;color:var(--player-sub);font-size:.88rem;line-height:1.35}
+.stall-light-btn{margin-top:6px}
 .player-error{margin:6px 0 0;padding:8px 11px;border:1px solid var(--player-line);
   border-radius:11px;background:rgba(255,255,255,.08);color:var(--player-ink);
   font-size:.87rem;line-height:1.4;overflow-wrap:anywhere}
