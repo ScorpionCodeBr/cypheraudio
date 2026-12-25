@@ -23,7 +23,7 @@ pattern of the shelf-name harnesses:
 Emulation, labelled: Node stubs, no browser, no live backend here --
 front A's endpoint tests own the wire itself.
 """
-import re, shutil, subprocess, unittest
+import re, shutil, subprocess, tempfile, unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -240,7 +240,15 @@ const okReply = (data) => ({ ok: true, status: 200,
   console.log("ok");
 })().catch((e) => { console.error(e); process.exit(1); });
 """
-        out = subprocess.run(["node", "-e", program], capture_output=True,
+        # Cycle 79: the program rides in a temp file, not ``node -e``
+        # -- the grown STR dictionary pushed this harness past the OS
+        # argument limit (131072 bytes; measured 133040) without any
+        # behaviour changing. Same fix as cycles 74/78.
+        with tempfile.NamedTemporaryFile(
+                "w", suffix=".js", delete=False, encoding="utf-8") as fh:
+            fh.write(program)
+            program_path = fh.name
+        out = subprocess.run(["node", program_path], capture_output=True,
                              text=True, timeout=30)
         self.assertEqual(out.returncode, 0, out.stderr + out.stdout)
 

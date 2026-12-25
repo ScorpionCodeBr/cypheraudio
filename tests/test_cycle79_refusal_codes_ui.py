@@ -36,16 +36,6 @@ FORM_CASES = {
     "pt": "Não há espaço reservado para esta obra na prateleira da rede (o limite é de 2 GB). Remova obras baixadas que você não quer guardar e tente de novo.",
     "en": "There is no room reserved for this work on the network shelf (the limit is 2 GB). Remove downloaded works you do not want to keep and try again."
   },
-  "address_invalid": {
-    "key": "redeErrAddressInvalid",
-    "pt": "Endereço inválido. Use algo como http://192.168.0.10:8770 ou http://exemplo.org:8770.",
-    "en": "Invalid address. Use something like http://192.168.0.10:8770 or http://exemplo.org:8770."
-  },
-  "rendezvous_invalid": {
-    "key": "redeErrRendezvousInvalid",
-    "pt": "Endereço do ponto de encontro inválido. Use algo como https://exemplo.org:8772.",
-    "en": "Invalid meeting-point address. Use something like https://exemplo.org:8772."
-  },
   "work_refused_here": {
     "key": "redeErrWorkRefusedHere",
     "pt": "Obra recusada neste aparelho.",
@@ -214,6 +204,28 @@ must(netDownloadErrorText({ error_code: "future_code",
                             error_params: [],
                             error: "palavras do backend" })
      === "palavras do backend", "unknown download fallback");
+console.log("ok");
+""")
+
+    def test_address_codes_stay_unregistered_by_decision(self):
+        # Cycle 79, integrator: address_invalid and rendezvous_invalid
+        # are coded by the backend but deliberately NOT registered in
+        # the interface -- their sentences name example addresses, and
+        # the shell's zero-external gate (test_cycle57_trust_footer,
+        # test_packaging) pins every absolute URL the shell may
+        # contain. Unregistered, netErrorState keeps the backend's own
+        # Portuguese words, examples whole and exact, in both
+        # languages. Registering them here would break those gates.
+        self._run(r"""
+for (const code of ["address_invalid", "rendezvous_invalid"]) {
+  must(!(code in NET_ERROR_KEYS), code + " must stay unregistered");
+  const state = netErrorState({ codigo: code,
+                                message: "palavras do backend" });
+  lang = "pt";
+  must(netMsgText(state) === "palavras do backend", code + " PT fallback");
+  lang = "en";
+  must(netMsgText(state) === "palavras do backend", code + " EN fallback");
+}
 console.log("ok");
 """)
 

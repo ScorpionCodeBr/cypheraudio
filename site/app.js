@@ -337,8 +337,6 @@ const STR = {
     redeErrDirectoryInvalid: "Arquivo de diretório inválido.",
     redeErrManifestNoSpace: "Não há espaço reservado para esta obra na prateleira da rede (o limite é de 2 GB). Remova obras baixadas que você não quer guardar e tente de novo.",
     redeErrReserveNoSpace: "Não há espaço reservado para esta obra na prateleira da rede (o limite é de 2 GB). Remova obras baixadas que você não quer guardar e tente de novo.",
-    redeErrAddressInvalid: "Endereço inválido. Use algo como http://192.168.0.10:8770 ou http://exemplo.org:8770.",
-    redeErrRendezvousInvalid: "Endereço do ponto de encontro inválido. Use algo como https://exemplo.org:8772.",
     redeErrWorkRefusedHere: "Obra recusada neste aparelho.",
     redeErrWorkAskedHere: "Obra pedida neste aparelho.",
     redeErrWorkUnknown: "Obra desconhecida neste aparelho.",
@@ -816,8 +814,6 @@ const STR = {
     redeErrDirectoryInvalid: "Invalid directory file.",
     redeErrManifestNoSpace: "There is no room reserved for this work on the network shelf (the limit is 2 GB). Remove downloaded works you do not want to keep and try again.",
     redeErrReserveNoSpace: "There is no room reserved for this work on the network shelf (the limit is 2 GB). Remove downloaded works you do not want to keep and try again.",
-    redeErrAddressInvalid: "Invalid address. Use something like http://192.168.0.10:8770 or http://exemplo.org:8770.",
-    redeErrRendezvousInvalid: "Invalid meeting-point address. Use something like https://exemplo.org:8772.",
     redeErrWorkRefusedHere: "Work refused on this device.",
     redeErrWorkAskedHere: "Work already asked for on this device.",
     redeErrWorkUnknown: "Unknown work on this device.",
@@ -4576,8 +4572,6 @@ const NET_ERROR_KEYS = {
   download_failed: "redeDownloadErrFailed",
   download_disk: "redeDownloadErrDisk",
   download_busy: "redeDownloadErrAlready",
-  address_invalid: "redeErrAddressInvalid",
-  rendezvous_invalid: "redeErrRendezvousInvalid",
   work_refused_here: "redeErrWorkRefusedHere",
   work_asked_here: "redeErrWorkAskedHere",
   work_unknown: "redeErrWorkUnknown",
@@ -4586,6 +4580,12 @@ const NET_ERROR_KEYS = {
   work_size_mismatch: "redeErrWorkSizeMismatch",
   audio_size_mismatch: "redeErrAudioSizeMismatch",
   node_port_busy: "redeErrNodePortBusy",
+  /* address_invalid and rendezvous_invalid are coded by the
+     backend but deliberately NOT registered here (cycle 79):
+     their sentences name example addresses, and the shell's
+     zero-external gate pins every absolute URL the shell may
+     contain. Unregistered, the card keeps the backend's own
+     Portuguese words -- the examples stay whole and exact. */
 };
 /* A download's ending, in the person's language when the backend
    coded it (the sizes ride as numbers, so a language switch
