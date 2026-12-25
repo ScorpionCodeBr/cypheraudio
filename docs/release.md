@@ -1519,3 +1519,17 @@ always visible while a timer is armed or has just fired, and takes
 no space at all while no timer runs. The setting itself stays
 behind "Mais" with the other secondary controls. Nothing else
 changes: same files, same shelf, same network.
+
+Version 1.6.55 keeps the transcript with your ears. Both players
+(the installed app's network transcript sheet and the single-file
+offline player) drew only the first 250 passages of a chapter: in
+a long chapter the passage being heard after that point was never
+shown or marked, even though search could still find it. With no
+search typed, the list now draws a window of 250 passages around
+the passage being heard and follows it -- the window moves only
+when the listening leaves it, and the status line says exactly
+which passages are on screen ("Showing passages 541-790 of 900 --
+the list follows what you are hearing; search a word to reach any
+passage"). Searching is unchanged: it still sees every passage
+and draws the first 250 matches. Nothing else changes: same
+files, same shelf, same network.

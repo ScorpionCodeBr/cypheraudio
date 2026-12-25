@@ -1628,3 +1628,18 @@ nenhum quando nenhum temporizador está rodando. A escolha do
 tempo continua atrás do "Mais", com os outros controles
 secundários. Nada mais muda: mesmos arquivos, mesma prateleira,
 mesma rede.
+
+A versão 1.6.55 mantém a transcrição junto dos seus ouvidos. Os
+dois tocadores (a folha de transcrição da rede no aplicativo
+instalado e o tocador offline de arquivo único) desenhavam só os
+primeiros 250 trechos de um capítulo: num capítulo longo, o
+trecho sendo ouvido depois desse ponto nunca era mostrado nem
+marcado, embora a busca ainda o encontrasse. Sem busca digitada,
+a lista agora desenha uma janela de 250 trechos ao redor do
+trecho sendo ouvido e o acompanha -- a janela só se move quando
+a escuta sai dela, e a linha de estado diz exatamente quais
+trechos estão na tela ("Mostrando os trechos 541–790 de 900 — a
+lista acompanha o que você está ouvindo; busque uma palavra para
+chegar a qualquer trecho"). A busca não muda: continua vendo
+todos os trechos e desenhando os primeiros 250 que casam. Nada
+mais muda: mesmos arquivos, mesma prateleira, mesma rede.
