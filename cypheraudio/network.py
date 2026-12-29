@@ -83,6 +83,12 @@ import secrets
 import shutil
 import socket
 import ssl
+from .safety import (
+    AdmissionLedger,
+    AdmissionPolicy,
+    ContentDenylist,
+    ContentFilter,
+)
 import struct
 import threading
 import time
@@ -2068,6 +2074,11 @@ class NetworkService:
         self.store = NodeStore(self.root / "node")
         self.audio_dir = self.root / "audio"
         self.audio_dir.mkdir(parents=True, exist_ok=True)
+        # Local anti-spam admission ledger, fail-closed illegal/unwanted
+        # content hash denylist, and metadata filter (see safety.py).
+        self.admission_ledger = AdmissionLedger(path=self.root)
+        self.content_denylist = ContentDenylist(path=self.root)
+        self.content_filter = ContentFilter.load(self.root)
 
         self._lock = threading.RLock()
         self._sync_lock = threading.Lock()
@@ -3439,7 +3450,7 @@ class NetworkService:
         and downloading it is refused. Nothing rescues it.
         """
         return {w for w in self.config.get("blocked_works") or []
-                if isinstance(w, str)}
+                if isinstance(w, str)} | set(self.content_denylist.all_ids())
 
     def _blocked_work_ids(self) -> set[str]:
         """Works that must stay hidden and unserved: works the user
@@ -3550,6 +3561,39 @@ class NetworkService:
             self.config["blocked_works"] = sorted(blocked)
             self._blocked_chunk_cache = None
             self._save_config()
+
+    def ban_content(self, work_id: str, reason: str = "illegal",
+                    note: str = "") -> dict:
+        """Ban ``work_id`` locally (fail-closed) and purge local audio/manifest."""
+        added = self.content_denylist.deny(work_id, reason=reason, note=note)
+        self.block_work(work_id)
+        purged_audio = False
+        audio_path = self.audio_dir / work_id
+        if audio_path.exists():
+            shutil.rmtree(audio_path, ignore_errors=True)
+            purged_audio = True
+        manifest_path = self.store.root / "manifests" / f"{work_id}.json"
+        purged_manifest = False
+        if manifest_path.exists():
+            try:
+                manifest_path.unlink()
+                purged_manifest = True
+            except OSError:
+                pass
+        return {
+            "work_id": work_id,
+            "reason": reason,
+            "newly_banned": added,
+            "purged_audio": purged_audio,
+            "purged_manifest": purged_manifest,
+        }
+
+    def set_content_filter(self, content_filter: ContentFilter) -> None:
+        self.content_filter = content_filter
+        content_filter.save(self.root)
+
+    def set_admission_policy(self, policy: AdmissionPolicy) -> None:
+        self.admission_ledger.policy = policy
 
     def _blocked_works_view(self) -> list[dict]:
         """Blocked works with the best name still known locally."""
@@ -4523,7 +4567,11 @@ class NetworkService:
             self.catalogs[catalog.public_key] = catalog.to_dict()
             self._catalog_cache.pop(catalog.public_key, None)
             new_works = 0
-            blocked_works = set(self.config["blocked_works"])
+            blocked_works = self._direct_blocked_ids()
+            followed_keys = frozenset(
+                k.strip().lower()
+                for k in (self.config.get("followed_curators") or [])
+                if isinstance(k, str) and k.strip())
             # One directory listing instead of a manifest load per
             # entry: spam catalogs must not turn ingest into disk
             # work proportional to their entry count.
@@ -4531,7 +4579,18 @@ class NetworkService:
             for entry in catalog.entries:
                 if entry.work_id in blocked_works:
                     continue
+                if self.content_filter.match_reason(
+                    title=getattr(entry, "title", ""),
+                    author=getattr(entry, "author", ""),
+                    tags=getattr(entry, "tags", ()) or (),
+                    description=getattr(entry, "description", ""),
+                ) is not None:
+                    continue
                 if entry.work_id not in self.first_seen:
+                    admitted, _reason = self.admission_ledger.admit(
+                        catalog.public_key, extra_exempt=followed_keys)
+                    if not admitted:
+                        continue
                     self.first_seen[entry.work_id] = _now()
                     if entry.work_id not in local_manifests or \
                             not self.work_complete(entry.work_id):

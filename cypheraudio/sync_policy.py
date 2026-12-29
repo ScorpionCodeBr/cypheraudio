@@ -62,6 +62,9 @@ def _canonical_sha256(payload: dict) -> str:
 def select_works(
     entries: Iterable[CatalogEntry],
     policy: SyncPolicy,
+    *,
+    denylist=None,
+    content_filter=None,
 ) -> dict:
     """Seleciona obras compatíveis com ``policy`` e explica cada descarte."""
     accepted_langs = policy.normalized_languages()
@@ -69,6 +72,17 @@ def select_works(
     skipped: list[dict[str, str]] = []
 
     for entry in entries:
+        if denylist is not None and denylist.is_denied(entry.work_id):
+            skipped.append({"work_id": entry.work_id, "reason": "content_denied"})
+            continue
+        if content_filter is not None and content_filter.match_reason(
+            title=getattr(entry, "title", ""),
+            author=getattr(entry, "author", ""),
+            tags=getattr(entry, "tags", ()) or (),
+            description=getattr(entry, "description", ""),
+        ) is not None:
+            skipped.append({"work_id": entry.work_id, "reason": "content_filtered"})
+            continue
         lang = entry.language.strip().lower()
         if accepted_langs and lang not in accepted_langs:
             skipped.append({"work_id": entry.work_id, "reason": "language"})
