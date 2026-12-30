@@ -33,22 +33,32 @@ pelo instalador não precisa delas para ouvir.
 O VOX roda em Python 3.10 ou mais novo, e nada além disso — nenhum
 pacote extra para instalar.
 
-1. Abra um terminal (o aplicativo onde você digita comandos).
+1. Abra um terminal: é o aplicativo onde você digita comandos. Para
+   achar, procure por "terminal" na lista de aplicativos do seu
+   sistema e abra o aplicativo com esse nome.
 2. Digite isto e aperte Enter:
 
    ```sh
    python3 --version
    ```
 
-3. Você deve ver algo como `Python 3.11.2`. Qualquer versão a partir de
-   3.10 serve.
+3. Se aparecer algo como `Python 3.11.2`, deu certo: qualquer versão
+   a partir de 3.10 serve, e você pode seguir para a seção 2. Use
+   `python3` em todos os comandos abaixo.
 
-Se aparecer um erro, o Python ainda não está instalado, ou está
-instalado com outro nome. Tente `python --version`. Se isso também
-falhar, instale o Python 3 pela fonte de software habitual do seu
-sistema e repita este passo. Use `python3` em todos os comandos abaixo;
-se na sua máquina só `python` funciona, use essa palavra no lugar — o
-resto de cada comando continua igual.
+Se aparecer um erro em vez da versão, tente o outro nome:
+
+```sh
+python --version
+```
+
+Se aparecer `Python 3.10` ou maior, deu certo também — só que na sua
+máquina o nome é `python`. Use essa palavra no lugar de `python3` em
+todos os comandos abaixo; o resto de cada comando continua igual.
+
+Se os dois derem erro, o Python ainda não está instalado. Instale o
+Python 3 pela fonte de software habitual do seu sistema (a loja de
+aplicativos dele) e repita esta seção desde o passo 1.
 
 ## 2. Baixe o VOX
 
