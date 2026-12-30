@@ -28,7 +28,7 @@ jobs:
         run: git config --global core.autocrlf false
 
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Verify SHA-256 of latest shipped Windows installer
         shell: pwsh
@@ -93,7 +93,7 @@ jobs:
           Write-Host "[OK] Silent uninstall removed program/registry and preserved user data sentinel"
 
       - name: Set up Python for native Windows tests & fresh rebuild
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: '3.12'
 
@@ -136,7 +136,7 @@ jobs:
           Write-Host "[OK] Freshly rebuilt VOX .exe with safety.py passed install, import, and uninstall on Windows!"
 
       - name: Upload verified fresh Windows installer artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: vox-windows-installer-verified
           path: dist-fresh/*
