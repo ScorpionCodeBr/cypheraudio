@@ -107,6 +107,7 @@ const restoreFocus = () => {};
 const renderBundleListen = () => {};
 const reconcileNetWaits = () => {}; /* cycle 42: proved in the real-script harness */
 let netSortRecent = false, tracks = [];  /* cycle 51: arrivals order */
+let netOnlyHere = false;  /* cycle 108: only-on-this-device filter */
 const dlRateSamples = new Map();  /* cycle 80: proved in its own harness */
 const renderNetSort = () => {};  /* cycle 51: chips outside the list */
 const flat = (e) => [e, ...e.children.flatMap(flat)];
@@ -130,7 +131,7 @@ def code(wire=False):
         "fmtBytes", "chaptersOf", "playableOf", "fold", "matchesNetQuery", "netQueryMatches",
         "splitReasonText", "netMsgText", "netCardMsgHtml", "renderNetNotices",
         "sharedCuratorKeys", "renderShelfNameForm", "chapterRanges", "partialHeldOf", "saneWhen", "firstSeenWhen", "arrivedWords",
-        "recentFirst", "downloadIntentOf", "intentTryWhen", "intentLineOf", "netWorkCard",
+        "recentFirst", "downloadIntentOf", "intentTryWhen", "intentLineOf", "netWorkCard", "netWorkHere",
         "diskLine", "syncWhen", "syncLine", "clockLine",
         "noteDownloadSamples", "downloadEtaSeconds", "downloadEtaSuffix", "fmtLong",
         "waitingAsksOf", "waitingAskCard", "renderNetwork")]

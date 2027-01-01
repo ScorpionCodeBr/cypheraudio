@@ -1726,3 +1726,18 @@ cut can lose the last few measurements not yet written; they
 are measured again next start, and nothing else depends on
 them. Nothing else changes: same shelf, same network, off by
 default.
+
+Version 1.6.67: the network list can now show only what is
+already on this device. Beside the order chips there is a new
+filter chip, "Only on this device": one tap and every trust
+group keeps just your own works, works with a chapter already
+here and verified, and partial downloads whose blocks are
+already here -- the works you can actually hear without waiting
+for anyone. A work known only from a catalog does not count as
+here: nothing of it has arrived. Group headings and counts say
+the filtered totals, honestly, and if nothing in the list is
+here yet the page says so and names the filter to turn off.
+The filter is this session only and purely local: it asks
+nobody anything, and turning it off brings the whole list
+back. Nothing else changes: same shelf, same network, off by
+default.

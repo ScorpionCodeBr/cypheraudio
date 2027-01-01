@@ -1844,3 +1844,18 @@ de abrir. Limite honesto: uma queda de energia pode perder as
 últimas medições ainda não gravadas; elas são medidas de novo
 na próxima abertura, e nada mais depende delas. Nada mais
 muda: mesma prateleira, mesma rede, desligada por padrão.
+
+A versão 1.6.67: a lista da rede agora pode mostrar só o que
+já está neste aparelho. Ao lado dos botões de ordem há um novo
+filtro, "Só neste aparelho": um toque e cada grupo de confiança
+fica só com as suas obras, as obras com um capítulo já aqui e
+verificado, e os downloads parciais cujos blocos já estão
+aqui — as obras que você consegue ouvir de verdade sem esperar
+ninguém. Uma obra conhecida só pelo catálogo não conta como
+"aqui": nada dela chegou. Os títulos e as contagens dos grupos
+dizem os totais do filtro, com honestidade, e se nada da lista
+estiver aqui ainda, a página diz isso e nomeia o filtro para
+desligar. O filtro vale só para esta sessão e é puramente
+local: não pergunta nada a ninguém, e desligar traz a lista
+inteira de volta. Nada mais muda: mesma prateleira, mesma
+rede, desligada por padrão.

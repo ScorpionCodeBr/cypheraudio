@@ -319,6 +319,7 @@ const NET_STR = {
     redeEmpty: "Nenhuma obra da rede ainda. Conecte-se e aguarde a sincronização — ou adicione um par manualmente. Sem rede, pacotes de outro aparelho também entram, abaixo.",
     redeEmptyNoPeers: "Conectado, mas nenhum par respondeu por enquanto — a rede pode estar vazia neste momento, e isso não é defeito do seu VOX. Ele funciona inteiro sem ela: ouça a prateleira, coloque um áudio seu ou importe um pacote de outro aparelho, abaixo. Quando alguém estiver online, as obras aparecem aqui sozinhas.",
     redeEmptyNoWorks: "Conectado e sincronizando, mas nenhuma obra da rede chegou ainda. A rede pode estar vazia por enquanto — o VOX funciona inteiro sem ela, e pacotes viajam sem rede, abaixo.",
+    redeHereNone: "Nenhuma obra da lista já está neste aparelho. Tire o filtro “Só neste aparelho” para ver o que a rede tem; o que você baixar aparece aqui.",
     redeChapter: (i, n) => "Capítulo " + i + " de " + n,
     redeRemoveOwnConfirm: (t) => "Remover “" + t + "” deste aparelho? É uma obra sua: ela sai da sua prateleira e você deixa de servi-la na rede.",
     redePinned: "Fixada neste aparelho: ela fica guardada e o seu VOX serve os blocos para a rede.",
@@ -647,6 +648,7 @@ const NET_STR = {
     redeEmpty: "No network works yet. Connect and wait for sync — or add a peer manually. With no network, bundles from another device also come in, below.",
     redeEmptyNoPeers: "Connected, but no peer has answered yet — the network may simply be empty right now, and that is not a fault in your VOX. It works in full without it: hear the shelf, add audio of your own, or import a bundle from another device, below. When someone is online, works appear here by themselves.",
     redeEmptyNoWorks: "Connected and syncing, but no network work has arrived yet. The network may be empty for now — VOX works in full without it, and bundles travel with no network, below.",
+    redeHereNone: "No work in the list is on this device yet. Turn off the “Only on this device” filter to see what the network has; what you download shows up here.",
     redeChapter: (i, n) => "Chapter " + i + " of " + n,
     redeRemoveOwnConfirm: (t) => "Remove “" + t + "” from this device? It is your own work: it leaves your shelf and you stop serving it on the network.",
     redePinned: "Pinned on this device: it stays stored and your VOX serves its blocks to the network.",
@@ -729,6 +731,7 @@ const REDE_SECTION_HTML = `  <section class="how rede" id="rede" aria-labelledby
         <div class="chip-row rede-sort" id="redeSortRow" role="group" aria-label="Ordem das obras" hidden>
           <button type="button" class="filter-chip is-active" id="redeSortAuthor" aria-pressed="true" data-i18n="redeSortAuthor">Por autor</button>
           <button type="button" class="filter-chip" id="redeSortRecent" aria-pressed="false" data-i18n="redeSortRecent">Chegaram por último</button>
+          <button type="button" class="filter-chip" id="redeHereOnly" aria-pressed="false" data-i18n="redeHereOnly">Só neste aparelho</button>
         </div>
         <p id="redeSearchStatus" class="muted search-status" role="status" aria-live="polite"></p>
       </div>
@@ -940,6 +943,17 @@ function wireRedeSectionControls() {
         });
       }
     });
+  const hereChip = document.getElementById("redeHereOnly");
+  if (hereChip && hereChip.addEventListener) {
+    hereChip.addEventListener("click", () => {
+      netOnlyHere = !netOnlyHere;
+      /* A fresh filter starts every group at its first page again,
+         like a fresh search does. */
+      netCardCaps = {};
+      renderNetSort();
+      if (netUi()) renderNetwork();
+    });
+  }
   const clear = document.getElementById("redeSearchClear");
   if (clear && clear.addEventListener
       && !(clear.dataset && clear.dataset.voxClearWired)) {
@@ -1797,7 +1811,7 @@ function renderNetwork() {
        already in the key through the intents above. */
     waitingAsksOf(st).map((a) => [a.work_id, a.why_hidden, a.title,
       a.author, a.name_from, a.saved_kind, a.curator]),
-    netCardState, netQuery, netCardCaps, netSortRecent,
+    netCardState, netQuery, netCardCaps, netSortRecent, netOnlyHere,
     new Date().toDateString(), tracks.length,
     st.bundles, st.bundle_max_bytes, st.work_details,
     Number(st.peers_online) > 0,
@@ -1859,7 +1873,14 @@ function renderNetwork() {
     || searching);
   const sortRow = $("redeSortRow");
   if (sortRow) {
-    sortRow.hidden = !(st.works || []).some((w) => firstSeenWhen(w));
+    /* The sort chips need an arrival stamp to offer an order; the
+       here-only chip needs only a list that mixes what is here
+       with what is not -- and once it is on, the row stays up so
+       the person can turn it back off. */
+    sortRow.hidden = !((st.works || []).some((w) => firstSeenWhen(w))
+      || netOnlyHere
+      || ((st.works || []).some((w) => netWorkHere(w))
+          && (st.works || []).some((w) => !netWorkHere(w))));
   }
   renderNetSort();
   let shown = 0;
@@ -1895,7 +1916,8 @@ function renderNetwork() {
       return;
     }
     const matched = (st.works || []).filter(
-      (w) => w.trust === trust && matchesNetQuery(w));
+      (w) => w.trust === trust && matchesNetQuery(w)
+        && (!netOnlyHere || netWorkHere(w)));
     /* Ordered before the page of 60 is cut, or yesterday's arrival
        would stay on page three in the order meant to surface it. */
     const works = netSortRecent ? recentFirst(matched) : matched;
@@ -1936,6 +1958,7 @@ function renderNetwork() {
       ? tracks.filter((t) => matchesQuery(t, netQuery)).length : 0;
     obras.innerHTML = '<div class="empty-state"><p class="empty-mark" aria-hidden="true">♪</p><p>'
       + esc(searching ? d.redeSearchNone
+            : netOnlyHere && (st.works || []).length ? d.redeHereNone
             : !st.enabled ? d.redeEmpty
             : !(Number(st.peers_online) > 0) ? d.redeEmptyNoPeers
             : d.redeEmptyNoWorks) + "</p>"

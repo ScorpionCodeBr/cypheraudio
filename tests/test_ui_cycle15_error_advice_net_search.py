@@ -89,6 +89,7 @@ const renderBundleListen = () => {};  /* cycle 38 */
 const reconcileNetWaits = () => {};  /* cycle 42: real-script harness */
 let netCardCaps = {};  /* cycle 40: cards drawn per group */
 let netSortRecent = false, tracks = [];  /* cycle 51: arrivals order */
+let netOnlyHere = false;  /* cycle 108: only-on-this-device filter */
 const dlRateSamples = new Map();  /* cycle 80: proved in its own harness */
 const renderNetSort = () => {};  /* cycle 51: chips outside the list */
 """
@@ -148,7 +149,7 @@ class NetworkCardAndSearch(unittest.TestCase):
         return STUBS + strings() + "\n".join(
             fn(APP, n) for n in ("esc", "named", "setText", "initials", "licenseWord", "curatorName",
                                  "fmtBytes", "chaptersOf", "playableOf", "fold",
-                                 "matchesNetQuery", "netQueryMatches", "chapterRanges", "partialHeldOf", "netWorkCard",
+                                 "matchesNetQuery", "netQueryMatches", "chapterRanges", "partialHeldOf", "netWorkCard", "netWorkHere",
                                  "sharedCuratorKeys",
                                  "saneWhen", "firstSeenWhen", "arrivedWords",
                                  "recentFirst", "downloadIntentOf",
