@@ -152,6 +152,7 @@ const STR = {
     redeSortLabel: "Ordem das obras",
     redeSortAuthor: "Por autor",
     redeSortRecent: "Chegaram por último",
+    redeHereOnly: "Só neste aparelho",
     redeAddLicenseOwn: "Minha obra, compartilho livremente",
     downloadHow: "O VOX instalado mora na sua máquina: o tocador abre só nela, sem conta e sem servidor de uma grande empresa no meio. Desinstalar um dia remove o programa e os atalhos, mas preserva os seus dados. A prateleira completa, com 30 faixas, continua aqui no site para ouvir e baixar faixa a faixa. Não há atualização automática: quando sair uma versão nova, baixe o instalador dela aqui e instale por cima — os seus dados ficam.",
     playShelf: "Tocar a prateleira",
@@ -344,6 +345,7 @@ const STR = {
     redeSortLabel: "Order of the works",
     redeSortAuthor: "By author",
     redeSortRecent: "Most recent first",
+    redeHereOnly: "Only on this device",
     redeAddLicenseOwn: "My own work, shared freely",
     downloadHow: "Installed VOX lives on your machine: the player opens only there, with no account and no big-company server in between. Uninstalling one day removes the program and shortcuts but preserves your data. The full 30-track shelf stays here on the site to hear and download track by track. There is no automatic update: when a new version comes out, download its installer here and install over the top — your data stays.",
     playShelf: "Play the shelf",
@@ -457,6 +459,8 @@ let query = ""; /* shelf search text (in memory only, never stored) */
 let netQuery = ""; /* network search, same terms */
 let netSortRecent = false; /* session only: author order, or newest
                               arrivals first inside each trust group */
+let netOnlyHere = false; /* session only: the works list shows only
+                            what is already on this device (cycle 108) */
 let catFilter = "all"; /* "all" or a CATEGORIES id */
 let audioErrorShown = false; /* the player's own error line is up */
 let audioTapNeeded = false; /* ready, but the browser wants a tap */
@@ -2974,6 +2978,32 @@ function renderNetSort() {
     });
   const row = $("redeSortRow");
   if (row) row.setAttribute("aria-label", d.redeSortLabel);
+  /* The here-only chip is a filter, not an order: it keeps its own
+     pressed state beside the two sort chips, painted here for the
+     same reason they are (its binding lives in net.js). */
+  const here = $("redeHereOnly");
+  if (here) {
+    here.textContent = d.redeHereOnly;
+    here.classList.toggle("is-active", netOnlyHere);
+    here.setAttribute("aria-pressed", String(netOnlyHere));
+  }
+}
+/* Is any of this work already on this device? Its own works are,
+   a work with a verified playable chapter is (that chapter's audio
+   is here, hash-proven), and a partial download is (its held blocks
+   are here). A catalog entry alone is not: nothing of it has
+   arrived. Only what the status sends and only when sane -- an
+   older app sends no playable/held fields, and then nothing extra
+   counts as here, so the filter simply finds the local works. */
+function netWorkHere(w) {
+  if (!w) return false;
+  if (w.local) return true;
+  const playable = playableOf(w);
+  if (playable && playable.length) return true;
+  if (typeof partialHeldOf === "function") {
+    if (partialHeldOf(w)) return true;
+  }
+  return false;
 }
 /* The sort chips' click bindings also live in net.js's
    wireRedeSectionControls (cycle 86), for the same reason as
