@@ -1802,3 +1802,26 @@ segundos da cópia offline: três segundos para a rede COMEÇAR a
 responder — se a resposta começa e depois vem devagar, a página
 espera a rede, não a cópia guardada. Nada mais muda: mesmos
 arquivos, mesma prateleira, mesma rede.
+
+A versão 1.6.65: os controles locais de segurança param de
+taxar cada catálogo novo, e um arquivo de segurança corrompido
+não trava mais o nó. Dois defeitos da camada antispam foram
+corrigidos. Primeiro, o livro de admissões regravava o arquivo
+inteiro no disco, com gravação forçada, para cada obra que um
+catálogo admitia: um catálogo novo de 750 obras pagava cerca
+de 29 segundos disso nesta máquina, e a conta crescia com o
+livro. As admissões continuam contadas exatamente como antes,
+na memória, e o arquivo agora é gravado no máximo uma vez a
+cada dois segundos ou a cada 64 admissões, e mais uma vez
+quando um catálogo termina de chegar; as mesmas 750 admissões
+agora levam cerca de 0,16 segundo. Limite honesto: uma queda
+de energia pode perder a última janela de admissões ainda não
+gravada — a cota é dissuasão, não contabilidade. Segundo, um
+arquivo local de lista de banidos ou de filtro truncado ou
+danificado fazia o aplicativo inteiro não abrir. O arquivo
+danificado agora é guardado ao lado como cópia ".corrupt"
+para inspeção e o controle começa vazio, então o aplicativo
+abre e você pode banir ou filtrar de novo. Nada mais muda:
+mesma prateleira, mesma rede, desligada por padrão, e os
+controles de segurança continuam puramente locais — seu nó,
+suas listas.

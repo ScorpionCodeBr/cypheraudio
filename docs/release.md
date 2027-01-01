@@ -1687,3 +1687,24 @@ seconds for the network to START answering -- if an answer
 starts and then drips in slowly, the page waits for the network,
 not for the kept copy. Nothing else changes: same files, same
 shelf, same network.
+
+Version 1.6.65: the local safety controls stop taxing every new
+catalog, and a corrupt safety file no longer bricks the node.
+Two defects in the anti-spam layer are fixed. First, the
+admission ledger rewrote its whole file to disk, with a flush to
+stable storage, for every single work a catalog admitted: a
+fresh 750-work catalog paid about 29 seconds of that on this
+machine, and the bill grew with the ledger. Admissions are
+still counted exactly as before, in memory, and the file is now
+written at most once every couple of seconds or every 64
+admissions, and once more when a catalog finishes arriving;
+the same 750 admissions now land in about 0.16 seconds. Honest
+limit: a power cut can lose the last unsaved window of
+admissions -- the quota is a deterrent, not accounting.
+Second, a truncated or damaged local denylist or filter file
+made the whole app fail to open. The damaged file is now moved
+aside as a ".corrupt" copy for inspection and the control
+starts empty, so the app opens and you can ban or filter
+again. Nothing else changes: same shelf, same network, off by
+default, and the safety controls stay purely local -- your
+node, your lists.

@@ -136,7 +136,12 @@ PACKAGE_MODULE_CAP = 32
 # governing automatic downloads (persisted policy in the network
 # config, the coded gate route and the budgeted candidate pass --
 # 990,889 measured, past 983,040; no quality cut to fit).
-PACKAGE_SOURCE_CAP_BYTES = 992 * 1024
+# One more 32 KiB step, from 992 KiB, when the safety controls
+# were hardened (coalesced admission-ledger persistence, corrupt
+# safety-file quarantine -- cycle 105 -- on top of the source the
+# intervening cycles had already added: 1,016,340 measured, past
+# 1,015,808; no quality cut to fit).
+PACKAGE_SOURCE_CAP_BYTES = 1024 * 1024
 PACKAGE_IMPORT_CAP_SECONDS = 5.0
 
 

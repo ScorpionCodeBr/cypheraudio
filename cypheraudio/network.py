@@ -84,10 +84,13 @@ import shutil
 import socket
 import ssl
 from .safety import (
+    CONTENT_DENYLIST_FILE,
+    CONTENT_FILTER_FILE,
     AdmissionLedger,
     AdmissionPolicy,
     ContentDenylist,
     ContentFilter,
+    SafetyError,
 )
 import struct
 import threading
@@ -2051,6 +2054,28 @@ class NetworkService:
     choice at app start) -- constructing the service is offline.
     """
 
+    def _load_safety(self, loader, filename, empty_factory):
+        """Load a local safety control; quarantine a corrupt file.
+
+        A truncated or hand-mangled denylist/filter file used to make
+        the whole service fail to construct (cycle 105). The corrupt
+        bytes are kept beside the original as ``<name>.corrupt`` for
+        inspection and the control starts empty -- the person can
+        re-ban/re-filter, and the node opens.
+        """
+        try:
+            return loader()
+        except SafetyError:
+            corrupt = self.root / filename
+            try:
+                os.replace(corrupt, corrupt.with_name(filename + ".corrupt"))
+            except OSError:
+                pass
+            try:
+                return loader()  # the file is gone now: an empty control
+            except SafetyError:
+                return empty_factory()
+
     def __init__(self, data_dir, app_root=None, *,
                  node_port: int = DEFAULT_NODE_PORT,
                  lan_port: int = DEFAULT_LAN_PORT,
@@ -2076,9 +2101,16 @@ class NetworkService:
         self.audio_dir.mkdir(parents=True, exist_ok=True)
         # Local anti-spam admission ledger, fail-closed illegal/unwanted
         # content hash denylist, and metadata filter (see safety.py).
+        # A corrupt safety file must never brick the node (cycle 105):
+        # it is quarantined next to the original and the control starts
+        # empty, the same saneamento the rest of the local state gets.
         self.admission_ledger = AdmissionLedger(path=self.root)
-        self.content_denylist = ContentDenylist(path=self.root)
-        self.content_filter = ContentFilter.load(self.root)
+        self.content_denylist = self._load_safety(
+            lambda: ContentDenylist(path=self.root),
+            CONTENT_DENYLIST_FILE, ContentDenylist)
+        self.content_filter = self._load_safety(
+            lambda: ContentFilter.load(self.root),
+            CONTENT_FILTER_FILE, ContentFilter)
 
         self._lock = threading.RLock()
         self._sync_lock = threading.Lock()
@@ -4600,6 +4632,7 @@ class NetworkService:
                                 key=lambda item: item[1])[:5000]
                 for work_id, _ts in oldest:
                     del self.first_seen[work_id]
+            self.admission_ledger.flush()
             self._save_catalogs()
             self._save_state()
             return new_works

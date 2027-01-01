@@ -88,7 +88,21 @@ class AdmissionPolicy:
 
 
 class AdmissionLedger:
-    """Controle antispam persistente por janela deslizante."""
+    """Controle antispam persistente por janela deslizante.
+
+    Persistência coalescida (ciclo 105): gravar o livro inteiro com
+    fsync a cada obra admitida custava ~39 ms por obra nesta VM — um
+    catálogo novo de 750 obras pagava ~29 s só de fsync, e o custo
+    cresce com o tamanho do livro. As decisões de admissão vivem na
+    memória e não mudam; o disco é gravado no máximo a cada
+    ``SAVE_INTERVAL_SECONDS`` ou ``SAVE_EVERY_EVENTS`` eventos, e
+    ``flush()`` força a gravação. Limite honesto: uma queda de energia
+    pode perder as admissões da última janela ainda não gravada —
+    cota antispam é dissuasão, não contabilidade.
+    """
+
+    SAVE_INTERVAL_SECONDS = 2.0
+    SAVE_EVERY_EVENTS = 64
 
     def __init__(self, policy: AdmissionPolicy | None = None, path: Path | None = None, clock=time.time) -> None:
         self.policy = policy or AdmissionPolicy()
@@ -98,6 +112,9 @@ class AdmissionLedger:
         self._events: dict[str, collections.deque[float]] = {}
         self._new_sources: collections.deque[float] = collections.deque()
         self.refused_total = self.refused_quota = self.refused_new_source = 0
+        self._dirty = False
+        self._unsaved_events = 0
+        self._last_save_at = float(self._clock())
         if self.path is not None and os.path.lexists(self.path):
             self._load()
 
@@ -132,11 +149,30 @@ class AdmissionLedger:
 
     def _save_locked(self) -> None:
         if self.path is None:
+            self._dirty = False
+            self._unsaved_events = 0
             return
         try:
             _atomic_write_json(self.path, {"format": ADMISSION_FORMAT, "new_sources": list(self._new_sources), "events": {k: list(dq) for k, dq in self._events.items()}})
+            self._dirty = False
+            self._unsaved_events = 0
+            self._last_save_at = float(self._clock())
         except OSError:
             pass
+
+    def _save_coalesced_locked(self, now: float) -> None:
+        """Marca o livro sujo e grava só ao fim da janela/lote."""
+        self._dirty = True
+        self._unsaved_events += 1
+        if (self._unsaved_events >= self.SAVE_EVERY_EVENTS
+                or now - self._last_save_at >= self.SAVE_INTERVAL_SECONDS):
+            self._save_locked()
+
+    def flush(self) -> None:
+        """Grava agora qualquer admissão ainda só na memória."""
+        with self._lock:
+            if self._dirty:
+                self._save_locked()
 
     def admit(self, source_key: str, *, extra_exempt: frozenset[str] = frozenset()) -> tuple[bool, str]:
         key = (source_key or "").strip().lower()
@@ -170,7 +206,7 @@ class AdmissionLedger:
                     self.refused_quota += 1
                     return False, "hourly_quota"
             dq.append(now)
-            self._save_locked()
+            self._save_coalesced_locked(now)
             return True, "ok"
 
 
