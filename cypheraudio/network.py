@@ -77,6 +77,7 @@ import hashlib
 import http.client
 import ipaddress
 import json
+import math
 import os
 import re
 import secrets
@@ -217,6 +218,17 @@ _INTENT_STOPPED_CODES = frozenset({"no_space", "blocked", "invalid"})
 MAX_LISTENER_PLACES = 100
 MAX_LISTENER_GONE = 200
 MAX_LISTENER_MEMORY_BYTES = 512 * 1024
+# Measured chapter durations/formats, persisted across restarts
+# (cycle 107): the cache key is the chapter fingerprint -- a hash
+# of the chapter's own chunk hashes plus its size -- so a saved
+# measurement can only ever describe those exact bytes, never a
+# manifest's word. Without this, every restart re-probed the
+# shelf at 8 chapters per poll: a 180-chapter book took ~23 polls
+# to show its lengths again. Caps keep a hostile or bloated file
+# from growing the node's data without bound.
+CHAPTER_DURATIONS_FILE = "chapter-durations.json"
+MAX_CHAPTER_DURATIONS = 20000
+MAX_CHAPTER_DURATIONS_BYTES = 4 * 1024 * 1024
 MAX_UPLOAD_BYTES = 1024 * 1024 * 1024        # add-audio cap
 # A bundle file on the wire: the format cap on its contents plus
 # room for zip headers and deflate expansion, so a bundle this
@@ -1242,6 +1254,61 @@ def _read_listener_memory(path: Path) -> tuple[dict, dict]:
     return places, gone
 
 
+_DURATION_FORMAT = re.compile(r"^[a-z0-9][a-z0-9-]{0,31}$")
+
+
+def _clean_chapter_durations(raw) -> dict:
+    """Persisted measurements, cleaned entry by entry.
+
+    Only the exact shape the probe writes survives: a 64-hex
+    fingerprint, seconds finite and inside a generous bound (or
+    None -- a chapter whose format is proven but whose length is
+    not), a real bool for estimated, and a short format word.
+    Anything else is dropped, never trusted and never fatal.
+    """
+    cleaned: dict[str, tuple] = {}
+    if not isinstance(raw, dict):
+        return cleaned
+    for key, value in raw.items():
+        if len(cleaned) >= MAX_CHAPTER_DURATIONS:
+            break
+        if not isinstance(key, str) or not _HEX64.match(key):
+            continue
+        if not isinstance(value, (list, tuple)) or len(value) != 3:
+            continue
+        seconds, estimated, measured_format = value
+        if seconds is not None:
+            if isinstance(seconds, bool) \
+                    or not isinstance(seconds, (int, float)) \
+                    or not math.isfinite(seconds) \
+                    or not 0 < seconds <= 10 ** 7:
+                continue
+            seconds = float(seconds)
+        if not isinstance(estimated, bool):
+            continue
+        if measured_format is not None and (
+                not isinstance(measured_format, str)
+                or not _DURATION_FORMAT.match(measured_format)):
+            continue
+        cleaned[key] = (seconds, estimated, measured_format)
+    return cleaned
+
+
+def _read_chapter_durations(path: Path) -> dict:
+    """The persisted measurements; over the byte cap is
+    corruption, quarantined unread, broken JSON the same way
+    (``_read_json_typed`` quarantines it), so a damaged cache
+    costs one re-measure, never the node's start."""
+    try:
+        oversized = path.stat().st_size > MAX_CHAPTER_DURATIONS_BYTES
+    except OSError:
+        oversized = False
+    if oversized:
+        _quarantine(path)
+        return {}
+    return _clean_chapter_durations(_read_json_typed(path, dict, {}))
+
+
 def _is_global_ip(text: str) -> bool | None:
     """True/False for an IP literal, None if ``text`` is a hostname."""
     try:
@@ -2155,7 +2222,16 @@ class NetworkService:
         # re-hashes a partial work; a fresh process re-verifies.
         self._verified_chunks: dict[str, tuple] = {}
         self._chapter_head_ok: dict[str, bool] = {}
-        self._chapter_durations: dict[str, tuple] = {}
+        # Measured durations/formats survive a restart (cycle
+        # 107): the file is keyed by the chapter fingerprint, a
+        # hash of the very bytes measured, so a stale entry can
+        # only describe other bytes by colliding with SHA-256.
+        # Saves are coalesced like the admission ledger's (cycle
+        # 105) and flushed when the app closes (see stop()).
+        self._chapter_durations: dict[str, tuple] = \
+            _read_chapter_durations(self.root / CHAPTER_DURATIONS_FILE)
+        self._durations_dirty = 0
+        self._durations_saved_at = 0.0
         self._stop = threading.Event()
         self._server = None
         self._threads: list[threading.Thread] = []
@@ -2477,6 +2553,30 @@ class NetworkService:
                 "download_intent": self._download_intents,
                 "intent_next_seq": self._intent_next_seq,
             })
+
+    def _save_chapter_durations(self) -> None:
+        """Best effort: a refusing disk loses the cache, never
+        the measurement in memory and never the caller."""
+        try:
+            _atomic_write_json(
+                self.root / CHAPTER_DURATIONS_FILE,
+                {key: list(value) for key, value
+                 in self._chapter_durations.items()})
+        except OSError:
+            return
+        self._durations_dirty = 0
+        self._durations_saved_at = time.monotonic()
+
+    def _note_duration_measured(self) -> None:
+        """Coalesced persistence (cycle 107): at most one write
+        per 64 new measurements or 30 s, plus the flush in
+        stop(). A crash can lose the last window of measurements
+        -- they are re-measured next start, which is the whole
+        cost; nothing here is bookkeeping anyone relies on."""
+        self._durations_dirty += 1
+        if self._durations_dirty >= 64 or \
+                time.monotonic() - self._durations_saved_at >= 30:
+            self._save_chapter_durations()
 
     def _save_state_best_effort(self) -> None:
         """The queue's own bookkeeping, never its death: a disk
@@ -7908,7 +8008,10 @@ class NetworkService:
         manifest's word -- a curator can declare any length, and
         an unmeasurable upload was born with a display guess. The
         1 MiB window ingest probes, from hash-proven chunks, once
-        per process, cached by fingerprint: a poll never re-probes
+        per fingerprint, cached in memory and persisted across
+        restarts (cycle 107 -- the fingerprint is a hash of the
+        measured bytes themselves, so a saved value cannot drift
+        onto different audio): a poll never re-probes
         or re-hashes audio. Exact from sample counts (WAV, FLAC, a
         chapter held whole), from the Ogg final granule, and from
         the M4A mvhd wherever the moov sits -- the tail read by
@@ -7966,9 +8069,10 @@ class NetworkService:
                                 / (info.bitrate_kbps * 1000), 3)
                 estimated = True
         result = (seconds, estimated, measured_format)
-        if len(self._chapter_durations) >= 20000:
+        if len(self._chapter_durations) >= MAX_CHAPTER_DURATIONS:
             self._chapter_durations.clear()
         self._chapter_durations[fingerprint] = result
+        self._note_duration_measured()
         return result
 
     def _chapter_playable(self, chapter, local_chunks: set) -> bool:
@@ -8615,6 +8719,10 @@ class NetworkService:
             self._flush_saves()
         except OSError:
             pass
+        if self._durations_dirty:
+            # The coalesced duration cache lands too (cycle 107);
+            # _save_chapter_durations already swallows OSError.
+            self._save_chapter_durations()
 
     # -- status for the interface ----------------------------------------------
 

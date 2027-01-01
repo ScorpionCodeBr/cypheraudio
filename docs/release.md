@@ -1708,3 +1708,21 @@ starts empty, so the app opens and you can ban or filter
 again. Nothing else changes: same shelf, same network, off by
 default, and the safety controls stay purely local -- your
 node, your lists.
+
+Version 1.6.66: the lengths VOX measured for your chapters no
+longer evaporate when the app closes. Until now the measured
+duration and format of each chapter lived only in memory: every
+restart re-measured the shelf a few chapters per refresh, so a
+long book (180 chapters) took a couple of minutes of refreshes
+before its lengths and its "you have heard X of Y" came back --
+re-reading audio the node had already proven. Measurements are
+now kept on this device, keyed by a fingerprint that is a hash
+of the chapter's own verified pieces: a saved length can only
+ever describe those exact bytes, never a manifest's word and
+never different audio. A damaged or oversized cache file is
+moved aside and the measurements simply happen again -- it can
+never stop the app from opening. Honest limit: a sudden power
+cut can lose the last few measurements not yet written; they
+are measured again next start, and nothing else depends on
+them. Nothing else changes: same shelf, same network, off by
+default.

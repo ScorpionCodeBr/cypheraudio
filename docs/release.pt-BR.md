@@ -1825,3 +1825,22 @@ abre e você pode banir ou filtrar de novo. Nada mais muda:
 mesma prateleira, mesma rede, desligada por padrão, e os
 controles de segurança continuam puramente locais — seu nó,
 suas listas.
+
+A versão 1.6.66: as durações que o VOX mediu dos seus capítulos
+não evaporam mais quando o aplicativo fecha. Até agora, a
+duração e o formato medidos de cada capítulo viviam só na
+memória: a cada reinício, a prateleira era medida de novo,
+poucos capítulos por atualização, e um livro longo (180
+capítulos) levava uns dois minutos de atualizações para voltar
+a mostrar as durações e o "você já tem X de Y" — relendo um
+áudio que o nó já tinha provado. As medições agora ficam
+guardadas neste aparelho, com uma chave que é o hash das
+próprias partes verificadas do capítulo: uma duração guardada
+só pode descrever aqueles bytes exatos, nunca a palavra de um
+manifesto e nunca outro áudio. Um arquivo de medições
+danificado ou grande demais é guardado ao lado e as medições
+simplesmente acontecem de novo — ele nunca impede o aplicativo
+de abrir. Limite honesto: uma queda de energia pode perder as
+últimas medições ainda não gravadas; elas são medidas de novo
+na próxima abertura, e nada mais depende delas. Nada mais
+muda: mesma prateleira, mesma rede, desligada por padrão.
