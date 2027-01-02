@@ -9,7 +9,7 @@ on:
         description: "Release tag to attach verified binaries to (defaults to latest release)"
         required: false
         type: string
-        default: "v1.6.67"
+        default: "v1.6.68"
       source_run_id:
         description: "Optional verified build workflow run ID (defaults to latest green run)"
         required: false

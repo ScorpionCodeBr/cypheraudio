@@ -28,6 +28,14 @@ rede* key list is frozen below (310 per language), and every
 value is pinned by type + length + sha256 (function values by
 their source text), so the merged dictionary must equal the
 baseline word for word, not just carry the same names.
+
+Cycle 109 extension: cycle 108 added two legitimate keys for
+the "only on this device" filter (redeHereOnly in app.js,
+redeHereNone in net.js) without extending this baseline, and
+the 1.6.67 CI run failed on exactly these three tests. The
+baseline below now carries those two keys per language with
+their cycle-108 values; a full diff against the pre-fix tree
+showed no other key added, removed or changed.
 """
 
 import gzip
@@ -48,7 +56,11 @@ SW = (SITE / "sw.js").read_text(encoding="utf-8")
 
 FALLBACK_KEYS = ["redeAddLicenseOwn", "redeShelfName", "redeShelfLocal",
                  "redeCuratorFallback", "redeSearchPlaceholder",
-                 "redeSortLabel", "redeSortAuthor", "redeSortRecent"]
+                 "redeSortLabel", "redeSortAuthor", "redeSortRecent",
+                 # Cycle 109: redeHereOnly joined the fallback set in
+                 # cycle 108 -- app.js defines it and its own render
+                 # path sets the filter chip's label from it.
+                 "redeHereOnly"]
 
 # key -> [kind, length, sha256[:16]] for pt and en, from 1.6.61.
 EXPECTED = {
@@ -230,6 +242,8 @@ EXPECTED = {
         "redeFollow": ["string",6,"87eae1d420a2eaaa"],
         "redeFollowed": ["string",27,"bacdb8b8fbc7db60"],
         "redeFollowedDone": ["fn",71,"18c07caf5386ac12"],
+        "redeHereNone": ["string",138,"980653afaeb77b1d"],
+        "redeHereOnly": ["string",17,"8f018730198f1ac0"],
         "redeIntentAt": ["fn",16,"a6b152ea087aa76d"],
         "redeIntentDate": ["fn",33,"6846ca17a89f9562"],
         "redeIntentHeld": ["fn",100,"7c26a08deec9197d"],
@@ -542,6 +556,8 @@ EXPECTED = {
         "redeFollow": ["string",6,"641d1ef657bdfd9f"],
         "redeFollowed": ["string",24,"4d3bc59298a5c7c4"],
         "redeFollowedDone": ["fn",68,"8a8838314853600e"],
+        "redeHereNone": ["string",146,"523fdd43b4ab415a"],
+        "redeHereOnly": ["string",19,"040f8f2e203d42ce"],
         "redeIntentAt": ["fn",16,"10a883f49b23c38a"],
         "redeIntentDate": ["fn",33,"ad610364d93ecba6"],
         "redeIntentHeld": ["fn",105,"c9907b25cde7a369"],

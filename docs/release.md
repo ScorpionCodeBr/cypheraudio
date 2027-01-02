@@ -1741,3 +1741,17 @@ The filter is this session only and purely local: it asks
 nobody anything, and turning it off brings the whole list
 back. Nothing else changes: same shelf, same network, off by
 default.
+
+Version 1.6.68: no user-facing change. The 1.6.67 release
+added two dictionary words for its "Only on this device"
+filter, and the frozen word-for-word dictionary baseline
+kept by the test suite (from the cycle that split the
+network words out of the public page's script) was not
+extended to carry them, so the project's own continuous
+integration turned red on three tests even though no word
+had been lost or altered -- a full diff proved exactly two
+added words per language and nothing else. The baseline now
+carries the two words with their 1.6.67 values, and the
+fallback set names the filter's label word explicitly.
+Nothing else changes: same shelf, same network, off by
+default.

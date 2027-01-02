@@ -1859,3 +1859,18 @@ desligar. O filtro vale só para esta sessão e é puramente
 local: não pergunta nada a ninguém, e desligar traz a lista
 inteira de volta. Nada mais muda: mesma prateleira, mesma
 rede, desligada por padrão.
+
+A versão 1.6.68: nenhuma mudança visível para quem usa. A
+versão 1.6.67 acrescentou duas palavras do dicionário para o
+filtro "Só neste aparelho", e a linha de base congelada
+palavra por palavra que a suíte de testes guarda (do ciclo
+que separou as palavras da rede do script da página pública)
+não foi estendida para carregá-las, então a integração
+contínua do próprio projeto ficou vermelha em três testes,
+embora nenhuma palavra tivesse sido perdida ou alterada —
+uma diferença completa provou exatamente duas palavras
+acrescentadas por língua e nada mais. A linha de base agora
+carrega as duas palavras com os valores da 1.6.67, e o
+conjunto de reserva nomeia explicitamente a palavra do
+rótulo do filtro. Nada mais muda: mesma prateleira, mesma
+rede, desligada por padrão.
